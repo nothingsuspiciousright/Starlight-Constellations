@@ -11,3 +11,14 @@ Local HTTP only: loopback bind, strict host check, same-origin import + custom h
 
 ## Verification
 Unit tests: lossless import, duplicate, restart, failed import, concurrent duplicate and checksum conflict. Browser tests: actual import/catalog/reload/read/export and refusal of missing-origin import. New CI evidence required. Actual Windows/Android storage durability and large catalog performance are pending. First Light Android gate remains open; this is a parallel provisional storage spike, not approval of G1 or a full migration.
+
+
+## P01 management · v0.1.0-dev.2
+
+Catalog state is separate from original metadata: display title, collection, tags, favorite, archived, lastOpened and integer revision. Append-only state revisions use staged file write + rename; in-process per-entry serialization and optimistic revision check (409 on stale mutation). One local server writer only; not a multi-process database. Archive is reversible and does not delete bytes. Search matches metadata, not scenes. Verify SHA reads original bytes explicitly. Existing dev.1 entries require no conversion. Catalog still scans metadata files and state names; compaction and indexed catalogue pending.
+
+### Offline backup and restore
+
+Close every Starlight server before using Backup-Starlight.bat. Default output .starlight-backups/backup-TIMESTAMP, ignored by Git. It copies original JSONL, immutable meta and published state revisions, verifies SHA-256 of every file and writes manifest.json last. Incoming staging files are not included. It fails on corrupted originals, unexpected entries or changes detected during backup. Restore-Starlight.bat asks for the backup directory and a NEW destination; manifest and copies are checked and existing directories are refused. To inspect restored data, stop the normal server and set STARLIGHT_DATA to the new directory in a separate terminal before npm start. Do not replace the live directory automatically. Backups exclude browser preferences and reading positions; no credentials included. Keep a separate copy on another disk. Interrupted operations can leave incomplete folders: backup without manifest is not restorable; never use an incomplete restore. This is not a guarantee of filesystem power-loss durability.
+
+Tests added for stale revision conflicts, archive, tag/favorite filters, integrity, exact restored bytes, refusal to overwrite and tampered backups. New CI pending.

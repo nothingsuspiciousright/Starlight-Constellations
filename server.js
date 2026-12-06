@@ -14,14 +14,21 @@ createServer(async(req,res)=>{
     const url=new URL(req.url,'http://'+host);
     if(url.pathname.startsWith('/api/library')){
       try{
-       if(req.method==='GET'&&url.pathname==='/api/library'){json(res,200,await library.list({query:url.searchParams.get('q')||'',offset:url.searchParams.get('offset'),limit:url.searchParams.get('limit')}));return}
+       if(req.method==='GET'&&url.pathname==='/api/library'){json(res,200,await library.list({query:url.searchParams.get('q')||'',offset:url.searchParams.get('offset'),limit:url.searchParams.get('limit'),filter:url.searchParams.get('filter')||'active',sort:url.searchParams.get('sort')||'recent',collection:url.searchParams.get('collection')||''}));return}
        if(req.method==='POST'&&url.pathname==='/api/library/import'){
         if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/octet-stream')throw new LibraryError('Local same-origin import required',403);
         if(Number(req.headers['content-length'])>MAX_BYTES)throw new LibraryError('File exceeds 64 MiB',413);
         let name;try{name=decodeURIComponent(String(req.headers['x-starlight-filename']||'History.jsonl'))}catch{throw new LibraryError('Invalid filename')}
         const result=await library.importStream(req,name);json(res,result.duplicate?200:201,result);return;
        }
-       const parts=url.pathname.split('/');const match=parts.length===5&&parts[3]?.length===64&&/^[a-f0-9]+$/.test(parts[3])&&parts[4]==='original'?[null,parts[3]]:null;
+       const parts=url.pathname.split('/');
+       if(parts.length===5&&parts[3]?.length===64&&/^[a-f0-9]+$/.test(parts[3])&&['state','verify'].includes(parts[4])&&req.method==='POST'){
+        if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+        let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>16384)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+        json(res,200,parts[4]==='verify'?await library.verify(parts[3]):await library.update(parts[3],body));return;
+       }
+       const match=parts.length===5&&parts[3]?.length===64&&/^[a-f0-9]+$/.test(parts[3])&&parts[4]==='original'?[null,parts[3]]:null;
        if(req.method==='GET'&&match){const {meta,path}=await library.source(match[1]);res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':meta.bytes,'Content-Disposition':'attachment; filename="'+meta.id+'.jsonl"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});await pipeline(createReadStream(path),res);return}
        json(res,404,{error:'Not found'});
       }catch(e){if(res.headersSent){res.destroy();return}if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Library operation failed',e.code||e.name);json(res,500,{error:'Ошибка локального хранилища'})}}return;

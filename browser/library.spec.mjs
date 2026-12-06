@@ -16,3 +16,17 @@ test('persistent catalog, duplicate, original export and reader',async({page,req
  await expect(page.locator('.message .body')).toHaveText('Original '+unique);
  const denied=await request.post('/api/library/import',{data:body,headers:{'content-type':'application/octet-stream'}});expect(denied.status()).toBe(403);
 });
+
+test('library organisation and reversible archive',async({page})=>{
+ const unique='Organise '+randomUUID(),name=unique+'.jsonl',body=Buffer.from(JSON.stringify({mes:unique})+'\n');
+ await page.goto('/');await page.locator('.mobile-menu:visible, #desktop-nav button:has-text("Библиотека"):visible').first().click();
+ await page.getByLabel('Импорт историй в библиотеку').setInputFiles({name,mimeType:'application/json',buffer:body});
+ await expect(page.locator('.library-import-report')).toContainText('сохранено');await page.getByLabel('Поиск в библиотеке').fill(unique);
+ const card=page.locator('.library-story');await expect(card).toHaveCount(1);await card.getByRole('button',{name:'Править',exact:true}).click();
+ await card.getByLabel('Название',{exact:true}).fill('New '+unique);await card.getByLabel('Коллекция',{exact:true}).fill('Moon');await card.getByLabel('Теги через запятую').fill('rose, star');await card.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await expect(card).toContainText('New '+unique);await expect(card).toContainText('rose');await card.getByRole('button',{name:'В избранное',exact:true}).click();
+ await expect(card.getByRole('button',{name:'Убрать из избранного'})).toBeVisible();await page.getByLabel('Раздел библиотеки').selectOption('favorite');await expect(card).toHaveCount(1);
+ await card.getByRole('button',{name:'В архив',exact:true}).click();await expect(card).toHaveCount(0);await page.getByLabel('Раздел библиотеки').selectOption('archive');await expect(card).toHaveCount(1);
+ await card.getByRole('button',{name:'Восстановить',exact:true}).click();await expect(card).toHaveCount(0);await page.getByLabel('Раздел библиотеки').selectOption('active');await expect(card).toHaveCount(1);
+ await card.getByRole('button',{name:'Проверить SHA',exact:true}).click();await expect(page.locator('.library-status')).toContainText('SHA-256 совпадает');
+});

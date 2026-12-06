@@ -17,6 +17,10 @@
 
 **Важно:** готов только read-only прототип; реальные Android FPS, память, стабильность прокрутки, полная совместимость и миграция ещё не доказаны.
 
+## Functional release packages
+
+[Release packages P01–P12](docs/RELEASE-PACKAGES.md) — owner-approved delivery cadence: coherent feature releases instead of mini updates. All original task IDs and acceptance gates remain in force.
+
 ## Current checkpoint
 
 See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next action. v0.0.2-dev.3 adds reproducible browser benchmark, Windows startup smoke and stale swipe guard. dev.2 core CI passed; browser install failed on Ubuntu 26.04, so browser tests did not execute. dev.3 core/Windows smoke passed and 19/20 browser scenarios passed; benchmark skipped after mobile 10k regression. dev.4 adds native UI shell and partial Appearance Studio preview, fixes scroll rounding; new CI pending. FL01–FL12 remain subject to acceptance evidence. Windows launchers and fixture generator available on dev branch.
@@ -221,3 +225,11 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 ### Library Orbit dev.1 checkpoint
 
 - [ ] LO01–LO06 partial: immutable staged JSONL copy storage, SHA dedup, metadata-only catalog, search/pagination, original export and reader integration implemented. Storage ADR, recovery, real device and new CI verification remain pending. See [storage spike](docs/LIBRARY-ORBIT.md).
+
+
+### P01 Library Orbit management checkpoint
+
+- [ ] LO04: metadata management, favorites, collection/tag search, recent/title/size sort and archive/restore implemented; UI and catalog scale tests pending.
+- [ ] LO05/LO12: offline verified backup and restore into a NEW directory; tests added, real recovery and Android durability pending. No story edits enabled.
+- [ ] LO02/LO07: optimistic metadata revisions; original bytes unchanged. Editable history/branches deferred to P02.
+- [ ] P01: verify CI, owner smoke and offline backup/restore on copies; record evidence in HANDOFF before P02.
