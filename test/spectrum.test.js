@@ -26,7 +26,7 @@ test('depth-specific prompt regex, display isolation, missing recap and allocati
  assert.equal(compile({rows:[{mes:'No recap'},{mes:'Current'}],settings:{recapOnly:true,recapDepth:1}}).messages.some(x=>x.content==='No recap'),true);
 });
 test('unsupported macros and missing markers are visible; no side effects',()=>{
- const preset={prompts:[p('x','{{setvar::x::y}} {{unknown}}')]};const a=compile({preset,rows});assert.equal(a.blocked,true);assert(a.warnings.some(w=>w.includes('Side-effect')));assert(a.warnings.some(w=>w.includes('History marker')));
+ const preset={prompts:[p('x','{{setvar::x::y}} {{unknown}}')]};const a=compile({preset,rows});assert.equal(a.blocked,true);assert(a.warnings.some(w=>w.includes('Unsupported macro')));assert(!a.messages.some(m=>m.content.includes('setvar')));assert(a.warnings.some(w=>w.includes('History marker')));
  assert.throws(()=>presetBlocks({prompts:[p('a',''),p('a','')]}));
 });
 test('server preview pins story and record revisions, backups include presets',async t=>{
@@ -35,4 +35,17 @@ test('server preview pins story and record revisions, backups include presets',a
  const result=await s.preview({story:story.id,revision:story.revision,draft:'Draft'});assert.equal(result.providerSent,false);assert.equal(result.versions.preset.id,a.id);assert.equal(result.messages.at(-1).content,'Draft');assert.equal((await n.snapshot(story.id)).revision,story.revision);
  await assert.rejects(s.preview({story:story.id,revision:0}),e=>e.status===409);
  const backup=join(root,'backup'),restored=join(root,'restored');await makeBackup(data,backup);await restoreBackup(backup,restored);const id2=createIdentity(restored),n2=createNarrative(restored,createLibrary(restored),id2),s2=createSpectrum(restored,n2,id2);assert.equal((await s2.get(a.id)).name,'Test');assert.equal((await n2.snapshot(story.id)).spectrum.preset,a.id);
+});
+
+test('Sola macro dialect: block variables, trim, active persona and summary',()=>{
+ const preset={prompts:[p('first','Before\n{{setvar::voice}}Warm {{user}}.{{/setvar}}{{trim}}\nAfter'),p('second','{{getvar::voice}}\n{{persona}}\n{{Summary}}'),p('chatHistory','',{marker:true})]};
+ const input={preset,rows,persona:{name:'Mira',description:'Original',facets:[{id:'a',description:'Active Facet'}]},facet:'a',settings:{summary:'Saved memory'}};
+ const a=compile(input);assert.equal(a.blocked,false);assert.equal(a.messages[0].content,'BeforeAfter');assert.equal(a.messages[1].content,'Warm Mira.\nActive Facet\nSaved memory');assert.deepEqual(a,compile(input));
+ const b=compile({...input,settings:{}});assert.equal(b.blocked,false);assert.equal(b.messages[1].content,'Warm Mira.\nActive Facet\n');
+ const c=compile({preset:{prompts:[p('v','{{getvar::voice}}'),p('chatHistory','',{marker:true})]},rows});assert.equal(c.blocked,true);
+});
+test('inline setvar and nested values are request-local; malformed blocks warn',()=>{
+ const preset={prompts:[p('a','{{setvar::x::Hello {{user}}}}'),p('b','{{getvar::x}}'),p('chatHistory','',{marker:true})]};
+ const a=compile({preset,rows,persona:{name:'Mira'}});assert.equal(a.blocked,false);assert.equal(a.messages[0].content,'Hello Mira');
+ const b=compile({preset:{prompts:[p('a','{{setvar::x}}No closer'),p('chatHistory','',{marker:true})]},rows});assert.equal(b.blocked,true);assert(b.warnings.some(x=>x.includes('Malformed setvar')));
 });

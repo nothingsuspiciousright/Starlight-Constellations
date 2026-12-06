@@ -13,3 +13,6 @@ Native offline prompt compiler preview, not a provider request. Audited actual o
 
 ## Verification and limits
 Synthetic unit tests cover ordering, markers, deterministic macros, facet, lore, regex, budgeting, immutable preview, stale revisions, preset backup; browser workflow import/configure/preview. New CI pending. Actual ST parity audit against pinned source/golden payloads, per-chat state variables, advanced lore, regex import bridge and complete tokenization remain open. No P07 generation until actual payload and safety/compatibility reviewed. Existing Android, recovery and large-history mutation gates remain open.
+
+## P06.1 actual Sola preview feedback
+Dev.1 CI 47708799761 passed all jobs. Owner preview showed setvar, /setvar, trim, persona, Summary warnings. Added request-local block and inline variable syntax, getvar, trim surrounding newlines, active persona description, manual story Summary field (empty when absent), description/personality/scenario and noop. Nested value evaluation bounded. Variables are never persisted by preview; fresh per compile; unknown variables and unsupported/malformed macros still warn. No automatic summary, no full ST macro engine or durable variable semantics. New tests pending CI. No private preset text in Git.

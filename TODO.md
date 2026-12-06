@@ -276,3 +276,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] SP01–SP08: preset catalogue, ordered modules, basic markers/macros, author note, lore/regex subsets, context allocator and local revision snapshot implemented; actual ST golden parity, stateful macros and advanced lore unresolved.
 - [ ] SP09: preview source/role/depth/budget trace and JSON export; no actual provider traffic. Exact tokenizer and provider usage later P08.
 - [ ] P06 new CI and owner actual preset preview; compatibility warnings and Android/large history performance review before P07. See docs/SPECTRUM-ENGINE.md.
+
+- [ ] P06.1 actual Sola macro compatibility: block/inline setvar, request-local getvar, trim, persona, Summary, basic card macros. Dev.1 CI 47708799761 green; dev.2 verification pending. Persistent variable state and full ST macro parity remain open.
