@@ -43,6 +43,13 @@ test('characters and personas use separate catalogs and creation actions',async(
 test('binding fields are scoped to the current identity section',async({page})=>{
  await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill('Bindings '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
- await panel(page,'Персонажи');await expect(page.getByLabel('Персонаж',{exact:true})).toBeVisible();await expect(page.getByLabel('Персона',{exact:true})).toHaveCount(0);await expect(page.getByLabel('Воплощение Facet')).toHaveCount(0);
+ await panel(page,'Персонажи');await expect(page.getByLabel('Персонаж',{exact:true})).toHaveCount(0);await expect(page.getByText('Привязка к истории',{exact:true})).toHaveCount(0);await expect(page.getByLabel('Персона',{exact:true})).toHaveCount(0);await expect(page.getByLabel('Воплощение Facet')).toHaveCount(0);
  await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');await expect(page.getByLabel('Персона',{exact:true})).toBeVisible();await expect(page.getByLabel('Персонаж',{exact:true})).toHaveCount(0);
+});
+
+test('character catalog marks only the owner of the open story',async({page})=>{
+ await page.goto('/');await library(page);await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
+ await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Обсерватория зимних комет',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('.message').first()).toBeVisible();
+ await panel(page,'Персонажи');await expect(page.getByText('Привязка к истории',{exact:true})).toHaveCount(0);await expect(page.locator('.identity-active-star')).toHaveCount(1);await expect(page.locator('.identity-card').filter({hasText:'Ной · астроном'}).locator('.identity-active-star')).toBeVisible();
 });

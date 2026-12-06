@@ -47,26 +47,44 @@ export function mountSpectrum(parent){
    const name=field(editor,'Название пресета',v.name),search=field(editor,'Поиск модулей','','search'),overview=el('p','panel-note'),list=el('div','spectrum-blocks');editor.append(overview,list);search.oninput=()=>paint();
    let entries=[],editingOrder=order.value;
    function prepare(){editingOrder=order.value;const selectedOrder=orders.find(o=>String(o.character_id)===order.value);const by=new Map(preset.prompts.map(p=>[p.identifier,p]));const seen=new Set();entries=(selectedOrder?.order??preset.prompts.map(p=>({identifier:p.identifier,enabled:p.enabled!==false}))).map(o=>{seen.add(o.identifier);return {p:by.get(o.identifier),enabled:o.enabled!==false}}).filter(x=>x.p);for(const p of preset.prompts)if(!seen.has(p.identifier))entries.push({p,enabled:false});paint()}
-   let expanded=null;
+   let expanded=null,drag=null;
+   function move(from,to){if(from===to||from<0||to<0||from>=entries.length||to>=entries.length)return;const [item]=entries.splice(from,1);entries.splice(to,0,item);paint();const grip=list.querySelector('[data-prompt-id="'+CSS.escape(item.p.identifier)+'"] .prompt-grip');grip?.focus({preventScroll:true})}
+   function beginDrag(event,index,grip){
+    if(drag||event.button!==0||!event.isPrimary)return;
+    const source=grip.closest('.spectrum-block');event.preventDefault();grip.setPointerCapture(event.pointerId);
+    let y=event.clientY,target=null,after=false,frame=0,started=false;
+    const clearMark=()=>{target?.classList.remove('drop-before','drop-after');target=null};
+    const locate=()=>{clearMark();const rows=[...list.querySelectorAll('.spectrum-block')];let best=null,distance=Infinity;
+     for(const row of rows){const rect=row.querySelector('.prompt-row').getBoundingClientRect();const d=Math.abs(y-(rect.top+rect.height/2));if(d<distance){distance=d;best=row;after=y>rect.top+rect.height/2}}
+     if(best&&best!==source){target=best;target.classList.add(after?'drop-after':'drop-before')}
+    };
+    const tick=()=>{frame=0;if(!drag||!started||!root.isConnected||!parent.closest('dialog')?.open)return;const box=list.getBoundingClientRect();const speed=y<box.top+32?-Math.min(16,(box.top+32-y)/3):y>box.bottom-32?Math.min(16,(y-box.bottom+32)/3):0;
+     if(speed){list.scrollTop+=speed;locate()}frame=requestAnimationFrame(tick)};
+    const onMove=e=>{if(e.pointerId!==event.pointerId)return;y=e.clientY;if(!started&&Math.abs(y-event.clientY)<5)return;if(!started){started=true;source.classList.add('prompt-dragging');frame=requestAnimationFrame(tick)}locate()};
+    const finish=(e,commit)=>{if(e.pointerId!==event.pointerId)return;const to=target?Number(target.dataset.index)+(after?1:0):index;clearMark();source.classList.remove('prompt-dragging');cancelAnimationFrame(frame);grip.removeEventListener('pointermove',onMove);grip.removeEventListener('pointerup',up);grip.removeEventListener('pointercancel',cancel);grip.removeEventListener('lostpointercapture',cancel);drag=null;if(grip.hasPointerCapture(event.pointerId))grip.releasePointerCapture(event.pointerId);
+     if(commit&&started)move(index,to>index?to-1:to)};
+    const up=e=>finish(e,true),cancel=e=>finish(e,false);drag={index};grip.addEventListener('pointermove',onMove);grip.addEventListener('pointerup',up);grip.addEventListener('pointercancel',cancel);grip.addEventListener('lostpointercapture',cancel);
+   }
    function paint(){
     list.replaceChildren();overview.textContent=entries.filter(e=>e.enabled).length+' / '+entries.length+' активных · изменения сохраняются кнопкой ниже';
     const q=search.value.trim().toLowerCase();
     for(const [i,e] of entries.entries()){
      const p=e.p;if(q&&![p.name,p.identifier,p.role].some(x=>String(x??'').toLowerCase().includes(q)))continue;
-     const d=el('section','spectrum-block'),row=el('div','prompt-row'),toggle=el('input');toggle.type='checkbox';toggle.checked=e.enabled;toggle.setAttribute('aria-label','Активен: '+(p.name||p.identifier));
-     const title=button('',()=>{expanded=expanded===p.identifier?null:p.identifier;paint()});title.className='prompt-row-title';title.setAttribute('aria-expanded',String(expanded===p.identifier));title.append(el('span','',p.name||p.identifier),el('small','',p.role+' · '+(p.marker?'marker':Number(p.injection_position)===1?'depth '+(p.injection_depth??0):'≈'+Math.ceil((p.content??'').length/3.5)+'t')));
-     const up=button('↑',()=>{if(i){[entries[i-1],entries[i]]=[entries[i],entries[i-1]];paint()}}),down=button('↓',()=>{if(i+1<entries.length){[entries[i+1],entries[i]]=[entries[i],entries[i+1]];paint()}});
+     const d=el('section','spectrum-block'),row=el('div','prompt-row'),toggle=el('input');d.dataset.index=String(i);d.dataset.promptId=p.identifier;toggle.type='checkbox';toggle.checked=e.enabled;toggle.setAttribute('aria-label','Активен: '+(p.name||p.identifier));
+     const title=button('',()=>{expanded=expanded===p.identifier?null:p.identifier;paint()});title.className='prompt-row-title';title.setAttribute('aria-expanded',String(expanded===p.identifier));title.append(el('span','',p.name||p.identifier),el('small','',p.role+' · '+(p.marker?'marker':Number(p.injection_position)===1?'@D'+(p.injection_depth??0):'порядок пресета')));
+     const grip=el('button','prompt-grip','⠿');grip.type='button';grip.title='Перетащить модуль · ↑ ↓ на клавиатуре';grip.setAttribute('aria-label','Переместить '+(p.name||p.identifier));grip.onpointerdown=e=>beginDrag(e,i,grip);grip.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(i,i+(e.key==='ArrowUp'?-1:1))}};
+     const up=button('↑',()=>move(i,i-1)),down=button('↓',()=>move(i,i+1));
      up.disabled=!i;down.disabled=i===entries.length-1;up.setAttribute('aria-label','Поднять '+(p.name||p.identifier));down.setAttribute('aria-label','Опустить '+(p.name||p.identifier));
      toggle.onchange=()=>{e.enabled=toggle.checked;d.classList.toggle('prompt-disabled',!e.enabled);overview.textContent=entries.filter(e=>e.enabled).length+' / '+entries.length+' активных · изменения сохраняются кнопкой ниже'};
-     d.classList.toggle('prompt-disabled',!e.enabled);row.append(toggle,title,up,down);d.append(row);list.append(d);
+     d.classList.toggle('prompt-disabled',!e.enabled);const amount=el('span','prompt-amount',p.marker?'—':'≈'+Math.ceil((p.content??'').length/3.5));row.append(grip,title,amount,toggle);d.append(row);list.append(d);
      if(expanded!==p.identifier)continue;
-     const detail=el('div','prompt-detail');d.append(detail);
+     const detail=el('div','prompt-detail'),orderTools=el('div','prompt-order-tools');orderTools.append(up,down);detail.append(orderTools);d.append(detail);
      const nm=field(detail,'Название блока',p.name??p.identifier);nm.oninput=()=>{p.name=nm.value;title.firstChild.textContent=p.name};
      const r=choice(detail,'Роль блока',[['system','system'],['user','user'],['assistant','assistant']],p.role??'system');r.onchange=()=>p.role=r.value;
      const pos=choice(detail,'Позиция блока',[['0','В порядке пресета'],['1','В глубине истории']],String(p.injection_position??0));pos.onchange=()=>p.injection_position=Number(pos.value);
      const dep=field(detail,'Глубина блока',p.injection_depth??0,'number');dep.oninput=()=>p.injection_depth=Number(dep.value);
      const pri=field(detail,'Порядок инъекции',p.injection_order??100,'number');pri.oninput=()=>p.injection_order=Number(pri.value);
-     if(!p.marker){const t=field(detail,'Текст блока',p.content??'','textarea');t.rows=9;t.oninput=()=>p.content=t.value}else detail.append(el('p','panel-note','Динамический маркер · '+p.identifier));
+     if(!p.marker){const t=field(detail,'Текст блока',p.content??'','textarea');t.rows=9;t.oninput=()=>{p.content=t.value;amount.textContent='≈'+Math.ceil(t.value.length/3.5)}}else detail.append(el('p','panel-note','Динамический маркер · '+p.identifier));
     }
    }
    const commitOrder=()=>{const rows=entries.map(e=>({identifier:e.p.identifier,enabled:e.enabled}));const o=orders.find(x=>String(x.character_id)===editingOrder);if(o)o.order=rows;else {orders.push({character_id:editingOrder,order:rows});preset.prompt_order=orders};};

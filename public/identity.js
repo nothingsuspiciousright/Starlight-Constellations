@@ -20,7 +20,7 @@ export function mountIdentity(parent,mode){
  async function refresh(){const t=++token;const result=await api();if(!root.isConnected||t!==token)return;catalog=result.items;renderList();tell(result.warnings?'Повреждённых записей: '+result.warnings:'Локальные данные · без отправки модели')}
  function renderList(){
   body.replaceChildren();
-  if(['character','persona','gallery','lore'].includes(mode))renderBinding(body);
+  if(['persona','gallery','lore'].includes(mode))renderBinding(body);
   const title=el('h3','panel-section',mode==='lore'?'Silver Lorebooks':mode==='gallery'?'Портреты и галереи':mode==='character'?'Персонажи · Character Cards':'Персоны · Facets');body.append(title);
   if(mode==='persona'){
    body.append(el('p','panel-note','Твои игровые личности: Original, Facets, портрет и привязка к истории.'),button('＋ Персона',()=>editor({kind:'persona',name:'Новая персона',description:'',facets:[]})));
@@ -35,7 +35,8 @@ export function mountIdentity(parent,mode){
   }
   const list=el('div','identity-list');body.append(list);
   for(const item of catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode)){
-   const card=el('article','identity-card'),info=el('div','identity-detail');if(item.portrait)card.append(image(item.portrait));else card.append(el('div','library-cover','✧'));
+   const card=el('article','identity-card'),info=el('div','identity-detail'),avatar=el('div','identity-avatar-wrap');if(item.portrait)avatar.append(image(item.portrait));else avatar.append(el('div','library-cover','✧'));
+   if(mode==='character'&&currentStory()?.identity?.character===item.id){const mark=el('span','identity-active-star','✦');mark.title='Текущая история';mark.setAttribute('aria-label','Персонаж текущей истории');avatar.append(mark)}card.append(avatar);
    info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));card.append(info);list.append(card);
   }
   if(!list.children.length)list.append(el('p','panel-note','Пока нет записей.'));
@@ -43,13 +44,10 @@ export function mountIdentity(parent,mode){
  function renderBinding(host){
   const story=currentStory(),card=el('section','panel-card');host.append(card);card.append(el('h3','','Привязка к истории'));
   if(!story){card.append(el('p','panel-note','Открой историю, чтобы изменить её привязку в этом разделе.'));return}
-  const b=story.identity||{},chars=catalog.filter(i=>i.kind==='character'),personas=catalog.filter(i=>i.kind==='persona');
+  const b=story.identity||{},personas=catalog.filter(i=>i.kind==='persona');
   card.append(el('p','muted',story.title));
   let collect;
-  if(mode==='character'){
-   const ch=select(card,'Персонаж',[['','Не выбран'],...chars.map(x=>[x.id,x.name])],b.character||'');
-   collect=()=>({...b,character:ch.value||null});
-  }else if(mode==='persona'){
+  if(mode==='persona'){
    const per=select(card,'Персона',[['','Не выбрана'],...personas.map(x=>[x.id,x.name])],b.persona||'');
    const facet=select(card,'Воплощение Facet',[['','Original']],''),fill=()=>{facet.replaceChildren();for(const [v,t] of [['','Original'],...(personas.find(x=>x.id===per.value)?.facets||[]).map(x=>[x.id,x.name])]){const o=el('option','',t);o.value=v;facet.append(o)}};
    fill();facet.value=b.facet||'';per.onchange=fill;

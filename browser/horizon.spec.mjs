@@ -19,7 +19,7 @@ test('Grimoire covers, actual message portraits and independent story appearance
  await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
  await settings(page);await page.getByRole('button',{name:'Отдельная тема для этой истории',exact:true}).click();
  await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');await close(page);
- await page.locator('#cancel').click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
+ await page.locator('#orbit-toggle').click();await page.locator('#cancel').click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
  await page.locator('.mobile-menu').click();await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('body')).toHaveAttribute('data-background','forest');await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
  await settings(page);await page.getByRole('button',{name:'Вернуться к общей теме',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
 });
@@ -46,6 +46,17 @@ test('chat portrait opens uncropped original and closes',async({page})=>{
  await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
  const card=page.locator('.message[data-id="0"] .tarot-card');await card.click();await expect(page.locator('#portrait-dialog')).toBeVisible();
  await expect.poll(()=>page.locator('#portrait-full').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
- await expect(page.locator('#portrait-original')).toHaveAttribute('href',/\/api\/identity\/asset\//);
+ await expect.poll(()=>page.locator('#portrait-full').evaluate(img=>{const r=img.getBoundingClientRect();return Math.max(Math.abs(r.x+r.width/2-innerWidth/2),Math.abs(r.y+r.height/2-innerHeight/2))})).toBeLessThan(2);await expect(page.locator('#portrait-original')).toHaveAttribute('href',/\/api\/identity\/asset\//);
  await page.getByRole('button',{name:'Закрыть портрет'}).click();await expect(page.locator('#portrait-dialog')).toBeHidden();
+});
+
+test('minimal reader header preserves navigation in the final ellipsis',async({page})=>{
+ await page.setViewportSize({width:320,height:720});await page.goto('/');
+ await expect(page.locator('.story-workspace .story-header,.story-workspace .toolbar')).toHaveCount(0);
+ await expect(page.locator('.header-actions > button').last()).toHaveAttribute('id','orbit-toggle');
+ await page.locator('#orbit-toggle').click();await expect(page.locator('#orbit-menu')).toBeVisible();await expect(page.locator('#story-title')).toBeVisible();
+ await expect(page.locator('#cancel')).toBeVisible();await expect(page.locator('#mode')).toBeVisible();
+ await page.locator('#file').setInputFiles({name:'minimal.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes:'First'})+'\n'+JSON.stringify({mes:'Second'}))});
+ await expect(page.locator('.message[data-id="0"] .body')).toHaveText('First');await expect(page.locator('#orbit-menu')).toBeHidden();
+ await page.locator('#orbit-toggle').click();await page.locator('#last').click();await expect(page.locator('#orbit-menu')).toBeHidden();await expect(page.locator('.message[data-id="1"] .body')).toHaveText('Second');
 });

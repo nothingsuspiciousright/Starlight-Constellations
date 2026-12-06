@@ -263,3 +263,63 @@ body[data-motion="off"] #generation-stop.orbit-busy svg{animation:none!important
 
 /* Compact inline post actions; revealed by ellipsis, no extra row. */
 .post-top{align-items:flex-start;gap:3px}.post-name{min-width:0;overflow-wrap:anywhere}.post-actions{align-items:center;gap:1px;flex-shrink:0}.post-actions .post-icon{display:inline-grid;place-items:center;box-sizing:border-box;width:24px;height:24px;min-width:24px;min-height:24px;max-width:24px;padding:0;border:0;border-radius:4px;background:transparent;font-size:13px;line-height:1;color:var(--muted)}.post-actions .post-icon svg{width:13px;height:13px;pointer-events:none}.post-actions .post-menu{display:flex;flex-wrap:nowrap;align-items:center;gap:1px;margin:0;padding:0;position:static;min-width:0;border:0;background:transparent}.post-actions .post-menu[hidden]{display:none!important}.post-actions .post-icon:hover,.post-actions .post-icon:focus-visible{color:var(--ink);background:#8882}
+
+/* Starlight Echo Tarot — Moonlit Echoes / Rivelle. Native Silver Control Atlas, Astral Toggles and Prompt Manager, adapted to our DOM. */
+:root{
+    --starlight-toggle-moon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2018%22%3E%3Crect%20x%3D%22.6%22%20y%3D%22.6%22%20width%3D%2230.8%22%20height%3D%2216.8%22%20rx%3D%228.4%22%20fill%3D%22white%22%20fill-opacity%3D%220.025%22%20stroke%3D%22%23ddd%22%20stroke-opacity%3D%220.36%22%20stroke-width%3D%22.8%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%229%22%20r%3D%226.4%22%20stroke%3D%22%23ddd%22%20stroke-opacity%3D%22.36%22%20stroke-width%3D%22.6%22%20fill%3D%22white%22%20fill-opacity%3D%22.04%22%2F%3E%3Cpath%20d%3D%22M10%201.6%20A6.5%206.5%200%201%200%2013%2012.8%20A6%206%200%200%201%2010%201.6Z%22%20transform%3D%22translate%281%201%29%22%20fill%3D%22%23aaa%22%2F%3E%3C%2Fsvg%3E");
+    --starlight-toggle-star: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2018%22%3E%3Crect%20x%3D%22.6%22%20y%3D%22.6%22%20width%3D%2230.8%22%20height%3D%2216.8%22%20rx%3D%228.4%22%20fill%3D%22white%22%20fill-opacity%3D%220.09%22%20stroke%3D%22%23ddd%22%20stroke-opacity%3D%220.72%22%20stroke-width%3D%22.8%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%229%22%20r%3D%226.4%22%20stroke%3D%22%23ddd%22%20stroke-opacity%3D%22.36%22%20stroke-width%3D%22.6%22%20fill%3D%22white%22%20fill-opacity%3D%22.04%22%2F%3E%3Cpath%20d%3D%22M8%201%20Q9%207%2015%208%20Q9%209%208%2015%20Q7%209%201%208%20Q7%207%208%201Z%22%20transform%3D%22translate%2815%201%29%22%20fill%3D%22%23eee%22%2F%3E%3C%2Fsvg%3E");
+}
+
+/* Celestial Minimalism — no permanent second header. */
+.masthead{position:relative;z-index:20}
+.header-actions{position:relative;align-items:center;flex-shrink:0}
+.header-actions #orbit-toggle{width:32px;min-width:32px;height:40px;padding:0;background:transparent;border:0;border-radius:4px;color:var(--muted);font-size:19px;line-height:1}
+.header-actions #orbit-toggle[aria-expanded=true]{background:#8881;color:var(--ink)}
+.header-actions #orbit-menu{position:absolute;inset:auto 0 auto auto;top:calc(100% + 4px);bottom:auto;left:auto;right:0;width:min(330px,calc(100vw - 12px));max-height:calc(100dvh - 60px - env(safe-area-inset-top));overflow:auto;overscroll-behavior:contain;z-index:30;gap:4px;padding:8px;border-radius:7px;background:var(--surface);box-shadow:0 6px 25px #0004}
+.orbit-story,.orbit-reader-controls{grid-column:1/-1;min-width:0}
+.orbit-story{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:3px 2px 6px}
+.orbit-story .story-heading{grid-column:1/-1}.orbit-story .eyebrow{display:none}.orbit-story h1{white-space:normal;overflow-wrap:anywhere;font-size:15px;line-height:1.3;margin:0 0 3px}.orbit-story #story-subtitle{font-size:10px}.orbit-story .file{min-height:32px;padding:4px 8px;grid-column:2}.orbit-story #context-counter{grid-column:1;justify-self:start;min-height:32px}
+.orbit-reader-controls{display:flex;align-items:center;flex-wrap:wrap;gap:3px;padding:2px 0 5px;border-bottom:1px solid var(--line)}
+.orbit-reader-controls button,.orbit-reader-controls select,.orbit-reader-controls input{font-size:11px;min-height:34px;padding:3px 6px;max-width:100%}
+.orbit-reader-controls #first,.orbit-reader-controls #last,.orbit-reader-controls #cancel{min-width:30px;text-align:center;padding:0;border-color:transparent;background:transparent;color:var(--muted);font-size:15px}
+.orbit-reader-controls #number{width:47px}.orbit-reader-controls #mode{flex:1;min-width:120px}.orbit-reader-controls #cancel{margin-left:auto}
+.header-actions #orbit-menu .narrative-actions{grid-column:1/-1}
+@media(max-width:760px){.masthead{gap:2px;padding-inline:4px}.masthead .mobile-menu{width:34px;min-width:34px}.brand{flex:1;min-width:0}.brand>div{min-width:0;overflow:hidden}.brand strong,.brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.header-actions .icon-button{width:30px;min-width:30px;height:44px;font-size:17px}.header-actions .book-toggle{min-width:34px;width:34px;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.header-actions #orbit-toggle{width:30px;min-width:30px;height:44px}}
+@media(max-width:350px){.brand-mark{width:22px;height:22px}.brand strong{font-size:10px;letter-spacing:0}.header-actions{gap:0}.header-actions .icon-button{width:28px;min-width:28px}.header-actions #orbit-toggle{width:28px;min-width:28px}}
+/* Full-viewport grid overrides generic side drawer sizing. */
+#portrait-dialog[open]{position:fixed;inset:0;display:grid;place-items:center;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;padding:0;overflow:hidden;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+#portrait-dialog .portrait-stage{grid-area:1/1;display:grid;place-items:center;width:100%;height:100%;min-height:0;overflow:hidden}
+#portrait-dialog .portrait-stage img{width:auto;height:auto;max-width:94vw;max-height:94dvh;object-fit:contain;cursor:zoom-out}
+#portrait-dialog .portrait-top{position:absolute;inset:max(4px,env(safe-area-inset-top)) 8px auto auto;z-index:2;padding:0}
+#portrait-dialog .portrait-top button{width:40px;height:40px;min-width:40px;min-height:40px;color:var(--ink);font-size:18px}
+#portrait-dialog::backdrop{background:transparent!important;backdrop-filter:none!important}
+/* Silver Control Atlas — original rgba values adapted to theme tokens for light mode. */
+#panel .panel-card button:not(:disabled),#panel .library-bar button:not(:disabled),#orbit-menu button:not(:disabled){background:color-mix(in srgb,var(--ink) 2.5%,transparent);border-color:transparent;border-radius:6px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent);font-weight:400;text-shadow:none;filter:none}
+#panel .panel-card button:not(:disabled):active,#panel .library-bar button:not(:disabled):active,#orbit-menu button:not(:disabled):active{background:color-mix(in srgb,var(--ink) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 34%,transparent)}
+#panel .panel-card{background:linear-gradient(100deg,#ffffff06,#ffffff01 85%);box-shadow:none;border-color:var(--line)}
+#panel .panel-top h2{font-weight:400}
+#panel input[type=checkbox]{appearance:none;flex-shrink:0;width:29px;height:17px;border:0;border-radius:9px;background:var(--starlight-toggle-moon) center/contain no-repeat;box-shadow:none;cursor:pointer}
+#panel input[type=checkbox]:checked{background-image:var(--starlight-toggle-star)}
+#panel input[type=checkbox]:disabled{opacity:.45}
+#panel input[type=checkbox]:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+#panel input[type=checkbox]:indeterminate{background:#ffffff22;border:1px dashed var(--muted)}
+.message .manuscript-stat{border:1px solid #e6ecf424;border-radius:14px;background:#ffffff03;box-shadow:none;font-weight:400}
+.identity-avatar-wrap{position:relative;align-self:start;min-width:0}
+.identity-avatar-wrap .identity-active-star{position:absolute;top:-3px;right:-4px;color:var(--accent);font-size:15px;line-height:1;text-shadow:0 0 4px var(--surface);pointer-events:none}
+.identity-avatar-wrap .identity-portrait{display:block;width:100%;object-fit:cover}
+
+/* Native Prompt Manager — original archived row geometry and Astral Toggles. */
+.spectrum-blocks{display:grid;gap:3px;padding:2px 3px;max-height:62dvh;overflow:auto;overscroll-behavior:contain}
+.spectrum-block{position:relative;min-width:0;border:1px solid #ffffff1a;border-radius:5px;background:linear-gradient(100deg,#ffffff0b,#ffffff02 85%);box-shadow:none}
+.prompt-row{display:flex;align-items:center;gap:4px;padding:3px 6px 3px 1px;min-height:40px}
+.prompt-row .prompt-grip{flex:0 0 25px;min-width:25px;height:40px;min-height:40px;padding:0;border:0;background:transparent;box-shadow:none;color:var(--muted);opacity:.7;cursor:grab;touch-action:none;user-select:none;font-size:16px}
+.prompt-row .prompt-row-title{min-width:0;flex:1;padding:2px 0;min-height:36px;font-weight:400;font-size:12px;line-height:1.25;color:var(--ink);box-shadow:none}
+.prompt-row-title>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
+.prompt-row-title small{font-size:9px;opacity:.8}
+.prompt-amount{font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap;flex-shrink:0}
+#panel .prompt-row input[type=checkbox]{width:32px;height:24px;margin:0 1px 0 3px;background-size:29px 17px}
+.spectrum-block.prompt-disabled{opacity:.7;background:transparent;border-color:#ffffff0e}.prompt-disabled .prompt-row-title{opacity:1;color:var(--muted)}
+.prompt-order-tools{display:flex;justify-content:flex-end;gap:4px}.prompt-order-tools button{min-width:36px;min-height:36px}
+.prompt-dragging{opacity:.48!important}.spectrum-block.drop-before::before,.spectrum-block.drop-after::after{content:"";position:absolute;left:2px;right:2px;height:2px;background:var(--accent);box-shadow:0 0 5px #fff5;z-index:2;pointer-events:none}.spectrum-block.drop-before::before{top:-3px}.spectrum-block.drop-after::after{bottom:-3px}
+
+#orbit-menu .orbit-reader-controls #first:not(:disabled),#orbit-menu .orbit-reader-controls #last:not(:disabled),#orbit-menu .orbit-reader-controls #cancel:not(:disabled){box-shadow:none;background:transparent;border:0}

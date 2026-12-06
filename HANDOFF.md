@@ -1,6 +1,6 @@
 # ✧ Handoff — current development checkpoint
 Updated 2026-12-06. Read this first, then [TODO](TODO.md) and [release packages](docs/RELEASE-PACKAGES.md).
-- Active branch `dev/first-light-0.0.2`, unchanged for BAT updater. Package v0.4.0-dev.1 (P08 Observatory); exact current commit is branch head. Main untouched.
+- Active branch `dev/first-light-0.0.2`, unchanged for BAT updater. Package v0.4.0-dev.2 (P08.1 Celestial Minimalism); exact current commit is branch head. Main untouched.
 - P04 CI 47704996676 all passed (50 browser + 8 benchmarks); P05 CI 47706070167 all passed. P05.1 3f72226 all three CI jobs passed (run 47707920794). Owner explicitly requested defer visual polish. Original Tarot filigree/constellation/thread, compact UI and scroll fade remain.
 - P06 Spectrum Engine: server preset catalogue and revisioned editor, per-story settings, pure compiler worker, supported marker/order/depth, basic deterministic macros, prompt regex subset, lore activation subset, estimated context/output allocation, local preview/export with source/revision trace. No provider traffic. Original data untouched. Presets included in backups. See docs/SPECTRUM-ENGINE.md for exact compatibility limitations. Owner preset structures inspected but not committed or run as full golden fixture.
 - P06 dev.1 and dev.2 CI passed. Next: verify new CI and repeat actual Sola preview, then P07 First Generation after reviewing remaining compatibility warnings. Do not equate preview with provider receipt or estimates with actual usage. Keep TODO current. No group chats, ordinary multiple NPCs in one story. No private data or keys in Git.
@@ -27,3 +27,5 @@ Updated 2026-12-06. Read this first, then [TODO](TODO.md) and [release packages]
 - P08 also adds independent top/bottom chat fade 0–80px with migration of prior common fade and transparent portrait-only overlay; click image/outside or close/Escape. Tests updated; new CI pending.
 
 - P08 compact inline post-action icons (alternate/branch/delete, ellipsis/edit) with no extra row; existing action confirmations preserved. New CI pending.
+
+- P08 CI 47715577328 all passed. P08.1: removed permanent story header and reader toolbar, moved same controls into header-end Astral Orbit menu; viewport-centered transparent portrait modal, original archived Astral Toggles and Silver Control Atlas finish, thin sans prose defaults and opt-in original typography for existing settings, compact Prompt Manager rows with pointer/touch grip, auto-scroll and keyboard order, explicit save; Characters catalog no binding form, active story character marked by portrait star. Existing identities, prompt positions, saved appearance settings unchanged. New CI pending; actual Android drag/visual check pending. Next P09 after verification.

@@ -9,13 +9,13 @@ test('native markup, opening drop cap, safe text and reading modes',async({page}
  await row.locator('.manuscript-recap summary').click();await expect(row.locator('.manuscript-recap .fold-content')).toBeVisible();
  await row.locator('.manuscript-reasoning summary').click();await expect(row.locator('.manuscript-reasoning')).toContainText('Existing reasoning');await expect(row.locator('.body svg')).toHaveCount(0);
  await expect(page.locator('.message[data-id="1"] .drop-cap')).toHaveCount(0);
- await page.locator('#mode').selectOption('raw');await expect.poll(()=>row.locator('.body').textContent()).toBe(raw);await expect(row.locator('.manuscript-header')).toHaveCount(0);
- await page.locator('#mode').selectOption('book');await expect(page.locator('body')).toHaveAttribute('data-reading','book');await expect(page.locator('.composer')).toBeHidden();await expect(row.locator('.manuscript-recap')).toHaveCount(0);
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect.poll(()=>row.locator('.body').textContent()).toBe(raw);await expect(row.locator('.manuscript-header')).toHaveCount(0);
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('book');await expect(page.locator('body')).toHaveAttribute('data-reading','book');await expect(page.locator('.composer')).toBeHidden();await expect(row.locator('.manuscript-recap')).toHaveCount(0);
  await page.locator('#book-toggle').click();await expect(page.locator('body')).toHaveAttribute('data-reading','normal');await expect(row.locator('.manuscript-header')).toBeVisible();
 });
 test('display regex does not change raw view',async({page})=>{
  await page.goto('/');await page.evaluate(()=>localStorage.setItem('starlight-display-rules-v1',JSON.stringify([{name:'test',pattern:'Ночь',flags:'g',replacement:'Луна',enabled:true}])));await open(page);
- const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toContainText('Луна');await page.locator('#mode').selectOption('raw');await expect(row.locator('.body')).toContainText('Ночь');await expect(row.locator('.body')).not.toContainText('Луна');
+ const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toContainText('Луна');await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect(row.locator('.body')).toContainText('Ночь');await expect(row.locator('.body')).not.toContainText('Луна');
 });
 
 test('demo library seed is repeatable and opens formatted working story',async({page})=>{

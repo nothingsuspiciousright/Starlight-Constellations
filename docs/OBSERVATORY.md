@@ -4,3 +4,6 @@ Local outbound request ledger retains 500 records across restart, displays last 
 Appearance Studio now has separate top/bottom fade values 0–80px, preserving the prior shared setting for existing themes. Portrait viewer uses transparent panel/backdrop, artwork retains aspect ratio; click image or outside to close. No image modifications.
 
 Post actions are compact icons in the existing heading row, with alternate, branch and delete revealed by ellipsis; existing confirmation flows remain unchanged.
+
+## P08.1 Celestial Minimalism
+Only masthead above chat; title, JSONL, jump, first/last, reading mode, close and context counter live in the header-end Astral Orbit menu. Portrait uses full-screen transparent grid centered on viewport. Native silver controls and moon/star toggles use original archived CSS reference; thin sans default typography, existing theme values retained and Appearance Studio typography preset available. Prompt rows use dedicated pointer-capture drag handle with auto-scroll and drop indicator; arrows in expanded row and keyboard arrows on grip; explicit preset save required. Characters has no global binding form; active story character marked at avatar, story creation and persisted identity untouched.

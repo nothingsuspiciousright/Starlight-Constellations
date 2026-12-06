@@ -9,3 +9,16 @@ test('import preset, save story settings and preview actual payload',async({page
  await expect(page.locator('.spectrum-block')).toHaveCount(2);await page.getByLabel('Контекст',{exact:true}).fill('48000');await page.getByRole('button',{name:'Сохранить настройки истории'}).click();await expect(page.locator('.spectrum-view .library-status')).toContainText('сохранены');
  await page.getByRole('button',{name:'Собрать запрос'}).click();await expect(page.locator('.spectrum-result')).toContainText('Снимок собран');await page.locator('.spectrum-result summary').filter({hasText:'JSON запроса'}).click();await expect(page.locator('.spectrum-result textarea')).toHaveValue(/Hello You/);await expect(page.locator('.spectrum-result textarea')).toHaveValue(/Opening/);
 });
+
+test('prompt rows reorder using pointer drag and keyboard, then persist',async({page})=>{
+ await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();
+ const preset={prompts:['Alpha','Beta','Gamma'].map(name=>({identifier:name,name,role:'system',content:name,enabled:true})),prompt_order:[{character_id:100001,order:['Alpha','Beta','Gamma'].map(identifier=>({identifier,enabled:true}))}]};
+ await page.getByLabel('Импорт пресета SillyTavern').setInputFiles({name:'Drag-'+randomUUID()+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(preset))});
+ const list=page.locator('.spectrum-block');await expect(list).toHaveCount(3);
+ const from=page.getByRole('button',{name:'Переместить Alpha',exact:true}),to=page.locator('[data-prompt-id="Gamma"] .prompt-row');
+ await from.scrollIntoViewIfNeeded();const a=await from.boundingBox(),b=await to.boundingBox();
+ await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height-3,{steps:10});await page.mouse.up();
+ await expect.poll(()=>list.evaluateAll(nodes=>nodes.map(n=>n.dataset.promptId))).toEqual(['Beta','Gamma','Alpha']);
+ await page.getByRole('button',{name:'Переместить Alpha',exact:true}).press('ArrowUp');await expect.poll(()=>list.evaluateAll(nodes=>nodes.map(n=>n.dataset.promptId))).toEqual(['Beta','Alpha','Gamma']);
+ await page.getByRole('button',{name:'Сохранить пресет',exact:true}).click();await expect(page.locator('.spectrum-view .library-status')).toContainText('Ревизия пресета сохранена');await expect.poll(()=>list.evaluateAll(nodes=>nodes.map(n=>n.dataset.promptId))).toEqual(['Beta','Alpha','Gamma']);
+});

@@ -300,3 +300,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P08 appearance polish: independent fade sliders and transparent portrait overlay; legacy theme migration, device visual verification pending.
 
 - [ ] P08 compact inline message actions; verify mobile layout and hit targets.
+
+- [ ] P08.1 minimal header/portrait, native original CSS controls and typography, prompt drag reorder and Characters active marker. P08 CI 47715577328 green; new CI/device check pending.
