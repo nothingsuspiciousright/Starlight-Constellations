@@ -284,3 +284,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] Native provider adapters, separate auxiliary profiles, credential persistence, model discovery/custom headers, exact media accounting, incremental streaming render and P08 ledger remain open. See docs/FIRST-GENERATION.md.
 
 - [ ] P07.1 route-aware model discovery and pinned catalog, native Gemini/Anthropic subset; verify actual proxy catalogs and role conversion, no paid automatic tests. CI pending.
+
+- [ ] P07.2 profile persistence/activation and non-destructive scope switch; regression test for model route, sampler settings, reopen and reload. P07.1 CI 47711011715 green; actual 246-model discovery confirmed by owner. New CI pending.
