@@ -1,0 +1,13 @@
+{
+  "name": "starlight-constellations",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test && node --check public/reader.js && node --check public/reader-worker.js && node --check server.js"
+  }
+}

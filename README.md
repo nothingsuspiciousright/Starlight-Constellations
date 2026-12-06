@@ -4,7 +4,7 @@
 
 An independent, local-first workspace for long-form AI roleplay and literary storytelling. Designed for Android and Termux from the beginning, with desktop support as well.
 
-**Status:** architecture and proof-of-concept planning. Not yet installable.
+**Status:** First Light read-only reader prototype. Not a complete RP client.
 
 ## Principles
 
@@ -42,3 +42,8 @@ Existing SillyTavern installations remain independent throughout development. No
 ## Inspiration
 
 [NexusTavern](https://github.com/EatsMoss/NexusTavern) — architectural inspiration for paged history, lazy swipes, delta synchronization and server-side prompt construction. Starlight Constellations is a separate implementation.
+
+
+## First Light preview
+
+See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` with Node.js 22+ and open `http://127.0.0.1:8787`.

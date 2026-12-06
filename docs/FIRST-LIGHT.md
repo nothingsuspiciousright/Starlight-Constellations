@@ -1,0 +1,7 @@
+# First Light · reader prototype
+
+Run with Node.js 22+ (no dependencies): `npm start`, then open http://127.0.0.1:8787 in your browser. Select a copy of a SillyTavern JSONL chat. The browser reads the file locally; it is never uploaded or modified. All messages are addressable from first to last; the worker scans byte offsets once and returns only requested records. The reader keeps a variable-height DOM window (cap 40), a bounded cache (96 messages after rendering), and adjusts scroll position when measured heights change. Use the jump field for direct navigation; the footer reports the rendered DOM count.
+
+This is an independent proof of concept, not a complete RP client. No generation, persistent import, editing, Chronicle, Markdown/regex styling or image rendering yet. Story mode extracts RU text where available; raw mode shows original tags as plain text. Swipe previews are temporary and do not alter the file. Limit: 20,000 messages; 16 MiB per JSONL record preview. Extremely long records, fast scrolling, font/viewport changes and browser maximum scroll height need device testing. Very large messages can still be expensive individually. Browser navigation and actual FPS/RAM have not been measured. Core window math tested with synthetic 300–10,000-message histories; CI is configured for core checks.
+
+Next: browser integration tests, robust height anchoring and cancellation under rapid scrolling, layout segmentation for browser height limits, and lossless durable storage design. Do not migrate a live library yet.
