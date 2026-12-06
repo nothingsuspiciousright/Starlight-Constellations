@@ -19,7 +19,7 @@
 
 ## Current checkpoint
 
-See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next action. v0.0.2-dev.1 implements parts of FL02/03/07/08/09/10; these remain unchecked until verified. Windows launchers and fixture generator available on dev branch.
+See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next action. v0.0.2-dev.2 adds segment math, logical anchors, metrics export and desktop/mobile Chromium browser harness; FL01–FL12 remain subject to acceptance evidence. Previous dev.1 core CI succeeded; new tests pending. Windows launchers and fixture generator available on dev branch.
 
 ## 01 — First Light v0.0.2 · Reader hardening — NEXT
 

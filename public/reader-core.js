@@ -2,7 +2,32 @@ export function prefixHeights(heights){const p=new Float64Array(heights.length+1
 
 export function rowAt(prefix,y){if(prefix.length<=1)return 0;let l=0,r=prefix.length-1;while(l+1<r){const m=(l+r)>>>1;if(prefix[m]<=y)l=m;else r=m}return l}
 
-export function windowFor(prefix,top,viewport,overscan=900,cap=40){const n=prefix.length-1;if(n<=0)return [0,0];const anchor=rowAt(prefix,Math.max(0,top));let start=rowAt(prefix,Math.max(0,top-overscan));let end=Math.min(n,rowAt(prefix,top+viewport+overscan)+1);if(end-start>cap){start=Math.max(start,anchor-Math.floor(cap/4));end=Math.min(n,start+cap)}return [start,end]}
+// Visible rows take precedence over overscan. The cap is soft only if the
+// physical viewport itself contains more rows than the ordinary budget.
+export function windowFor(prefix,top,viewport,overscan=900,cap=40){
+ const n=prefix.length-1;if(n<=0)return [0,0];
+ const first=rowAt(prefix,Math.max(0,top)),last=Math.min(n,rowAt(prefix,Math.max(top,top+viewport-1))+1);
+ const limit=Math.max(cap,last-first);
+ let start=rowAt(prefix,Math.max(0,top-overscan));
+ let end=Math.min(n,rowAt(prefix,top+viewport+overscan)+1);
+ if(end-start>limit){const before=Math.min(first-start,Math.floor((limit-(last-first))/2));start=first-before;end=Math.min(n,start+limit);start=Math.max(0,Math.min(start,end-limit))}
+ return [start,end];
+}
+
+// Keep physical scroll height far below browser coordinate limits.
+// Logical positions remain in the full prefix-height coordinate space.
+export function scrollSegment(prefix,viewport,top,previousOrigin=0,limit=2000000){
+ const n=prefix.length-1,view=Math.max(1,viewport);
+ const maxTop=n?Math.max(0,prefix[n]-view,prefix[n-1]):0;
+ const span=Math.min(maxTop,limit),maxOrigin=maxTop-span;
+ const y=Math.max(0,Math.min(maxTop,Number(top)||0));
+ let origin=Math.max(0,Math.min(maxOrigin,Math.round(previousOrigin)||0));
+ const margin=Math.min(100000,span/4);
+ if(y<origin||y>origin+span||(origin>0&&y-origin<margin)||(origin<maxOrigin&&origin+span-y<margin)){
+  origin=Math.max(0,Math.min(maxOrigin,Math.round(y-span/2)));
+ }
+ return {origin,local:y-origin,top:y,span,height:span+view,maxTop,segmented:maxOrigin>0};
+}
 
 export function storyText(text,mode){const s=String(text??"");if(mode==="raw")return s;const ru=[...s.matchAll(/<ru(?:\s[^>]*)?>([\s\S]*?)<\/ru>/gi)];return (ru.length?ru.map(x=>x[1]).join("\n\n"):s.replace(/<en(?:\s[^>]*)?>[\s\S]*?<\/en>/gi,"").replace(/<mobile_header\b[^>]*\/>/gi,"")).trim()}
 

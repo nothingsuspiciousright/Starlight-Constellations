@@ -12,3 +12,10 @@ Next: browser integration tests, robust height anchoring and cancellation under 
 Windows: clone the development branch with Git (not ZIP for auto-update). Node.js 22+ and Git for Windows required. Double-click `Start-Starlight.bat` to run locally, `Start-Starlight-update.bat` to fast-forward the current branch and launch, `Make-Test-Chats.bat` to generate synthetic fixtures. Stop the server with Ctrl+C or close its console before updating. Launcher opens browser on server readiness. No npm dependencies.
 
 New: one active window read plus latest pending window in worker, streamed rows, stale request rejection, swipe index persistence for the open file, byte-aware soft cache budget (visible rows exempt), content-derived identity and local reading position, cancel/close, BOM/malformed record handling. No persistent swipe preview, segmented layout, full browser verification or Android benchmark yet. Local position uses only file fingerprint and numeric anchor, no story content. Actual large-file/fast-scroll behavior still requires regression testing.
+
+
+## v0.0.2-dev.2 preview
+
+Logical scroll position is mapped to a moving physical segment (2 million CSS px span), with direct jumps across segments and anchoring on row height updates. The scrollbar represents the current segment, not the whole library. The normal 40-card limit yields to the visible range on unusually tall viewports. Extremely large individual messages still need further testing. Report button downloads local numeric diagnostics (no filename, story text, or credentials); user agent included. Cache bytes are estimated, heap optional, long tasks browser-dependent; not a full benchmark.
+
+Browser checks use Playwright only in development/CI: `npm install --no-save --package-lock=false @playwright/test@1.51.1`, `npx playwright install chromium`, `npm run test:browser`. Runtime launcher remains dependency-free. Desktop and mobile-emulated Chromium are not real Android. New tests require actual execution before acceptance. See HANDOFF.md.

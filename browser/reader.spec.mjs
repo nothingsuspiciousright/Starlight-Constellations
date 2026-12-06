@@ -1,0 +1,40 @@
+import {test,expect} from '@playwright/test';
+const fixture=(count,options={})=>{
+ const rows=options.noHeader?[]:[JSON.stringify({chat_metadata:{test:true}})];
+ for(let i=0;i<count;i++){const mes='<ru>Scene '+(i+1)+' · Звёзды⠀'+('Море шумело. '.repeat(2+i%20))+'</ru><en>Recap '+(i+1)+'</en>';rows.push(JSON.stringify({name:'Narrator',mes,swipe_id:0,swipes:[mes,null,'<ru>Alternative '+(i+1)+'</ru>']}))}
+ return Buffer.from((options.bom?'\uFEFF':'')+rows.join(options.crlf?'\r\n':'\n'));
+};
+async function open(page,buffer,name='fixture.jsonl'){await page.locator('#file').setInputFiles({name,mimeType:'text/plain',buffer});await expect(page.locator('#jump')).toBeEnabled()}
+const row=(p,id)=>p.locator('.message[data-id="'+(id-1)+'"]');
+async function jump(p,id){await p.locator('#number').fill(String(id));await p.locator('#jump').click();await expect(row(p,id)).toBeVisible();await expect(p.locator('#position')).toHaveText(new RegExp('^'+id+' / '))}
+for(const count of [300,1000,3000,10000])test('random access '+count,async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto('/');await open(page,fixture(count));
+ await expect(row(page,1)).toContainText('Scene 1');await jump(page,Math.floor(count/2));await jump(page,count);await jump(page,1);
+ expect(await page.locator('.message').count()).toBeLessThanOrEqual(40);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ expect(await page.locator('#canvas').evaluate(e=>e.offsetHeight)).toBeLessThan(2010000);
+ expect(errors).toEqual([]);
+});
+test('swipes survive cache eviction, raw mode and rapid jumps',async({page})=>{
+ await page.goto('/');await open(page,fixture(3000));await jump(page,100);await row(page,100).getByRole('button',{name:'Следующий вариант'}).click();await expect(row(page,100)).toContainText('Alternative 100');
+ for(const id of [400,800,1200,1600,2000,2400,2800,100])await jump(page,id);
+ await expect(row(page,100)).toContainText('Alternative 100');
+ await page.locator('#mode').selectOption('raw');await expect(row(page,100)).toContainText('<ru>Alternative 100</ru>');
+ await page.evaluate(()=>{for(const id of [2000,3,1500,3000,22]){document.querySelector('#number').value=id;document.querySelector('#jump').click()}});
+ await expect(row(page,22)).toContainText('Scene 22');await expect(page.locator('#position')).toHaveText(/^22 \/ /);
+});
+test('reopen same file restores location; replacing file does not',async({page})=>{
+ await page.goto('/');const data=fixture(300);await open(page,data);await jump(page,150);
+ await page.locator('#cancel').click();await expect(page.locator('#jump')).toBeDisabled();await open(page,data);
+ await expect(row(page,150)).toContainText('Scene 150');await expect(page.locator('#position')).toHaveText(/^150 \/ /);
+ await open(page,fixture(301));await expect(row(page,1)).toContainText('Scene 1');
+});
+test('BOM, CRLF, bad rows, and literal HTML',async({page})=>{
+ await page.goto('/');const input=Buffer.from('\uFEFF'+JSON.stringify({mes:'<img src=x onerror=alert(1)>⠀abc',name:'<b>literal</b>'})+'\r\n\r\n{bad json}\r\n'+JSON.stringify({mes:'third'}));
+ await open(page,input);await expect(row(page,1)).toContainText('<img src=x onerror=alert(1)>');expect(await page.locator('.message img').count()).toBe(0);
+ await expect(row(page,2)).toContainText('Unreadable record');await jump(page,3);await expect(row(page,3)).toContainText('third');
+});
+test('resize and segment navigation retain reading row',async({page})=>{
+ await page.goto('/');await open(page,fixture(10000));await jump(page,9000);await page.setViewportSize({width:360,height:720});await expect(page.locator('#position')).toHaveText(/^9000 \/ /);await expect(row(page,9000)).toContainText('Scene 9000');
+ await page.locator('#mode').selectOption('raw');await expect(row(page,9000)).toContainText('<en>Recap 9000</en>');
+});
