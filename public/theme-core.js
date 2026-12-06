@@ -1,5 +1,5 @@
 // Strict data-only theme import. Never accepts executable CSS, URLs or arbitrary properties.
-const ranges={edgeFade:[0,36],avatarSize:[28,64],gap:[4,24],fontWeight:[300,600],uiSize:[11,16],composerHeight:[36,80],chatAlpha:[15,100],size:[13,24],leading:[1.3,2.2],letter:[0,2],width:[420,1200],pad:[8,30],alpha:[55,100],blur:[0,24],panelBlur:[0,16],dim:[0,65],radius:[0,20],dropSize:[2,4.5]};
+const ranges={edgeFade:[0,36],edgeFadeTop:[0,80],edgeFadeBottom:[0,80],avatarSize:[28,64],gap:[4,24],fontWeight:[300,600],uiSize:[11,16],composerHeight:[36,80],chatAlpha:[15,100],size:[13,24],leading:[1.3,2.2],letter:[0,2],width:[420,1200],pad:[8,30],alpha:[55,100],blur:[0,24],panelBlur:[0,16],dim:[0,65],radius:[0,20],dropSize:[2,4.5]};
 const fonts=['Georgia,serif','Times New Roman,serif','system-ui,sans-serif','monospace'];
 const enums={layout:['horizon','workspace'],theme:['dark','light'],font:fonts,ui:fonts,dropFont:fonts,backgroundPosition:['center','top','bottom','left','right'],backgroundScale:['cover','contain']};
 export function normalizeTheme(input,defaults){
@@ -12,6 +12,8 @@ export function normalizeTheme(input,defaults){
   else if(['dropColor','textColor','accentColor','surfaceColor'].includes(k)&&/^#[0-9a-f]{6}$/i.test(v))out[k]=v;
   else if(k==='background'&&(['none','moonlight','forest','paper','nebula'].includes(v)||/^[a-f0-9]{64}$/.test(v)))out[k]=v;
  }
+ // Older themes used a single edgeFade. Migrate each missing side without overriding explicit values.
+ if(typeof input.edgeFade==='number'&&Number.isFinite(input.edgeFade))for(const k of ['edgeFadeTop','edgeFadeBottom'])if(Object.hasOwn(defaults,k)&&!Object.hasOwn(input,k))out[k]=Math.max(0,Math.min(36,input.edgeFade));
  return out;
 }
 export const themeDocument=theme=>({schema:1,type:'starlight-theme',theme:{...theme}});

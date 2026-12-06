@@ -8,3 +8,5 @@ test('theme import only uses known data properties, bounds and enum values',()=>
  assert.equal(normalizeTheme({background:'a'.repeat(64),textColor:'#ffffff',layout:'workspace'},defaults).layout,'workspace');
  assert.deepEqual(normalizeTheme(null,defaults),defaults);assert.deepEqual(themeDocument(theme),{schema:1,type:'starlight-theme',theme});
 });
+
+test('legacy fade migrates independently and explicit zero survives',()=>{const d={edgeFade:18,edgeFadeTop:18,edgeFadeBottom:18};assert.deepEqual(normalizeTheme({edgeFade:27},d),{edgeFade:27,edgeFadeTop:27,edgeFadeBottom:27});assert.deepEqual(normalizeTheme({edgeFade:27,edgeFadeTop:0,edgeFadeBottom:100},d),{edgeFade:27,edgeFadeTop:0,edgeFadeBottom:80});});

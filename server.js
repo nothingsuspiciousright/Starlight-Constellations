@@ -1,5 +1,6 @@
 import {createCredentials} from './lib/credentials.js';
 import {discoverModels} from './lib/model-catalog.js';
+import {createObservatory} from './lib/observatory.js';
 import {createGeneration} from './lib/generation.js';
 import {createSpectrum} from './lib/spectrum-store.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
@@ -13,18 +14,27 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
 const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
-const generate=createGeneration(narrative,spectrum,identity);
+const observatory=createObservatory(root);
+const generate=createGeneration(narrative,spectrum,identity,fetch,observatory);
 const seedDemo=createDemoSeeder(library,identity,narrative);
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname==='/api/observatory'||url.pathname==='/api/observatory/payload'){
+     try{
+      if(req.method!=='GET'||req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      const story=url.searchParams.get('story')||'';if(story&&!/^[a-f0-9]{32}$/.test(story))throw new LibraryError('Invalid story ID');
+      if(url.pathname.endsWith('/payload')){const value=observatory.payload(story);if(!value)throw new LibraryError('Payload unavailable in this session',404);json(res,200,value)}
+      else json(res,200,await observatory.list(story));
+     }catch(e){json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Observatory unavailable'})}return;
+    }
     if(url.pathname==='/api/credentials'){
      try{
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);

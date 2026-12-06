@@ -294,3 +294,9 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P07.4 persistent local API key store, portrait original lightbox and unified default library; CI and owner smoke pending. OS credential vault and full unified favorites/collection metadata remain open.
 
 - [ ] P07.5 inline streaming in virtual reader, rotating stop astrolabe, scoped identity bindings, original dialogue and transition styling, compact scrollport scrollbar. Unit/browser regression added; CI and owner visual verification pending.
+
+- [ ] P08 Observatory numeric audit, context counter, recap/regex estimates and passive prefix/cache diagnostics, compact Prompt Manager and quote punctuation. CI and actual usage checks pending. Explicit cache, exact tokenization and advanced prompt parity remain open.
+
+- [ ] P08 appearance polish: independent fade sliders and transparent portrait overlay; legacy theme migration, device visual verification pending.
+
+- [ ] P08 compact inline message actions; verify mobile layout and hit targets.

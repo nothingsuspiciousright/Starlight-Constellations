@@ -49,3 +49,5 @@ test('inline setvar and nested values are request-local; malformed blocks warn',
  const a=compile({preset,rows,persona:{name:'Mira'}});assert.equal(a.blocked,false);assert.equal(a.messages[0].content,'Hello Mira');
  const b=compile({preset:{prompts:[p('a','{{setvar::x}}No closer'),p('chatHistory','',{marker:true})]},rows});assert.equal(b.blocked,true);assert(b.warnings.some(x=>x.includes('Malformed setvar')));
 });
+
+test('recap savings are signed and allocated separately from whole history',()=>{const preset=defaultPreset();const rows=[{mes:'<ru>'+('Old narrative '.repeat(1600))+'</ru><en>Old recap '+('memory '.repeat(900))+'</en>'},{is_user:true,mes:'New question'},{mes:'<ru>'+('Recent narrative '.repeat(50))+'</ru><en>Recent recap</en>'},{is_user:true,mes:'Newest'}];const a=compile({preset,rows,settings:{recapOnly:true,recapDepth:0,context:2048,output:512}});assert(a.savings.whole.recap>a.savings.allocated.recap);assert(a.savings.whole.recap>0);assert(a.budget.dropped>0);assert.equal(a.savings.allocated.original-a.savings.allocated.final,a.savings.allocated.recap+a.savings.allocated.regex);});

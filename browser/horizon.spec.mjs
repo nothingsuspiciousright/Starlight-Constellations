@@ -36,7 +36,7 @@ test('mobile polish: clean composer and tarot ornaments',async({page})=>{
  expect(await card.evaluate(e=>getComputedStyle(e,'::after').backgroundImage)).toContain('data:image/svg+xml');
  await expect(page.locator('#narrative-tools')).toBeHidden();await expect(page.locator('.reader-footer')).toBeHidden();await expect(page.locator('#composer-status')).toBeHidden();
  await page.locator('#orbit-toggle').click();await expect(page.locator('#narrative-tools')).toBeVisible();await page.locator('#orbit-toggle').click();
- await settings(page);await page.getByRole('slider',{name:'Фейд краёв чата'}).fill('24');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--edge-fade').trim())).toBe('24px');await close(page);
+ await settings(page);await page.getByRole('slider',{name:'Верхний фейд чата'}).fill('24');await page.getByRole('slider',{name:'Нижний фейд чата'}).fill('0');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--edge-fade-top').trim())).toBe('24px');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--edge-fade-bottom').trim())).toBe('0px');await close(page);
  await expect(page.locator('.message[data-id="0"] .post-tokens')).toContainText('recap: ≈');
 });
 

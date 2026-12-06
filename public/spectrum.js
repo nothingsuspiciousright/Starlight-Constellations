@@ -1,4 +1,5 @@
 import {currentStory,saveSpectrum} from './narrative.js';
+import {observePreview} from './observatory.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path='',body){const r=await fetch('/api/spectrum'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r.json()}
@@ -33,7 +34,7 @@ export function mountSpectrum(parent){
   const result=el('div','spectrum-result');
   if(story){
    settings.append(el('p','panel-note',story.title),button('Сохранить настройки истории',safe(async()=>{story=await saveSpectrum(story,collect());say('Настройки истории сохранены')})));
-   inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??''});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;showResult(v,result)})));
+   inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??''});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
   }else settings.append(el('p','panel-note','Открой рабочую историю для привязки и предпросмотра.'));
   inspect.append(result);
   let editorEpoch=0;
@@ -43,19 +44,34 @@ export function mountSpectrum(parent){
    const v=await api('/'+id);if(!live()||n!==editorEpoch)return;record=v;
    const preset=structuredClone(v.preset),orders=Array.isArray(preset.prompt_order)?preset.prompt_order:[];
    const wanted=order.value||state.orderKey||'100001';order.replaceChildren();for(const key of (orders.length?orders.map(x=>String(x.character_id)):['100001'])){const o=el('option','',key);o.value=key;order.append(o)}order.value=[...order.options].some(o=>o.value===wanted)?wanted:[...order.options].some(o=>o.value==='100001')?'100001':order.options[0]?.value;
-   const name=field(editor,'Название пресета',v.name),list=el('div','spectrum-blocks');editor.append(list);
-   let entries=[];
-   function prepare(){const selectedOrder=orders.find(o=>String(o.character_id)===order.value);const by=new Map(preset.prompts.map(p=>[p.identifier,p]));const seen=new Set();entries=(selectedOrder?.order??preset.prompts.map(p=>({identifier:p.identifier,enabled:p.enabled!==false}))).map(o=>{seen.add(o.identifier);return {p:by.get(o.identifier),enabled:o.enabled!==false}}).filter(x=>x.p);for(const p of preset.prompts)if(!seen.has(p.identifier))entries.push({p,enabled:false});paint()}
-   function paint(){list.replaceChildren();for(const [i,e] of entries.entries()){const p=e.p,d=el('details','panel-card spectrum-block');d.append(el('summary','',(e.enabled?'✦ ':'◇ ')+(p.name||p.identifier)));const on=field(d,'Активен',e.enabled,'checkbox');on.onchange=()=>{e.enabled=on.checked;d.querySelector('summary').textContent=(e.enabled?'✦ ':'◇ ')+(p.name||p.identifier)};
-    const nm=field(d,'Название блока',p.name??p.identifier);nm.oninput=()=>{p.name=nm.value;d.querySelector('summary').textContent=(e.enabled?'✦ ':'◇ ')+p.name};const r=choice(d,'Роль блока',[['system','system'],['user','user'],['assistant','assistant']],p.role??'system');r.onchange=()=>p.role=r.value;
-    const pos=choice(d,'Позиция блока',[['0','В порядке пресета'],['1','В глубине истории']],String(p.injection_position??0));pos.onchange=()=>p.injection_position=Number(pos.value);
-    const dep=field(d,'Глубина блока',p.injection_depth??0,'number');dep.oninput=()=>p.injection_depth=Number(dep.value);
-    const pri=field(d,'Порядок инъекции',p.injection_order??100,'number');pri.oninput=()=>p.injection_order=Number(pri.value);
-    if(!p.marker){const t=field(d,'Текст блока',p.content??'','textarea');t.oninput=()=>p.content=t.value}else d.append(el('p','panel-note','Динамический маркер · '+p.identifier));
-    d.append(button('↑',()=>{if(i){[entries[i-1],entries[i]]=[entries[i],entries[i-1]];paint()}}),button('↓',()=>{if(i+1<entries.length){[entries[i+1],entries[i]]=[entries[i],entries[i+1]];paint()}}));list.append(d)}}
-   const commitOrder=()=>{const rows=entries.map(e=>({identifier:e.p.identifier,enabled:e.enabled}));const o=orders.find(x=>String(x.character_id)===order.value);if(o)o.order=rows;else {preset.prompt_order=[...orders,{character_id:order.value,order:rows}]};for(const e of entries)e.p.enabled=e.enabled};
-   order.onchange=()=>{prepare()};prepare();
-   editor.append(button('＋ Блок',()=>{const p={identifier:crypto.randomUUID(),name:'Новый блок',role:'system',content:'',injection_position:0,injection_depth:0,injection_order:100};preset.prompts.push(p);entries.push({p,enabled:true});paint()}));
+   const name=field(editor,'Название пресета',v.name),search=field(editor,'Поиск модулей','','search'),overview=el('p','panel-note'),list=el('div','spectrum-blocks');editor.append(overview,list);search.oninput=()=>paint();
+   let entries=[],editingOrder=order.value;
+   function prepare(){editingOrder=order.value;const selectedOrder=orders.find(o=>String(o.character_id)===order.value);const by=new Map(preset.prompts.map(p=>[p.identifier,p]));const seen=new Set();entries=(selectedOrder?.order??preset.prompts.map(p=>({identifier:p.identifier,enabled:p.enabled!==false}))).map(o=>{seen.add(o.identifier);return {p:by.get(o.identifier),enabled:o.enabled!==false}}).filter(x=>x.p);for(const p of preset.prompts)if(!seen.has(p.identifier))entries.push({p,enabled:false});paint()}
+   let expanded=null;
+   function paint(){
+    list.replaceChildren();overview.textContent=entries.filter(e=>e.enabled).length+' / '+entries.length+' активных · изменения сохраняются кнопкой ниже';
+    const q=search.value.trim().toLowerCase();
+    for(const [i,e] of entries.entries()){
+     const p=e.p;if(q&&![p.name,p.identifier,p.role].some(x=>String(x??'').toLowerCase().includes(q)))continue;
+     const d=el('section','spectrum-block'),row=el('div','prompt-row'),toggle=el('input');toggle.type='checkbox';toggle.checked=e.enabled;toggle.setAttribute('aria-label','Активен: '+(p.name||p.identifier));
+     const title=button('',()=>{expanded=expanded===p.identifier?null:p.identifier;paint()});title.className='prompt-row-title';title.setAttribute('aria-expanded',String(expanded===p.identifier));title.append(el('span','',p.name||p.identifier),el('small','',p.role+' · '+(p.marker?'marker':Number(p.injection_position)===1?'depth '+(p.injection_depth??0):'≈'+Math.ceil((p.content??'').length/3.5)+'t')));
+     const up=button('↑',()=>{if(i){[entries[i-1],entries[i]]=[entries[i],entries[i-1]];paint()}}),down=button('↓',()=>{if(i+1<entries.length){[entries[i+1],entries[i]]=[entries[i],entries[i+1]];paint()}});
+     up.disabled=!i;down.disabled=i===entries.length-1;up.setAttribute('aria-label','Поднять '+(p.name||p.identifier));down.setAttribute('aria-label','Опустить '+(p.name||p.identifier));
+     toggle.onchange=()=>{e.enabled=toggle.checked;d.classList.toggle('prompt-disabled',!e.enabled);overview.textContent=entries.filter(e=>e.enabled).length+' / '+entries.length+' активных · изменения сохраняются кнопкой ниже'};
+     d.classList.toggle('prompt-disabled',!e.enabled);row.append(toggle,title,up,down);d.append(row);list.append(d);
+     if(expanded!==p.identifier)continue;
+     const detail=el('div','prompt-detail');d.append(detail);
+     const nm=field(detail,'Название блока',p.name??p.identifier);nm.oninput=()=>{p.name=nm.value;title.firstChild.textContent=p.name};
+     const r=choice(detail,'Роль блока',[['system','system'],['user','user'],['assistant','assistant']],p.role??'system');r.onchange=()=>p.role=r.value;
+     const pos=choice(detail,'Позиция блока',[['0','В порядке пресета'],['1','В глубине истории']],String(p.injection_position??0));pos.onchange=()=>p.injection_position=Number(pos.value);
+     const dep=field(detail,'Глубина блока',p.injection_depth??0,'number');dep.oninput=()=>p.injection_depth=Number(dep.value);
+     const pri=field(detail,'Порядок инъекции',p.injection_order??100,'number');pri.oninput=()=>p.injection_order=Number(pri.value);
+     if(!p.marker){const t=field(detail,'Текст блока',p.content??'','textarea');t.rows=9;t.oninput=()=>p.content=t.value}else detail.append(el('p','panel-note','Динамический маркер · '+p.identifier));
+    }
+   }
+   const commitOrder=()=>{const rows=entries.map(e=>({identifier:e.p.identifier,enabled:e.enabled}));const o=orders.find(x=>String(x.character_id)===editingOrder);if(o)o.order=rows;else {orders.push({character_id:editingOrder,order:rows});preset.prompt_order=orders};};
+   order.onchange=()=>{commitOrder();prepare()};prepare();
+   editor.append(button('＋ Блок',()=>{const p={identifier:crypto.randomUUID(),name:'Новый блок',role:'system',content:'',injection_position:0,injection_depth:0,injection_order:100};preset.prompts.push(p);entries.push({p,enabled:true});expanded=p.identifier;search.value='';paint()}));
    const rules=preset.extensions?.regex_scripts??preset.regex_scripts??[];const rr=el('details','panel-card');rr.append(el('summary','','Prompt Regex · '+rules.length+' правил'),el('p','panel-note','Редактор JSON сохраняет исходные поля ST. Display-only правила не применяются к промпту.'));const raw=field(rr,'Regex scripts JSON',JSON.stringify(rules,null,2),'textarea');editor.append(rr);
    editor.append(button('Сохранить пресет',safe(async()=>{commitOrder();const rr=JSON.parse(raw.value);if(!Array.isArray(rr))throw Error('Regex scripts must be an array');preset.extensions={...preset.extensions,regex_scripts:rr};const saved=await api('/'+v.id,{name:name.value,revision:v.revision,preset});await refresh(saved.id);say('Ревизия пресета сохранена')})),button('Экспорт пресета',()=>download(v.name,v.preset)));
   }

@@ -1,5 +1,6 @@
 import {openHistory,beginLive,updateLive,discardLive,liveAnchor} from './reader.js';
 import {selectedConnection} from './connections.js';
+import {observeStory} from './observatory.js';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
@@ -22,7 +23,7 @@ function sync(){
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
  for(const id of ['narrative-clone','narrative-rename','narrative-refresh','narrative-role'])$(id).disabled=busy||!enabled;
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
- document.dispatchEvent(new Event('starlight:swipe-state'));
+ document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
 }
 function clear(){generation?.controller.abort();saveDraft();active=null;serial++;draft.value='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
@@ -104,7 +105,7 @@ async function generate(mode){
    await openStory(a.id,liveAnchor(mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id);
   }
  }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
- finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync()}
+ finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true)}
 }
 send.onclick=()=>active&&selectedConnection(active.id)?generate('send'):manualSend();
 $('generation-manual').onclick=manualSend;

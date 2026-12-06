@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readdir,readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createObservatory,cacheState,comparePrefix,auditTotals} from '../lib/observatory.js';
+import {compile,defaultPreset} from '../lib/spectrum-core.js';
+test('cache states require provider evidence and totals preserve missing usage',()=>{
+ assert.equal(cacheState({}), 'UNKNOWN');assert.equal(cacheState({cached_tokens:0}), 'MISS');assert.equal(cacheState({cached_tokens:2}), 'HIT');
+ const t=auditTotals([{protocol:'openai',status:'saved',usage:{prompt_tokens:20,cached_tokens:0}},{protocol:'openai',status:'error',usage:{}},{protocol:'gemini',status:'saved',usage:{prompt_tokens:10}}]);
+ assert.deepEqual(t.openai.fields.prompt_tokens,{sum:20,known:1});assert.equal(t.openai.fields.cached_tokens.known,1);assert.equal(t.gemini.fields.cached_tokens.known,0);
+ assert.equal(comparePrefix(null,[]).matched,null);
+});
+test('local ledger persists only metadata, payload and prefix are process-local',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-obs-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const o=createObservatory(root),context={config:{url:new URL('https://proxy.invalid/v1/chat/completions'),model:'fixture',key:'SECRET_KEY'},story:'a'.repeat(32),revision:0,mode:'send',preview:{budget:{estimated:20}},mediaCount:0};
+ const first=JSON.stringify({messages:[{role:'system',content:'PRIVATE_CONTENT'}]});
+ const a=await o.begin(context,first);await o.finish(a,'saved',{prompt_tokens:20,cached_tokens:3});
+ const b=await o.begin(context,JSON.stringify({messages:[{role:'system',content:'PRIVATE_CONTENT'},{role:'user',content:'Hi'}]}));assert.equal(b.prefix.matched,1);await o.finish(b,'error',null);
+ const disk=await Promise.all((await readdir(join(root,'observatory'))).map(n=>readFile(join(root,'observatory',n),'utf8')));
+ assert(!disk.join('').includes('SECRET_KEY'));assert(!disk.join('').includes('PRIVATE_CONTENT'));
+ const reopened=createObservatory(root),v=await reopened.list(context.story);assert.equal(v.retained,2);assert.equal(v.totals.openai.fields.cached_tokens.sum,3);assert.equal(reopened.payload(context.story),null);assert.equal(o.payload(context.story).id,b.id);
+});

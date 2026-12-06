@@ -33,3 +33,5 @@ P05 v0.1.4-dev.1: visual family, native story portraits, expanded Appearance Stu
 P06 v0.2.0-dev.1: local Spectrum compiler preview, preset import/editor, story settings, lore/macros/regex subsets, allocation and inspector. CI pending. P07 after review of actual preset payload and compatibility gaps.
 
 P07 v0.3.0-dev.1: First Generation OpenAI-compatible adapter and preview, atomic successful persistence, optional explicit media, volatile keys; CI and owner real provider smoke pending. P08 next after review.
+
+P08 v0.4.0-dev.1: Observatory, numeric audit and payload inspection, passive caching, allocated savings, compact Prompt Manager. CI pending. P09 Memory Era follows verification.

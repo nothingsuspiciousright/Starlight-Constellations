@@ -82,9 +82,9 @@ export function speechParts(s){
  const out=[];let end=0;
  const re=/\x60[^\x60\n]*\x60|«[^»\n]+»|“[^”\n]+”|„[^“\n]+“|"[^"\n]+"/g;
  for(const hit of s.matchAll(re)){
-  if(hit[0].startsWith('\x60'))continue;
+  if(hit.index<end||hit[0].startsWith('\x60'))continue;
   if(hit.index>end)out.push({kind:'text',text:s.slice(end,hit.index)});
-  out.push({kind:'speech',text:hit[0]});end=hit.index+hit[0].length;
+  const close=hit.index+hit[0].length,suffix=/^[\t \u00a0]*[,.!?;:…]+/u.exec(s.slice(close))?.[0]??'';out.push({kind:'speech',text:hit[0]+suffix});end=close+suffix.length;
  }
  if(end<s.length)out.push({kind:'text',text:s.slice(end)});
  return out;

@@ -57,7 +57,7 @@ function textEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.class
 const portraitDialog=$('portrait-dialog'),portraitFull=$('portrait-full'),portraitTitle=$('portrait-title');
 function openPortrait(hash,name){if(!/^[a-f0-9]{64}$/.test(hash))return;portraitTitle.textContent=name;portraitFull.alt='Портрет '+name;portraitFull.src='/api/identity/asset/'+hash;$('portrait-original').href=portraitFull.src;if(!portraitDialog.open)portraitDialog.showModal()}
 $('portrait-close').onclick=()=>portraitDialog.close();
-portraitDialog.addEventListener('click',e=>{if(e.target===portraitDialog)portraitDialog.close()});
+portraitDialog.addEventListener('click',e=>{if(e.target===portraitDialog||e.target===portraitFull||e.target.classList.contains('portrait-stage'))portraitDialog.close()});
 portraitDialog.addEventListener('close',()=>{portraitFull.removeAttribute('src');$('portrait-original').removeAttribute('href')});
 function makeRow(row){
  const el=document.createElement('article');el.className='message '+row.role;el.dataset.id=row.id;
@@ -71,8 +71,8 @@ function makeRow(row){
  const actions=textEl('div','post-actions',''),more=textEl('button','post-icon','⋯'),edit=textEl('button','post-icon','✎'),menu=textEl('div','post-menu','');
  more.setAttribute('aria-label','Действия сообщения');more.setAttribute('aria-expanded','false');edit.setAttribute('aria-label','Править текст');edit.onclick=()=>working?.action('edit',row);menu.hidden=true;
  more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))};
- for(const [op,label] of [['alternate','＋ Вариант'],['branch','Ветка'],['delete','Удалить']]){const b=textEl('button','',label);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
- actions.append(more,edit);top.append(actions);heading.append(top,meta,menu)}else heading.append(top,meta);
+ for(const [op,label,path] of [['alternate','＋ Вариант','M12 5v14M5 12h14'],['branch','Ветка','M6 4v16m0-7c0-5 12-1 12-7M15 5l3-3 3 3'],['delete','Удалить','M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7']]){const b=textEl('button','post-icon','');b.type='button';b.title=label;b.setAttribute('aria-label',label);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);b.append(svg);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
+ actions.append(menu,more,edit);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
  const portrait=working?.portraits?.[row.role];if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
  const rail=textEl('div','tarot-rail',''),card=textEl('button','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.type='button';card.setAttribute('aria-label','Открыть портрет '+row.name);card.title='Открыть оригинал портрета';card.onclick=()=>openPortrait(portrait,row.name);card.append(image);rail.append(card);if(row.role==='assistant')rail.append(textEl('div','tarot-constellation celestial-thread',''));el.append(rail);el.classList.add('has-portrait');
  }
@@ -217,7 +217,7 @@ try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw'
 document.addEventListener('starlight:display-rules',()=>{display.reload();for(const row of cache.values())delete row.displayText;reflow()});
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.3.0-dev.6',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.4.0-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

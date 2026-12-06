@@ -22,5 +22,13 @@ test('stream projection renders partial wrappers without changing source',async(
  assert.deepEqual(splitMessage(streamProjection(raw)).parts.map(p=>p.kind),['stat','prose']);assert.equal(splitMessage(streamProjection(raw)).parts[1].text,'Привет');
  assert.equal(splitMessage(streamProjection('<ru>Story</ru><en>Memory')).parts.at(-1).kind,'recap');
  assert.equal(streamProjection('<ru>Done</ru>'),'<ru>Done</ru>');
- assert.deepEqual(speechParts('Он сказал: «Привет».').map(p=>p.kind),['text','speech','text']);assert.equal(speechParts('«Привет»')[0].text,'«Привет»');
+ assert.deepEqual(speechParts('Он сказал: «Привет».').map(p=>p.kind),['text','speech']);assert.equal(speechParts('«Привет»')[0].text,'«Привет»');
+});
+
+test('speech punctuation stays with closing quotation, source text preserved',async()=>{
+ const {speechParts}=await import('../public/manuscript-core.js');
+ for(const s of ['"Да", — сказал он.','«Да». Потом ушёл.','“Да”!','«Да» … и тишина.','Он сказал: «Да», а затем «Нет».']){
+  const p=speechParts(s);assert.equal(p.map(x=>x.text).join(''),s);
+  assert(p.filter(x=>x.kind==='speech').every(x=>/[,.!?;:…]$/.test(x.text)));
+ }
 });
