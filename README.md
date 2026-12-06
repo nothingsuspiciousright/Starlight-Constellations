@@ -59,3 +59,4 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Core requirements](docs/CORE-REQUIREMENTS.md) — mandatory baseline RP-client functionality, compatibility contracts and acceptance gates.
 - [Master TODO](TODO.md) — ordered implementation queue, stable task IDs, dependencies, release gates and all 15 native mechanics.
 - [Mobile-first test policy](docs/MOBILE-FIRST.md) — mobile-first product design, PC-first routine testing, targeted Android/Termux release checkpoints.
+- [Handoff](HANDOFF.md) — current checkpoint and next action.

@@ -5,3 +5,10 @@ Run with Node.js 22+ (no dependencies): `npm start`, then open http://127.0.0.1:
 This is an independent proof of concept, not a complete RP client. No generation, persistent import, editing, Chronicle, Markdown/regex styling or image rendering yet. Story mode extracts RU text where available; raw mode shows original tags as plain text. Swipe previews are temporary and do not alter the file. Limit: 20,000 messages; 16 MiB per JSONL record preview. Extremely long records, fast scrolling, font/viewport changes and browser maximum scroll height need device testing. Very large messages can still be expensive individually. Browser navigation and actual FPS/RAM have not been measured. Core window math tested with synthetic 300–10,000-message histories; CI is configured for core checks.
 
 Next: browser integration tests, robust height anchoring and cancellation under rapid scrolling, layout segmentation for browser height limits, and lossless durable storage design. Do not migrate a live library yet.
+
+
+## v0.0.2-dev.1 preview
+
+Windows: clone the development branch with Git (not ZIP for auto-update). Node.js 22+ and Git for Windows required. Double-click `Start-Starlight.bat` to run locally, `Start-Starlight-update.bat` to fast-forward the current branch and launch, `Make-Test-Chats.bat` to generate synthetic fixtures. Stop the server with Ctrl+C or close its console before updating. Launcher opens browser on server readiness. No npm dependencies.
+
+New: one active window read plus latest pending window in worker, streamed rows, stale request rejection, swipe index persistence for the open file, byte-aware soft cache budget (visible rows exempt), content-derived identity and local reading position, cancel/close, BOM/malformed record handling. No persistent swipe preview, segmented layout, full browser verification or Android benchmark yet. Local position uses only file fingerprint and numeric anchor, no story content. Actual large-file/fast-scroll behavior still requires regression testing.

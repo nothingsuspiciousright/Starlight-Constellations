@@ -6,4 +6,13 @@ export function windowFor(prefix,top,viewport,overscan=900,cap=40){const n=prefi
 
 export function storyText(text,mode){const s=String(text??"");if(mode==="raw")return s;const ru=[...s.matchAll(/<ru(?:\s[^>]*)?>([\s\S]*?)<\/ru>/gi)];return (ru.length?ru.map(x=>x[1]).join("\n\n"):s.replace(/<en(?:\s[^>]*)?>[\s\S]*?<\/en>/gi,"").replace(/<mobile_header\b[^>]*\/>/gi,"")).trim()}
 
-export function parseMessage(raw,id){const m=JSON.parse(raw);if(!m||typeof m!=="object"||Array.isArray(m))throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes.filter(v=>typeof v==="string"):[];const chosen=Number.isInteger(m.swipe_id)?m.swipe_id:0;return {id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String(m.send_date??""),text:String(m.mes??""),swipes,chosen}}
+export function parseMessage(raw,id){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const chosen=Number.isInteger(m.swipe_id)?m.swipe_id:0;return {id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String(m.send_date??""),text:String(m.mes??""),swipes,chosen}}
+
+export function trimCache(cache,keep,maxRows=96,maxBytes=16*1024*1024){
+ const cost=r=>2*(r.text.length+r.name.length+r.date.length)+256;
+ let bytes=0;for(const row of cache.values())bytes+=cost(row);
+ for(const [id,row] of cache){if(cache.size<=maxRows&&bytes<=maxBytes)break;if(keep.has(id))continue;bytes-=cost(row);cache.delete(id)}
+ return bytes;
+}
+export function captureAnchor(prefix,top){const id=rowAt(prefix,top);return {id,offset:Math.max(0,top-(prefix[id]||0))}}
+export function anchorTop(prefix,a){if(prefix.length<=1)return 0;const id=Math.max(0,Math.min(prefix.length-2,Math.trunc(a.id)||0));return prefix[id]+Math.min(Math.max(0,Number(a.offset)||0),Math.max(0,prefix[id+1]-prefix[id]-1))}

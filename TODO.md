@@ -17,6 +17,10 @@
 
 **Важно:** готов только read-only прототип; реальные Android FPS, память, стабильность прокрутки, полная совместимость и миграция ещё не доказаны.
 
+## Current checkpoint
+
+See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next action. v0.0.2-dev.1 implements parts of FL02/03/07/08/09/10; these remain unchecked until verified. Windows launchers and fixture generator available on dev branch.
+
 ## 01 — First Light v0.0.2 · Reader hardening — NEXT
 
 Зависимости: F00.6–F00.8. Цель: надёжное непрерывное чтение всей истории, прежде чем создавать библиотеку или добавлять генерацию. C01/C02/C11.
