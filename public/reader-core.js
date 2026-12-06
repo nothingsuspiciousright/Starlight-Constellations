@@ -18,7 +18,7 @@ export function windowFor(prefix,top,viewport,overscan=900,cap=40){
 // Logical positions remain in the full prefix-height coordinate space.
 export function scrollSegment(prefix,viewport,top,previousOrigin=0,limit=2000000){
  const n=prefix.length-1,view=Math.max(1,viewport);
- const maxTop=n?Math.max(0,prefix[n]-view,prefix[n-1]):0;
+ const maxTop=n?Math.max(0,prefix[n]-view,prefix[n-1]+2):0;
  const span=Math.min(maxTop,limit),maxOrigin=maxTop-span;
  const y=Math.max(0,Math.min(maxTop,Number(top)||0));
  let origin=Math.max(0,Math.min(maxOrigin,Math.round(previousOrigin)||0));

@@ -19,7 +19,13 @@
 
 ## Current checkpoint
 
-See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next action. v0.0.2-dev.3 adds reproducible browser benchmark, Windows startup smoke and stale swipe guard. dev.2 core CI passed; browser install failed on Ubuntu 26.04, so browser tests did not execute. New CI pending. FL01–FL12 remain subject to acceptance evidence. Windows launchers and fixture generator available on dev branch.
+See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next action. v0.0.2-dev.3 adds reproducible browser benchmark, Windows startup smoke and stale swipe guard. dev.2 core CI passed; browser install failed on Ubuntu 26.04, so browser tests did not execute. dev.3 core/Windows smoke passed and 19/20 browser scenarios passed; benchmark skipped after mobile 10k regression. dev.4 adds native UI shell and partial Appearance Studio preview, fixes scroll rounding; new CI pending. FL01–FL12 remain subject to acceptance evidence. Windows launchers and fixture generator available on dev branch.
+
+## UI shell preview (owner-approved parallel visual track)
+
+- [ ] UI01 Full navigable native shell: mobile navigation, desktop sidebars, planned module panels, actual reader integration. dev.4 implemented; browser/device verification pending.
+- [ ] UI02 Original design-token CSS, demo story, celestial motifs and basic live Appearance Studio. dev.4 preview implemented; full RC07/RC08/ID15 remain open. No mock panel counts as a functional module.
+- [ ] UI03 Owner visual review and narrow viewport regressions. Real Android performance gate remains mandatory.
 
 ## 01 — First Light v0.0.2 · Reader hardening — NEXT
 

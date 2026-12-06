@@ -24,3 +24,8 @@ Browser checks use Playwright only in development/CI: `npm install --no-save --p
 ## v0.0.2-dev.3 preview
 
 Previous dev.2 core checks passed; browser checks were skipped because Playwright 1.51.1 could not install dependencies on Ubuntu 26.04 (CI run 47698456702). Pin Ubuntu 24.04 and update test-only Playwright to 1.56.1. New browser regressions cover cancellation/replacement and DOM order; benchmark reports cold index and first text, random/adjacent jumps, swipe p50/p95/max, frame intervals, DOM/cache and available heap. Run `npm run benchmark:browser` after installing the test-only tooling; reports attach to Playwright results. These are measurements, not guaranteed target attainment. Windows runner smoke checks BAT startup without browser opening; actual owner Windows browser startup and updater still require manual verification. Runtime remains dependency-free.
+
+
+## v0.0.2-dev.4 — Celestial Shell preview
+
+Navigable mobile-first visual shell now hosts the existing reader. Initial story is an explicitly labeled fictional demonstration; opening a JSONL replaces it, closing restores it. All non-reader functionality is labeled planned, no API requests. Appearance controls change real local CSS tokens and persist in browser; local background file is session-only. Opening drop cap, statblocks, recap and reasoning styling on the demo are previews, not native parsing of real history. Sidebar expands on desktop, mobile menu uses dialog. No external fonts/images/dependencies. Previous core and Windows smoke passed, browser 19/20 passed; mobile last-row regression addressed by quantization and jump adjustment, pending CI. New shell tests cover settings, demo/reader separation and narrow widths.
