@@ -4,7 +4,7 @@
 
 ## Обязательный scope встроенных механик
 
-[Native mechanics register](NATIVE-MECHANICS.md) — полный список 14 утверждённых источников, функциональное покрытие, миграция и acceptance tests. Все механики входят в поставку; не все обязаны быть активны постоянно. Версии ниже — предлагаемые этапы, не гарантии сроков.
+[Native mechanics register](NATIVE-MECHANICS.md) — полный список 15 утверждённых источников, функциональное покрытие, миграция и acceptance tests. Все механики входят в поставку; не все обязаны быть активны постоянно. Версии ниже — предлагаемые этапы, не гарантии сроков.
 
 ## 0 — Foundation (v0.0.x)
 
@@ -106,7 +106,7 @@
 - [ ] Отправка, редактирование, удаление, сохранение ответа и свайпы; создание веток без порчи родителей.
 - [ ] Защита от параллельных конфликтующих правок и запоздалых ответов.
 - [ ] Minimal Observatory: выбранная модель, токены запроса/ответа, время, ошибки, фактический payload с редактированием секретов.
-- [ ] Inline media и provider-specific capability detection; отдельные адаптеры Gemini/Anthropic только после базовой совместимости.
+- [ ] Inline media и provider-specific capability detection; базовый Celestial Gallery: отдельное включение аватаров персонажа/персоны, ручные вложения, превью отправки, бюджет изображений и capability gate. Отдельные адаптеры Gemini/Anthropic только после базовой совместимости.
 
 - [ ] ST-Gemini-cache: нативная диагностика usage/cache/prefix/quota, no extra requests, явный cache opt-in при поддержке провайдером.
 - [ ] ST-counter: модель и total/recap token metadata в истории, оценки отдельно от usage.
@@ -137,6 +137,7 @@
 
 - [ ] Facets: одна аватарка, несколько вариантов persona description, выбор per chat, исходник не меняется, импорт/экспорт.
 - [ ] Lore & world: карточки персонажей, портреты, лорбуки, условия активации, приватные записи и отдельные правила канона.
+- [ ] Celestial Gallery (PicturePrompt-inspired): полная мобильная галерея персонажей/персон/Facets, визуальные референсы, pin-to-prompt, изображения активных лорбуков, одноразовые вложения, подписи, лимиты/качество, проверяемый мультимодальный payload, импорт/экспорт. См. пункт 15 реестра.
 - [ ] Scene Finder native: серверный/локальный индекс по ревизии, incremental updates, русские словоформы, phrase ranking, story/recap/role filters, branch-aware группировка полных одинаковых сообщений.
 - [ ] Переход к любой найденной сцене без рендера промежуточных сообщений.
 - [ ] Luminance: Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, коллекции сцен.
@@ -160,7 +161,7 @@
 - [ ] UX/a11y/polish; простая установка, инструкции обновления, откат и changelog.
 - [ ] Beta только после прохождения data integrity, reader performance и prompt correctness gates.
 
-- [ ] Обязательный beta gate: закрыть все 14 строк [Native mechanics register](NATIVE-MECHANICS.md), включая миграцию, совместимость и производительность; scope меняется только по согласованию.
+- [ ] Обязательный beta gate: закрыть все 15 строк [Native mechanics register](NATIVE-MECHANICS.md), включая миграцию, совместимость и производительность; scope меняется только по согласованию.
 
 ## Правило разработки
 

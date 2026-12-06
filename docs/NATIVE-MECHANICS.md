@@ -1,6 +1,6 @@
 # ✧ Native mechanics — mandatory integration register
 
-Утверждённый владельцем проекта список от 2026-12-06: **14 из 14 источников обязательны** для полноценной беты Starlight Constellations. Это функциональные требования, не список внешних расширений для установки. Все механики поставляются внутри приложения; включаемые жанровые/визуальные функции могут быть выключены пользователем. Текущий статус всех строк — planned; реализация в ST не означает готовность в Constellations.
+Утверждённый владельцем проекта список от 2026-12-06: **15 из 15 источников обязательны** для полноценной беты Starlight Constellations. Это функциональные требования, не список внешних расширений для установки. Все механики поставляются внутри приложения; включаемые жанровые/визуальные функции могут быть выключены пользователем. Текущий статус всех строк — planned; реализация в ST не означает готовность в Constellations.
 
 Описание основано на README исходных репозиториев, для ST-counter и ST-extension-order — также на manifest.json и index.js. Это предварительный инвентарь, не полный аудит всех веток или лицензий. Перед каждым портом фиксировать точную версию/commit, проверять исходники, настройки, миграцию, права на повторное использование и тесты. Отдельные реализации под SillyTavern остаются самостоятельными; не встраивать их DOM hooks, fetch interceptors или ST API как runtime-зависимости.
 
@@ -22,6 +22,7 @@
 | Planned | [ST-incognito-mode](https://github.com/nothingsuspiciousright/ST-incognito-mode) | Privacy / Presentation | 0.1.x → 0.4.x |
 | Planned | [ST-ambient-soundscape](https://github.com/nothingsuspiciousright/ST-ambient-soundscape) | Atmosphere / Audio | 0.4.x |
 | Planned | [ST-Corvus-Dark-Academia-Engine](https://github.com/nothingsuspiciousright/ST-Corvus-Dark-Academia-Engine) | Narrative / Corvus + Atmosphere | 0.3.x → 0.4.x |
+| Planned | [SillyTavern-PicturePrompt](https://github.com/RetroVioletRed/SillyTavern-PicturePrompt/tree/main) | Identity / Celestial Gallery / Multimodal Prompt Engine | 0.2.x → 0.4.x |
 
 ## 01 — St-Scene-Finder
 
@@ -136,10 +137,37 @@ Source: [ST-Corvus-Dark-Academia-Engine](https://github.com/nothingsuspiciousrig
 - [ ] Аудит исходной версии, миграции данных/настроек, регрессии и интеграционные тесты.
 
 
+## 15 — Celestial Gallery (working name)
+
+Source of functional inspiration: [SillyTavern-PicturePrompt](https://github.com/RetroVioletRed/SillyTavern-PicturePrompt/tree/main), by RetroVioletRed (README on main, inspected 2026-12-06; AGPL-3.0). Native home: **Identity / Media Library / Multimodal Prompt Engine** · Target: 0.2.x basic inline media → 0.4.x full gallery. Independent implementation and original Starlight interface; review licensing before reusing any source or third-party assets.
+
+### Required functional coverage
+
+- [ ] Native character and persona avatar injection, separately enabled; additional references per persona; character gallery pins; image attachments to lorebook entries included only when the corresponding entry activates.
+- [ ] Every asset supports an optional text label, ordering, individual activation, per-source enable/disable, count limits and quality overrides (global/low/auto/high where supported).
+- [ ] Attach images to the corresponding semantic prompt section: character, persona, active lore entry or explicit scene reference. Provider adapter maps supported image roles/content structures; unsupported combinations produce clear diagnostics, not a silent malformed request.
+- [ ] Native import/export of original images, metadata, labels, ordering and selection rules; preserve legacy PicturePrompt configuration/assets where accessible after source and storage audit.
+- [ ] Next-request preview lists selected assets, reasons, prompt locations, estimated image cost and exclusions; post-request inspection distinguishes assembled payload, transmitted request and provider-reported usage. Never claim the provider understood an image.
+
+### Starlight-native redesign
+
+- [ ] **Celestial Gallery:** mobile-first character dossier with Portrait / Gallery / References tabs, lazy thumbnail grid, full-screen preview, multi-select, touch-friendly reordering, captions and tags (appearance, outfit, expression, location, artifact).
+- [ ] Separate library-only images from model references. Pin selected pictures with explicit scope: character/persona, active facet, chat/branch, active lore entry or next request only. Facet-specific references override the default only when configured; no cross-continuity leakage. Gallery selection and image visibility are independent of model injection.
+- [ ] Quick media drawer beside the composer: show selected images and estimated cost before send; one-tap attach/unpin, next-turn-only and persistent pins, clear all. A single Inline Media switch disables injection without deleting anything.
+- [ ] Local asset store with content hashes, deduplicated originals and separately generated thumbnails/size variants. Bounded decode/cache, lazy image loading, cleanup only when unreferenced, portable backup. Validate actual media type, dimensions and file limits; preserve originals when resizing for requests.
+- [ ] Capability-aware image pipeline: explicit vision support per provider/model/route, MIME and size/count limits, request byte budget, image token estimate with uncertainty, deterministic selection and no silent budget overrun. Missing capability defaults to no automatic image transmission with a clear warning; allow user configuration for unverified compatible proxies.
+- [ ] No image sent to a remote provider unless selected/authorized; show destination and exact selection. Local storage does not imply offline inference. Do not upload all gallery photos on every request; no background API calls or automatic image generation. Keep text and image context budgets coordinated with Chronicle and Palimpest; summary requests exclude media by default.
+- [ ] Preserve stable identity of selected image references in request snapshots; retries/cancellation/branching and cache-prefix diagnostics must account for actual image content/order. No duplicate image blocks solely because an asset is referenced multiple times; maintain semantic associations where necessary.
+- [ ] Incognito masks thumbnails and sensitive labels in presentation, including media drawer; it does not silently change the prompt. Offer a distinct pause-media-sending toggle.
+- [ ] Device tests: character vs persona vs facet and activated/inactive lore entries, incompatible models, oversized files, corrupt assets, budget exhaustion, branch switches, cancellation, export/import and deletion. Check memory under large galleries on Android and verify multimodal payloads with mocked provider and opt-in real-model tests.
+
+**Acceptance:** portraits and galleries are first-class native objects; the user can see and control exactly what visual context goes to the model without installing PicturePrompt or sacrificing reader performance. Full native UI and compatibility are planned, not implemented.
+
 ## Cross-module architecture
 
 - Reader: один парсер структуры сообщений и переходов, один виртуальный viewport, метаданные по стабильному ID и ревизии. Не пересчитывать токены при каждой прокрутке.
-- Library: общий индекс поиска, веток и ревизий.
+- Library: общий индекс поиска, веток и ревизий; единое локальное хранилище медиа, галереи и стабильные ссылки на визуальные объекты.
+- Media: единый multimodal compiler, capability gate, явные разрешения отправки, подсчёт бюджета и наблюдаемый payload; не смешивать изображения из разных Facets и веток.
 - Prompt Engine: явно упорядоченные стадии, immutable request snapshot, единый контекстный бюджет, provenance сегментов, отмена/повтор без случайного повторного применения одноразовых директив. Facets, Diverse Origin, Arcana, Corvus, Chronicle и Palimpest используют формальные контракты, а не перехваты чужого промпта.
 - Observatory: единый источник метрик, но независимые значения provider usage, tokenizer estimate, quota and cache diagnostics, savings. Не складывать несопоставимые единицы.
 - Atmosphere: общий scene-event bus, один контроллер визуальных слоёв и один аудиомикшер; weather, soundscape, Corvus могут координироваться с Anima, сохраняя ручные настройки. Отключённые модули не должны выполнять постоянную работу; auto modes используют только актуальный snapshot, не обходят DOM.
@@ -148,6 +176,6 @@ Source: [ST-Corvus-Dark-Academia-Engine](https://github.com/nothingsuspiciousrig
 
 ## Beta gate
 
-- [ ] Все 14 обязательных источников имеют нативный эквивалент и подтверждённое покрытие функций; любое осознанное изменение scope согласуется с владельцем проекта.
+- [ ] Все 15 обязательных источников имеют нативный эквивалент и подтверждённое покрытие функций; любое осознанное изменение scope согласуется с владельцем проекта.
 - [ ] Проверены совместная работа, отключение модулей, import/export настроек, отсутствие дублирования инъекций, lifecycle и реальное Android/Termux performance.
 - [ ] Никаких обязательных установок ST extensions для этих функций. Необязательные возможности поставляются в ядре/встроенных модулях и включаются по выбору пользователя.

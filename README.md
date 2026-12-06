@@ -23,7 +23,7 @@ An independent, local-first workspace for long-form AI roleplay and literary sto
 - **Context engine:** server-side prompt compilation, explicit token budgets, regex processing, lorebook activation, memory selection and inspectable final payload.
 - **Provider layer:** OpenAI-compatible streaming first; additional adapters only as needed.
 - **Constellation UI:** one coherent design system, responsive layout, no dependence on SillyTavern DOM internals.
-- **Modules:** Chronicle / Genesis, Anima, Facets, Scene Finder, Observatory, Luminance. Existing extension logic requires an explicit compatibility and migration audit; do not assume drop-in compatibility.
+- **Modules:** Chronicle / Genesis, Anima, Facets, Scene Finder, Observatory, Luminance, Celestial Gallery (working name). Existing extension logic requires an explicit compatibility and migration audit; do not assume drop-in compatibility.
 
 ## Roadmap
 
@@ -43,6 +43,8 @@ Existing SillyTavern installations remain independent throughout development. No
 
 [NexusTavern](https://github.com/EatsMoss/NexusTavern) — architectural inspiration for paged history, lazy swipes, delta synchronization and server-side prompt construction. Starlight Constellations is a separate implementation.
 
+[SillyTavern-PicturePrompt](https://github.com/RetroVioletRed/SillyTavern-PicturePrompt/tree/main) — functional inspiration for native visual references and multimodal prompt attachments, with an independently designed interface.
+
 
 ## First Light preview
 
@@ -53,4 +55,4 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Roadmap](ROADMAP.md) — milestones and target versions.
 - [Development roadmap](docs/DEVELOPMENT-ROADMAP.md) — technical checklist and acceptance gates (Russian).
 - [UI reference](design/reference/README.md) — visual direction and original reference stylesheet with attribution.
-- [Mandatory native mechanics](docs/NATIVE-MECHANICS.md) — all 14 approved source projects, native integration requirements and beta gates.
+- [Mandatory native mechanics](docs/NATIVE-MECHANICS.md) — all 15 approved source projects, native integration requirements and beta gates.

@@ -37,7 +37,7 @@ Version ranges are planning targets, not deadlines or guarantees.
 
 ## Mandatory native mechanics
 
-All 14 selected extensions are required built-in capabilities for the full beta, not external installation requirements. See [Native mechanics register](docs/NATIVE-MECHANICS.md) for source links, subsystem ownership, milestone targets and acceptance tests.
+All 15 selected source mechanics are required built-in capabilities for the full beta, not external installation requirements. See [Native mechanics register](docs/NATIVE-MECHANICS.md) for source links, subsystem ownership, milestone targets and acceptance tests.
 
 - [St-Scene-Finder](https://github.com/nothingsuspiciousright/St-Scene-Finder) — Library / Scene Finder (0.1.x → 0.4.x)
 - [ST-facets](https://github.com/nothingsuspiciousright/ST-facets) — Identity / Persona (0.2.x → 0.4.x)
@@ -53,3 +53,4 @@ All 14 selected extensions are required built-in capabilities for the full beta,
 - [ST-incognito-mode](https://github.com/nothingsuspiciousright/ST-incognito-mode) — Privacy / Presentation (0.1.x → 0.4.x)
 - [ST-ambient-soundscape](https://github.com/nothingsuspiciousright/ST-ambient-soundscape) — Atmosphere / Audio (0.4.x)
 - [ST-Corvus-Dark-Academia-Engine](https://github.com/nothingsuspiciousright/ST-Corvus-Dark-Academia-Engine) — Narrative / Corvus + Atmosphere (0.3.x → 0.4.x)
+- [SillyTavern-PicturePrompt](https://github.com/RetroVioletRed/SillyTavern-PicturePrompt/tree/main) — Identity / Celestial Gallery / Multimodal Prompt Engine (0.2.x → 0.4.x); independently designed native equivalent.
