@@ -184,3 +184,7 @@ Original является источником истины; производн�
 - https://github.com/SillyTavern/SillyTavern
 - [Native mechanics register](NATIVE-MECHANICS.md)
 - [Visual reference](../design/reference/README.md)
+
+## Mobile-first acceptance policy
+
+[Mobile-first development and test policy](MOBILE-FIRST.md) applies across C01–C11. Routine manual tests on PC are preferred by the owner; mobile interaction, responsive layout and actual Android/Termux performance remain primary product acceptance requirements. Desktop emulation is not a substitute for real-device verification.

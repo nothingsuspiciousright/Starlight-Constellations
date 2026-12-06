@@ -188,6 +188,8 @@
 
 ## Development rules
 
+- **Mobile first, PC-first testing:** [mobile-first test policy](docs/MOBILE-FIRST.md). Design and review narrow touch layouts from the start; routine manual testing on PC, mobile emulation in browser tests, targeted real Android/Termux checkpoints before mobile readiness. Record desktop and mobile verification separately.
+
 - Один осмысленный пакет изменений на этап, dev-ветка для разработки, main — после проверки. Не коммитить реальные истории, API keys, личные настройки и credentials.
 - Перед задачей проверить её исходную спецификацию и зависимость; после — tests, report, checklist, known limitations. Чекбокс закрывать только по фактическому результату. Прототип не равен verified feature.
 - Original / Display / Search / Memory / Prompt остаются отдельными представлениями. Не запускать regex/токенизацию всей истории при скролле. Не копировать NexusTavern или PicturePrompt как готовый runtime; соблюдать авторство/лицензии.
