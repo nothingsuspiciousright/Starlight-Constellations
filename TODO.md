@@ -286,3 +286,7 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P07.1 route-aware model discovery and pinned catalog, native Gemini/Anthropic subset; verify actual proxy catalogs and role conversion, no paid automatic tests. CI pending.
 
 - [ ] P07.2 profile persistence/activation and non-destructive scope switch; regression test for model route, sampler settings, reopen and reload. P07.1 CI 47711011715 green; actual 246-model discovery confirmed by owner. New CI pending.
+
+- [ ] P07.3 right-swipe regeneration on latest assistant reply, including 1/1; existing variants and archives remain local. P07.2 CI 47711921404 green; P07.3 tests pending.
+
+- [ ] P07.3 separate character and persona catalogs and shortcuts; shared story identity binding and existing records preserved. CI pending.

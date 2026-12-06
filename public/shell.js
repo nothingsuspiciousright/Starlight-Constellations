@@ -8,13 +8,14 @@ import {mountIdentity} from './identity.js';
 import {mountDisplayRules} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const groups=[
- ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['persona','♙','Персонажи и персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
+ ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['character','♙','Персонажи'],['persona','♧','Персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
  ['Повествование',[['memory','◈','Chronicle · Anima'],['palimpest','▱','Palimpest'],['arcana','♧','Arcana & Origin'],['orbits','⌘','Narrative Orbits']]],
  ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['settings','⚙','Настройки']]]];
 const catalog={
  library:['Celestial Library','Все истории, персонажи, коллекции и ветки в одном пространстве.',[['Истории','Недавние истории','Избранное','Коллекции','Импорт библиотеки']]],
  search:['Scene Finder','Поиск внутри сообщения, по фразам и словоформам. Индекс пока не подключён.',[['Область поиска','Текущий чат','Чаты персонажа','Вся библиотека'],['Фильтры','Точная фраза','Повествование / recap','Автор сообщения','Группировка веток']]],
- persona:['Facets & Characters','Карточки персонажей и персоны с независимыми воплощениями.',[['Персонажи','Карточка V2/V3','Внешность и сценарий','Вступления'],['Facets','Original','Вариант персоны','Привязка к чату','Референсы']]],
+ character:['Characters','Карточки персонажей, сценарии, приветствия и создание историй.',[]],
+ persona:['Personas · Facets','Твои игровые личности, Original и независимые воплощения.',[]],
  gallery:['Celestial Gallery','Локальные портреты и визуальные референсы, отдельно от отправки модели.',[['Галерея','Portrait','Gallery','References'],['Отправка модели','Inline media','Pin to prompt','Качество / бюджет','Предпросмотр вложений']]],
  lore:['Silver Lorebooks','Мир, места, NPC, предметы и правила активации.',[['Каталог','Глобальные','Персонажные','Чатовые'],['Записи','Ключевые слова','Приоритет / глубина','Портреты','Activation trace']]],
  memory:['Chronicle · Anima · Genesis','Структурированная память, текущее состояние и проверяемые источники.',[['Chronicle','Тома и эпохи','Капсулы','Stable Memory','Deep Archive'],['Anima','Состояние сцены','Отношения','Обязательства'],['Genesis','Evidence','Кандидаты','Секреты и границы знаний']]],
@@ -98,13 +99,13 @@ function show(id,remember=true){
  if(id==='appearance')appearance();else{
  const data=catalog[id];note(data[1]);
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
- if(['persona','gallery','lore'].includes(id))mountIdentity(content,id);
+ if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id);
  if(id==='regex')mountDisplayRules(content);
  if(id==='prompt')mountSpectrum(content);
  if(id==='providers')mountConnections(content,currentStory());
  if(id==='observatory'){realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(glyph+'  '+label,()=>show(key,false));b.append(el('small','',key==='appearance'?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
- for(const [title,...items] of (['library','persona','gallery','lore','prompt','providers'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
+ for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
  }
  if(!panel.open)panel.showModal();content.scrollTop=0;
 }

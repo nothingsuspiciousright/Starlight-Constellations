@@ -71,18 +71,28 @@ function makeRow(row){
  const rail=textEl('div','tarot-rail',''),card=textEl('div','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.append(image);rail.append(card);if(row.role==='assistant')rail.append(textEl('div','tarot-constellation celestial-thread',''));rail.setAttribute('aria-hidden','true');el.append(rail);el.classList.add('has-portrait');
  }
  el.append(heading);renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds);
- if(row.swipeCount>1){
+ const terminal=!!working&&!row.error&&row.role==='assistant'&&row.id===count-1;
+ if(row.swipeCount>1||terminal){
   const controls=document.createElement('div');controls.className='swipes';
-  const chosen=Math.max(0,row.valid.indexOf(row.chosen));
-  const prev=textEl('button','','☾'),next=textEl('button','','☽'),label=textEl('span','',(chosen+1)+' / '+row.valid.length);
-  prev.disabled=chosen<=0;next.disabled=chosen>=row.valid.length-1;
-  prev.setAttribute('aria-label','Предыдущий вариант');next.setAttribute('aria-label','Следующий вариант');
+  const chosen=Math.max(0,row.valid.indexOf(row.chosen)),total=Math.max(1,row.valid.length),hasNext=chosen<total-1;
+  const prev=textEl('button','','☾'),next=textEl('button','','☽'),label=textEl('span','',(chosen+1)+' / '+total);
+  const generateNext=terminal&&!hasNext;
+  prev.setAttribute('aria-label','Предыдущий вариант');next.setAttribute('aria-label',generateNext?'Сгенерировать новый вариант':'Следующий вариант');
+  const refresh=()=>{
+   const state=working?.swipeState?.(row)??{busy:false,connected:false};
+   prev.disabled=chosen<=0||state.busy;
+   next.disabled=state.busy||(!hasNext&&(!generateNext||!state.connected));
+   next.title=generateNext?(state.busy?'Выполняется запрос':state.connected?'Сгенерировать новый вариант':'Выбери подключение в настройках'):'Следующий вариант';
+  };
+  el.refreshSwipes=refresh;refresh();
   const select=i=>{restore=null;selected.set(row.id,row.valid[i]);pending.delete(row.id);cache.delete(row.id);remove(row.id);signature='';schedule()};
-  prev.onclick=()=>working?working.action('select',row,row.valid[chosen-1]):select(chosen-1);next.onclick=()=>working?working.action('select',row,row.valid[chosen+1]):select(chosen+1);
+  prev.onclick=()=>working?working.action('select',row,row.valid[chosen-1]):select(chosen-1);
+  next.onclick=()=>generateNext?working?.action('regenerate',row):working?working.action('select',row,row.valid[chosen+1]):select(chosen+1);
   controls.append(prev,label,next);el.append(controls);
  }
  return el;
 }
+document.addEventListener('starlight:swipe-state',()=>{for(const node of nodes.values())node.refreshSwipes?.()});
 function render(){
  if(!count)return;
  place(logicalTop());
@@ -162,7 +172,7 @@ try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw'
 document.addEventListener('starlight:display-rules',()=>{display.reload();for(const row of cache.values())delete row.displayText;reflow()});
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.3.0-dev.3',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.3.0-dev.4',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

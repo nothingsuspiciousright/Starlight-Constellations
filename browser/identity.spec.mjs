@@ -5,7 +5,7 @@ async function panel(page,name){await page.locator('.header-actions [data-panel=
 test('native persona facets, character and lore binding',async({page})=>{
  const unique=randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill('Story '+unique);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
- await panel(page,'Персонажи и персоны');await page.getByRole('button',{name:'＋ Персона',exact:true}).click();
+ await panel(page,'Персоны');await page.getByRole('button',{name:'＋ Персона',exact:true}).click();
  await page.getByLabel('Имя персоны').fill('Mell '+unique);await page.getByLabel('Original · описание').fill('Original');await page.getByRole('button',{name:'＋ Facet',exact:true}).click();await page.getByLabel('Название Facet').fill('Adult');await page.getByLabel('Описание Facet').fill('Adult description');
  await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await expect(page.locator('.identity-card').filter({hasText:'Mell '+unique})).toBeVisible();
  await page.getByLabel('Персона',{exact:true}).selectOption({label:'Mell '+unique});await page.getByLabel('Воплощение Facet').selectOption({label:'Adult'});await page.getByLabel('Закрепить персону (Persona Lock)').check();
@@ -22,4 +22,20 @@ test('background picker, opacity and persistent custom image',async({page})=>{
  await page.getByLabel('Загрузить фон',{exact:true}).setInputFiles({name:'Test background.png',mimeType:'image/png',buffer:pixel});
  await expect(page.locator('body')).toHaveAttribute('data-background','custom');await expect(page.locator('#sky')).toHaveCSS('background-image',/api\/identity\/asset\/[a-f0-9]{64}/);
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-background','custom');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--chat-alpha').trim())).toBe('0.4');
+});
+
+test('characters and personas use separate catalogs and creation actions',async({page})=>{
+ await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
+ await expect(page.locator('.library-import-report')).toContainText('Демо готово');await page.getByRole('button',{name:'Закрыть меню'}).click();
+ await panel(page,'Персонажи');await expect(page.locator('#panel-title')).toHaveText('Characters');
+ await expect(page.locator('.identity-card').filter({hasText:'Ной · астроном'})).toBeVisible();
+ await expect(page.locator('.identity-card').filter({hasText:'[ДЕМО] Ада'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'＋ Персонаж',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'＋ Персона',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');
+ await expect(page.locator('#panel-title')).toHaveText('Personas · Facets');
+ await expect(page.locator('.identity-card').filter({hasText:'[ДЕМО] Ада'})).toBeVisible();
+ await expect(page.locator('.identity-card').filter({hasText:'Ной · астроном'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'＋ Персона',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'＋ Персонаж',exact:true})).toHaveCount(0);
 });

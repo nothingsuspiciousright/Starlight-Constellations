@@ -12,3 +12,8 @@ Enter proxy root and key, Sync model catalogs using bounded GETs on same origin,
 
 ## P07.2 profile persistence fix
 A saved but inactive profile previously reopened as a blank editor. Preserve last-edited profile, fall back to existing profile, activate the first profile unless an explicit story override exists, and provide Save and use (current story or global when idle). Scope selection no longer rerenders the editor. Save feedback near the button; failed localStorage writes no longer publish in-memory profile changes. Settings remain browser-origin local; key remains volatile. Added browser regression for model route, temperature/top_p, zero, reopening and reloading. Prior P07.1 CI 47711011715 passed; owner discovered 246 real models, paid generation not yet confirmed. New CI pending.
+
+## P07.3 native swipe generation
+The right moon button navigates existing variants first. On the final variant of the latest assistant reply in a working story it calls regenerate, including a reply with no prior alternate (1/1). Active connection required; no API call on historical or read-only rows. Swipe controls are disabled during mutations/generation, and the same atomic persistence, cancellation and draft handling apply. P07.2 CI passed; P07.3 browser tests use mocked transport, pending CI.
+
+Owner-requested identity UI split: Characters (cards, import, greetings, new story) and Personas (Original, Facets, portraits) are separate catalogs. Shared story binding stays available from either, no storage migration. Separate navigation and browser tests added.

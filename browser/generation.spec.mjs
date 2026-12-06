@@ -16,3 +16,31 @@ test('connection profiles and streamed UI, keys not persisted',async({page})=>{
  await expect(page.locator('#generation-state')).toContainText('Mock interruption');await expect(page.locator('#generation-text')).toHaveText('Partial output');await expect(page.getByLabel('Черновик сообщения')).toHaveValue('Hello');
  expect(await page.evaluate(()=>localStorage.getItem('starlight-connections-v1'))).not.toContain('"key":');
 });
+
+test('right swipe generates at the end, including first answer; existing swipes stay local',async({page})=>{
+ const title='Swipe '+randomUUID();await page.goto('/');
+ await page.evaluate(()=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'fixture',name:'Mock',endpoint:'https://example.invalid/v1',model:'mock',stream:true,keyless:true}],selected:'fixture',stories:{}})));
+ await page.reload();await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill(title);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();
+ const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Opening');
+ const next=()=>row.getByRole('button',{name:'Сгенерировать новый вариант',exact:true});
+ await expect(next()).toBeEnabled();await expect(row.locator('.swipes span')).toHaveText('1 / 1');
+ let calls=0;
+ await page.route('**/api/generate',async route=>{
+  calls++;const b=route.request().postDataJSON();expect(b.mode).toBe('regenerate');expect(b.draft).toBe('');
+  const origin=new URL(route.request().url()).origin;
+  const current=await (await page.request.get(origin+'/api/stories/'+b.story)).json();
+  const response=await page.request.post(origin+'/api/stories/'+b.story,{headers:{Origin:origin,'X-Starlight-Import':'1','Content-Type':'application/json'},data:{revision:b.revision,op:'alternate',message:current.rowIds[0],text:'Generated '+calls}});
+  expect(response.ok()).toBeTruthy();const saved=await response.json();
+  await route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'delta',text:'Generated '+calls})+'\n'+JSON.stringify({type:'saved',story:saved.id,revision:saved.revision})+'\n'});
+ });
+ await next().click();await expect(row.locator('.body')).toHaveText('Generated 1');await expect(row.locator('.swipes span')).toHaveText('2 / 2');
+ await row.getByRole('button',{name:'Предыдущий вариант'}).click();await expect(row.locator('.body')).toHaveText('Opening');
+ await row.getByRole('button',{name:'Следующий вариант',exact:true}).click();await expect(row.locator('.body')).toHaveText('Generated 1');expect(calls).toBe(1);
+ await next().click();await expect(row.locator('.body')).toHaveText('Generated 2');await expect(row.locator('.swipes span')).toHaveText('3 / 3');expect(calls).toBe(2);
+});
+test('read-only last swipe never generates',async({page})=>{
+ await page.goto('/');let calls=0;await page.route('**/api/generate',r=>{calls++;return r.abort()});
+ await page.locator('#file').setInputFiles({name:'read-only.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes:'B',swipes:['A','B'],swipe_id:1}))});
+ const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('B');await expect(row.getByRole('button',{name:'Следующий вариант',exact:true})).toBeDisabled();await expect(row.getByRole('button',{name:'Сгенерировать новый вариант'})).toHaveCount(0);expect(calls).toBe(0);
+});

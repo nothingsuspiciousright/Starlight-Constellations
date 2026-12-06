@@ -20,10 +20,13 @@ export function mountIdentity(parent,mode){
  async function refresh(){const t=++token;const result=await api();if(!root.isConnected||t!==token)return;catalog=result.items;renderList();tell(result.warnings?'Повреждённых записей: '+result.warnings:'Локальные данные · без отправки модели')}
  function renderList(){
   body.replaceChildren();
-  if(mode==='persona'||mode==='gallery'||mode==='lore')renderBinding(body);
-  const title=el('h3','panel-section',mode==='lore'?'Silver Lorebooks':mode==='gallery'?'Портреты и галереи':'Персонажи и персоны');body.append(title);
+  if(['character','persona','gallery','lore'].includes(mode))renderBinding(body);
+  const title=el('h3','panel-section',mode==='lore'?'Silver Lorebooks':mode==='gallery'?'Портреты и галереи':mode==='character'?'Персонажи · Character Cards':'Персоны · Facets');body.append(title);
   if(mode==='persona'){
-   const bar=el('div','library-bar');bar.append(button('＋ Персонаж',()=>editor({kind:'character',payload:{spec:'chara_card_v2',spec_version:'2.0',data:{name:'Новый персонаж',description:'',personality:'',scenario:'',first_mes:'',mes_example:'',alternate_greetings:[]}}})),button('＋ Персона',()=>editor({kind:'persona',name:'Новая персона',description:'',facets:[]})));body.append(bar);
+   body.append(el('p','panel-note','Твои игровые личности: Original, Facets, портрет и привязка к истории.'),button('＋ Персона',()=>editor({kind:'persona',name:'Новая персона',description:'',facets:[]})));
+  }
+  if(mode==='character'){
+   body.append(el('p','panel-note','Карточки рассказчиков и NPC, вступления, сценарии и новые истории.'),button('＋ Персонаж',()=>editor({kind:'character',payload:{spec:'chara_card_v2',spec_version:'2.0',data:{name:'Новый персонаж',description:'',personality:'',scenario:'',first_mes:'',mes_example:'',alternate_greetings:[]}}})));
    fileInput(body,'Импорт карточки JSON / PNG','.json,.png,application/json,image/png',guard(async([f])=>{if(f.size>12*1024*1024)throw Error('Файл слишком большой');if(f.name.toLowerCase().endsWith('.png'))await api('/png',f,true);else await api('',{kind:'character',payload:JSON.parse(await f.text())});await refresh()}));
   }
   if(mode==='lore'){
@@ -31,7 +34,7 @@ export function mountIdentity(parent,mode){
    fileInput(body,'Импорт лорбука JSON','.json,application/json',guard(async([f])=>{if(f.size>8*1024*1024)throw Error('Файл слишком большой');await api('',{kind:'lorebook',name:f.name.replace(/\.json$/i,''),payload:JSON.parse(await f.text())});await refresh()}));
   }
   const list=el('div','identity-list');body.append(list);
-  for(const item of catalog.filter(x=>mode==='lore'?x.kind==='lorebook':mode==='gallery'?x.kind!=='lorebook':x.kind!=='lorebook')){
+  for(const item of catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode)){
    const card=el('article','identity-card'),info=el('div','identity-detail');if(item.portrait)card.append(image(item.portrait));else card.append(el('div','library-cover','✧'));
    info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));card.append(info);list.append(card);
   }
