@@ -1,6 +1,7 @@
 // Native UI preview. Planned capabilities are deliberately not wired to fake backends.
 import {mountLibrary} from './library.js';
 import {mountIdentity} from './identity.js';
+import {mountDisplayRules} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const groups=[
  ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['persona','♙','Персонажи и персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
@@ -37,7 +38,7 @@ function apply(persist=true){
  const selected=prefs.background;const custom=/^[a-f0-9]{64}$/.test(selected);body.dataset.background=custom?'custom':backgroundPresets.some(x=>x[0]===selected)?selected:'none';const bg=custom?'url("/api/identity/asset/'+selected+'")':'';if($('sky').style.backgroundImage!==bg)$('sky').style.backgroundImage=bg;
  const props={'--chat-alpha':clamp(prefs.chatAlpha,15,100)/100,'--prose-font':fontOptions.includes(prefs.font)?prefs.font:defaults.font,'--ui-font':fontOptions.includes(prefs.ui)?prefs.ui:defaults.ui,'--prose-size':clamp(prefs.size,13,24)+'px','--leading':clamp(prefs.leading,1.3,2.2),'--letter':clamp(prefs.letter,0,2)+'px','--story-width':clamp(prefs.width,420,1200)+'px','--pad':clamp(prefs.pad,8,30)+'px','--panel-alpha':clamp(prefs.alpha,55,100)/100,'--background-blur':clamp(prefs.blur,0,24)+'px','--panel-blur':clamp(prefs.panelBlur,0,16)+'px','--dim':clamp(prefs.dim,0,65)/100,'--round':clamp(prefs.radius,0,20)+'px','--drop-size':clamp(prefs.dropSize,2,4.5)+'em','--drop-color':/^#[0-9a-f]{6}$/i.test(prefs.dropColor)?prefs.dropColor:defaults.dropColor};
  for(const [k,v] of Object.entries(props))root.setProperty(k,String(v));
- const geometry=JSON.stringify([props['--prose-font'],props['--ui-font'],props['--prose-size'],props['--leading'],props['--letter'],props['--story-width'],props['--pad']]);if(geometry!==lastGeometry){lastGeometry=geometry;document.dispatchEvent(new Event('starlight:appearance'))}if(persist)try{localStorage.setItem(key,JSON.stringify(prefs))}catch{}
+ const geometry=JSON.stringify([props['--prose-font'],props['--ui-font'],props['--prose-size'],props['--leading'],props['--letter'],props['--story-width'],props['--pad'],prefs.drop,prefs.dropSize]);if(geometry!==lastGeometry){lastGeometry=geometry;document.dispatchEvent(new Event('starlight:appearance'))}if(persist)try{localStorage.setItem(key,JSON.stringify(prefs))}catch{}
 }
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn,cls)=>{const n=el('button',cls,t);n.type='button';n.onclick=fn;return n};
@@ -63,7 +64,7 @@ function appearance(){
  const preview=el('div','preview-sample');preview.append(el('span','drop-cap','З'),document.createTextNode('вёзды мерцали в тишине, пока ночь бережно перелистывала страницы.'));content.append(preview);
  section('Палитра и фон');choice('Тема','theme',[['dark','Серебряная ночь'],['light','Лунная бумага']]);backgroundPicker();range('Непрозрачность сообщений','chatAlpha',15,100,1,'%');range('Размытие фона','blur',0,24,1,' px');range('Затемнение','dim',0,65,1,'%');range('Размытие панели','panelBlur',0,16,1,' px');range('Непрозрачность панели','alpha',55,100,1,'%');
  section('Типографика');const fonts=fontOptions.map(x=>[x,x.split(',')[0]]);choice('Шрифт повествования','font',fonts);choice('Шрифт интерфейса','ui',fonts);range('Размер текста','size',13,24,1,' px');range('Межстрочный интервал','leading',1.3,2.2,.05);range('Межбуквенный интервал','letter',0,2,.1,' px');
- section('Геометрия');range('Ширина истории','width',420,1200,20,' px');range('Внутренний отступ','pad',8,30,1,' px');range('Скругления','radius',0,20,1,' px');section('Буквица и звёзды');toggle('Буквица первого слова · макет','drop');range('Размер буквицы','dropSize',2,4.5,.1,' em');const col=el('label','setting','Цвет буквицы');const color=el('input');color.type='color';color.value=prefs.dropColor;color.oninput=()=>{prefs.dropColor=color.value;apply()};col.append(color);content.append(col);toggle('Созвездие на полях','ornaments');toggle('Мерцание','motion');
+ section('Геометрия');range('Ширина истории','width',420,1200,20,' px');range('Внутренний отступ','pad',8,30,1,' px');range('Скругления','radius',0,20,1,' px');section('Буквица и звёзды');toggle('Буквица первого сообщения','drop');range('Размер буквицы','dropSize',2,4.5,.1,' em');const col=el('label','setting','Цвет буквицы');const color=el('input');color.type='color';color.value=prefs.dropColor;color.oninput=()=>{prefs.dropColor=color.value;apply()};col.append(color);content.append(col);toggle('Созвездие на полях','ornaments');toggle('Мерцание','motion');
  content.append(button('Восстановить тему',()=>{prefs={...defaults};apply();show('appearance',false)}));
 }
 function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('span','tag','ДОСТУПНО СЕЙЧАС'),el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
@@ -74,6 +75,7 @@ function show(id,remember=true){
  const data=catalog[id];note(data[1]);
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['persona','gallery','lore'].includes(id))mountIdentity(content,id);
+ if(id==='regex')mountDisplayRules(content);
  if(id==='observatory'){realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(glyph+'  '+label,()=>show(key,false));b.append(el('small','',key==='appearance'?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
  for(const [title,...items] of (['library','persona','gallery','lore'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}

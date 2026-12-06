@@ -31,9 +31,8 @@ async function pump(){
    if(m.epoch!==generation||m.request!==desired)break;
    const id=item.id;if(!Number.isInteger(id)||!table[id])continue;let row;
    try{const [a,b]=table[id];if(b-a>MAX_RECORD)throw Error('Record exceeds 16 MiB preview limit.');
-    const parsed=parseMessage(decoder.decode(await source.slice(a,b).arrayBuffer()),id);
+    const parsed=parseMessage(decoder.decode(await source.slice(a,b).arrayBuffer()),id,item.variant);
     const valid=parsed.swipes.flatMap((s,i)=>typeof s==='string'?[i]:[]);
-    if(valid.includes(item.variant)){parsed.text=parsed.swipes[item.variant];parsed.chosen=item.variant}
     const {swipes,...rest}=parsed; if(!valid.includes(rest.chosen)&&valid.length)rest.chosen=valid[0];row={...rest,valid,swipeCount:valid.length};
    }catch(e){row={id,name:'Unreadable record',role:'system',text:String(e.message||e),date:'',valid:[],swipeCount:0,chosen:0,error:true}}
    if(m.epoch!==generation||m.request!==desired)break;send(m,{type:'row',request:m.request,row});

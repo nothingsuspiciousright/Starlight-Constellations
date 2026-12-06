@@ -251,3 +251,13 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] Lorebook import/export/editor; activation engine and large-book pagination remain open.
 - [ ] Owner-requested backgrounds: built-in atmospheres, persistent custom images and picker, blur/dim/message opacity. Browser-only preferences, image assets included in backups. UI verification pending.
 - [ ] P03 review CI and owner smoke; keep G1/G2 and outstanding P02 gates open. See docs/IDENTITY-WORLDS.md.
+
+
+### P04 Celestial Manuscript checkpoint
+
+- [ ] Native safe RU/EN, mobile_header, statblock, lower poses, transitions and paper wrappers; basic Markdown, saved reasoning and initial drop cap implemented; format fixture coverage and compatibility pending.
+- [ ] Book mode, raw display, fold state and anchor integration; browser/device verification pending.
+- [ ] Display-only regex rules editor and isolated worker with watchdog; preset imports and prompt pipeline remain P06.
+- [ ] P04 CI, owner review, long rich-history benchmark, real device and remaining G1/G2 acceptance. See docs/CELESTIAL-MANUSCRIPT.md.
+
+- [ ] P04 owner-requested demo library: seed three formatted working stories and original copies, 9 identity/lore records, 6 emblems, Facets, media choices; repeat-safe explicit button; verification pending.

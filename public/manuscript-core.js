@@ -1,0 +1,69 @@
+// Display-only parser. Never mutates original source or executes imported HTML.
+const transitions=new Set(['TIMESKIP','DATE CHANGE','TIME OF DAY CHANGE','WEATHER CHANGE','LOCATION CHANGE','POV CHANGE','INTERLUDE','MEANWHILE','FLASHBACK','DREAM','MEMORY','DISPLAY','WORLDBUILDING','RUMOR','NEWS','FORESHADOW','SPECULATION','SPOILER','FACTS','TRIVIA','DIARY','NOTE','LETTER']);
+export const displaySpaces=s=>String(s??'').replace(/\u2800/g,' ');
+const clean=s=>displaySpaces(s).trim();
+const decode=s=>s.replace(/&(?:amp|lt|gt|quot|apos|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'"})[x]);
+export function headerFields(s){
+ const out=[];for(const m of s.matchAll(/([a-zA-Z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))out.push([m[1],decode(m[2]??m[3])]);return out;
+}
+export function recapText(s){
+ const m=/^\s*<details(?:\s[^>]*)?>\s*(?:<summary(?:\s[^>]*)?>[\s\S]*?<\/summary>)?([\s\S]*?)<\/details>\s*$/i.exec(s);
+ return clean(m?m[1]:s);
+}
+export function splitMessage(source,depth=0){
+ const s=String(source??'');
+ // Bounded rich preview; preserve full raw text in raw mode.
+ if(s.length>256000||depth>=4)return {parts:[{kind:'prose',text:s}],large:true};
+ const parts=[];
+ const re=/<mobile_header\b((?:"[^"]*"|'[^']*'|[^'">])*)\/\s*>|<(ru|en|statblock|sola_easel|letter|diary|note|reasoning|think)(?:\s[^>]*)?>([\s\S]*?)<\/\2\s*>|\[CURRENT POSES AND PHYSICAL CONTACT\]([\s\S]*?)\[\/CURRENT POSES AND PHYSICAL CONTACT\]/gi;
+ function push(kind,text,extra={}){if(clean(text))parts.push({kind,text:clean(text),...extra})}
+ function prose(text){
+  // Recognize only exact known line-level transition tags, not ordinary brackets.
+  const lines=displaySpaces(text).split(/\r?\n/);let buf=[],paper=null;
+  const flush=()=>{push('prose',buf.join('\n'));buf=[]};
+  for(const line of lines){
+   const m=/^\s*\[([A-Z][A-Z ]{1,40})(?:\s*[-–—:]\s*([^\]]{0,500}))?\]\s*$/.exec(line);
+   if(paper){if(m&&m[1].trim()===paper.name&&/^END$/i.test(m[2]||'')){push('paper',paper.lines.join('\n'),{label:paper.label});paper=null}else paper.lines.push(line);continue}
+   if(m&&transitions.has(m[1].trim())){
+    flush();const name=m[1].trim(),label=name+(m[2]?' · '+m[2]:'');
+    if(['DIARY','LETTER','NOTE','DISPLAY'].includes(name)&&!/^END$/i.test(m[2]||'')){paper={name,label,lines:[],original:line};continue}
+    push('transition',label);continue
+   }
+   buf.push(line);
+  }
+  if(paper){buf.push(paper.original,...paper.lines)}flush();
+ }
+ let end=0;
+ for(const m of s.matchAll(re)){
+  prose(s.slice(end,m.index));end=m.index+m[0].length;
+  if(m[1]!==undefined){const fields=headerFields(m[1]);if(fields.length)parts.push({kind:'header',fields});else prose(m[0]);continue}
+  if(m[4]!==undefined){push('stat',m[4],{label:'CURRENT POSES AND PHYSICAL CONTACT'});continue}
+  const tag=m[2].toLowerCase(),body=m[3];
+  if(tag==='ru'){for(const part of splitMessage(body,depth+1).parts)parts.push(part)}
+  else if(tag==='en')push('recap',recapText(body));
+  else if(tag==='statblock'||tag==='sola_easel')push('stat',body,{label:tag==='sola_easel'?'SOLA EASEL':'SCENE STATE'});
+  else if(tag==='think'||tag==='reasoning')push('reasoning',body);
+  else push('paper',body,{label:tag.toUpperCase()});
+ }
+ prose(s.slice(end));return {parts,large:false};
+}
+// A deliberately small Markdown subset. AST contains only text and known formats.
+export function inlineTokens(s){
+ const out=[];let end=0;const re=/\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|~~([^~\n]+)~~/g;
+ for(const m of s.matchAll(re)){if(m.index>end)out.push({kind:'text',text:s.slice(end,m.index)});const n=m.slice(1).findIndex(x=>x!==undefined);out.push({kind:['code','strong','strong','em','em','del'][n],text:m[n+1]});end=m.index+m[0].length}
+ if(end<s.length)out.push({kind:'text',text:s.slice(end)});return out;
+}
+export function markdownBlocks(s){
+ const out=[];let fence=null,lines=[];
+ function flush(){if(lines.length){out.push({kind:'paragraph',text:lines.join('\n')});lines=[]}}
+ for(const l of displaySpaces(s).split(/\r?\n/)){
+  if(/^\s*\x60{3}/.test(l)){if(fence){out.push({kind:'codeblock',text:fence.join('\n')});fence=null}else{flush();fence=[]}continue}
+  if(fence){fence.push(l);continue}
+  if(!l.trim()){flush();continue}
+  const h=/^(#{1,4})\s+(.+)$/.exec(l),q=/^>\s?(.*)$/.exec(l),li=/^\s*([-*]|\d+\.)\s+(.+)$/.exec(l);
+  if(h||q||li){flush();out.push(h?{kind:'heading',level:h[1].length,text:h[2]}:q?{kind:'quote',text:q[1]}:{kind:'list',marker:li[1],text:li[2]});continue}
+  if(/^\s*(?:---+|\*\*\*+)\s*$/.test(l)){flush();out.push({kind:'rule',text:''});continue}
+  lines.push(l);
+ }
+ if(fence)lines.push('\x60\x60\x60',...fence);flush();return out;
+}

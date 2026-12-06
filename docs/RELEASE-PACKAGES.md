@@ -22,3 +22,8 @@ No ST-style group chats. Multiple NPCs within one ordinary story remain supporte
 P01 v0.1.0-dev.2: owner smoke reported successful; CI 47702043337 core/browser/Windows passed. P02 v0.1.1-dev.1: functional working-story preview, tests pending; remaining gates and limitations in NARRATIVE-FOUNDATIONS.md. P03 next after P02 verification. Keep existing dev branch for BAT compatibility. Full Scene Finder is not equivalent to current title/tag search.
 
 P03 v0.1.2-dev.1: native identity, local media, lorebooks and owner-requested backgrounds preview implemented; CI pending. P02 owner smoke successful, 38/40 browser passed (two ambiguous library selectors corrected). P04 next after review. See IDENTITY-WORLDS.md for limitations.
+
+
+P04 v0.1.3-dev.1: native manuscript display, book mode, display regex preview implemented; CI pending. P03 core/Windows and 42/44 browser passed; background slider test locator corrected. P05 next after review.
+
+P04 additionally includes explicit demo seeding for owner visual testing (3 stories, character/persona/facet/lore data, gallery emblems); no existing library overwritten.

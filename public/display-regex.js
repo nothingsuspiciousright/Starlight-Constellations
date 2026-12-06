@@ -1,0 +1,30 @@
+// Optional display-only regex rules. No rule ever edits stored messages.
+const KEY='starlight-display-rules-v1',MAX_TEXT=256000;
+const validate=rules=>{if(!Array.isArray(rules)||rules.length>30)throw Error('До 30 правил');return rules.map(r=>{if(!r||typeof r.pattern!=='string'||r.pattern.length>2000||typeof r.replacement!=='string'||r.replacement.length>4000||typeof r.flags!=='string'||!/^[gimsuy]*$/.test(r.flags))throw Error('Некорректное правило');new RegExp(r.pattern,r.flags);return {name:String(r.name||'').slice(0,100),pattern:r.pattern,flags:r.flags,replacement:r.replacement,enabled:r.enabled!==false}})};
+function load(){try{return validate(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch{return []}}
+export function createDisplayPipeline(onResult,onError){
+ let rules=load(),worker=null,active=null,timer=0,queue=[],seen=new WeakSet(),suspended=false;
+ function reset(){clearTimeout(timer);worker?.terminate();worker=null;active=null;queue=[];seen=new WeakSet();suspended=false}
+ function stop(reason){reset();suspended=true;onError(reason+' · исходный текст сохранён')}
+ function pump(){
+  if(active||!queue.length||suspended)return;
+  if(!worker){worker=new Worker('/display-regex-worker.js',{type:'module'});worker.onmessage=e=>{const row=active;clearTimeout(timer);active=null;if(!row)return;if(e.data.error){stop(e.data.error);return}onResult(row,e.data.text);pump()};worker.onerror=()=>stop('Ошибка display-регексов')}
+  active=queue.shift();timer=setTimeout(()=>stop('Display-регекс превысил лимит времени'),750);
+  worker.postMessage({text:active.text,rules:rules.filter(r=>r.enabled)});
+ }
+ return {reset,reload(){reset();rules=load()},enqueue(row){if(suspended||!rules.some(r=>r.enabled)||row.text.length>MAX_TEXT||seen.has(row)||queue.length>=40)return;seen.add(row);queue.push(row);pump()}};
+}
+const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
+const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
+export function mountDisplayRules(parent){
+ const root=el('section','panel-card');parent.append(root);root.append(el('h3','','Display Regex · визуальный слой'),el('p','panel-note','Правила применяются только к отображению. Исходник, экспорт и будущий промпт не меняются. HTML не исполняется. При зависании worker останавливается.'));
+ const list=el('div','identity-options'),status=el('p','panel-note');root.append(list);
+ let rules=load();
+ function field(card,title,value){const l=el('label','library-field',title),i=el('input');i.value=value;i.setAttribute('aria-label',title);l.append(i);card.append(l);return i}
+ function paint(){list.replaceChildren();for(const [index,r] of rules.entries()){
+  const c=el('div','panel-card'),enabled=el('input');enabled.type='checkbox';enabled.checked=r.enabled;enabled.onchange=()=>r.enabled=enabled.checked;const l=el('label','setting-toggle','Включено');l.append(enabled);c.append(l);
+  for(const [k,title] of [['name','Название правила'],['pattern','Регулярное выражение'],['flags','Флаги'],['replacement','Замена']]){const i=field(c,title,r[k]);i.oninput=()=>r[k]=i.value}
+  c.append(button('Убрать правило',()=>{rules.splice(index,1);paint()}),button('↑',()=>{if(index){[rules[index-1],rules[index]]=[rules[index],rules[index-1]];paint()}}));list.append(c)
+ }}
+ paint();root.append(button('＋ Display Regex',()=>{if(rules.length<30){rules.push({name:'',pattern:'',flags:'g',replacement:'',enabled:true});paint()}}),button('Сохранить display-правила',()=>{try{rules=validate(rules);if(rules.some(r=>!r.pattern))throw Error('Пустой паттерн');localStorage.setItem(KEY,JSON.stringify(rules));document.dispatchEvent(new Event('starlight:display-rules'));status.textContent='Сохранено · только отображение'}catch(e){status.textContent=e.message}}),status);
+}

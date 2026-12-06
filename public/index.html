@@ -6,15 +6,15 @@
 <header class="masthead">
  <button class="icon-button mobile-menu" data-panel="library" aria-label="Библиотека">☰</button>
  <div class="brand"><svg class="brand-mark" aria-hidden="true"><use href="#orbit"/></svg><div><strong>STARLIGHT</strong><small>CONSTELLATIONS</small></div></div>
- <div class="mast-center">✧ &nbsp; FIRST LIGHT <span>· Library Orbit</span></div>
- <div class="header-actions"><button class="icon-button" data-panel="appearance" aria-label="Оформление" title="Оформление">☼</button><button class="icon-button" data-panel="observatory" aria-label="Обсерватория" title="Обсерватория">◉</button><button class="icon-button" data-panel="settings" aria-label="Настройки" title="Настройки">⚙</button></div>
+ <div class="mast-center">✧ &nbsp; FIRST LIGHT <span>· Celestial Manuscript</span></div>
+ <div class="header-actions"><button id="book-toggle" class="icon-button book-toggle" aria-pressed="false" title="Книжный режим">Книга</button><button class="icon-button" data-panel="appearance" aria-label="Оформление" title="Оформление">☼</button><button class="icon-button" data-panel="observatory" aria-label="Обсерватория" title="Обсерватория">◉</button><button class="icon-button" data-panel="settings" aria-label="Настройки" title="Настройки">⚙</button></div>
 </header>
 <div class="workspace">
  <aside class="rail" aria-label="Навигация"><div class="rail-title">✧ &nbsp; CONSTELLATIONS</div><nav id="desktop-nav"></nav><div class="rail-bottom">✦ <div>FIRST LIGHT<small>Локальное пространство</small></div></div></aside>
  <section class="story-workspace" aria-label="История и чтение">
   <div class="story-header"><div class="story-heading"><div class="eyebrow">CELESTIAL READER · <span id="story-state">ДЕМОНСТРАЦИЯ</span></div><h1 id="story-title">Серебряный берег</h1><div id="story-subtitle">Пролог · Иллюстрация будущего интерфейса</div></div><label class="file" for="file">＋ <span>Открыть JSONL</span><input id="file" type="file" accept=".jsonl,application/json,text/plain"></label></div>
   <div class="toolbar" aria-label="Навигация по сообщениям">
-   <button id="first" disabled title="Первое сообщение" aria-label="Начало">⇤</button><button id="last" disabled title="Последнее сообщение" aria-label="Конец">⇥</button><label class="jump">№ <input id="number" type="number" min="1" value="1" disabled aria-label="Номер сообщения"></label><button id="jump" disabled>Перейти</button><select id="mode" aria-label="Режим чтения"><option value="story">Повествование</option><option value="raw">Исходный текст</option></select><button id="cancel" disabled aria-label="Закрыть историю или отменить загрузку" title="Закрыть">×</button>
+   <button id="first" disabled title="Первое сообщение" aria-label="Начало">⇤</button><button id="last" disabled title="Последнее сообщение" aria-label="Конец">⇥</button><label class="jump">№ <input id="number" type="number" min="1" value="1" disabled aria-label="Номер сообщения"></label><button id="jump" disabled>Перейти</button><select id="mode" aria-label="Режим чтения"><option value="story">Повествование</option><option value="raw">Исходный текст</option><option value="book">Книга</option></select><button id="cancel" disabled aria-label="Закрыть историю или отменить загрузку" title="Закрыть">×</button>
   </div>
   <div id="status" role="status">Макет · открой копию JSONL, чтобы читать настоящую историю.</div>
   <main id="viewport" tabindex="0" aria-label="История"><div id="canvas"></div></main>

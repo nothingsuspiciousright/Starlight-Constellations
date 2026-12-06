@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {splitMessage,inlineTokens,markdownBlocks,displaySpaces} from '../public/manuscript-core.js';
+test('native Sola header, RU prose, transitions, lower pose and recap',()=>{
+ const raw='<mobile_header location="Маяк" time="Полночь" weather="Дождь" />\n<ru>Ночь⠀тиха.\n[LOCATION CHANGE - Берег]\n**Свет**.</ru>\n[CURRENT POSES AND PHYSICAL CONTACT]\nСтоит у двери.\n[/CURRENT POSES AND PHYSICAL CONTACT]\n<en><details closed><summary>recap</summary>They arrived.</details></en>';
+ const {parts}=splitMessage(raw);assert.deepEqual(parts.map(p=>p.kind),['header','prose','transition','prose','stat','recap']);assert.equal(parts[0].fields[0][1],'Маяк');assert.equal(parts[1].text,'Ночь тиха.');assert.equal(parts.at(-1).text,'They arrived.');assert(raw.includes('⠀'));
+});
+test('paper, unknown markup, malformed wrappers and plain text',()=>{
+ const {parts}=splitMessage('[DIARY - Moon]\nA note.\n[DIARY - END]\n<img src=x onerror=alert(1)>\n<ru>Unclosed');assert.equal(parts[0].kind,'paper');assert.match(parts[1].text,/<img/);assert.match(parts[1].text,/<ru>Unclosed/);
+ assert.equal(splitMessage('[NOTE - unfinished]\ntext').parts[0].text,'[NOTE - unfinished]\ntext');
+ assert.equal(splitMessage('plain').parts[0].text,'plain');
+});
+test('bounded rich preview and markdown subset',()=>{
+ assert.equal(splitMessage('x'.repeat(256001)).large,true);assert.equal(displaySpaces('a⠀b'),'a b');
+ assert.deepEqual(inlineTokens('**a** and *b*').map(x=>x.kind),['strong','text','em']);
+ assert.deepEqual(markdownBlocks('# Title\n\n> Quote\n- item\n\n---').map(x=>x.kind),['heading','quote','list','rule']);
+});

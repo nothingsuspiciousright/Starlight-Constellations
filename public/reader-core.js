@@ -31,10 +31,10 @@ export function scrollSegment(prefix,viewport,top,previousOrigin=0,limit=2000000
 
 export function storyText(text,mode){const s=String(text??"");if(mode==="raw")return s;const ru=[...s.matchAll(/<ru(?:\s[^>]*)?>([\s\S]*?)<\/ru>/gi)];return (ru.length?ru.map(x=>x[1]).join("\n\n"):s.replace(/<en(?:\s[^>]*)?>[\s\S]*?<\/en>/gi,"").replace(/<mobile_header\b[^>]*\/>/gi,"")).trim()}
 
-export function parseMessage(raw,id){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const chosen=Number.isInteger(m.swipe_id)?m.swipe_id:0;return {id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String(m.send_date??""),text:String(m.mes??""),swipes,chosen}}
+export function parseMessage(raw,id,variant){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const overridden=Number.isInteger(variant)&&typeof swipes[variant]==='string';const chosen=overridden?variant:Number.isInteger(m.swipe_id)?m.swipe_id:0;return {id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String(m.send_date??""),text:overridden?swipes[chosen]:String(m.mes??""),reasoning:typeof m.swipe_info?.[chosen]?.extra?.reasoning==='string'?m.swipe_info[chosen].extra.reasoning:!overridden&&typeof m.extra?.reasoning==='string'?m.extra.reasoning:'',swipes,chosen}}
 
 export function trimCache(cache,keep,maxRows=96,maxBytes=16*1024*1024){
- const cost=r=>2*(r.text.length+r.name.length+r.date.length)+256;
+ const cost=r=>2*(r.text.length+r.name.length+r.date.length+(r.reasoning?.length||0)+(r.displayText?.length||0))+256;
  let bytes=0;for(const row of cache.values())bytes+=cost(row);
  for(const [id,row] of cache){if(cache.size<=maxRows&&bytes<=maxBytes)break;if(keep.has(id))continue;bytes-=cost(row);cache.delete(id)}
  return bytes;

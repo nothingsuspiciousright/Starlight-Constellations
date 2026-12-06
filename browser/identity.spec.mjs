@@ -17,7 +17,7 @@ test('native persona facets, character and lore binding',async({page})=>{
 test('background picker, opacity and persistent custom image',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Оформление',exact:true}).click();
  await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');
- await page.getByLabel('Непрозрачность сообщений').fill('40');
+ await page.getByRole('slider',{name:'Непрозрачность сообщений'}).fill('40');
  const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZkAAAAASUVORK5CYII=','base64');
  await page.getByLabel('Загрузить фон',{exact:true}).setInputFiles({name:'Test background.png',mimeType:'image/png',buffer:pixel});
  await expect(page.locator('body')).toHaveAttribute('data-background','custom');await expect(page.locator('#sky')).toHaveCSS('background-image',/api\/identity\/asset\/[a-f0-9]{64}/);

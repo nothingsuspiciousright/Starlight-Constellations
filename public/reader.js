@@ -1,9 +1,13 @@
-import {prefixHeights,rowAt,windowFor,storyText,trimCache,captureAnchor,anchorTop,scrollSegment} from './reader-core.js';
+import {prefixHeights,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment} from './reader-core.js';
+import {renderManuscript} from './manuscript.js';
+import {createDisplayPipeline} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
 const ESTIMATE=520,KEY='starlight-position-v1';
 let working=null,initialAnchor=null;
+const folds=new Set();
+const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;remove(row.id);schedule()},message=>{status.textContent=message});
 let signature='',identity='',saveTimer=0,started=0,firstText=false,origin=0,segment=null,restore=null,width=0,resizeFrame=0;
 const freshMetrics=()=>({indexMs:null,firstMs:null,firstAfterIndexMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0});
 let metrics=freshMetrics();
@@ -51,7 +55,7 @@ function textEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.class
 function makeRow(row){
  const el=document.createElement('article');el.className='message '+row.role;el.dataset.id=row.id;
  const heading=textEl('div','heading',row.name+' · #'+(row.id+1));if(row.date)heading.title=row.date;
- const body=textEl('div','body',mode.value==='raw'?row.text:storyText(row.text,mode.value).replace(/\u2800/g,' '));el.append(heading,body);
+ el.append(heading);renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds);
  if(row.swipeCount>1){
   const controls=document.createElement('div');controls.className='swipes';
   const chosen=Math.max(0,row.valid.indexOf(row.chosen));
@@ -72,7 +76,7 @@ function render(){
  for(const id of nodes.keys())if(id<a||id>=b)remove(id);
  const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[];
  for(const id of ids){
-  const row=cache.get(id);if(!row)needed.push({id,variant:selected.get(id)});
+  const row=cache.get(id);if(row&&mode.value!=='raw')display.enqueue(row);if(!row)needed.push({id,variant:selected.get(id)});
   if(row&&!nodes.has(id)){const node=makeRow(row);node.style.top=(prefix[id]-origin)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node)}
  }
  // Keep the DOM in logical reading order, including after reverse scrolling.
@@ -95,7 +99,7 @@ function render(){
 }
 function reset(){
  clearTimeout(saveTimer);cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
- identity='';signature='';firstText=false;origin=0;restore=null;segment=null;
+ identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();display.reset();
  for(const node of nodes.values())observer.unobserve(node);
  nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
  count=0;heights=[];prefix=new Float64Array(1);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
@@ -138,10 +142,13 @@ window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestA
 $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);
 $('jump').onclick=()=>{const n=Number($('number').value);if(Number.isFinite(n))jump(Math.trunc(n)-1)};
 $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()});
-mode.addEventListener('change',reflow);
+function setMode(){document.body.dataset.reading=mode.value==='book'?'book':'normal';$('book-toggle').setAttribute('aria-pressed',String(mode.value==='book'));$('book-toggle').textContent=mode.value==='book'?'Выйти из книги':'Книга';try{localStorage.setItem('starlight-reading-mode',mode.value)}catch{}reflow()}
+mode.addEventListener('change',setMode);$('book-toggle').onclick=()=>{mode.value=mode.value==='book'?'story':'book';setMode()};
+try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw','book'].includes(saved))mode.value=saved}catch{}setMode();
+document.addEventListener('starlight:display-rules',()=>{display.reload();for(const row of cache.values())delete row.displayText;reflow()});
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.1.1-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.1.3-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
