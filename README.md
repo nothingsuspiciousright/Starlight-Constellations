@@ -57,3 +57,4 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [UI reference](design/reference/README.md) — visual direction and original reference stylesheet with attribution.
 - [Mandatory native mechanics](docs/NATIVE-MECHANICS.md) — all 15 approved source projects, native integration requirements and beta gates.
 - [Core requirements](docs/CORE-REQUIREMENTS.md) — mandatory baseline RP-client functionality, compatibility contracts and acceptance gates.
+- [Master TODO](TODO.md) — ordered implementation queue, stable task IDs, dependencies, release gates and all 15 native mechanics.

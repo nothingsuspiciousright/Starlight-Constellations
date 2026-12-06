@@ -1,0 +1,197 @@
+# ✧ Starlight Constellations — Master TODO
+
+Единая очередь разработки. Базовая точка: First Light v0.0.1; требования зафиксированы 2026-12-06. Это рабочий список, а не ещё одна независимая спецификация.
+
+Источники: [Roadmap](ROADMAP.md), [Development Roadmap](docs/DEVELOPMENT-ROADMAP.md), [Core Requirements C01–C11](docs/CORE-REQUIREMENTS.md), [Native Mechanics 01–15](docs/NATIVE-MECHANICS.md), [UI Reference](design/reference/README.md). При расхождении сохранять полный утверждённый scope, явно согласовывать изменения. Никакая строка в этом TODO не отменяет более детальные acceptance criteria исходных документов.
+
+## 00 — Стартовая точка
+
+- [x] F00.1 Репозиторий, принципы, архитектурный README.
+- [x] F00.2 First Light v0.0.1: локальный read-only JSONL reader, byte-offset worker, виртуальное окно до 40 карточек, кеш до 96 записей после рендера, начало/конец/прыжок, story/raw, временные swipe previews.
+- [x] F00.3 Синтетические проверки окон на 300/1000/3000/10000 записей (27 проверок базовой логики); конфигурация CI.
+- [x] F00.4 Roadmap, технический roadmap, 11 core requirements, 15 обязательных нативных механик.
+- [x] F00.5 Оригинальный CSS-референс с авторством, Appearance Studio, Opening Drop Cap.
+- [ ] F00.6 Проверить актуальный CI и воспроизводимый локальный запуск; зафиксировать реальное состояние тестов, а не предполагать green.
+- [ ] F00.7 Создать регрессионные фикстуры без личных данных и единый формат test reports.
+- [ ] F00.8 Уточнить ADR по границам Reader/Storage/Prompt/Provider/Modules/UI, форматам ревизий, модели угроз; не выбирать тяжёлый стек до измерений.
+
+**Важно:** готов только read-only прототип; реальные Android FPS, память, стабильность прокрутки, полная совместимость и миграция ещё не доказаны.
+
+## 01 — First Light v0.0.2 · Reader hardening — NEXT
+
+Зависимости: F00.6–F00.8. Цель: надёжное непрерывное чтение всей истории, прежде чем создавать библиотеку или добавлять генерацию. C01/C02/C11.
+
+- [ ] FL01 Browser integration harness: запуск сервера, загрузка JSONL, навигация, DOM и worker assertions.
+- [ ] FL02 Фикстуры UTF-8/RU/EN/U+2800, CRLF, BOM, пустые строки, заголовок и без него, неизвестные поля, malformed records, крупные сообщения, варианты свайпов; явная диагностика ошибок, оригинал неизменён.
+- [ ] FL03 Протокол worker: epoch/request cancellation, приоритет видимого окна, дедупликация запросов, bounded in-flight queue, исключение устаревших результатов при быстрых прыжках и смене файла.
+- [ ] FL04 Стабильный scroll anchor (ID сообщения + смещение внутри), корректировка измеренной высоты без скачков; восстановление после смены ширины/ориентации/шрифта и подгрузки медиа.
+- [ ] FL05 Проверить полный viewport и overscan при коротких/длинных сообщениях; максимум 40 DOM-карточек в устойчивом состоянии; не терять видимые строки ради лимита.
+- [ ] FL06 Сегментировать виртуальную высоту для экстремально длинных историй, прямой прыжок к началу/середине/концу без промежуточного рендера.
+- [ ] FL07 Swipe previews: устойчивый выбор варианта и асинхронные ответы, кеш по ID/revision, не переписывать оригиналы, не загружать все варианты на экран.
+- [ ] FL08 Ограничить кеш не только количеством, но и байтами; освобождать DOM, observer, worker, тексты/варианты при смене файла. Профилировать аллокации, исключить накопление очередей.
+- [ ] FL09 Сохранить место чтения по устойчивой идентичности файла/чата; fallback при изменившемся файле; видимый прогресс и отмена индексации, восстановление после ошибки.
+- [ ] FL10 Проверить безопасный raw/story display, сохранение исходного текста, копирование; не допускать инъекции HTML.
+- [ ] FL11 Автоматический regression suite: 300/1000/3000/10000 сообщений, быстрые скроллы и прыжки, длинные тексты, repeated open/close, viewport resize, swipe, ошибочные записи.
+- [ ] FL12 Benchmark report: холодная индексация и первый рендер, warm jumps, latency свайпов, DOM, heap/worker/RSS, frame times и long tasks; записать устройство и размер фикстуры.
+- [ ] FL13 Реальный Android/Termux smoke/benchmark; сравнить с desktop и ST на одинаковой фикстуре, исправить выявленные bottlenecks.
+
+**Gate G1:** 3000+ сообщений доступны от начала до конца без ручного Show More. Цели, не результаты: первый читаемый экран ≤2 с после индексации, warm jump p95 ≤250 мс, local swipe p95 ≤150 мс, DOM ≤40 и текстовый кеш ≤96 в устойчивом состоянии, отсутствие блокировок >100 мс при обычном чтении, стабилизация памяти. Если цель не достигнута — измерение, объяснение и исправление; не объявлять этап завершённым только по unit-тестам.
+
+## 02 — Library Orbit v0.1.x · Safe storage
+
+Зависимость G1; C01/C03/C08/C11.
+
+- [ ] LO01 ADR и spike JSONL + SQLite/альтернатива: проверить Termux и desktop, доступность сборки, транзакции, recovery, размер индекса и latency.
+- [ ] LO02 Схема стабильных chat/message/swipe/branch/entity/asset IDs, revisions, provenance, неизвестные metadata; оригинальные записи и перестраиваемые индексы раздельны.
+- [ ] LO03 Импорт из копии ST: отдельный чат, персонаж, группа, вся библиотека; original file hashes, детектор дубликатов, отчёт ошибок, повторный импорт без порчи.
+- [ ] LO04 Библиотека сотен чатов: персонажи/группы, теги, фильтры, сортировка, recent, favorites, коллекции; lazy cards и пагинация.
+- [ ] LO05 Атомарная запись, транзакции, recovery journal, schema migrations, backup и rollback; безопасные file paths и ограничения импортируемых данных.
+- [ ] LO06 Экспорт ST и round-trip: тексты, swipe_info/активный вариант, порядок, авторство, unknown fields, ссылки на изображения, metadata и ветки.
+- [ ] LO07 Редактирование/удаление/копирование и переименование в собственном хранилище; undo/restore contract; optimistic revision checks.
+- [ ] LO08 Создание ветки с любого сообщения/свайпа, родительские связи, provenance; Narrative Orbits позже отображает только известное ancestry.
+- [ ] LO09 Character Cards V2/V3 PNG/JSON, alternate greetings, карточки/персоны/аватары, базовые редакторы, chat-specific scenario и persona lock; неизвестные поля сохраняются.
+- [ ] LO10 Asset store для локальных изображений: content hashes, оригиналы отдельно от thumbnails, reference counting, импорт/экспорт и safe cleanup.
+- [ ] LO11 Базовый Incognito и настройка порядка панелей; визуальный порядок не определяет порядок выполнения модулей.
+- [ ] LO12 Fault injection и restore rehearsal; сравнить original hashes, semantic round-trip и стабильность IDs. Не подключать живую writable ST directory.
+
+**Gate G2:** безопасный обратимый перенос на копиях, восстановление из backup, проверяемые изменения и корректные ветки. Не начинать полноценную запись истории до этих проверок.
+
+## 03 — Reading Constellation v0.1.x · Book experience
+
+Зависимости G1/G2; C02/C06/C10, N01/N07/N08/N12, visual reference.
+
+- [ ] RC01 Native Markdown renderer + sanitizer; paragraph/dialogue/italic/bold/quote/list/code/link/spoiler/image, raw fallback.
+- [ ] RC02 Структурный parser: RU narrative, EN recap, mobile_header, верхний/нижний statblock, reasoning; сворачивание и display visibility независимы от prompt.
+- [ ] RC03 ST-counter: сюжетные разделители TIMESKIP/DATE CHANGE/TIME OF DAY CHANGE/WEATHER CHANGE/LOCATION CHANGE/POV CHANGE/INTERLUDE/MEANWHILE/FLASHBACK/DREAM и остальные поддержанные теги, diary/letter/note, подсветка переходов в recap, U+2800.
+- [ ] RC04 Нативная обработка незакрытых streaming tags; безопасные incremental updates и revision-keyed render cache.
+- [ ] RC05 Display Regex foundation: импорт правил, scopes/placement/depth/order/flags, before/after, отменяемое исполнение, no mutation; Prompt Regex завершить в Spectrum.
+- [ ] RC06 Reading mode от первого до последнего сообщения, Continue reading, закладки/оглавление, избранные сцены, скрытие техблоков, selectable text; переход к реальным томам/эпохам после Memory Era.
+- [ ] RC07 Appearance Studio basic: фон/локальное изображение, позиция/масштаб, отдельные blur (0 = off) и затемнение, цвета, ширина текста, шрифт UI/prose, размер, line height, padding/gap, live preview/reset; сохранение позиции при reflow.
+- [ ] RC08 Opening Drop Cap: только первая буква первого слова повествования всей истории/ветки, а не каждой реплики; пропуск метаданных, кавычек/пунктуации, статблоков/рекапов/reasoning, безопасный кириллический/латинский рендер, вкл/выкл, font/size/color/spacing/line span.
+- [ ] RC09 Scene Finder basic: persistent revision index, AND внутри одного сообщения, quoted phrase, Braille/ё, direct jump; группировка точных копий веток с доступом ко всем исходникам.
+- [ ] RC10 Стандартный серебряный UI по reference: Celestial Library, Silver Grimoire, Lunar Swipe, Arcana Generation, Oracle's Reverie, Crystal Catalogue; оригинальный CSS не runtime dependency.
+- [ ] RC11 Mobile UI: compact header/composer, безопасные зоны нажатия, отсутствие overflow, reduced motion, lazy portraits и профилирование эффекта blur.
+
+**Gate G3:** читаем как книгу, навигация и пользовательская настройка внешнего вида не меняют текст, индекс, память или промпт; повторить G1 с renderer/regex/blur.
+
+## 04 — Spectrum v0.2.x · Prompt and generation
+
+Зависимости G2/G3. C03–C09/C11; N02/N04/N05/N06/N08/N09/N10/N15. Сначала компилятор и тесты, потом полноценная генерация.
+
+### 04A — Prompt foundation
+
+- [ ] SP01 Audit текущей версии ST и используемых пресетов/regex/macros/lore; pin commit и golden fixtures; матрица supported/unsupported.
+- [ ] SP02 Prompt Manager: импорт/экспорт пресетов, named blocks, enable/disable, reorder, roles, relative/absolute position, depth, conditional blocks и character overrides.
+- [ ] SP03 Persona resolver + Facets minimal: один avatar, отдельные names/descriptions, per-chat selection, Original, без двойной инъекции; Author's Note (depth/role/frequency), scenario, examples, system/post-history и prefill при поддержке.
+- [ ] SP04 Macro Engine: char/user/original/lastMessage, random/pick, getvar/setvar, outlet/tarot_fate, вложенность, escaping, scopes; no side effects in preview.
+- [ ] SP05 Lorebook Engine: global/character/chat/card entries, keywords/secondary/regex, logical conditions, scan depth/sources, whole word/case, constant/disabled, probability, recursion/cycle limits, priorities, groups, role/depth/position, token budget, sticky/cooldown/delay, outlets и activation trace.
+- [ ] SP06 Полный Regex Engine: display/prompt independent, ST flags/scopes/placements/depth/order/macros/substitutions, edit semantics, bounded execution; регрессии существующих Sola presets и отсутствующего recap.
+- [ ] SP07 Единый budget allocator 48k/64k/100k/custom, reserve output, mandatory/optional blocks, active swipe, excluded messages, явные overflow warnings; не смешивать токены оценок и usage.
+- [ ] SP08 Immutable request snapshot + provenance, prompt preview/diff, assembled vs transmitted payload, redaction credentials, golden tests; роль/порядок/глубина/токены/повтор/отмена.
+- [ ] SP09 Module pipeline contract: детерминированные стадии, dependencies, lifecycle, permissions и typed hooks без конкурирующего fetch/DOM interception.
+
+### 04B — Providers and composer
+
+- [ ] SP10 OpenAI-compatible custom URL, server-side secrets, model list/manual ID, independent connection profiles RP/Chronicle/Genesis/Palimpest, безопасные custom headers/body.
+- [ ] SP11 Capability-aware generation settings: context/output, temperature/top_p/top_k/min_p, penalties, stop sequences, reasoning effort/budget, verbosity, prefill, streaming/inline media; unsupported параметры не отправлять молча.
+- [ ] SP12 SSE transport, cancellation, retry/timeout/backoff, 429/503, partial responses, disconnect recovery; фиксировать request IDs, не писать ответы в чужой чат и не дублировать retry.
+- [ ] SP13 Composer: send/stop/continue/regenerate, new/previous/next swipes, edit/delete/branch, draft autosave, impersonate и explicit character author (расширить в 0.4.x), group roster/turn selection/mute.
+- [ ] SP14 Basic Celestial Gallery: аватары персонажа/персоны, разрешённые attachments, vision-capability gate, image size/count/quality budget, next-request preview, безопасные роли multimodal payload.
+- [ ] SP15 Provider fixtures и opt-in реальные проверки; Gemini/Anthropic адаптеры после стабильного OpenAI-compatible, без лишних платных запросов.
+
+### 04C — Native narrative & diagnostics
+
+- [ ] SP16 Diverse Origin: 96 opening lenses/16 environment angles, nonrepeating deck per chat, первый ответ и его свайпы, canon first; исключить late/quiet/summary calls.
+- [ ] SP17 Arcana Fate Deck core: 22×2 положения, spread 1/2/3, одноразовая директива, Auto-Fate 5–100%, tarot_fate macro; snapshot/retry/cancel policy без двойного применения.
+- [ ] SP18 Palimpest core: ручная Memory Book, отдельный summary prompt/API micro-presets, source snapshots, streaming drafts/checkpoints, resume, apply, per-chat version history, restore/export; не трогать активную память до Apply.
+- [ ] SP19 ST-counter: per-message model/token/recap stats, всегда доступная диагностика контекста, кеш по ревизии и токенизатору.
+- [ ] SP20 ST-Recap-Savings: whole-chat estimate vs actual allocated savings, last valid value per chat/model/provider, ноль валиден, отсутствие двойного вычитания.
+- [ ] SP21 ST-Gemini-cache: HIT/MISS/UNKNOWN по provider usage, Token Audit, Prefix Guardian, quota/used/reserved/requested/remaining, история отказов; explicit cache только при opt-in и подтверждённой поддержке.
+- [ ] SP22 Notifications/error state, token inspector, retry visibility; no hidden paid requests; тесты использования разных профилей и моделей.
+
+**Gate G4:** рабочая RP-генерация с проверяемыми пресетами и фактическим outgoing payload, сохранением и отменой/восстановлением, без потери или дублирования истории.
+
+## 05 — Memory Era v0.3.x · Chronicle, Genesis, Anima
+
+Зависимость G4; C05/C11 и N03/N05/N06/N14.
+
+- [ ] ME01 Аудит актуальных веток Recap-Chronicle, Anima/Genesis и Palimpest; pin source commits, schema inventory, миграционные fixtures, лицензии.
+- [ ] ME02 Chronicle volumes/epochs/capsules, автоматические эпохи, checkpoints, source coverage, source verification, reviewed vs candidate; сохранить оригиналы для Reader.
+- [ ] ME03 Recap compaction, резерв и missing recap fallback на оригинал; не выдавать неподтверждённое замещение за выполненное.
+- [ ] ME04 Graph/ledger: двуязычные имена и алиасы EN/RU, per-chat registry, proposed/confirmed, disambiguation, обязательства, секрет→раскрытие, защищённые значимые факты с источниками.
+- [ ] ME05 Knowledge permissions: HIDDEN остаётся в контексте с явным who-knows/nobody; NPC не используют неизвестное; distinguish event order vs narrative order vs branch, flashbacks/dream/meanwhile/interlude/rewind/alternative timelines.
+- [ ] ME06 Genesis: черновик per chat, редактор текста/цитат/сроков, evidence/ASK, source-linked checkpoints, batch approval отдельных операций без ложного verified, восстановление и audit.
+- [ ] ME07 Anima: актуальная сцена, место/время/погода/атмосфера, отношения, состояние мира, обязательства; корректная replay/branch/swipe invalidation.
+- [ ] ME08 Единый allocator Chronicle/Anima/Palimpest/recent/raw/lore/media; выбор источника ручной памяти, никакой двойной инъекции, отдельные вспомогательные запросы.
+- [ ] ME09 Memory Lens: last request inspector, source coverage, critical retention, warnings и savings; отличать projected/dry-run/assembled/transmitted/provider receipt.
+- [ ] ME10 Corvus state contract: Mens Sana, RU/EN triggers, жанровые директивы, branch/swipe coherence; права секретов отдельно от визуальной редакции.
+- [ ] ME11 Синтетические сценарии 300/1000/3000/10000 и 48k/64k/100k: одинаковые имена, ветки, секреты, пропуски, отмена, защита значимых фактов, отсутствие duplicate context.
+- [ ] ME12 Миграция памяти из копий ST с отчётом о полноте источников/связей; контролируемые реальные model tests, не обещать идеальное понимание модели.
+
+**Gate G5:** память нативна, проверяема и не изменяет исходную историю; контекстные ограничения и неподдержанные данные явно видны.
+
+## 06 — Identity & Luminance v0.4.x · Full native experience
+
+Зависимости G3/G4/G5. Завершить C03/C07/C08/C10 и все остатки N01–N15.
+
+- [ ] ID01 Facets full UI: независимые описания/имена/референсы, редактор, duplicate, Original, token badge, per-chat persistence, import/export и проверка continuity.
+- [ ] ID02 Character/world dossiers и lorebook editor, портреты NPC, локации/предметы, tags/collections, private notes, group features, совместимость карточек и лорбуков.
+- [ ] ID03 Celestial Gallery full: Portrait/Gallery/References, thumbnails, fullscreen, labels/tags, reorder/multiselect, pins per persona/facet/chat/branch/active lore/next turn; quality/count limits, byte budget, explicit send permission, dedup, media backup/import/export, incognito preview. No accidental cross-facet media.
+- [ ] ID04 Scene Finder full: current/character/all scope, role/story/recap filters, RU morphology, exact phrase rank, exact-copy grouping, streamed results, incremental index, direct random access и проверка на сотнях чатов.
+- [ ] ID05 Narrative Orbits: визуальное дерево веток и переходы к исходным сценам; bookmarks/chapters/Chronicle volumes/epochs в Reader.
+- [ ] ID06 Quick Replies и нужное подмножество slash/STscript, local/global variables, command permissions, import/export; не обещать полную совместимость без audit.
+- [ ] ID07 Arcana full UI: серебряная колода, 44 значения, manual/auto spreads, one-turn preview, optional 3D animation, reduced motion.
+- [ ] ID08 Atmosphere shared lifecycle: scene-event bus, один ограниченный visual layer, один procedural audio mixer; off/idle/background pause, ручные эффекты независимы от auto.
+- [ ] ID09 Weather Effects: все 9 эффектов, manual/auto RU/EN, background/over-chat, fade/stop phrases, исключение API errors.
+- [ ] ID10 Ambient Soundscape: 13 процедурных дорожек, volume/mix/fade, weather sync/Auto-Audio RU/EN, user gesture, mute/stop, no external MP3.
+- [ ] ID11 Corvus full: Mens Sana HUD position/opacity, redacted secrets, независимые switches визуальных и аудиоэффектов, виньетка/глитч/дрожь/шёпот, добровольный per-chat режим и reduced motion.
+- [ ] ID12 Incognito: library/recent/profile/gallery/chat masking, быстрый switch, чёрный фон, preview; отдельная остановка media sending; не обещать шифрование/анонимность.
+- [ ] ID13 Extension Order equivalent: native panel ordering, touch drag, keyboard, columns, reset, persistent layout; execution order remains separate.
+- [ ] ID14 Observatory full: provider/cache/prefix/quota, tokens & recap savings, last request, model/per-message stats, context breakdown, export metadata without secrets.
+- [ ] ID15 Appearance Studio full: независимый background blur/backdrop blur, surface opacity, палитра текста/реплик/цитат/курсива/акцентов, UI/prose/dialogue/recap/header fonts, letter/line spacing, padding/margins/gaps, avatar/icon/composer/header sizes, layout density, shadows/borders/radii, ornaments/motion, local fonts/assets, drop cap controls, light/dark, global/per-chat + mobile/desktop profiles, live preview, reset/cancel, import/export, advanced custom CSS.
+- [ ] ID16 Luminance: Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, collections, reply-to/reactions, сохранение позиции и звуки завершения; общие функции не дублируются.
+- [ ] ID17 Workspace settings, module API, notification engine, performance monitor, доступность, локализация RU/EN по приоритетным поверхностям; выключенные модули не потребляют ресурсы постоянным polling.
+- [ ] ID18 Полный совместный regression suite: все 15 механик, отдельное выключение, взаимодействия, migration/export, repeat G1 performance с визуальными/аудиоэффектами, большие галереи.
+
+**Gate G6:** все 15 утверждённых нативных механик поставляются внутри Constellations; опциональные эффекты не обязательны к включению. Ни одного обязательного стороннего ST extension.
+
+## 07 — Constellations Beta v0.5.x · Migration and release
+
+- [ ] BE01 Матрица C01–C11 и N01–N15: implementation commit, test evidence, device results, known limitations. Scope gaps не скрывать.
+- [ ] BE02 Полная репетиция миграции копии библиотеки: сотни чатов, персоны/facets, карточки, лорбуки, regex, пресеты, профили, assets, swipes/branches, memory и настройки.
+- [ ] BE03 Restore/round-trip обратно в ST, missing assets, неизвестные поля, rollback и backup с проверкой целостности; secrets не экспортировать по умолчанию.
+- [ ] BE04 Security review: loopback default, safe paths, XSS, file limits, permissions, credentials, explicit remote media/data transfer, no mandatory telemetry.
+- [ ] BE05 Android/Termux + desktop real-device performance, 300–10000 messages, быстрые прыжки/свайпы, холодный и тёплый поиск, длительная сессия, memory, UI effects, rotation, offline reading.
+- [ ] BE06 Prompt correctness: реальный preset/regex/lore/macro compatibility matrix, model/proxy checks, budget, no duplicated injection, cancellation and recovery.
+- [ ] BE07 Инструкции установки (Termux/PC), миграции, обновления и отката, changelog, UX/accessibility, явные known limitations и release artifacts.
+- [ ] BE08 Full beta только при G1–G6 и core/native acceptance gates, либо после явно согласованного изменения scope.
+
+## Обязательные соответствия — не потерять ни один источник
+
+| N | Механика | Рабочие задачи |
+| --- | --- | --- |
+| 01 | St-Scene-Finder | RC09, ID04 |
+| 02 | ST-facets | SP03, ID01 |
+| 03 | Recap-Chronicle / Genesis / Anima | ME01–ME12 |
+| 04 | ST-Gemini-cache | SP21, ID14 |
+| 05 | ST-Palimpest | SP18, ME01, ME08 |
+| 06 | ST-Recap-Savings | SP20, ME09, ID14 |
+| 07 | ST-extension-order | LO11, ID13 |
+| 08 | ST-counter | RC03, SP19 |
+| 09 | ST-Diverse-Origin | SP16 |
+| 10 | ST-Arcana-Fate-Deck | SP17, ID07 |
+| 11 | ST-weather-effects-extension | ID08, ID09 |
+| 12 | ST-incognito-mode | LO11, ID12 |
+| 13 | ST-ambient-soundscape | ID08, ID10 |
+| 14 | ST-Corvus-Dark-Academia-Engine | ME10, ID11 |
+| 15 | PicturePrompt-inspired Celestial Gallery | LO10, SP14, ID03 |
+
+## Development rules
+
+- Один осмысленный пакет изменений на этап, dev-ветка для разработки, main — после проверки. Не коммитить реальные истории, API keys, личные настройки и credentials.
+- Перед задачей проверить её исходную спецификацию и зависимость; после — tests, report, checklist, known limitations. Чекбокс закрывать только по фактическому результату. Прототип не равен verified feature.
+- Original / Display / Search / Memory / Prompt остаются отдельными представлениями. Не запускать regex/токенизацию всей истории при скролле. Не копировать NexusTavern или PicturePrompt как готовый runtime; соблюдать авторство/лицензии.
+- Deferred: image generation, TTS/STT, web search, Live2D/3D avatars, mandatory embeddings, редко используемые API. Не добавлять до согласования.
+- Никакой миграции живой библиотеки до успешных copy/round-trip/restore tests.
+
+**Next action:** F00.6–F00.8 → FL01–FL13. Первый пакет разработки — First Light v0.0.2, тесты виртуального читателя и реальные измерения. Остальное не потеряно, но ждёт своих зависимостей.
