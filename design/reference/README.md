@@ -40,3 +40,5 @@ Before each UI milestone: compare the component to this reference, verify on nar
 ## Appearance Studio
 
 The visual reference guides the defaults, not a fixed theme. Expose independent background blur/dimming and panel backdrop blur, surface opacity, typography (UI and prose separately), line height, letter spacing, chat width, padding, gaps, density, avatars, colors, borders and ornament/motion controls through the native settings UI. Provide live preview, reset, reusable theme profiles and portable import/export. Default to silver-white; allow other user palettes. Preserve reading position on reflow. Use bounded effects and a zero-blur fallback, and benchmark on Android. See [Core Requirements](../../docs/CORE-REQUIREMENTS.md) for acceptance criteria.
+
+**Opening drop cap:** optional book-like initial on the first narrative word of the entire chat/branch, not each message. Skip metadata, headers, recaps and leading punctuation. Configurable font, size, color, spacing and line span; display-only, stable under virtual rendering. Preserve original text and provide an off switch.
