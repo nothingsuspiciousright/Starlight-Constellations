@@ -47,3 +47,9 @@ Existing SillyTavern installations remain independent throughout development. No
 ## First Light preview
 
 See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` with Node.js 22+ and open `http://127.0.0.1:8787`.
+
+## Roadmap and design reference
+
+- [Roadmap](ROADMAP.md) — milestones and target versions.
+- [Development roadmap](docs/DEVELOPMENT-ROADMAP.md) — technical checklist and acceptance gates (Russian).
+- [UI reference](design/reference/README.md) — visual direction and original reference stylesheet with attribution.
