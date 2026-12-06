@@ -268,3 +268,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] UI05/RC10: default Horizon, optional desktop workspace, Silver Grimoire idle welcome/cover grid, real portrait margin, Astral Orbit disclosure; visual acceptance pending.
 - [ ] RC07/ID15: local theme profiles, per-story overrides, safe JSON import/export, additional colors/typography/geometry/background controls; custom fonts/CSS, device-specific profiles and full parity open.
 - [ ] P05: review CI, narrow/short viewport, portrait/reflow and actual Android performance. P04 CI 47704996676 passed all jobs, 50 browser tests and 8 benchmarks. G1/G2 not closed. See docs/SILVER-GRIMOIRE-HORIZON.md.
+
+- [ ] P05.1 mobile polish and post metadata per screenshots; real tokenizer/provider usage later P08. CI/visual and actual Android verification pending.

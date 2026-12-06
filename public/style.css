@@ -83,3 +83,71 @@ body[data-reading="book"] .message{border-bottom:1px solid var(--line);border-ra
 body[data-reading="book"] #canvas{max-width:min(var(--story-width),760px)}
 @media(max-height:470px) and (max-width:760px){.composer-tools #orbit-toggle{height:44px;min-height:44px}.orbit-menu{max-height:calc(100dvh - 120px);overflow:auto}}
 @media(prefers-reduced-motion:reduce){.message-thread{animation:none!important}}
+
+/* Silver Tarot Polish. Original frame/margin: archived Moonlit Echoes / Rivelle, Starlight Echo Tarot; top thread: owner's Moonlit Nexus Soft Silver v1.7.5. Adapted selectors. */
+:root{--tarot-frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 124 190' fill='none' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='sg' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ffffff' stop-opacity='0.88'/%3E%3Cstop offset='50%25' stop-color='%23b8c2cc' stop-opacity='0.58'/%3E%3Cstop offset='100%25' stop-color='%23e8eef5' stop-opacity='0.88'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='116' height='182' rx='8' stroke='url(%23sg)' stroke-width='0.9' stroke-opacity='0.55'/%3E%3Crect x='8' y='8' width='108' height='174' rx='5' stroke='url(%23sg)' stroke-width='0.75' stroke-opacity='0.8'/%3E%3Cpath d='M8,22 C15,22 22,15 22,8 M102,8 C102,15 109,22 116,22 M8,168 C15,168 22,175 22,182 M102,182 C102,175 109,168 116,168' stroke='url(%23sg)' stroke-width='1.0'/%3E%3Cpath d='M8,27 C18,27 27,18 27,8 M97,8 C97,18 106,27 116,27 M8,163 C18,163 27,172 27,182 M97,182 C97,172 106,163 116,163' stroke='url(%23sg)' stroke-width='0.55' stroke-opacity='0.55'/%3E%3Cpolygon points='13,10 15,13 13,16 11,13' fill='url(%23sg)'/%3E%3Cpolygon points='111,10 113,13 111,16 109,13' fill='url(%23sg)'/%3E%3Cpolygon points='13,174 15,177 13,180 11,177' fill='url(%23sg)'/%3E%3Cpolygon points='111,174 113,177 111,180 109,177' fill='url(%23sg)'/%3E%3Cpath d='M42,8 Q62,15 82,8' stroke='url(%23sg)' stroke-width='0.75'/%3E%3Cpath d='M42,182 Q62,175 82,182' stroke='url(%23sg)' stroke-width='0.75'/%3E%3Cpath d='M62,2 L63.8,6.5 L68.5,8 L63.8,9.5 L62,14 L60.2,9.5 L55.5,8 L60.2,6.5 Z' fill='url(%23sg)'/%3E%3Cpath d='M62,176 L63.8,180.5 L68.5,182 L63.8,183.5 L62,188 L60.2,183.5 L55.5,182 L60.2,180.5 Z' fill='url(%23sg)'/%3E%3Cpolygon points='8,91 10.5,95 8,99 5.5,95' fill='url(%23sg)'/%3E%3Cpolygon points='116,91 118.5,95 116,99 113.5,95' fill='url(%23sg)'/%3E%3C/svg%3E");--tarot-margin:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 170'%3E%3Cg fill='none' stroke='%23eeeeee' stroke-width='.65' stroke-opacity='.55'%3E%3Cpath d='M35 10 L49 32 L22 53 L38 76 L27 105 L48 131 L35 159'/%3E%3Cpath d='M22 53 L8 70 M38 76 L60 91 M27 105 L10 120' stroke-opacity='.3'/%3E%3C/g%3E%3Cg fill='%23eeeeee'%3E%3Cpath d='M35 3 Q36 9 42 10 Q36 11 35 17 Q34 11 28 10 Q34 9 35 3Z'/%3E%3Cpath d='M22 48 Q23 52 27 53 Q23 54 22 58 Q21 54 17 53 Q21 52 22 48Z'/%3E%3Cpath d='M38 69 Q39 75 45 76 Q39 77 38 83 Q37 77 31 76 Q37 75 38 69Z'/%3E%3Cpath d='M27 100 Q28 104 32 105 Q28 106 27 110 Q26 106 22 105 Q26 104 27 100Z'/%3E%3Ccircle cx='49' cy='32' r='1.8'/%3E%3Ccircle cx='48' cy='131' r='1.6'/%3E%3Ccircle cx='35' cy='159' r='1.3'/%3E%3C/g%3E%3Cg fill='%23eeeeee' opacity='.45'%3E%3Ccircle cx='8' cy='70' r='1.1'/%3E%3Ccircle cx='60' cy='91' r='1.2'/%3E%3Ccircle cx='10' cy='120' r='1'/%3E%3Ccircle cx='17' cy='22' r='.8'/%3E%3Ccircle cx='57' cy='57' r='.8'/%3E%3Ccircle cx='12' cy='93' r='.7'/%3E%3Ccircle cx='58' cy='112' r='.9'/%3E%3C/g%3E%3C/svg%3E");--tarot-thread:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 26' fill='none'><defs><linearGradient id='f' gradientUnits='userSpaceOnUse' x2='120'><stop stop-color='white' stop-opacity='0'/><stop offset='.18' stop-color='white' stop-opacity='.6'/><stop offset='.5' stop-color='white' stop-opacity='.85'/><stop offset='.82' stop-color='white' stop-opacity='.6'/><stop offset='1' stop-color='white' stop-opacity='0'/></linearGradient><path id='s' d='M0-5Q.5-.5 4 0Q.5.5 0 5Q-.5.5-4 0Q-.5-.5 0-5Z'/></defs><path d='M0 16Q20 5 38 12T78 13Q100 19 120 8' stroke='url(%23f)' stroke-width='.65'/><g fill='white'><use href='%23s' transform='translate(28 9.5) scale(.57)' opacity='.7'/><use href='%23s' transform='translate(60 15) scale(.94)' opacity='.93'/><use href='%23s' transform='translate(94 14) scale(.54)' opacity='.65'/><circle cx='12' cy='11' r='.65' opacity='.25'/><circle cx='44' cy='14' r='.85' opacity='.55'/><circle cx='77' cy='13' r='.8' opacity='.6'/><circle cx='108' cy='12' r='.65' opacity='.25'/></g></svg>");--edge-fade:18px}
+
+.story-header{padding-block:3px;gap:8px;background:color-mix(in srgb,var(--surface) 44%,transparent)}
+.story-heading .eyebrow{font-size:8px;line-height:1.2;font-weight:400;letter-spacing:.11em}
+.story-heading h1{font-size:18px;line-height:1.22;margin:2px 0}
+.story-heading #story-subtitle{display:none}
+.story-header .file{font-size:10px;min-height:32px;padding:3px 8px;border-color:transparent;background:transparent;color:var(--muted)}
+.toolbar{position:relative;z-index:3;gap:4px;padding-block:2px;background:color-mix(in srgb,var(--surface) 34%,transparent);flex-wrap:nowrap}
+.toolbar>button,.toolbar>select,.toolbar .jump input{min-height:34px;padding:3px 6px;font-size:11px;border-color:var(--line);border-radius:4px;background:transparent;font-weight:400}
+.toolbar>button:first-child,.toolbar>button:nth-child(2),#cancel,#orbit-toggle{min-width:30px}
+.toolbar .jump input{width:53px;padding:2px 4px}
+#orbit-toggle{font-size:19px;line-height:1;padding:2px 6px;color:var(--muted)}
+.toolbar #orbit-menu{position:absolute;top:calc(100% + 3px);bottom:auto;left:auto;right:8px;max-height:calc(100dvh - 130px);overflow:auto;background:var(--surface);z-index:12}
+#narrative-tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0 0;padding-top:6px;border-top:1px solid var(--line);overflow:visible}
+#narrative-tools>*{min-width:0;white-space:normal;text-align:center;min-height:36px;font-size:11px}
+#narrative-tools select{grid-column:1/-1}
+#narrative-tools .library-export{align-content:center;border:1px solid var(--line);border-radius:4px}
+#status.quiet-status{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0!important;white-space:nowrap}
+.reader-footer{display:none!important}
+.composer{padding:4px 8px 5px}
+.composer-line{padding:0!important;gap:4px}
+.composer-line textarea{border-radius:6px;font-size:14px;padding:8px}
+.composer .send{flex:0 0 44px;width:44px;height:44px}
+.composer .send svg{width:37px;height:37px;margin:auto}
+@media(max-width:760px){
+ .story-header{padding:3px 8px;gap:5px}.story-heading h1{font-size:16px}.story-header .file{min-height:32px;padding:3px 5px}
+ .toolbar{padding:2px 5px;gap:3px}.toolbar>button,.toolbar>select,.toolbar .jump input{min-height:34px;padding:2px 4px;font-size:10px}
+ .toolbar>button:first-child,.toolbar>button:nth-child(2),#cancel{min-width:27px}.toolbar .jump input{width:39px}.toolbar select{max-width:112px;margin-left:auto}
+ #orbit-toggle{min-width:30px;font-size:17px}.toolbar #jump{padding:2px 5px}
+ #status:not(.quiet-status){display:block;font-size:10px;padding:3px 8px}
+}
+@media(max-width:350px){.toolbar{gap:2px;padding-inline:4px}.toolbar .jump input{width:35px}.toolbar select{max-width:95px}.toolbar>button:first-child,.toolbar>button:nth-child(2),#cancel{min-width:24px}#orbit-toggle{min-width:27px}.story-heading h1{font-size:15px}}
+#viewport{--fade-top:0px;--fade-bottom:0px}
+#viewport[data-fade-top="on"]{--fade-top:var(--edge-fade)}
+#viewport[data-fade-bottom="on"]{--fade-bottom:var(--edge-fade)}
+body[data-reader="open"] #viewport{mask-image:linear-gradient(to bottom,transparent 0,#000 var(--fade-top),#000 calc(100% - var(--fade-bottom)),transparent 100%)}
+body[data-reader="open"] #viewport[data-fade-top="off"][data-fade-bottom="off"]{mask-image:none}
+.message.has-portrait{--tarot-w:var(--avatar-size);--tarot-h:calc(var(--tarot-w)*144/92);padding-left:calc(var(--pad) + var(--tarot-w) + 10px);min-height:calc(var(--tarot-h) + 2*var(--pad) + 17px);overflow:clip}
+.tarot-rail{position:absolute;left:var(--pad);top:calc(var(--pad) + 13px);bottom:var(--pad);width:var(--tarot-w);pointer-events:none}
+.tarot-card{position:relative;width:100%;height:var(--tarot-h);border-radius:5px}
+.tarot-card .message-portrait{position:static;display:block;width:100%;height:100%;border:0;border-radius:5px;object-fit:cover;box-shadow:none;mask-image:linear-gradient(to right,transparent 0%,black 10%,black 90%,transparent 100%),linear-gradient(to bottom,transparent 0%,black 8%,black 90%,transparent 100%);mask-composite:intersect}
+.tarot-card::after{content:"";position:absolute;inset:0;background:var(--tarot-frame) center/100% 100% no-repeat;pointer-events:none}
+.tarot-card::before{content:"";position:absolute;left:50%;top:-17px;transform:translateX(-50%);width:110%;height:15px;background:var(--tarot-thread) center/100% 100% no-repeat;opacity:.62;animation:tarot-thread-fade 14s ease-in-out infinite;pointer-events:none}
+.tarot-constellation.celestial-thread{position:absolute;left:0;right:0;top:calc(var(--tarot-h) + 9px);bottom:0;width:100%;height:auto;max-height:135px;background:var(--tarot-margin) center top/contain no-repeat;mask-image:linear-gradient(#000 0 30%,transparent 100%);opacity:.48;animation:tarot-margin-breathing 14s ease-in-out infinite}
+.message:nth-child(3n+1) .tarot-constellation,.message:nth-child(3n+1) .tarot-card::before{animation-delay:-4s}
+.message:nth-child(3n+2) .tarot-constellation,.message:nth-child(3n+2) .tarot-card::before{animation-delay:-9s}
+@keyframes tarot-thread-fade{0%,100%{opacity:.04}25%{opacity:.5}48%{opacity:.76}65%{opacity:.62}85%{opacity:.2}}
+@keyframes tarot-margin-breathing{0%,100%{opacity:.46}25%{opacity:.54}50%{opacity:.63}75%{opacity:.51}}
+body[data-motion="off"] .tarot-card::before,body[data-motion="off"] .tarot-constellation{animation:none!important}
+body[data-ornaments="off"] .tarot-card::before,body[data-ornaments="off"] .tarot-constellation{display:none!important}
+@media(prefers-reduced-motion:reduce){.tarot-card::before,.tarot-constellation{animation:none!important}}
+body[data-avatars="off"] .tarot-rail,body[data-reading="book"] .tarot-rail{display:none!important}
+body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .message.has-portrait{min-height:0;padding-left:var(--pad)}
+@media(max-width:760px){.message.has-portrait{--tarot-w:min(var(--avatar-size),50px);padding-left:calc(var(--pad) + var(--tarot-w) + 7px)}}
+@media(max-width:350px){.message.has-portrait{--tarot-w:min(var(--avatar-size),40px)}}
+.post-top{display:flex;align-items:flex-start;gap:5px;justify-content:space-between}
+.post-name{font:500 14px/1.35 var(--ui-font);color:var(--ink);letter-spacing:.035em;overflow-wrap:anywhere;min-width:0}
+.post-meta{display:flex;flex-wrap:wrap;gap:2px 6px;font-size:10px;line-height:1.45;letter-spacing:0;color:var(--muted);margin:3px 0}
+.post-meta span{overflow-wrap:anywhere}.post-meta span+span::before{content:"· ";opacity:.6}
+.post-actions{display:flex;gap:3px;flex-shrink:0;position:relative}
+.post-icon{width:30px;height:30px;border-radius:50%;padding:0;background:transparent;color:var(--muted);font-size:15px}
+.post-menu{position:absolute;right:0;top:34px;z-index:4;display:grid;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px;min-width:100px}
+.post-menu button{min-height:34px;text-align:left;font-size:11px}
+body[data-reading="book"] .post-meta,body[data-reading="book"] .post-actions{display:none}
+
+.post-menu{position:static;display:flex;flex-wrap:wrap;justify-content:flex-end;margin-top:5px;min-width:0;background:transparent;border:0;padding:0}.post-menu button{min-height:34px;background:transparent}.post-menu[hidden]{display:none!important}.post-icon:focus-visible{outline-offset:1px}body[data-reading="book"] .post-menu{display:none!important}

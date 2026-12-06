@@ -7,7 +7,7 @@ let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request
 const ESTIMATE=520,KEY='starlight-position-v1';
 let working=null,initialAnchor=null;
 const folds=new Set();
-const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;remove(row.id);schedule()},message=>{status.textContent=message});
+const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;remove(row.id);schedule()},message=>{status.classList.remove('quiet-status');status.textContent=message});
 let signature='',identity='',saveTimer=0,started=0,firstText=false,origin=0,segment=null,restore=null,width=0,resizeFrame=0;
 const freshMetrics=()=>({indexMs:null,firstMs:null,firstAfterIndexMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0});
 let metrics=freshMetrics();
@@ -55,8 +55,21 @@ function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()}
 function textEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text;return e}
 function makeRow(row){
  const el=document.createElement('article');el.className='message '+row.role;el.dataset.id=row.id;
- const heading=textEl('div','heading',row.name+' · #'+(row.id+1));if(row.date)heading.title=row.date;
- const portrait=working?.portraits?.[row.role];if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){const image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';heading.prepend(image);el.classList.add('has-portrait');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');svg.setAttribute('class','message-thread celestial-thread');svg.setAttribute('aria-hidden','true');use.setAttribute('href','#thread');svg.append(use);heading.append(svg)}
+ const heading=textEl('div','heading',''),top=textEl('div','post-top',''),name=textEl('span','post-name',row.name);top.append(name);
+ const meta=textEl('div','post-meta','');
+ const date=row.date?new Date(row.date):null;const dateLabel=date&&!Number.isNaN(date.getTime())?date.toLocaleString():row.date;
+ if(dateLabel)meta.append(textEl('span','post-date','✧ '+dateLabel));
+ const tokens=textEl('span','post-tokens',row.tokenLabel??'');tokens.title='Оценка по длине текста, не токенизатор модели';meta.append(tokens);
+ if(row.model)meta.append(textEl('span','post-model',row.model));else if(row.role==='assistant')meta.append(textEl('span','post-model','Модель неизвестна'));
+ if(working&&!row.error&&mode.value!=='book'){
+ const actions=textEl('div','post-actions',''),more=textEl('button','post-icon','⋯'),edit=textEl('button','post-icon','✎'),menu=textEl('div','post-menu','');
+ more.setAttribute('aria-label','Действия сообщения');more.setAttribute('aria-expanded','false');edit.setAttribute('aria-label','Править текст');edit.onclick=()=>working?.action('edit',row);menu.hidden=true;
+ more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))};
+ for(const [op,label] of [['alternate','＋ Вариант'],['branch','Ветка'],['delete','Удалить']]){const b=textEl('button','',label);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
+ actions.append(more,edit);top.append(actions);heading.append(top,meta,menu)}else heading.append(top,meta);
+ const portrait=working?.portraits?.[row.role];if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
+ const rail=textEl('div','tarot-rail',''),card=textEl('div','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.append(image);rail.append(card);if(row.role==='assistant')rail.append(textEl('div','tarot-constellation celestial-thread',''));rail.setAttribute('aria-hidden','true');el.append(rail);el.classList.add('has-portrait');
+ }
  el.append(heading);renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds);
  if(row.swipeCount>1){
   const controls=document.createElement('div');controls.className='swipes';
@@ -68,13 +81,12 @@ function makeRow(row){
   prev.onclick=()=>working?working.action('select',row,row.valid[chosen-1]):select(chosen-1);next.onclick=()=>working?working.action('select',row,row.valid[chosen+1]):select(chosen+1);
   controls.append(prev,label,next);el.append(controls);
  }
- if(working&&!row.error){const actions=textEl('div','narrative-actions','');for(const [op,label] of [['edit','Править текст'],['alternate','＋ Вариант'],['branch','Ветка'],['delete','Удалить']]){const b=textEl('button','',label);b.onclick=()=>working?.action(op,row);actions.append(b)}el.append(actions)}
  return el;
 }
 function render(){
  if(!count)return;
  place(logicalTop());
- const top=logicalTop(),[a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
+ const top=logicalTop();view.dataset.fadeTop=top>2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix[count]-2?'on':'off';const [a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
  for(const id of nodes.keys())if(id<a||id>=b)remove(id);
  const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[];
  for(const id of ids){
@@ -104,7 +116,7 @@ function reset(){
  identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();display.reset();
  for(const node of nodes.values())observer.unobserve(node);
  nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
- count=0;heights=[];prefix=new Float64Array(1);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
+ view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new Float64Array(1);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
  for(const id of ['first','last','number','jump'])$(id).disabled=true;
  $('position').textContent='0 / 0';$('diagnostic').textContent='Reader idle';
 }
@@ -115,22 +127,22 @@ export function openHistory(f,options=null){
  if(!(f instanceof File))return;
  save();epoch++;worker?.terminate();reset();working=options;initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
- worker.onerror=e=>{status.textContent='Ошибка чтения: '+e.message;pending.clear()};
+ worker.onerror=e=>{status.classList.remove('quiet-status');status.textContent='Ошибка чтения: '+e.message;pending.clear()};
  worker.onmessage=({data:m})=>{
   if(m.epoch!==epoch)return;
   if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
   if(m.type==='opened'){
    count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);prefix=prefixHeights(heights);width=view.clientWidth;metrics.indexMs=Math.round(performance.now()-started);
-   status.textContent=m.name+' · '+count+' сообщений · '+(working?'рабочая история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
+   status.classList.add('quiet-status');status.textContent=m.name+' · '+count+' сообщений · '+(working?'рабочая история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
    for(const id of ['first','last','number','jump'])$(id).disabled=false;
    let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')[identity]}catch{}
    if(initialAnchor!==null){restoreAnchor({id:initialAnchor,offset:0});initialAnchor=null}else if(saved)restoreAnchor(saved);else{place(0);schedule()}return;
   }
   if(m.type==='row'&&m.request===request){const row=m.row;if(pending.get(row.id)!==m.request)return;pending.delete(row.id);cache.delete(row.id);cache.set(row.id,row);remove(row.id);schedule();return}
   if(m.type==='done'&&m.request===request){pending.clear();schedule();return}
-  if(m.type==='error'){status.textContent=m.text}
+  if(m.type==='error'){status.classList.remove('quiet-status');status.textContent=m.text}
  };
- status.textContent='Индексирование…';worker.postMessage({type:'open',epoch,file:f});
+ status.classList.remove('quiet-status');status.textContent='Индексирование…';worker.postMessage({type:'open',epoch,file:f});
 }
 $('file').addEventListener('change',()=>openHistory($('file').files?.[0]));
 view.addEventListener('scroll',schedule,{passive:true});
@@ -148,9 +160,9 @@ function setMode(){document.body.dataset.reading=mode.value==='book'?'book':'nor
 mode.addEventListener('change',setMode);$('book-toggle').onclick=()=>{mode.value=mode.value==='book'?'story':'book';setMode()};
 try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw','book'].includes(saved))mode.value=saved}catch{}setMode();
 document.addEventListener('starlight:display-rules',()=>{display.reload();for(const row of cache.values())delete row.displayText;reflow()});
-$('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
+$('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.1.4-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.1.4-dev.2',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

@@ -38,7 +38,7 @@ async function operation(payload,anchor){
  try{const v=await(await api('/'+a.id,{revision:a.revision,...payload})).json();
   if(ticket!==serial||active?.id!==a.id)return false;
   return await openStory(v.id,anchor,()=>active?.id===a.id)
- }catch(e){if(active?.id===a.id)$('status').textContent=e.message;return false}finally{busy=false;sync()}
+ }catch(e){if(active?.id===a.id){$('status').classList.remove('quiet-status');$('status').textContent=e.message;}return false}finally{busy=false;sync()}
 }
 let resolveForm=null;
 function ask(title,{name=null,value=null,note=''}={}){

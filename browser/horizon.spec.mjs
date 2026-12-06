@@ -27,3 +27,15 @@ for(const width of [320,360,390,430])test('Horizon narrow orbit and keyboard geo
  await page.setViewportSize({width,height:720});await page.goto('/');await page.locator('#orbit-toggle').click();await expect(page.locator('#orbit-menu')).toBeVisible();expect(await page.locator('#orbit-menu').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0})).toBeTruthy();
  await page.locator('#orbit-toggle').click();await page.setViewportSize({width,height:420});expect(await page.locator('#viewport').evaluate(e=>e.clientHeight)).toBeGreaterThan(40);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
 });
+
+test('mobile polish: clean composer and tarot ornaments',async({page})=>{
+ await page.setViewportSize({width:390,height:720});await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Театр стеклянных звёзд',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
+ const card=page.locator('.message[data-id="0"] .tarot-card');await expect(card).toBeVisible();
+ expect(await card.evaluate(e=>{const r=e.getBoundingClientRect();return Math.abs(r.height/r.width-144/92)<.05})).toBeTruthy();
+ expect(await card.evaluate(e=>getComputedStyle(e,'::after').backgroundImage)).toContain('data:image/svg+xml');
+ await expect(page.locator('#narrative-tools')).toBeHidden();await expect(page.locator('.reader-footer')).toBeHidden();await expect(page.locator('#composer-status')).toBeHidden();
+ await page.locator('#orbit-toggle').click();await expect(page.locator('#narrative-tools')).toBeVisible();await page.locator('#orbit-toggle').click();
+ await settings(page);await page.getByRole('slider',{name:'Фейд краёв чата'}).fill('24');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--edge-fade').trim())).toBe('24px');await close(page);
+ await expect(page.locator('.message[data-id="0"] .post-tokens')).toContainText('recap: ≈');
+});
