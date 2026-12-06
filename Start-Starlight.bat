@@ -9,5 +9,9 @@ if /i "%~1"=="--no-browser" (
   node server.js
   exit /b
 )
-node server.js --open
+if /i "%~1"=="--mobile" (
+  node server.js --open --mobile
+) else (
+  node server.js --open
+)
 if errorlevel 1 pause

@@ -29,3 +29,8 @@ Previous dev.2 core checks passed; browser checks were skipped because Playwrigh
 ## v0.0.2-dev.4 — Celestial Shell preview
 
 Navigable mobile-first visual shell now hosts the existing reader. Initial story is an explicitly labeled fictional demonstration; opening a JSONL replaces it, closing restores it. All non-reader functionality is labeled planned, no API requests. Appearance controls change real local CSS tokens and persist in browser; local background file is session-only. Opening drop cap, statblocks, recap and reasoning styling on the demo are previews, not native parsing of real history. Sidebar expands on desktop, mobile menu uses dialog. No external fonts/images/dependencies. Previous core and Windows smoke passed, browser 19/20 passed; mobile last-row regression addressed by quantization and jump adjustment, pending CI. New shell tests cover settings, demo/reader separation and narrow widths.
+
+
+## v0.0.2-dev.5 — Mobile preview
+
+Windows: double-click Start-Starlight-mobile.bat (local) or Start-Starlight-mobile-update.bat (fast-forward update + launch). Close a prior server first. Browser opens /mobile, which embeds the real app at 320×640, 360×800, 390×844 or 430×932 CSS px. Rotate, fit/100%, simulated keyboard and reload are available. Same-origin app shares browser settings/storage with desktop. No additional npm dependencies. Keyboard is a visual viewport simulator only; touch, DPR, Android runtime, memory and actual IME require real testing. The agreed layout family will be implemented separately; existing shell unchanged.

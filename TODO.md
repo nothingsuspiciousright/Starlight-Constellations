@@ -27,6 +27,9 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] UI02 Original design-token CSS, demo story, celestial motifs and basic live Appearance Studio. dev.4 preview implemented; full RC07/RC08/ID15 remain open. No mock panel counts as a functional module.
 - [ ] UI03 Owner visual review and narrow viewport regressions. Real Android performance gate remains mandatory.
 
+- [ ] UI04 Mobile desktop preview: same app at selectable phone viewport sizes, rotation, simulated keyboard, fit/100% scale, BAT launch/update. dev.5 implemented; verification pending.
+- [ ] UI05 Approved visual direction: Silver Grimoire home/library, Celestial Horizon RP, Celestial Manuscript reading, Astral Orbit optional actions, optional desktop workspace. Design implementation remains open; no group chats.
+
 ## 01 — First Light v0.0.2 · Reader hardening — NEXT
 
 Зависимости: F00.6–F00.8. Цель: надёжное непрерывное чтение всей истории, прежде чем создавать библиотеку или добавлять генерацию. C01/C02/C11.

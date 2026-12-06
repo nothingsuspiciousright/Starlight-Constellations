@@ -10,5 +10,5 @@ echo Updating the current branch using fast-forward only...
 git pull --ff-only
 if errorlevel 1 (echo Update failed. No force reset was performed. & pause & exit /b 1)
 git log -1 --oneline
-call "%~dp0Start-Starlight.bat"
+call "%~dp0Start-Starlight.bat" "%~1"
 exit /b %errorlevel%
