@@ -67,3 +67,25 @@ export function markdownBlocks(s){
  }
  if(fence)lines.push('\x60\x60\x60',...fence);flush();return out;
 }
+
+export function streamProjection(source){
+ let s=String(source??'');if(s.length>256000)return s;
+ const last=s.lastIndexOf('<'),end=s.lastIndexOf('>');
+ if(last>end){const tail=s.slice(last);if(/^<\/?[a-z_]*$/i.test(tail)||/^<\/?(?:mobile_header|ru|en|statblock|sola_easel|letter|diary|note|reasoning|think|details|summary)\b[^>]*$/i.test(tail))s=s.slice(0,last)}
+ const stack=[];for(const m of s.matchAll(/<(\/?)(ru|en|statblock|sola_easel|letter|diary|note|reasoning|think|details|summary)(?:\s[^>]*)?>/gi)){const tag=m[2].toLowerCase();if(m[1]){if(stack.at(-1)===tag)stack.pop()}else if(!m[0].endsWith('/>'))stack.push(tag)}
+ if(stack.length>16)return s;
+ if(/\[CURRENT POSES AND PHYSICAL CONTACT\]/i.test(s)&&!/\[\/CURRENT POSES AND PHYSICAL CONTACT\]/i.test(s))s+='\n[/CURRENT POSES AND PHYSICAL CONTACT]';
+ for(const tag of stack.reverse())s+='</'+tag+'>';
+ return s;
+}
+export function speechParts(s){
+ const out=[];let end=0;
+ const re=/\x60[^\x60\n]*\x60|«[^»\n]+»|“[^”\n]+”|„[^“\n]+“|"[^"\n]+"/g;
+ for(const hit of s.matchAll(re)){
+  if(hit[0].startsWith('\x60'))continue;
+  if(hit.index>end)out.push({kind:'text',text:s.slice(end,hit.index)});
+  out.push({kind:'speech',text:hit[0]});end=hit.index+hit[0].length;
+ }
+ if(end<s.length)out.push({kind:'text',text:s.slice(end)});
+ return out;
+}

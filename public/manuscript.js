@@ -1,4 +1,4 @@
-import {splitMessage,markdownBlocks,inlineTokens,displaySpaces} from './manuscript-core.js';
+import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function inline(host,text,drop){
  for(const token of inlineTokens(text)){
@@ -11,13 +11,21 @@ function inline(host,text,drop){
   if(node!==host)host.append(node);
  }
 }
-function markdown(host,text,drop){
+function markdown(host,text,drop,dialogue=false){
  if(text.length>256000){host.append(el('div','large-prose',displaySpaces(text)));return}
  for(const b of markdownBlocks(text)){
   if(b.kind==='rule'){host.append(el('hr','manuscript-rule'));continue}
   if(b.kind==='codeblock'){const pre=el('pre','manuscript-code');pre.append(el('code','',b.text));host.append(pre);continue}
   const n=el(b.kind==='heading'?'h'+b.level:b.kind==='quote'?'blockquote':'p',b.kind==='list'?'manuscript-list':'');
   if(b.kind==='list')n.append(el('span','list-marker',b.marker==='-'||b.marker==='*'?'• ':b.marker+' '));
+  if(dialogue&&b.kind==='paragraph'){
+   const parts=speechParts(b.text);
+   if(parts.some(p=>p.kind==='speech')){
+    for(const part of parts){if(!part.text.trim())continue;const line=el(part.kind==='speech'?'div':'p',part.kind==='speech'?'celestial-whisper':'');inline(line,part.text.trim(),drop);host.append(line)}
+    continue;
+   }
+  }
+  if(dialogue&&b.kind==='quote')n.classList.add('celestial-whisper');
   inline(n,b.text,b.kind==='paragraph'?drop:null);host.append(n);
  }
 }
@@ -35,8 +43,8 @@ export function renderManuscript(article,row,mode,folds){
  let prose=body,added=false;function attach(){if(!prose.isConnected&&!article.contains(prose)){article.append(prose);added=true}}
  if(row.reasoning&&mode!=='book')article.append(details('reasoning',row.reasoning,"ORACLE'S REVERIE",row.id+':'+row.chosen,'extra',folds));
  for(const [i,p] of parts.entries()){
-  if(p.kind==='prose'){attach();markdown(prose,p.text,drop);continue}
-  if(p.kind==='transition'){attach();prose.append(el('div','scene-transition','✧  '+p.text+'  ✧'));continue}
+  if(p.kind==='prose'){attach();markdown(prose,p.text,drop,row.role==='assistant');continue}
+  if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),at=p.text.indexOf(' · ');if(at>=0){label.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else label.textContent=p.text;divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
   if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper');paper.append(el('div','paper-title','✧ '+p.label));markdown(paper,p.text);prose.append(paper);continue}
   if(mode==='book')continue;
   if(p.kind==='header'){

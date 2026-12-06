@@ -15,3 +15,12 @@ test('bounded rich preview and markdown subset',()=>{
  assert.deepEqual(inlineTokens('**a** and *b*').map(x=>x.kind),['strong','text','em']);
  assert.deepEqual(markdownBlocks('# Title\n\n> Quote\n- item\n\n---').map(x=>x.kind),['heading','quote','list','rule']);
 });
+
+test('stream projection renders partial wrappers without changing source',async()=>{
+ const {streamProjection,speechParts}=await import('../public/manuscript-core.js');
+ const raw='<statblock>State</statblock><ru>Привет <mob';
+ assert.deepEqual(splitMessage(streamProjection(raw)).parts.map(p=>p.kind),['stat','prose']);assert.equal(splitMessage(streamProjection(raw)).parts[1].text,'Привет');
+ assert.equal(splitMessage(streamProjection('<ru>Story</ru><en>Memory')).parts.at(-1).kind,'recap');
+ assert.equal(streamProjection('<ru>Done</ru>'),'<ru>Done</ru>');
+ assert.deepEqual(speechParts('Он сказал: «Привет».').map(p=>p.kind),['text','speech','text']);assert.equal(speechParts('«Привет»')[0].text,'«Привет»');
+});

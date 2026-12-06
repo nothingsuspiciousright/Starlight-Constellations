@@ -7,7 +7,7 @@ test('sync, search and pinned route persist with chosen model',async({page})=>{
  await expect(page.locator('.model-row')).toHaveCount(2);await page.getByRole('button',{name:'Закрепить Z model · Google AI'}).click();await expect(page.locator('.model-row').first()).toContainText('Z model');
  await page.getByLabel('Поиск моделей').fill('moonshot');await expect(page.locator('.model-row')).toHaveCount(1);await page.getByLabel('Поиск моделей').fill('');
  await page.getByRole('button',{name:'Выбрать Z model · Google AI'}).click();await expect(page.getByLabel('ID модели')).toHaveValue('same');await page.getByRole('button',{name:'Сохранить подключение'}).click();
- const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-connections-v1')));expect(saved.profiles[0].selection.protocol).toBe('gemini');expect(JSON.stringify(saved)).not.toContain('fixture');
+ await expect(page.locator('.connection-save-status')).toContainText('сохранён');const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-connections-v1')));expect(saved.profiles[0].selection.protocol).toBe('gemini');expect(JSON.stringify(saved)).not.toContain('fixture');
  await expect(page.locator('.model-row').first()).toContainText('Z model');
 });
 
@@ -22,7 +22,7 @@ test('connection survives panel reopen, refresh, scope change and route selectio
  await page.getByLabel('Temperature',{exact:true}).fill('0.85');await page.getByLabel('Top P',{exact:true}).fill('0.95');
  await page.getByRole('button',{name:'Сохранить подключение',exact:true}).click();
  await expect(page.locator('.connection-save-status')).toContainText('сохранён и активен');
- const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-connections-v1')));expect(saved.selected).toBe(saved.profiles[0].id);expect(saved.profiles[0].temperature).toBe(0.85);expect(saved.profiles[0].top_p).toBe(0.95);expect(saved.profiles[0].selection.key).toBe('carbon-route');expect(JSON.stringify(saved)).not.toContain('secret-test-only');
+ await expect(page.locator('.connection-save-status')).toContainText('сохранён');const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-connections-v1')));expect(saved.selected).toBe(saved.profiles[0].id);expect(saved.profiles[0].temperature).toBe(0.85);expect(saved.profiles[0].top_p).toBe(0.95);expect(saved.profiles[0].selection.key).toBe('carbon-route');expect(JSON.stringify(saved)).not.toContain('secret-test-only');
  await close();await open();
  await expect(page.getByLabel('ID модели')).toHaveValue('carbon-test');await expect(page.getByLabel('Temperature',{exact:true})).toHaveValue('0.85');await expect(page.getByLabel('Top P',{exact:true})).toHaveValue('0.95');await expect(page.locator('.credential-status')).toContainText('Ключ сохранён');await expect(page.getByLabel('API ключ')).toHaveValue('');
  // Scope changes must not destroy the currently edited model or unsaved sampler values.

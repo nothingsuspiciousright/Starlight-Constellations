@@ -28,5 +28,5 @@ test('library organisation and reversible archive',async({page})=>{
  await expect(card.getByRole('button',{name:'Убрать из избранного'})).toBeVisible();await page.getByLabel('Раздел библиотеки').selectOption('favorite');await expect(card).toHaveCount(1);
  await card.getByRole('button',{name:'В архив',exact:true}).click();await expect(card).toHaveCount(0);await page.getByLabel('Раздел библиотеки').selectOption('archive');await expect(card).toHaveCount(1);
  await card.getByRole('button',{name:'Восстановить',exact:true}).click();await expect(card).toHaveCount(0);await page.getByLabel('Раздел библиотеки').selectOption('active');await expect(card).toHaveCount(1);
- await card.getByRole('button',{name:'Проверить SHA',exact:true}).click();await expect(page.locator('.library-view .library-status')).toContainText('SHA-256 совпадает');
+ await card.getByRole('button',{name:'Проверить SHA',exact:true}).click();await expect(page.locator('.library-view > .library-status')).toContainText('SHA-256 совпадает');
 });

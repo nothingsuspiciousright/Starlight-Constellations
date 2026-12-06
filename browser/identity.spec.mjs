@@ -31,11 +31,18 @@ test('characters and personas use separate catalogs and creation actions',async(
  await expect(page.locator('.identity-card').filter({hasText:'Ной · астроном'})).toBeVisible();
  await expect(page.locator('.identity-card').filter({hasText:'[ДЕМО] Ада'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'＋ Персонаж',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'＋ Персона',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'＋ Персона',exact:true})).toHaveCount(0);await expect(page.getByLabel('Персона',{exact:true})).toHaveCount(0);await expect(page.getByLabel('Воплощение Facet')).toHaveCount(0);
  await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');
  await expect(page.locator('#panel-title')).toHaveText('Personas · Facets');
  await expect(page.locator('.identity-card').filter({hasText:'[ДЕМО] Ада'})).toBeVisible();
  await expect(page.locator('.identity-card').filter({hasText:'Ной · астроном'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'＋ Персона',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'＋ Персонаж',exact:true})).toHaveCount(0);
+});
+
+test('binding fields are scoped to the current identity section',async({page})=>{
+ await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Bindings '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
+ await panel(page,'Персонажи');await expect(page.getByLabel('Персонаж',{exact:true})).toBeVisible();await expect(page.getByLabel('Персона',{exact:true})).toHaveCount(0);await expect(page.getByLabel('Воплощение Facet')).toHaveCount(0);
+ await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');await expect(page.getByLabel('Персона',{exact:true})).toBeVisible();await expect(page.getByLabel('Персонаж',{exact:true})).toHaveCount(0);
 });

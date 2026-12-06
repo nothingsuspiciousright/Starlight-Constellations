@@ -1,13 +1,14 @@
 import {prefixHeights,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment} from './reader-core.js';
 import {renderManuscript} from './manuscript.js';
+import {streamProjection} from './manuscript-core.js';
 import {createDisplayPipeline} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
 const ESTIMATE=520,KEY='starlight-position-v1';
-let working=null,initialAnchor=null;
+let working=null,initialAnchor=null,sourceCount=0,live=null;
 const folds=new Set();
-const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;remove(row.id);schedule()},message=>{status.classList.remove('quiet-status');status.textContent=message});
+const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;if(!liveRow(row.id))remove(row.id);schedule()},message=>{status.classList.remove('quiet-status');status.textContent=message});
 let signature='',identity='',saveTimer=0,started=0,firstText=false,origin=0,segment=null,restore=null,width=0,resizeFrame=0;
 const freshMetrics=()=>({indexMs:null,firstMs:null,firstAfterIndexMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0});
 let metrics=freshMetrics();
@@ -16,7 +17,7 @@ try{perfObserver=new PerformanceObserver(list=>{if(!count&&!worker)return;for(co
 // Prefix heights are integers; mobile scroll positions can be subpixel-quantized.
 const logicalTop=()=>origin+Math.round(view.scrollTop);
 function save(){
- if(!identity||!count)return;
+ if(!identity||!count||live)return;
  try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');delete v[identity];v[identity]=restore??captureAnchor(prefix,logicalTop());const keys=Object.keys(v);while(keys.length>64)delete v[keys.shift()];localStorage.setItem(KEY,JSON.stringify(v))}catch{}
 }
 function remove(id){const n=nodes.get(id);if(n){observer.unobserve(n);n.remove();nodes.delete(id)}pendingSizes.delete(id)}
@@ -43,13 +44,13 @@ const observer=new ResizeObserver(entries=>{
 });
 function applySizes(){
  sizeFrame=0;if(!count||!pendingSizes.size)return;
- const a=captureAnchor(prefix,logicalTop());let changed=false;
+ const a=captureAnchor(prefix,logicalTop()),follow=!!live&&nearTail();let changed=false;
  const restored=restore&&pendingSizes.has(restore.id)?restore:null;
  for(const [id,h] of pendingSizes){if(id<count&&heights[id]!==h){heights[id]=h;changed=true}}
  pendingSizes.clear();
  if(restored)restore=null;
  if(changed)prefix=prefixHeights(heights);
- if(changed||restored){place(anchorTop(prefix,restored??a));positionNodes();schedule()}
+ if(changed||restored){place(follow?tailTop():anchorTop(prefix,restored??a));positionNodes();schedule()}
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()})}
 function textEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text;return e}
@@ -66,7 +67,7 @@ function makeRow(row){
  if(dateLabel)meta.append(textEl('span','post-date','✧ '+dateLabel));
  const tokens=textEl('span','post-tokens',row.tokenLabel??'');tokens.title='Оценка по длине текста, не токенизатор модели';meta.append(tokens);
  if(row.model)meta.append(textEl('span','post-model',row.model));else if(row.role==='assistant')meta.append(textEl('span','post-model','Модель неизвестна'));
- if(working&&!row.error&&mode.value!=='book'){
+ if(working&&!row.temporary&&!row.error&&mode.value!=='book'){
  const actions=textEl('div','post-actions',''),more=textEl('button','post-icon','⋯'),edit=textEl('button','post-icon','✎'),menu=textEl('div','post-menu','');
  more.setAttribute('aria-label','Действия сообщения');more.setAttribute('aria-expanded','false');edit.setAttribute('aria-label','Править текст');edit.onclick=()=>working?.action('edit',row);menu.hidden=true;
  more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))};
@@ -75,7 +76,15 @@ function makeRow(row){
  const portrait=working?.portraits?.[row.role];if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
  const rail=textEl('div','tarot-rail',''),card=textEl('button','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.type='button';card.setAttribute('aria-label','Открыть портрет '+row.name);card.title='Открыть оригинал портрета';card.onclick=()=>openPortrait(portrait,row.name);card.append(image);rail.append(card);if(row.role==='assistant')rail.append(textEl('div','tarot-constellation celestial-thread',''));el.append(rail);el.classList.add('has-portrait');
  }
- el.append(heading);renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds);
+ el.append(heading);
+ if(row.temporary){
+  el.classList.add('live-message');el.dataset.temporary='true';
+  const content=textEl('div','live-content',''),state=textEl('div','live-error','');state.hidden=true;
+  const message=textEl('span','',''),dismiss=textEl('button','','Закрыть');dismiss.type='button';dismiss.onclick=()=>discardLive();state.setAttribute('role','status');state.append(message,dismiss);el.append(content,state);
+  el.updateLive=next=>{content.replaceChildren();const projected=mode.value==='raw'||next.role==='user'?next.text:streamProjection(next.text);renderManuscript(content,{...next,text:projected},mode.value,live?.folds??new Set());state.hidden=!next.failure;message.textContent=next.failure??'';el.classList.toggle('live-failed',!!next.failure);el.setAttribute('aria-busy',String(next.role==='assistant'&&!next.failure));tokens.textContent=next.text?'≈'+Math.ceil(next.text.length/3.5)+'t':''};
+  el.updateLive(row);return el;
+ }
+ renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds);
  const terminal=!!working&&!row.error&&row.role==='assistant'&&row.id===count-1;
  if(row.swipeCount>1||terminal){
   const controls=document.createElement('div');controls.className='swipes';
@@ -97,6 +106,37 @@ function makeRow(row){
  }
  return el;
 }
+// Transient rows share the virtual reader's height index, never the source cache.
+function tailTop(){return Math.max(0,(prefix[count]||0)-view.clientHeight)}
+function nearTail(){return logicalTop()>=tailTop()-100}
+function liveRow(id){
+ if(!live)return null;
+ const s=live,base=s.base??cache.get(sourceCount-1);
+ if(s.kind==='send'&&id===sourceCount)return {id,role:'user',name:working?.names?.user||'You',text:s.draft,date:s.date,model:'',valid:[],chosen:0,temporary:true};
+ const target=s.kind==='send'?sourceCount+1:sourceCount-1;if(id!==target)return null;
+ const text=(s.kind==='continue'?(base?.text??''):'')+s.text;
+ return {id,role:'assistant',name:working?.names?.assistant||(base?.role==='assistant'?base.name:'Narrator'),text,date:s.date,model:s.model,valid:[],chosen:(base?.chosen??0)+1,temporary:true,failure:s.failure};
+}
+export function beginLive(kind,draft,model){
+ if(!working||!sourceCount||!worker)return false;
+ discardLive(false);
+ const anchor=captureAnchor(prefix,logicalTop()),oldHeights=heights;
+ live={kind,draft,model,text:'',failure:'',date:new Date().toISOString(),base:cache.get(sourceCount-1),anchor,originalHeights:oldHeights.slice(),folds:new Set()};
+ count=sourceCount+(kind==='send'?2:0);heights=new Float64Array(count);heights.set(oldHeights);if(kind==='send'){heights[sourceCount]=140;heights[sourceCount+1]=160}else{heights[count-1]=160;remove(count-1)}
+ prefix=prefixHeights(heights);restore=null;signature='';$('number').max=count;place(tailTop());positionNodes();schedule();return true;
+}
+export function updateLive(text,model,failure=''){
+ if(!live)return;live.text=text;live.model=model||live.model;live.failure=failure;
+ const id=live.kind==='send'?sourceCount+1:sourceCount-1,node=nodes.get(id);
+ if(node?.updateLive)node.updateLive(liveRow(id));else if(node)remove(id);
+ schedule();
+}
+export function liveAnchor(fallback){return live&&!nearTail()?Math.min(sourceCount-1,rowAt(prefix,logicalTop())):fallback}
+export function discardLive(restorePosition=true){
+ if(!live)return;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===sourceCount-1&&s.kind!=='send')remove(id);
+ count=sourceCount;const next=heights.slice(0,count);if(s.kind!=='send')next[count-1]=s.originalHeights[count-1];heights=next;prefix=prefixHeights(heights);signature='';restore=null;$('number').max=count;
+ place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
+}
 document.addEventListener('starlight:swipe-state',()=>{for(const node of nodes.values())node.refreshSwipes?.()});
 function render(){
  if(!count)return;
@@ -105,20 +145,20 @@ function render(){
  for(const id of nodes.keys())if(id<a||id>=b)remove(id);
  const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[];
  for(const id of ids){
-  const row=cache.get(id);if(row&&mode.value!=='raw')display.enqueue(row);if(!row)needed.push({id,variant:selected.get(id)});
+  const temporary=liveRow(id),row=temporary??cache.get(id);if(row&&!temporary&&mode.value!=='raw')display.enqueue(row);if(id<sourceCount&&!cache.has(id)&&(!temporary||live?.kind==='continue'&&!live.base))needed.push({id,variant:selected.get(id)});
   if(row&&!nodes.has(id)){const node=makeRow(row);node.style.top=(prefix[id]-origin)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node)}
  }
  // Keep the DOM in logical reading order, including after reverse scrolling.
  let nextNode=canvas.firstElementChild;
  for(const id of ids){const n=nodes.get(id);if(!n)continue;if(n!==nextNode)canvas.insertBefore(n,nextNode);nextNode=n.nextElementSibling}
- const next=JSON.stringify(ids.map(id=>[id,selected.get(id)]));
+ const next=JSON.stringify([live?.kind??null,ids.map(id=>[id,selected.get(id)])]);
  if(next!==signature){
   signature=next;pending.clear();const rid=++request;
   for(const x of needed)pending.set(x.id,rid);
   metrics.requests++;
   worker.postMessage({type:'window',epoch,request:rid,items:needed.sort((x,y)=>Math.abs(x.id-anchor)-Math.abs(y.id-anchor))});
  }
- const bytes=trimCache(cache,new Set(ids));
+ const keep=new Set(ids);if(live&&live.kind!=='send')keep.add(sourceCount-1);const bytes=trimCache(cache,keep);
  metrics.maxDom=Math.max(metrics.maxDom,nodes.size);metrics.maxCache=Math.max(metrics.maxCache,cache.size);metrics.maxBytes=Math.max(metrics.maxBytes,bytes);
  $('position').textContent=(anchor+1)+' / '+count;
  $('diagnostic').textContent=nodes.size+' DOM · '+cache.size+' cached · '+(bytes/1048576).toFixed(1)+' MiB'+(pending.size?' · loading':'')+(segment?.segmented?' · segmented':'');
@@ -128,7 +168,7 @@ function render(){
 }
 function reset(){
  clearTimeout(saveTimer);cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
- identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();display.reset();
+ live=null;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();display.reset();
  for(const node of nodes.values())observer.unobserve(node);
  nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
  view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new Float64Array(1);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
@@ -147,13 +187,13 @@ export function openHistory(f,options=null){
   if(m.epoch!==epoch)return;
   if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
   if(m.type==='opened'){
-   count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);prefix=prefixHeights(heights);width=view.clientWidth;metrics.indexMs=Math.round(performance.now()-started);
+   sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);prefix=prefixHeights(heights);width=view.clientWidth;metrics.indexMs=Math.round(performance.now()-started);
    status.classList.add('quiet-status');status.textContent=m.name+' · '+count+' сообщений · '+(working?'рабочая история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
    for(const id of ['first','last','number','jump'])$(id).disabled=false;
    let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')[identity]}catch{}
    if(initialAnchor!==null){restoreAnchor({id:initialAnchor,offset:0});initialAnchor=null}else if(saved)restoreAnchor(saved);else{place(0);schedule()}return;
   }
-  if(m.type==='row'&&m.request===request){const row=m.row;if(pending.get(row.id)!==m.request)return;pending.delete(row.id);cache.delete(row.id);cache.set(row.id,row);remove(row.id);schedule();return}
+  if(m.type==='row'&&m.request===request){const row=m.row;if(pending.get(row.id)!==m.request)return;pending.delete(row.id);cache.delete(row.id);cache.set(row.id,row);if(live&&row.id===sourceCount-1)live.base=row;remove(row.id);schedule();return}
   if(m.type==='done'&&m.request===request){pending.clear();schedule();return}
   if(m.type==='error'){status.classList.remove('quiet-status');status.textContent=m.text}
  };
@@ -177,7 +217,7 @@ try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw'
 document.addEventListener('starlight:display-rules',()=>{display.reload();for(const row of cache.values())delete row.displayText;reflow()});
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.3.0-dev.5',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.3.0-dev.6',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

@@ -292,3 +292,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P07.3 separate character and persona catalogs and shortcuts; shared story identity binding and existing records preserved. CI pending.
 
 - [ ] P07.4 persistent local API key store, portrait original lightbox and unified default library; CI and owner smoke pending. OS credential vault and full unified favorites/collection metadata remain open.
+
+- [ ] P07.5 inline streaming in virtual reader, rotating stop astrolabe, scoped identity bindings, original dialogue and transition styling, compact scrollport scrollbar. Unit/browser regression added; CI and owner visual verification pending.

@@ -1,11 +1,11 @@
-import {openHistory} from './reader.js';
+import {openHistory,beginLive,updateLive,discardLive,liveAnchor} from './reader.js';
 import {selectedConnection} from './connections.js';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
 let active=null,serial=0,busy=false,opening=false,generation=null;
-const preview=$('generation-preview'),liveText=$('generation-text'),liveState=$('generation-state'),stop=$('generation-stop');
+const stop=$('generation-stop');
 export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
 export async function saveSpectrum(expected,settings){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');if(!await operation({op:'spectrum',settings},Math.max(0,Number($('number').value)-1)))throw Error('Could not save settings');return currentStory()}
 export async function bindStory(expected,binding){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');return currentStory()}
@@ -24,23 +24,24 @@ function sync(){
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
  document.dispatchEvent(new Event('starlight:swipe-state'));
 }
-function clear(){generation?.controller.abort();saveDraft();active=null;serial++;draft.value='';preview.hidden=true;liveText.textContent='';sync()}
+function clear(){generation?.controller.abort();saveDraft();active=null;serial++;draft.value='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
 document.addEventListener('starlight:closed',clear);
 document.addEventListener('starlight:connections',sync);
 draft.addEventListener('input',saveDraft);$('narrative-role').onchange=saveDraft;window.addEventListener('pagehide',saveDraft);
 export async function openStory(id,anchor=null,guard=()=>true){
- if(generation&&active?.id!==id){generation.controller.abort();preview.hidden=true;liveText.textContent=''}
+ if(generation&&active?.id!==id){generation.controller.abort();discardLive(false)}
  const ticket=++serial;
  const v=await(await api('/'+id)).json();
  const links=v.identity||{};
- const [blob,portraits]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,data.portrait]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
+ const [blob,identities]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,{portrait:data.portrait,name:data.name}]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
  if(ticket!==serial||!guard())return false;
+ const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft();const saved=readDraft(id);draft.value=typeof saved.text==='string'?saved.text:'';$('narrative-role').value=saved.role==='assistant'?'assistant':'user'}
- active=v;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,swipeState})}finally{opening=false}sync();return true;
+ active=v;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState})}finally{opening=false}sync();return true;
 }
 async function operation(payload,anchor){
- if(!active||busy)return false;
+ if(!active||busy)return false;discardLive(false);
  const a=active,ticket=serial;busy=true;sync();
  try{const v=await(await api('/'+a.id,{revision:a.revision,...payload})).json();
   if(ticket!==serial||active?.id!==a.id)return false;
@@ -79,9 +80,10 @@ async function generate(mode){
  // Explicit permission per call, separate from the profile's capability switch.
  const count=a.identity?.media?.length??0;
  if(config.media&&count>0&&!window.confirm('Отправить '+count+' выбранных изображений вместе с контекстом на '+new URL(config.endpoint).host+'?'))return;
- const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;preview.hidden=false;liveText.textContent='';liveState.textContent='Сборка контекста…';sync();
- let saved=null,partial='',pendingFrame=0;
- const paint=()=>{pendingFrame=0;if(!valid())return;liveText.textContent=partial;liveText.scrollTop=liveText.scrollHeight};
+ if(!beginLive(mode,value,config.model))return;
+ const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
+ let saved=null,partial='',model=config.model,pendingFrame=0;
+ const paint=()=>{pendingFrame=0;if(valid())updateLive(partial,model)};
  const valid=()=>active?.id===a.id&&serial===ticket;
  try{
   const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,draft:mode==='send'?value:'',connection:config,allowMedia:config.media&&count>0})});
@@ -92,25 +94,24 @@ async function generate(mode){
    if(e.type==='error')throw Error(e.message);
    if(e.type==='saved'){saved=e;return}
    if(!valid())return;
-   if(e.type==='request')liveState.textContent=e.model+' · запрос отправляется';
-   if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=requestAnimationFrame(paint)}
+   if(e.type==='request'&&e.model)model=e.model;
+   if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,80)}
   };
   try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved)throw Error('Ответ не сохранён. Проверь историю перед повтором.');
   if(valid()){
    if(mode==='send'&&draft.value===value){draft.value='';saveDraft()}
-   await openStory(a.id,mode==='send'?a.messages+1:a.messages-1,()=>active?.id===a.id);
-   preview.hidden=true;
+   await openStory(a.id,liveAnchor(mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id);
   }
- }catch(e){if(valid()){if(pendingFrame)cancelAnimationFrame(pendingFrame);pendingFrame=0;paint();liveState.textContent=controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message;preview.hidden=false}}
- finally{if(pendingFrame)cancelAnimationFrame(pendingFrame);generation=null;busy=false;sync()}
+ }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
+ finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync()}
 }
 send.onclick=()=>active&&selectedConnection(active.id)?generate('send'):manualSend();
 $('generation-manual').onclick=manualSend;
 $('generation-repeat').onclick=()=>generate('regenerate');
 $('generation-continue').onclick=()=>generate('continue');
 stop.onclick=()=>generation?.controller.abort();
-$('generation-dismiss').onclick=()=>{if(generation)return;preview.hidden=true;liveText.textContent=''};
+
 
 $('narrative-undo').onclick=()=>operation({op:'undo'},Math.max(0,Number($('number').value)-1));
 $('narrative-redo').onclick=()=>operation({op:'redo'},Math.max(0,Number($('number').value)-1));

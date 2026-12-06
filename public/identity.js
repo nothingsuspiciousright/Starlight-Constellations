@@ -42,21 +42,32 @@ export function mountIdentity(parent,mode){
  }
  function renderBinding(host){
   const story=currentStory(),card=el('section','panel-card');host.append(card);card.append(el('h3','','Привязка к истории'));
-  if(!story){card.append(el('p','panel-note','Открой рабочую историю, чтобы выбрать персонажа, персону, Facet, лорбуки и визуальные референсы.'));return}
+  if(!story){card.append(el('p','panel-note','Открой историю, чтобы изменить её привязку в этом разделе.'));return}
   const b=story.identity||{},chars=catalog.filter(i=>i.kind==='character'),personas=catalog.filter(i=>i.kind==='persona');
   card.append(el('p','muted',story.title));
-  const ch=select(card,'Персонаж',[['','Не выбран'],...chars.map(x=>[x.id,x.name])],b.character||'');
-  const per=select(card,'Персона',[['','Не выбрана'],...personas.map(x=>[x.id,x.name])],b.persona||'');
-  const facet=select(card,'Воплощение Facet',[['','Original']],''),fill=()=>{facet.replaceChildren();const options=[['','Original'],...(personas.find(x=>x.id===per.value)?.facets||[]).map(x=>[x.id,x.name])];for(const [v,t] of options){const o=el('option','',t);o.value=v;facet.append(o)}};
-  fill();facet.value=b.facet||'';per.onchange=fill;
-  const locked=checkbox(card,'Закрепить персону (Persona Lock)',b.locked);
-  if(b.locked){per.disabled=facet.disabled=true;locked.onchange=()=>{per.disabled=facet.disabled=locked.checked}}
-  const lore=el('div','identity-options');card.append(el('h3','','Лорбуки'),lore);const books=catalog.filter(x=>x.kind==='lorebook').map(x=>[x.id,checkbox(lore,x.name,b.lorebooks?.includes(x.id))]);
-  const media=el('div','identity-options');card.append(el('h3','','Визуальные референсы · локальный выбор'),media);
-  const hashes=new Set([...(b.media||[]),...catalog.filter(x=>x.id===ch.value||x.id===per.value).flatMap(x=>[x.portrait,...x.gallery].filter(Boolean))]);
-  const refs=[];for(const h of hashes){const wrap=el('div','identity-ref');wrap.append(image(h));refs.push([h,checkbox(wrap,'Включить в будущий запрос',b.media?.includes(h))]);media.append(wrap)}
-  const save=button('Сохранить привязку',guard(async()=>{save.disabled=true;try{await bindStory(story,{character:ch.value||null,persona:per.value||null,facet:facet.value||null,locked:locked.checked,unlock:b.locked&&!locked.checked,lorebooks:books.filter(x=>x[1].checked).map(x=>x[0]),media:refs.filter(x=>x[1].checked).map(x=>x[0])});await refresh();tell('Привязка сохранена для этой истории')}finally{save.disabled=false}}));
-  card.append(el('p','panel-note','Референсы сохраняются в выборе истории. Для обновления списка изображений после смены персоны или персонажа сначала сохрани привязку. Активация лора и отправка изображений модели будут в Spectrum / First Generation.'),save);
+  let collect;
+  if(mode==='character'){
+   const ch=select(card,'Персонаж',[['','Не выбран'],...chars.map(x=>[x.id,x.name])],b.character||'');
+   collect=()=>({...b,character:ch.value||null});
+  }else if(mode==='persona'){
+   const per=select(card,'Персона',[['','Не выбрана'],...personas.map(x=>[x.id,x.name])],b.persona||'');
+   const facet=select(card,'Воплощение Facet',[['','Original']],''),fill=()=>{facet.replaceChildren();for(const [v,t] of [['','Original'],...(personas.find(x=>x.id===per.value)?.facets||[]).map(x=>[x.id,x.name])]){const o=el('option','',t);o.value=v;facet.append(o)}};
+   fill();facet.value=b.facet||'';per.onchange=fill;
+   const locked=checkbox(card,'Закрепить персону (Persona Lock)',b.locked);
+   const lock=()=>{per.disabled=facet.disabled=locked.checked};lock();locked.onchange=lock;
+   collect=()=>({...b,persona:per.value||null,facet:facet.value||null,locked:locked.checked,unlock:b.locked&&!locked.checked});
+  }else if(mode==='lore'){
+   const lore=el('div','identity-options');card.append(lore);
+   const books=catalog.filter(x=>x.kind==='lorebook').map(x=>[x.id,checkbox(lore,x.name,b.lorebooks?.includes(x.id))]);
+   collect=()=>({...b,lorebooks:books.filter(x=>x[1].checked).map(x=>x[0])});
+  }else{
+   const media=el('div','identity-options');card.append(el('h3','','Визуальные референсы · локальный выбор'),media);
+   const hashes=new Set([...(b.media||[]),...catalog.filter(x=>x.id===b.character||x.id===b.persona).flatMap(x=>[x.portrait,...x.gallery].filter(Boolean))]);
+   const refs=[];for(const h of hashes){const wrap=el('div','identity-ref');wrap.append(image(h));refs.push([h,checkbox(wrap,'Включить в будущий запрос',b.media?.includes(h))]);media.append(wrap)}
+   collect=()=>({...b,media:refs.filter(x=>x[1].checked).map(x=>x[0])});
+  }
+  const save=button('Сохранить привязку',guard(async()=>{save.disabled=true;try{await bindStory(story,collect());await refresh();tell('Привязка сохранена для этой истории')}finally{save.disabled=false}}));
+  card.append(save);
  }
  function editor(item,galleryOnly=false){
   ++token;body.replaceChildren();const draft=structuredClone(item),bar=el('div','library-bar');bar.append(button('‹ Назад',guard(refresh)));body.append(bar,el('h3','panel-section',item.name||item.payload?.data?.name||'Новая запись'));
