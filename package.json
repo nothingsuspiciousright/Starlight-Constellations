@@ -1,6 +1,6 @@
 {
   "name": "starlight-constellations",
-  "version": "0.1.1-dev.1",
+  "version": "0.1.2-dev.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,9 +8,9 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test && node --check public/reader.js && node --check public/reader-worker.js && node --check server.js && node --check public/shell.js && node --check public/mobile.js && node --check public/library.js && node --check lib/library-store.js && node --check public/narrative.js && node --check lib/narrative-store.js",
+    "test": "node --test && node --check public/reader.js && node --check public/reader-worker.js && node --check server.js && node --check public/shell.js && node --check public/mobile.js && node --check public/library.js && node --check lib/library-store.js && node --check public/narrative.js && node --check lib/narrative-store.js && node --check public/identity.js && node --check lib/identity-store.js",
     "fixture": "node scripts/fixture.mjs",
-    "test:browser": "playwright test reader.spec.mjs shell.spec.mjs mobile.spec.mjs library.spec.mjs narrative.spec.mjs",
+    "test:browser": "playwright test reader.spec.mjs shell.spec.mjs mobile.spec.mjs library.spec.mjs narrative.spec.mjs identity.spec.mjs",
     "benchmark:browser": "playwright test benchmark.spec.mjs"
   }
 }

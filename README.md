@@ -62,3 +62,4 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Handoff](HANDOFF.md) — current checkpoint and next action.
 - [Functional release packages](docs/RELEASE-PACKAGES.md) — P01–P12 delivery queue.
 - [Narrative Foundations](docs/NARRATIVE-FOUNDATIONS.md) — editable working stories, revision storage and recovery.
+- [Identity & Worlds](docs/IDENTITY-WORLDS.md) — character cards, Facets, lorebooks, local gallery and backgrounds.

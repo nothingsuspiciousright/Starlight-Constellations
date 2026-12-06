@@ -1,3 +1,4 @@
+import {createIdentity,pngCard} from './lib/identity-store.js';
 import {createNarrative} from './lib/narrative-store.js';
 import {Readable} from 'node:stream';
 import {createServer} from 'node:http';
@@ -7,14 +8,35 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']]]);
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
 const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
-const library=createLibrary(root),narrative=createNarrative(root,library);
+const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname.startsWith('/api/identity')){
+     try{
+      const p=url.pathname.split('/'),id=p[3],valid=/^[a-f0-9]{32}$/.test(id||'');
+      if(req.method==='GET'&&url.pathname==='/api/identity'){json(res,200,await identity.list());return}
+      if(req.method==='GET'&&valid&&p.length===4){json(res,200,await identity.get(id));return}
+      if(req.method==='GET'&&p.length===5&&id==='asset'){
+       const a=await identity.asset(p[4]);res.writeHead(200,{'Content-Type':a.type,'Content-Length':a.bytes.length,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':'private, max-age=86400'});res.end(a.bytes);return
+      }
+      if(req.method==='POST'&&(url.pathname==='/api/identity'||url.pathname==='/api/identity/asset'||url.pathname==='/api/identity/png'||(valid&&p.length===4))){
+       const binary=['asset','png'].includes(id);
+       if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!==(binary?'application/octet-stream':'application/json'))throw new LibraryError('Local same-origin request required',403);
+       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>12*1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+       const buf=Buffer.concat(chunks);
+       if(id==='asset'){json(res,201,await identity.upload(buf));return}
+       if(id==='png'){const payload=pngCard(buf);const a=await identity.upload(buf);json(res,201,await identity.save({kind:'character',payload,portrait:a.hash}));return}
+       let body;try{body=JSON.parse(buf.toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+       json(res,valid?200:201,await identity.save(body,valid?id:null));return
+      }
+      json(res,404,{error:'Not found'});
+     }catch(e){if(res.headersSent){res.destroy();return}if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Identity operation failed',e.code||e.name);json(res,500,{error:'Ошибка локальной записи'})}}return;
+    }
     if(url.pathname.startsWith('/api/stories')){
       try{
        const p=url.pathname.split('/'),id=p[3],valid=/^[a-f0-9]{32}$/.test(id||'');

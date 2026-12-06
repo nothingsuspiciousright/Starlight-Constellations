@@ -241,3 +241,13 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] LO07/LO08: manual create/append/edit/delete, persistent swipes, clone/branch, rename, undo/redo and per-story browser drafts implemented; verification pending. Empty stories, full catalog integration and incremental refresh remain open.
 - [ ] LO05/LO06/LO12: backups include working manifests/objects; export and conflict/corruption/restore tests added. Original archive unchanged. Full recovery/device acceptance remains open.
 - [ ] P02: review CI, owner smoke and recovery rehearsal, 3k/10k mutation benchmarks; then remaining P02 work before P03. See [Narrative Foundations](docs/NARRATIVE-FOUNDATIONS.md).
+
+
+### P03 Identity & Worlds checkpoint
+
+- [ ] Native catalog, card JSON and PNG tEXt import/export/edit, alternate greetings, create story from saved card; full compatibility tests pending.
+- [ ] Original + Facets, persona lock and per-story identity/lore/media binding; inherited on branch, undo/redo; tests pending. Reference-safe deletion and pinned versions open.
+- [ ] Local portraits/gallery, backup inclusion, explicit future inline media selection; actual media transport and thumbnails pending.
+- [ ] Lorebook import/export/editor; activation engine and large-book pagination remain open.
+- [ ] Owner-requested backgrounds: built-in atmospheres, persistent custom images and picker, blur/dim/message opacity. Browser-only preferences, image assets included in backups. UI verification pending.
+- [ ] P03 review CI and owner smoke; keep G1/G2 and outstanding P02 gates open. See docs/IDENTITY-WORLDS.md.

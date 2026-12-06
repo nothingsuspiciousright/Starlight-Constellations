@@ -4,6 +4,9 @@ const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cl
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
 let active=null,serial=0,busy=false,opening=false;
+export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,identity:structuredClone(active.identity)}:null;
+export async function bindStory(expected,binding){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');return currentStory()}
+
 const draft=$('narrative-draft'),tools=$('narrative-tools'),send=$('narrative-send'),dialog=$('narrative-dialog');
 function draftKey(id){return 'starlight-draft:'+id}
 function saveDraft(){if(active)try{localStorage.setItem(draftKey(active.id),JSON.stringify({text:draft.value,role:$('narrative-role').value}))}catch{}}
@@ -11,7 +14,7 @@ function readDraft(id){try{return JSON.parse(localStorage.getItem(draftKey(id))|
 function sync(){
  const enabled=!!active;tools.hidden=!enabled;draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?'Добавить сообщение вручную…':'Продолжение истории… (макет)';
  draft.setAttribute('aria-label',enabled?'Черновик сообщения':'Поле ввода будущей генерации');send.setAttribute('aria-label',enabled?'Добавить сообщение':'Отправить — пока недоступно');send.title=enabled?'Сохранить сообщение без API':'Генерация ещё не реализована';
- $('composer-status').textContent=enabled?'Ручное редактирование · API не подключён':'Только чтение · генерация в плане';
+ $('composer-status').textContent=enabled?(active.identity?.persona?'Персона выбрана для истории · вручную':'Ручное редактирование · API не подключён'):'Только чтение · генерация в плане';
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
  for(const id of ['narrative-clone','narrative-rename','narrative-refresh','narrative-role'])$(id).disabled=busy||!enabled;
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
@@ -74,3 +77,5 @@ export function mountStories(parent,close){
  }catch(e){status.textContent=e.message}})();
 }
 sync();
+
+export async function createCharacterStory(character,title,text,guard=()=>true){const v=await(await api('',{title,text,role:'assistant',name:character.name,binding:{character:character.id}})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null}

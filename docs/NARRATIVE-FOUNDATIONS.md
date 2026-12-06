@@ -27,3 +27,6 @@ Unit scenarios: create/edit/append/swipe selection/branch/clone/delete, conflict
 ## Next
 
 Review P02 CI, fix regressions, test on synthetic 3k/10k and actual phone, exercise backup/restore with copies. Remaining P02: empty chats, incremental reads/updates, catalog integration and stronger crash/referential integrity checks. After acceptance, P03 Identity & Worlds. Character cards, native persona/facets, lore and media are not implemented here.
+
+
+P02 owner reports successful manual use. CI 47702808282 core/Windows and both narrative browser workflows passed; 38/40 browser overall. Two old library status selectors failed despite successful SHA result; fixed in P03. Remaining acceptance gates open.

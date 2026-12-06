@@ -1,0 +1,25 @@
+import {test,expect} from '@playwright/test';
+import {randomUUID} from 'node:crypto';
+async function library(page){await page.locator('.mobile-menu:visible, #desktop-nav button:has-text("Библиотека"):visible').first().click()}
+async function panel(page,name){await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('#panel-content').getByRole('button',{name:new RegExp(name)}).click()}
+test('native persona facets, character and lore binding',async({page})=>{
+ const unique=randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Story '+unique);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
+ await panel(page,'Персонажи и персоны');await page.getByRole('button',{name:'＋ Персона',exact:true}).click();
+ await page.getByLabel('Имя персоны').fill('Mell '+unique);await page.getByLabel('Original · описание').fill('Original');await page.getByRole('button',{name:'＋ Facet',exact:true}).click();await page.getByLabel('Название Facet').fill('Adult');await page.getByLabel('Описание Facet').fill('Adult description');
+ await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await expect(page.locator('.identity-card').filter({hasText:'Mell '+unique})).toBeVisible();
+ await page.getByLabel('Персона',{exact:true}).selectOption({label:'Mell '+unique});await page.getByLabel('Воплощение Facet').selectOption({label:'Adult'});await page.getByLabel('Закрепить персону (Persona Lock)').check();
+ await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('Персона',{exact:true})).toBeDisabled();await expect(page.getByLabel('Воплощение Facet')).toHaveValue(/^[a-f0-9]{32}$/);
+ await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Лорбуки');await page.getByRole('button',{name:'＋ Лорбук'}).click();await page.getByLabel('Название лорбука').fill('World '+unique);await page.getByRole('button',{name:'＋ Запись',exact:true}).click();await page.getByLabel('Ключевые слова').fill('moon, star');await page.getByLabel('Содержание записи').fill('A secret island');await page.getByRole('button',{name:'Сохранить запись'}).click();
+ await expect(page.locator('.identity-card').filter({hasText:'World '+unique})).toBeVisible();await page.getByLabel('World '+unique,{exact:true}).check();await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('World '+unique,{exact:true})).toBeChecked();
+});
+
+test('background picker, opacity and persistent custom image',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Оформление',exact:true}).click();
+ await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');
+ await page.getByLabel('Непрозрачность сообщений').fill('40');
+ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZkAAAAASUVORK5CYII=','base64');
+ await page.getByLabel('Загрузить фон',{exact:true}).setInputFiles({name:'Test background.png',mimeType:'image/png',buffer:pixel});
+ await expect(page.locator('body')).toHaveAttribute('data-background','custom');await expect(page.locator('#sky')).toHaveCSS('background-image',/api\/identity\/asset\/[a-f0-9]{64}/);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-background','custom');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--chat-alpha').trim())).toBe('0.4');
+});
