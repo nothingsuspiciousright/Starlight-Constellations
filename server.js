@@ -1,3 +1,4 @@
+import {discoverModels} from './lib/model-catalog.js';
 import {createGeneration} from './lib/generation.js';
 import {createSpectrum} from './lib/spectrum-store.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
@@ -22,6 +23,16 @@ const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'applicatio
 createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname==='/api/models/sync'){
+     try{
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>32768)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
+      const controller=new AbortController();res.on('close',()=>controller.abort());const timer=setTimeout(()=>controller.abort(),30000);
+      try{json(res,200,await discoverModels(body,controller.signal))}finally{clearTimeout(timer)}
+     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:'Model catalog unavailable'})}return;
+    }
     if(url.pathname==='/api/generate'){
      const controller=new AbortController();let timer;
      try{

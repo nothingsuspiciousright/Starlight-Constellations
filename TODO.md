@@ -282,3 +282,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 ### P07 First Generation checkpoint
 - [ ] OpenAI-compatible connection profiles, model ID, parameters, SSE/JSON, explicit send/stop, regenerate/continue, inline media subset; mocked regression tests added, real provider and CI verification pending.
 - [ ] Native provider adapters, separate auxiliary profiles, credential persistence, model discovery/custom headers, exact media accounting, incremental streaming render and P08 ledger remain open. See docs/FIRST-GENERATION.md.
+
+- [ ] P07.1 route-aware model discovery and pinned catalog, native Gemini/Anthropic subset; verify actual proxy catalogs and role conversion, no paid automatic tests. CI pending.
