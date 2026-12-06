@@ -103,8 +103,8 @@ function reset(){
 function jump(id){
  if(!count)return;restore=null;id=Math.max(0,Math.min(count-1,id));place(prefix[id]+1);schedule();
 }
-$('file').addEventListener('change',()=>{
- const f=$('file').files?.[0];if(!f)return;
+export function openHistory(f){
+ if(!(f instanceof File))return;
  save();epoch++;worker?.terminate();reset();document.dispatchEvent(new Event('starlight:opening'));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
  worker.onerror=e=>{status.textContent='Ошибка чтения: '+e.message;pending.clear()};
@@ -123,7 +123,8 @@ $('file').addEventListener('change',()=>{
   if(m.type==='error'){status.textContent=m.text}
  };
  status.textContent='Индексирование…';worker.postMessage({type:'open',epoch,file:f});
-});
+}
+$('file').addEventListener('change',()=>openHistory($('file').files?.[0]));
 view.addEventListener('scroll',schedule,{passive:true});
 for(const event of ['wheel','touchstart','pointerdown','keydown'])view.addEventListener(event,()=>{restore=null},{passive:true});
 function reflow(){
@@ -138,7 +139,7 @@ $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()}
 mode.addEventListener('change',reflow);
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();$('cancel').disabled=true;status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.0.2-dev.4',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.1.0-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

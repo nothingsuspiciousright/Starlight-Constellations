@@ -34,3 +34,6 @@ Navigable mobile-first visual shell now hosts the existing reader. Initial story
 ## v0.0.2-dev.5 — Mobile preview
 
 Windows: double-click Start-Starlight-mobile.bat (local) or Start-Starlight-mobile-update.bat (fast-forward update + launch). Close a prior server first. Browser opens /mobile, which embeds the real app at 320×640, 360×800, 390×844 or 430×932 CSS px. Rotate, fit/100%, simulated keyboard and reload are available. Same-origin app shares browser settings/storage with desktop. No additional npm dependencies. Keyboard is a visual viewport simulator only; touch, DPR, Android runtime, memory and actual IME require real testing. The agreed layout family will be implemented separately; existing shell unchanged.
+
+
+Verified dev.5 CI 47700763809: 34 browser tests and 8 benchmarks passed, plus core and Windows jobs. See HANDOFF for measurements. Actual Android gate remains open. Provisional read-only Library Orbit storage spike documented in LIBRARY-ORBIT.md.

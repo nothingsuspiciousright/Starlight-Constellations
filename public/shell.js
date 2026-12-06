@@ -1,4 +1,5 @@
 // Native UI preview. Planned capabilities are deliberately not wired to fake backends.
+import {mountLibrary} from './library.js';
 const $=id=>document.getElementById(id);
 const groups=[
  ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['persona','♙','Персонажи и персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
@@ -55,13 +56,13 @@ function appearance(){
 function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('span','tag','ДОСТУПНО СЕЙЧАС'),el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
 function show(id,remember=true){
  if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;
- content.replaceChildren();$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':'CONSTELLATIONS · UI PREVIEW';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id][0];
+ content.replaceChildren();$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'CONSTELLATIONS · UI PREVIEW';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id][0];
  if(id==='appearance')appearance();else{
  const data=catalog[id];note(data[1]);
- if(id==='library')realCard('First Light reader','Открытие локальной копии истории без загрузки на сервер.','Открыть JSONL',()=>{panel.close();$('file').click()});
+ if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(id==='observatory'){realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(glyph+'  '+label,()=>show(key,false));b.append(el('small','',key==='appearance'?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
- for(const [title,...items] of data[2]){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
+ for(const [title,...items] of (id==='library'?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
  }
  if(!panel.open)panel.showModal();content.scrollTop=0;
 }

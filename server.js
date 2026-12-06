@@ -1,9 +1,31 @@
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']]]);
+import {createReadStream} from 'node:fs';
+import {pipeline} from 'node:stream/promises';
+import {fileURLToPath} from 'node:url';
+import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
+const library=createLibrary(process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url)));
+const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 createServer(async(req,res)=>{
+    const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
+    const url=new URL(req.url,'http://'+host);
+    if(url.pathname.startsWith('/api/library')){
+      try{
+       if(req.method==='GET'&&url.pathname==='/api/library'){json(res,200,await library.list({query:url.searchParams.get('q')||'',offset:url.searchParams.get('offset'),limit:url.searchParams.get('limit')}));return}
+       if(req.method==='POST'&&url.pathname==='/api/library/import'){
+        if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/octet-stream')throw new LibraryError('Local same-origin import required',403);
+        if(Number(req.headers['content-length'])>MAX_BYTES)throw new LibraryError('File exceeds 64 MiB',413);
+        let name;try{name=decodeURIComponent(String(req.headers['x-starlight-filename']||'History.jsonl'))}catch{throw new LibraryError('Invalid filename')}
+        const result=await library.importStream(req,name);json(res,result.duplicate?200:201,result);return;
+       }
+       const parts=url.pathname.split('/');const match=parts.length===5&&parts[3]?.length===64&&/^[a-f0-9]+$/.test(parts[3])&&parts[4]==='original'?[null,parts[3]]:null;
+       if(req.method==='GET'&&match){const {meta,path}=await library.source(match[1]);res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':meta.bytes,'Content-Disposition':'attachment; filename="'+meta.id+'.jsonl"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});await pipeline(createReadStream(path),res);return}
+       json(res,404,{error:'Not found'});
+      }catch(e){if(res.headersSent){res.destroy();return}if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Library operation failed',e.code||e.name);json(res,500,{error:'Ошибка локального хранилища'})}}return;
+    }
     const pathname=new URL(req.url,'http://localhost').pathname;const route=routes.get(pathname);
     if(req.method!=='GET'||!route){res.writeHead(404);res.end('Not found');return}
     try{const data=await readFile(new URL('./public/'+route[0],import.meta.url));res.writeHead(200,{'Content-Type':route[1]+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; worker-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors "+(pathname==='/'?"'self'":"'none'")+"; frame-src 'self'; base-uri 'none'"});res.end(data)}

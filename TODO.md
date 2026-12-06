@@ -50,6 +50,10 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 
 **Gate G1:** 3000+ сообщений доступны от начала до конца без ручного Show More. Цели, не результаты: первый читаемый экран ≤2 с после индексации, warm jump p95 ≤250 мс, local swipe p95 ≤150 мс, DOM ≤40 и текстовый кеш ≤96 в устойчивом состоянии, отсутствие блокировок >100 мс при обычном чтении, стабилизация памяти. Если цель не достигнута — измерение, объяснение и исправление; не объявлять этап завершённым только по unit-тестам.
 
+## Verified First Light baseline
+
+- dev.5 CI 47700763809: core + Windows smoke + 34 browser tests + 8 benchmarks passed; real Android gate remains open. See HANDOFF for measured values. Owner requested functional progress; a read-only storage spike proceeds in parallel without claiming G1 completion.
+
 ## 02 — Library Orbit v0.1.x · Safe storage
 
 Зависимость G1; C01/C03/C08/C11.
@@ -212,3 +216,8 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 **Next action:** F00.6–F00.8 → FL01–FL13. Первый пакет разработки — First Light v0.0.2, тесты виртуального читателя и реальные измерения. Остальное не потеряно, но ждёт своих зависимостей.
 
 **Scope decision (2026-12-06):** native SillyTavern-style group chats are not required. Do not implement group roster, bot turn selection or mute controls. Preserve ordinary multi-NPC storytelling and branch grouping in Scene Finder. Detect unsupported group archives at import, report them, and leave originals untouched; no silent omission or conversion.
+
+
+### Library Orbit dev.1 checkpoint
+
+- [ ] LO01–LO06 partial: immutable staged JSONL copy storage, SHA dedup, metadata-only catalog, search/pagination, original export and reader integration implemented. Storage ADR, recovery, real device and new CI verification remain pending. See [storage spike](docs/LIBRARY-ORBIT.md).

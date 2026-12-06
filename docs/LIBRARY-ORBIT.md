@@ -1,0 +1,13 @@
+# Library Orbit · storage spike v0.1.0-dev.1
+
+## Decision (provisional)
+Keep immutable original JSONL files on the local Node server, content-addressed by SHA-256. A directory per original contains original.jsonl and meta.json. Publish by renaming a staging directory on the same filesystem after writing, syncing and validating both files. Existing original is not overwritten; duplicate bytes collapse to one entry and preserve the original import name. Metadata listing is derived from these directories, not a second canonical database. SQLite remains a candidate for searchable indexes and editable revisions, subject to Windows/Termux measurement. This is a read-only import spike, not the final storage ADR.
+
+Default data root: .starlight-data next to server.js, excluded from Git. Override STARLIGHT_DATA with an absolute path for tests or storage on another disk. Never point it at a live ST directory. Close server before copying the whole data directory for a manual backup. Atomic directory publication is not a proof of power-loss durability; abandoned incoming directories are ignored and may require manual cleanup after stopping server. No automatic deletion.
+
+64 MiB total file, 16 MiB per record, 20,000 messages. Strict JSON/UTF-8 validation; malformed records and explicit group metadata rejected, no silent repair. Headerless group archives may be indistinguishable from normal JSONL; full group detection remains unverified. Unknown fields and original bytes preserved. Original export returns exact bytes for an unmodified stored file; size checked on read, SHA verified on duplicate import, not on every export. No editing, deleting, branch ancestry inference, favorites or character-card import yet. Catalog reads only metadata, but scans every directory per query; evaluate at hundreds/thousands of chats. Opening an imported copy currently fetches the complete bounded blob once to the browser before worker indexing; range reads and persistent offset index remain future work.
+
+Local HTTP only: loopback bind, strict host check, same-origin import + custom header, no CORS, fixed API routes and validated SHA identifiers. No cloud requests. This is not a multi-user authentication boundary or encryption. Local users/processes with filesystem access can access original stories.
+
+## Verification
+Unit tests: lossless import, duplicate, restart, failed import, concurrent duplicate and checksum conflict. Browser tests: actual import/catalog/reload/read/export and refusal of missing-origin import. New CI evidence required. Actual Windows/Android storage durability and large catalog performance are pending. First Light Android gate remains open; this is a parallel provisional storage spike, not approval of G1 or a full migration.
