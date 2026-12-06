@@ -34,3 +34,22 @@ Version ranges are planning targets, not deadlines or guarantees.
 - [First Light](docs/FIRST-LIGHT.md): current prototype and limitations.
 - [UI reference](design/reference/README.md): design language, attribution and usage.
 - [Original reference stylesheet](design/reference/starlight-echo-tarot.css): archived visual reference, **not** runtime CSS.
+
+## Mandatory native mechanics
+
+All 14 selected extensions are required built-in capabilities for the full beta, not external installation requirements. See [Native mechanics register](docs/NATIVE-MECHANICS.md) for source links, subsystem ownership, milestone targets and acceptance tests.
+
+- [St-Scene-Finder](https://github.com/nothingsuspiciousright/St-Scene-Finder) — Library / Scene Finder (0.1.x → 0.4.x)
+- [ST-facets](https://github.com/nothingsuspiciousright/ST-facets) — Identity / Persona (0.2.x → 0.4.x)
+- [Recap-Chronicle](https://github.com/nothingsuspiciousright/Recap-Chronicle) — Memory / Chronicle, Genesis, Anima (0.3.x)
+- [ST-Gemini-cache](https://github.com/nothingsuspiciousright/ST-Gemini-cache) — Observatory / Provider Layer (0.2.x → 0.4.x)
+- [ST-Palimpest](https://github.com/nothingsuspiciousright/ST-Palimpest) — Memory / Manual Memory Book (0.2.x → 0.3.x)
+- [ST-Recap-Savings](https://github.com/nothingsuspiciousright/ST-Recap-Savings) — Observatory / Context Engine (0.2.x → 0.3.x)
+- [ST-extension-order](https://github.com/nothingsuspiciousright/ST-extension-order) — Settings / Workspace (0.1.x → 0.4.x)
+- [ST-counter](https://github.com/nothingsuspiciousright/ST-counter) — Reader / Observatory (0.0.x → 0.2.x)
+- [ST-Diverse-Origin](https://github.com/nothingsuspiciousright/ST-Diverse-Origin) — Narrative / Opening Engine (0.2.x)
+- [ST-Arcana-Fate-Deck](https://github.com/nothingsuspiciousright/ST-Arcana-Fate-Deck) — Narrative / Arcana (0.2.x → 0.4.x)
+- [ST-weather-effects-extension](https://github.com/nothingsuspiciousright/ST-weather-effects-extension) — Atmosphere / Visual (0.4.x)
+- [ST-incognito-mode](https://github.com/nothingsuspiciousright/ST-incognito-mode) — Privacy / Presentation (0.1.x → 0.4.x)
+- [ST-ambient-soundscape](https://github.com/nothingsuspiciousright/ST-ambient-soundscape) — Atmosphere / Audio (0.4.x)
+- [ST-Corvus-Dark-Academia-Engine](https://github.com/nothingsuspiciousright/ST-Corvus-Dark-Academia-Engine) — Narrative / Corvus + Atmosphere (0.3.x → 0.4.x)

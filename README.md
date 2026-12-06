@@ -53,3 +53,4 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Roadmap](ROADMAP.md) — milestones and target versions.
 - [Development roadmap](docs/DEVELOPMENT-ROADMAP.md) — technical checklist and acceptance gates (Russian).
 - [UI reference](design/reference/README.md) — visual direction and original reference stylesheet with attribution.
+- [Mandatory native mechanics](docs/NATIVE-MECHANICS.md) — all 14 approved source projects, native integration requirements and beta gates.
