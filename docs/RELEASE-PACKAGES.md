@@ -19,4 +19,4 @@ Owner request 2026-12-06: deliver coherent functional packages rather than frequ
 
 No ST-style group chats. Multiple NPCs within one ordinary story remain supported. Mobile first; routine manual testing on Windows, real Android gates remain mandatory. No migration of live ST data.
 
-P01 current: implemented v0.1.0-dev.2, verification pending. P02 next only after reviewing P01 CI and storage risks. Keep existing dev branch for BAT compatibility. Full Scene Finder is not equivalent to current title/tag search.
+P01 v0.1.0-dev.2: owner smoke reported successful; CI 47702043337 core/browser/Windows passed. P02 v0.1.1-dev.1: functional working-story preview, tests pending; remaining gates and limitations in NARRATIVE-FOUNDATIONS.md. P03 next after P02 verification. Keep existing dev branch for BAT compatibility. Full Scene Finder is not equivalent to current title/tag search.

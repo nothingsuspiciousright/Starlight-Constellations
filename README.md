@@ -61,3 +61,4 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Mobile-first test policy](docs/MOBILE-FIRST.md) — mobile-first product design, PC-first routine testing, targeted Android/Termux release checkpoints.
 - [Handoff](HANDOFF.md) — current checkpoint and next action.
 - [Functional release packages](docs/RELEASE-PACKAGES.md) — P01–P12 delivery queue.
+- [Narrative Foundations](docs/NARRATIVE-FOUNDATIONS.md) — editable working stories, revision storage and recovery.

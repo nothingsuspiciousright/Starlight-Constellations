@@ -233,3 +233,11 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] LO05/LO12: offline verified backup and restore into a NEW directory; tests added, real recovery and Android durability pending. No story edits enabled.
 - [ ] LO02/LO07: optimistic metadata revisions; original bytes unchanged. Editable history/branches deferred to P02.
 - [ ] P01: verify CI, owner smoke and offline backup/restore on copies; record evidence in HANDOFF before P02.
+
+
+### P02 Narrative Foundations checkpoint
+
+- [ ] LO01/LO02: provisional ADR and content-addressed working records, UUID story/message/swipe IDs, revision manifests and lineage. Device storage measurements pending.
+- [ ] LO07/LO08: manual create/append/edit/delete, persistent swipes, clone/branch, rename, undo/redo and per-story browser drafts implemented; verification pending. Empty stories, full catalog integration and incremental refresh remain open.
+- [ ] LO05/LO06/LO12: backups include working manifests/objects; export and conflict/corruption/restore tests added. Original archive unchanged. Full recovery/device acceptance remains open.
+- [ ] P02: review CI, owner smoke and recovery rehearsal, 3k/10k mutation benchmarks; then remaining P02 work before P03. See [Narrative Foundations](docs/NARRATIVE-FOUNDATIONS.md).

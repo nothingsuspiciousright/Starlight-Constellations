@@ -1,11 +1,12 @@
 import {openHistory} from './reader.js';
+import {mountStories,createFromImport} from './narrative.js';
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const btn=(text,action)=>{const e=node('button','',text);e.type='button';e.onclick=action;return e};
 async function request(url,opts){const r=await fetch(url,opts);if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
 async function mutate(entry,patch){return (await request('/api/library/'+entry.id+'/state',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({revision:entry.revision,...patch})})).json()}
 function select(label,values){const e=node('select','library-select');e.setAttribute('aria-label',label);for(const [v,t] of values){const o=node('option','',t);o.value=v;e.append(o)}return e}
 export function mountLibrary(parent,close){
- const root=node('section','library-view');parent.append(root);
+ const root=node('section','library-view');parent.append(root);mountStories(parent,close);
  const bar=node('div','library-bar'),input=node('input');input.type='file';input.multiple=true;input.accept='.jsonl,application/json,text/plain';input.hidden=true;input.setAttribute('aria-label','Импорт историй в библиотеку');
  const importBtn=btn('＋ Импорт JSONL',()=>input.click()),refresh=btn('Обновить',()=>load(0));bar.append(importBtn,refresh,input);
  const help=node('p','panel-note','Локальные неизменяемые копии. Архив скрывает историю, но не удаляет её. До 64 MiB и 20 000 сообщений на файл.');
@@ -37,7 +38,7 @@ export function mountLibrary(parent,close){
     const more=btn('Править',()=>editor(entry,detail));
     const archive=btn(entry.archived?'Восстановить':'В архив',()=>change(entry,{archived:!entry.archived}));
     const verify=btn('Проверить SHA',async()=>{verify.disabled=true;try{await request('/api/library/'+entry.id+'/verify',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:'{}'});status.textContent='SHA-256 совпадает · '+entry.displayTitle}catch(e){status.textContent=e.message}finally{verify.disabled=false}});
-    actions.append(read,fav,more,archive,verify,save);detail.append(title,meta);if(entry.collection||entry.tags.length)detail.append(node('p','library-tags',[entry.collection,...entry.tags].filter(Boolean).join(' · ')));detail.append(actions);card.append(cover,detail);results.append(card);
+    const work=btn('Рабочая копия',async()=>{work.disabled=true;try{await createFromImport(entry,()=>visible()&&n===seq,close)}catch(e){if(visible())status.textContent=e.message}finally{work.disabled=false}});actions.append(read,work,fav,more,archive,verify,save);detail.append(title,meta);if(entry.collection||entry.tags.length)detail.append(node('p','library-tags',[entry.collection,...entry.tags].filter(Boolean).join(' · ')));detail.append(actions);card.append(cover,detail);results.append(card);
    }
    if(offset>0)pager.append(btn('‹ Назад',()=>load(Math.max(0,offset-24))));if(offset+data.entries.length<data.total)pager.append(btn('Дальше ›',()=>load(offset+24)));
   }catch(e){if(n===seq&&root.isConnected)status.textContent=e.message}

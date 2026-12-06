@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile,readdir,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Readable} from 'node:stream';
+import {createLibrary} from '../lib/library-store.js';
+import {createNarrative} from '../lib/narrative-store.js';
+import {makeBackup,restoreBackup} from '../lib/library-backup.js';
+async function setup(t){const root=await mkdtemp(join(tmpdir(),'starlight-story-'));t.after(()=>rm(root,{recursive:true,force:true}));const data=join(root,'data'),lib=createLibrary(data),story=createNarrative(data,lib);return {root,data,lib,story}}
+async function exported(story,id,rev){let s='';for await(const line of story.exportRows(id,rev))s+=line;return s}
+const rows=s=>s.trim().split('\n').map(l=>JSON.parse(l));
+test('create append edit alternate select branch clone and stale writes',async t=>{
+ const {story}=await setup(t);let v=await story.create({title:'Original',text:'First',role:'assistant'});const id=v.id;const first=(await story.snapshot(id)).rowIds[0];
+ v=await story.mutate(id,{revision:v.revision,op:'append',text:'Second',role:'user'});const second=(await story.snapshot(id)).rowIds[1];
+ v=await story.mutate(id,{revision:v.revision,op:'alternate',message:first,text:'Other'});v=await story.mutate(id,{revision:v.revision,op:'select',message:first,variant:0});
+ assert.equal(rows(await exported(story,id,v.revision))[0].mes,'First');
+ v=await story.mutate(id,{revision:v.revision,op:'edit',message:first,text:'Edited'});
+ assert.deepEqual(rows(await exported(story,id,v.revision))[0].swipes,['Edited','Other']);
+ assert.deepEqual((await story.snapshot(id)).rowIds,[first,second]);
+ const branch=await story.mutate(id,{revision:v.revision,op:'branch',message:first,title:'Branch'});
+ assert.notEqual(branch.id,id);assert.equal(branch.messages,1);assert.equal(branch.parent.message,first);
+ const clone=await story.mutate(id,{revision:v.revision,op:'clone',title:'Clone'});assert.equal(clone.messages,2);
+ await story.mutate(branch.id,{revision:0,op:'edit',message:first,text:'Branch only'});
+ assert.equal(rows(await exported(story,id,v.revision))[0].mes,'Edited');
+ await assert.rejects(story.mutate(id,{revision:0,op:'delete',message:first}),e=>e.status===409);
+ v=await story.mutate(id,{revision:v.revision,op:'delete',message:second});assert.equal(v.messages,1);
+ await assert.rejects(story.mutate(id,{revision:v.revision,op:'delete',message:first}));
+ assert.equal((await story.snapshot(id)).revision,v.revision);
+});
+test('multi-step undo redo, new change clears redo, restart and conflict',async t=>{
+ const {story,data,lib}=await setup(t);let v=await story.create({title:'A',text:'One'});const id=v.id;
+ for(const text of ['Two','Three'])v=await story.mutate(id,{revision:v.revision,op:'append',text});
+ for(const n of [2,1]){v=await story.mutate(id,{revision:v.revision,op:'undo'});assert.equal(v.messages,n)}
+ for(const n of [2,3]){v=await story.mutate(id,{revision:v.revision,op:'redo'});assert.equal(v.messages,n)}
+ v=await story.mutate(id,{revision:v.revision,op:'undo'});v=await story.mutate(id,{revision:v.revision,op:'append',text:'Different'});assert.equal(v.redo,0);
+ const restarted=createNarrative(data,lib);assert.equal(rows(await exported(restarted,id,v.revision)).at(-1).mes,'Different');
+ const p=await Promise.allSettled([restarted.mutate(id,{revision:v.revision,op:'rename',title:'A'}),restarted.mutate(id,{revision:v.revision,op:'rename',title:'B'})]);assert.equal(p.filter(x=>x.status==='fulfilled').length,1);assert.equal(p.filter(x=>x.status==='rejected')[0].reason.status,409);
+});
+test('import original preserved, unchanged row JSON preserved, backup restores working versions',async t=>{
+ const {root,data,story,lib}=await setup(t);const original=Buffer.from('\uFEFF{"chat_metadata":{"unknown":true}}\r\n{"mes":"A","swipes":["A","B"],"swipe_id":0,"swipe_info":[{"x":1},{"x":2}],"extra":{"x":7}}\r\n{"mes":"untouched","number":9007199254740993123}\r\n');
+ const {entry}=await lib.importStream(Readable.from([original]),'Test.jsonl');
+ let v=await story.create({source:entry.id});const id=v.id;const msg=(await story.snapshot(id)).rowIds[0];
+ v=await story.mutate(id,{revision:v.revision,op:'alternate',message:msg,text:'C'});
+ const exp=await exported(story,id,v.revision);assert.match(exp,/9007199254740993123/);assert.deepEqual(rows(exp)[1].swipe_info,[{x:1},{x:2},null]);assert.deepEqual(await readFile((await lib.source(entry.id)).path),original);
+ const backup=join(root,'backup'),restored=join(root,'restored');await makeBackup(data,backup);await restoreBackup(backup,restored);
+ const l2=createLibrary(restored),s2=createNarrative(restored,l2);assert.equal(await exported(s2,id,v.revision),exp);assert.deepEqual(await readFile((await l2.source(entry.id)).path),original);
+ const undone=await s2.mutate(id,{revision:v.revision,op:'undo'});assert.equal(rows(await exported(s2,id,undone.revision))[1].mes,'A');
+});
+test('incomplete manifest and bad object do not silently become history',async t=>{
+ const {story,data}=await setup(t);const v=await story.create({title:'A',text:'One'});await writeFile(join(data,'stories',v.id,'0000000001.json.abandoned.tmp'),'partial');
+ assert.equal((await story.snapshot(v.id)).revision,0);const [object]=await readdir(join(data,'objects'));await writeFile(join(data,'objects',object),'corrupt');
+ await assert.rejects(exported(story,v.id,0),/Object checksum mismatch/);
+});

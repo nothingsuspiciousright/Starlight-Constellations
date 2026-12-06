@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
 const ESTIMATE=520,KEY='starlight-position-v1';
+let working=null,initialAnchor=null;
 let signature='',identity='',saveTimer=0,started=0,firstText=false,origin=0,segment=null,restore=null,width=0,resizeFrame=0;
 const freshMetrics=()=>({indexMs:null,firstMs:null,firstAfterIndexMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0});
 let metrics=freshMetrics();
@@ -58,9 +59,10 @@ function makeRow(row){
   prev.disabled=chosen<=0;next.disabled=chosen>=row.valid.length-1;
   prev.setAttribute('aria-label','Предыдущий вариант');next.setAttribute('aria-label','Следующий вариант');
   const select=i=>{restore=null;selected.set(row.id,row.valid[i]);pending.delete(row.id);cache.delete(row.id);remove(row.id);signature='';schedule()};
-  prev.onclick=()=>select(chosen-1);next.onclick=()=>select(chosen+1);
+  prev.onclick=()=>working?working.action('select',row,row.valid[chosen-1]):select(chosen-1);next.onclick=()=>working?working.action('select',row,row.valid[chosen+1]):select(chosen+1);
   controls.append(prev,label,next);el.append(controls);
  }
+ if(working&&!row.error){const actions=textEl('div','narrative-actions','');for(const [op,label] of [['edit','Править текст'],['alternate','＋ Вариант'],['branch','Ветка'],['delete','Удалить']]){const b=textEl('button','',label);b.onclick=()=>working?.action(op,row);actions.append(b)}el.append(actions)}
  return el;
 }
 function render(){
@@ -103,20 +105,20 @@ function reset(){
 function jump(id){
  if(!count)return;restore=null;id=Math.max(0,Math.min(count-1,id));place(prefix[id]+1);schedule();
 }
-export function openHistory(f){
+export function openHistory(f,options=null){
  if(!(f instanceof File))return;
- save();epoch++;worker?.terminate();reset();document.dispatchEvent(new Event('starlight:opening'));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
+ save();epoch++;worker?.terminate();reset();working=options;initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
  worker.onerror=e=>{status.textContent='Ошибка чтения: '+e.message;pending.clear()};
  worker.onmessage=({data:m})=>{
   if(m.epoch!==epoch)return;
   if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
   if(m.type==='opened'){
-   count=m.count;document.body.dataset.reader='open';identity=m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name}}));heights=new Float64Array(count).fill(ESTIMATE);prefix=prefixHeights(heights);width=view.clientWidth;metrics.indexMs=Math.round(performance.now()-started);
-   status.textContent=m.name+' · '+count+' сообщений · только чтение · index '+metrics.indexMs+' ms';$('number').max=count;
+   count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);prefix=prefixHeights(heights);width=view.clientWidth;metrics.indexMs=Math.round(performance.now()-started);
+   status.textContent=m.name+' · '+count+' сообщений · '+(working?'рабочая история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
    for(const id of ['first','last','number','jump'])$(id).disabled=false;
    let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')[identity]}catch{}
-   if(saved)restoreAnchor(saved);else{place(0);schedule()}return;
+   if(initialAnchor!==null){restoreAnchor({id:initialAnchor,offset:0});initialAnchor=null}else if(saved)restoreAnchor(saved);else{place(0);schedule()}return;
   }
   if(m.type==='row'&&m.request===request){const row=m.row;if(pending.get(row.id)!==m.request)return;pending.delete(row.id);cache.delete(row.id);cache.set(row.id,row);remove(row.id);schedule();return}
   if(m.type==='done'&&m.request===request){pending.clear();schedule();return}
@@ -137,9 +139,9 @@ $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);
 $('jump').onclick=()=>{const n=Number($('number').value);if(Number.isFinite(n))jump(Math.trunc(n)-1)};
 $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()});
 mode.addEventListener('change',reflow);
-$('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();$('cancel').disabled=true;status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
+$('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.1.0-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.1.1-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

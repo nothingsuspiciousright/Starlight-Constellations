@@ -1,3 +1,5 @@
+import {createNarrative} from './lib/narrative-store.js';
+import {Readable} from 'node:stream';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
@@ -5,13 +7,34 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']]]);
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
-const library=createLibrary(process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url)));
+const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
+const library=createLibrary(root),narrative=createNarrative(root,library);
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname.startsWith('/api/stories')){
+      try{
+       const p=url.pathname.split('/'),id=p[3],valid=/^[a-f0-9]{32}$/.test(id||'');
+       if(req.method==='GET'&&url.pathname==='/api/stories'){json(res,200,await narrative.list());return}
+       if(req.method==='GET'&&valid&&p.length===4){json(res,200,await narrative.snapshot(id));return}
+       if(req.method==='GET'&&valid&&p.length===5&&p[4]==='jsonl'){
+        const rev=url.searchParams.get('revision');if(rev===null||!/^\d{1,10}$/.test(rev))throw new LibraryError('Revision required');
+        await narrative.snapshot(id,Number(rev));res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store','Content-Disposition':'attachment; filename="'+id+'.jsonl"','X-Content-Type-Options':'nosniff'});
+        await pipeline(Readable.from(narrative.exportRows(id,Number(rev))),res);return;
+       }
+       if(req.method==='POST'&&(url.pathname==='/api/stories'||(valid&&p.length===4))){
+        if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+        let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>MAX_BYTES)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+        if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid body');
+        json(res,id?200:201,id?await narrative.mutate(id,body):await narrative.create(body));return;
+       }
+       json(res,404,{error:'Not found'});
+      }catch(e){if(res.headersSent){res.destroy();return}if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Narrative operation failed',e.code||e.name);json(res,500,{error:'Ошибка рабочей истории'})}}return;
+    }
     if(url.pathname.startsWith('/api/library')){
       try{
        if(req.method==='GET'&&url.pathname==='/api/library'){json(res,200,await library.list({query:url.searchParams.get('q')||'',offset:url.searchParams.get('offset'),limit:url.searchParams.get('limit'),filter:url.searchParams.get('filter')||'active',sort:url.searchParams.get('sort')||'recent',collection:url.searchParams.get('collection')||''}));return}
