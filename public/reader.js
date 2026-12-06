@@ -10,7 +10,7 @@ const observer=new ResizeObserver(entries=>{
     for(const e of entries){
         const id=Number(e.target.dataset.id);
         if(nodes.get(id)!==e.target)continue;
-        const h=Math.max(30,e.target.getBoundingClientRect().height+12);
+        const h=Math.max(56,e.target.getBoundingClientRect().height+12);
         pendingSizes.set(id,h);
     }
     if(!sizeFrame)sizeFrame=requestAnimationFrame(applySizes);
@@ -20,7 +20,7 @@ function applySizes(){
     const anchor=rowAt(prefix,view.scrollTop),offset=view.scrollTop-prefix[anchor];let changed=false;
     for(const [id,h] of pendingSizes){if(id<count&&Math.abs(heights[id]-h)>1){heights[id]=h;changed=true}}
     pendingSizes.clear();if(!changed)return;
-    prefix=prefixHeights(heights);canvas.style.height=prefix[count]+'px';
+    prefix=prefixHeights(heights);canvas.style.height=(prefix[count]+view.clientHeight)+'px';
     for(const [id,node] of nodes)node.style.top=prefix[id]+'px';
     view.scrollTop=prefix[anchor]+Math.min(offset,Math.max(0,heights[anchor]-1));schedule();
 }
@@ -82,7 +82,7 @@ $('file').addEventListener('change',()=>{
         if(m.epoch!==epoch)return;
         if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
         if(m.type==='opened'){
-            count=m.count;identity=m.identity;heights=new Float64Array(count).fill(ESTIMATE);prefix=prefixHeights(heights);canvas.style.height=prefix[count]+'px';
+            count=m.count;identity=m.identity;heights=new Float64Array(count).fill(ESTIMATE);prefix=prefixHeights(heights);canvas.style.height=(prefix[count]+view.clientHeight)+'px';
             status.textContent=m.name+' · '+count+' сообщений · только чтение';$('number').max=count;
             for(const id of ['first','last','number','jump'])$(id).disabled=false;
             let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')[identity]}catch{};view.scrollTop=saved?anchorTop(prefix,saved):0;schedule();return;
@@ -94,11 +94,11 @@ $('file').addEventListener('change',()=>{
     status.textContent='Индексирование…';worker.postMessage({type:'open',epoch,file:f});
 });
 view.addEventListener('scroll',schedule,{passive:true});
-window.addEventListener('resize',()=>{if(count){const anchor=captureAnchor(prefix,view.scrollTop);for(const n of nodes.values()){observer.unobserve(n);n.remove()}nodes.clear();pendingSizes.clear();heights.fill(ESTIMATE);prefix=prefixHeights(heights);canvas.style.height=prefix[count]+'px';view.scrollTop=anchorTop(prefix,anchor);schedule()}});
+window.addEventListener('resize',()=>{if(count){const anchor=captureAnchor(prefix,view.scrollTop);for(const n of nodes.values()){observer.unobserve(n);n.remove()}nodes.clear();pendingSizes.clear();heights.fill(ESTIMATE);prefix=prefixHeights(heights);canvas.style.height=(prefix[count]+view.clientHeight)+'px';view.scrollTop=anchorTop(prefix,anchor);schedule()}});
 $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);
 $('jump').onclick=()=>{const n=Number($('number').value);if(Number.isFinite(n))jump(Math.trunc(n)-1)};
 $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()});
-mode.addEventListener('change',()=>{if(!count)return;const anchor=captureAnchor(prefix,view.scrollTop);for(const n of nodes.values()){observer.unobserve(n);n.remove()}nodes.clear();pendingSizes.clear();heights.fill(ESTIMATE);prefix=prefixHeights(heights);canvas.style.height=prefix[count]+'px';view.scrollTop=anchorTop(prefix,anchor);schedule()});
+mode.addEventListener('change',()=>{if(!count)return;const anchor=captureAnchor(prefix,view.scrollTop);for(const n of nodes.values()){observer.unobserve(n);n.remove()}nodes.clear();pendingSizes.clear();heights.fill(ESTIMATE);prefix=prefixHeights(heights);canvas.style.height=(prefix[count]+view.clientHeight)+'px';view.scrollTop=anchorTop(prefix,anchor);schedule()});
 
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();$('cancel').disabled=true;status.textContent='История закрыта. Исходный файл не изменён.'};
 window.addEventListener('pagehide',save);
