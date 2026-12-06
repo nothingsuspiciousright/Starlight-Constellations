@@ -53,8 +53,8 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 
 - [ ] LO01 ADR и spike JSONL + SQLite/альтернатива: проверить Termux и desktop, доступность сборки, транзакции, recovery, размер индекса и latency.
 - [ ] LO02 Схема стабильных chat/message/swipe/branch/entity/asset IDs, revisions, provenance, неизвестные metadata; оригинальные записи и перестраиваемые индексы раздельны.
-- [ ] LO03 Импорт из копии ST: отдельный чат, персонаж, группа, вся библиотека; original file hashes, детектор дубликатов, отчёт ошибок, повторный импорт без порчи.
-- [ ] LO04 Библиотека сотен чатов: персонажи/группы, теги, фильтры, сортировка, recent, favorites, коллекции; lazy cards и пагинация.
+- [ ] LO03 Импорт из копии ST: отдельный чат, персонаж, вся библиотека индивидуальных чатов; original file hashes, детектор дубликатов, отчёт ошибок, повторный импорт без порчи.
+- [ ] LO04 Библиотека сотен чатов: персонажи, теги, фильтры, сортировка, recent, favorites, коллекции; lazy cards и пагинация.
 - [ ] LO05 Атомарная запись, транзакции, recovery journal, schema migrations, backup и rollback; безопасные file paths и ограничения импортируемых данных.
 - [ ] LO06 Экспорт ST и round-trip: тексты, swipe_info/активный вариант, порядок, авторство, unknown fields, ссылки на изображения, metadata и ветки.
 - [ ] LO07 Редактирование/удаление/копирование и переименование в собственном хранилище; undo/restore contract; optimistic revision checks.
@@ -105,7 +105,7 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] SP10 OpenAI-compatible custom URL, server-side secrets, model list/manual ID, independent connection profiles RP/Chronicle/Genesis/Palimpest, безопасные custom headers/body.
 - [ ] SP11 Capability-aware generation settings: context/output, temperature/top_p/top_k/min_p, penalties, stop sequences, reasoning effort/budget, verbosity, prefill, streaming/inline media; unsupported параметры не отправлять молча.
 - [ ] SP12 SSE transport, cancellation, retry/timeout/backoff, 429/503, partial responses, disconnect recovery; фиксировать request IDs, не писать ответы в чужой чат и не дублировать retry.
-- [ ] SP13 Composer: send/stop/continue/regenerate, new/previous/next swipes, edit/delete/branch, draft autosave, impersonate и explicit character author (расширить в 0.4.x), group roster/turn selection/mute.
+- [ ] SP13 Composer: send/stop/continue/regenerate, new/previous/next swipes, edit/delete/branch, draft autosave, impersonate и explicit character author (расширить в 0.4.x).
 - [ ] SP14 Basic Celestial Gallery: аватары персонажа/персоны, разрешённые attachments, vision-capability gate, image size/count/quality budget, next-request preview, безопасные роли multimodal payload.
 - [ ] SP15 Provider fixtures и opt-in реальные проверки; Gemini/Anthropic адаптеры после стабильного OpenAI-compatible, без лишних платных запросов.
 
@@ -145,7 +145,7 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 Зависимости G3/G4/G5. Завершить C03/C07/C08/C10 и все остатки N01–N15.
 
 - [ ] ID01 Facets full UI: независимые описания/имена/референсы, редактор, duplicate, Original, token badge, per-chat persistence, import/export и проверка continuity.
-- [ ] ID02 Character/world dossiers и lorebook editor, портреты NPC, локации/предметы, tags/collections, private notes, group features, совместимость карточек и лорбуков.
+- [ ] ID02 Character/world dossiers и lorebook editor, портреты NPC, локации/предметы, tags/collections, private notes, совместимость карточек и лорбуков.
 - [ ] ID03 Celestial Gallery full: Portrait/Gallery/References, thumbnails, fullscreen, labels/tags, reorder/multiselect, pins per persona/facet/chat/branch/active lore/next turn; quality/count limits, byte budget, explicit send permission, dedup, media backup/import/export, incognito preview. No accidental cross-facet media.
 - [ ] ID04 Scene Finder full: current/character/all scope, role/story/recap filters, RU morphology, exact phrase rank, exact-copy grouping, streamed results, incremental index, direct random access и проверка на сотнях чатов.
 - [ ] ID05 Narrative Orbits: визуальное дерево веток и переходы к исходным сценам; bookmarks/chapters/Chronicle volumes/epochs в Reader.
@@ -207,3 +207,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - Никакой миграции живой библиотеки до успешных copy/round-trip/restore tests.
 
 **Next action:** F00.6–F00.8 → FL01–FL13. Первый пакет разработки — First Light v0.0.2, тесты виртуального читателя и реальные измерения. Остальное не потеряно, но ждёт своих зависимостей.
+
+**Scope decision (2026-12-06):** native SillyTavern-style group chats are not required. Do not implement group roster, bot turn selection or mute controls. Preserve ordinary multi-NPC storytelling and branch grouping in Scene Finder. Detect unsupported group archives at import, report them, and leave originals untouched; no silent omission or conversion.
