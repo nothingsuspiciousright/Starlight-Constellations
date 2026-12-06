@@ -18,4 +18,9 @@ New: one active window read plus latest pending window in worker, streamed rows,
 
 Logical scroll position is mapped to a moving physical segment (2 million CSS px span), with direct jumps across segments and anchoring on row height updates. The scrollbar represents the current segment, not the whole library. The normal 40-card limit yields to the visible range on unusually tall viewports. Extremely large individual messages still need further testing. Report button downloads local numeric diagnostics (no filename, story text, or credentials); user agent included. Cache bytes are estimated, heap optional, long tasks browser-dependent; not a full benchmark.
 
-Browser checks use Playwright only in development/CI: `npm install --no-save --package-lock=false @playwright/test@1.51.1`, `npx playwright install chromium`, `npm run test:browser`. Runtime launcher remains dependency-free. Desktop and mobile-emulated Chromium are not real Android. New tests require actual execution before acceptance. See HANDOFF.md.
+Browser checks use Playwright only in development/CI: `npm install --no-save --package-lock=false @playwright/test@1.56.1`, `npx playwright install chromium`, `npm run test:browser`. Runtime launcher remains dependency-free. Desktop and mobile-emulated Chromium are not real Android. New tests require actual execution before acceptance. See HANDOFF.md.
+
+
+## v0.0.2-dev.3 preview
+
+Previous dev.2 core checks passed; browser checks were skipped because Playwright 1.51.1 could not install dependencies on Ubuntu 26.04 (CI run 47698456702). Pin Ubuntu 24.04 and update test-only Playwright to 1.56.1. New browser regressions cover cancellation/replacement and DOM order; benchmark reports cold index and first text, random/adjacent jumps, swipe p50/p95/max, frame intervals, DOM/cache and available heap. Run `npm run benchmark:browser` after installing the test-only tooling; reports attach to Playwright results. These are measurements, not guaranteed target attainment. Windows runner smoke checks BAT startup without browser opening; actual owner Windows browser startup and updater still require manual verification. Runtime remains dependency-free.

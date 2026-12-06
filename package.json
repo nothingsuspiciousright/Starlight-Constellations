@@ -1,6 +1,6 @@
 {
   "name": "starlight-constellations",
-  "version": "0.0.2-dev.2",
+  "version": "0.0.2-dev.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,6 +10,7 @@
     "start": "node server.js",
     "test": "node --test && node --check public/reader.js && node --check public/reader-worker.js && node --check server.js",
     "fixture": "node scripts/fixture.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test reader.spec.mjs",
+    "benchmark:browser": "playwright test benchmark.spec.mjs"
   }
 }

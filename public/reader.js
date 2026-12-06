@@ -4,7 +4,8 @@ const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
 const ESTIMATE=520,KEY='starlight-position-v1';
 let signature='',identity='',saveTimer=0,started=0,firstText=false,origin=0,segment=null,restore=null,width=0,resizeFrame=0;
-let metrics={indexMs:null,firstMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0};
+const freshMetrics=()=>({indexMs:null,firstMs:null,firstAfterIndexMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0});
+let metrics=freshMetrics();
 let perfObserver;
 try{perfObserver=new PerformanceObserver(list=>{if(!count&&!worker)return;for(const e of list.getEntries()){if(e.startTime<started)continue;metrics.longTasks++;metrics.maxLongTask=Math.max(metrics.maxLongTask,e.duration)}});perfObserver.observe({type:'longtask',buffered:false})}catch{}
 const logicalTop=()=>origin+view.scrollTop;
@@ -55,7 +56,7 @@ function makeRow(row){
   const prev=textEl('button','','☾'),next=textEl('button','','☽'),label=textEl('span','',(chosen+1)+' / '+row.valid.length);
   prev.disabled=chosen<=0;next.disabled=chosen>=row.valid.length-1;
   prev.setAttribute('aria-label','Предыдущий вариант');next.setAttribute('aria-label','Следующий вариант');
-  const select=i=>{restore=null;selected.set(row.id,row.valid[i]);cache.delete(row.id);remove(row.id);signature='';schedule()};
+  const select=i=>{restore=null;selected.set(row.id,row.valid[i]);pending.delete(row.id);cache.delete(row.id);remove(row.id);signature='';schedule()};
   prev.onclick=()=>select(chosen-1);next.onclick=()=>select(chosen+1);
   controls.append(prev,label,next);el.append(controls);
  }
@@ -85,7 +86,7 @@ function render(){
  metrics.maxDom=Math.max(metrics.maxDom,nodes.size);metrics.maxCache=Math.max(metrics.maxCache,cache.size);metrics.maxBytes=Math.max(metrics.maxBytes,bytes);
  $('position').textContent=(anchor+1)+' / '+count;
  $('diagnostic').textContent=nodes.size+' DOM · '+cache.size+' cached · '+(bytes/1048576).toFixed(1)+' MiB'+(pending.size?' · loading':'')+(segment?.segmented?' · segmented':'');
- if(!firstText&&cache.has(anchor)){firstText=true;metrics.firstMs=Math.round(performance.now()-started);status.textContent+=' · first text '+metrics.firstMs+' ms'}
+ if(!firstText&&cache.has(anchor)){firstText=true;metrics.firstMs=Math.round(performance.now()-started);metrics.firstAfterIndexMs=Math.max(0,metrics.firstMs-metrics.indexMs);status.textContent+=' · first text '+metrics.firstMs+' ms'}
  if(document.activeElement!==$('number'))$('number').value=anchor+1;
  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
 }
@@ -103,7 +104,7 @@ function jump(id){
 }
 $('file').addEventListener('change',()=>{
  const f=$('file').files?.[0];if(!f)return;
- save();epoch++;worker?.terminate();reset();started=performance.now();metrics={indexMs:null,firstMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0};$('file').value='';$('cancel').disabled=false;
+ save();epoch++;worker?.terminate();reset();started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
  worker.onerror=e=>{status.textContent='Ошибка чтения: '+e.message;pending.clear()};
  worker.onmessage=({data:m})=>{
@@ -116,7 +117,7 @@ $('file').addEventListener('change',()=>{
    let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')[identity]}catch{}
    if(saved)restoreAnchor(saved);else{place(0);schedule()}return;
   }
-  if(m.type==='row'&&m.request===request){const row=m.row;pending.delete(row.id);cache.delete(row.id);cache.set(row.id,row);remove(row.id);schedule();return}
+  if(m.type==='row'&&m.request===request){const row=m.row;if(pending.get(row.id)!==m.request)return;pending.delete(row.id);cache.delete(row.id);cache.set(row.id,row);remove(row.id);schedule();return}
   if(m.type==='done'&&m.request===request){pending.clear();schedule();return}
   if(m.type==='error'){status.textContent=m.text}
  };
@@ -136,7 +137,10 @@ $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()}
 mode.addEventListener('change',reflow);
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();$('cancel').disabled=true;status.textContent='История закрыта. Исходный файл не изменён.'};
 window.addEventListener('pagehide',save);
+function diagnosticReport(){return {version:'0.0.2-dev.3',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
- const report={version:'0.0.2-dev.2',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent};
- const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+
+// Local diagnostic surface, read-only snapshot; no story text or file identity.
+Object.defineProperty(window,'starlightReaderDiagnostics',{value:()=>diagnosticReport(),writable:false,configurable:false});

@@ -38,3 +38,14 @@ test('resize and segment navigation retain reading row',async({page})=>{
  await page.goto('/');await open(page,fixture(10000));await jump(page,9000);await page.setViewportSize({width:360,height:720});await expect(page.locator('#position')).toHaveText(/^9000 \/ /);await expect(row(page,9000)).toContainText('Scene 9000');
  await page.locator('#mode').selectOption('raw');await expect(row(page,9000)).toContainText('<en>Recap 9000</en>');
 });
+
+test('replace and cancel while indexing, then reopen',async({page})=>{
+ await page.goto('/');const input=page.locator('#file');await input.setInputFiles({name:'big.jsonl',mimeType:'text/plain',buffer:fixture(10000)});
+ await page.locator('#cancel').click();await expect(page.locator('#jump')).toBeDisabled();
+ await open(page,fixture(300,{bom:true,crlf:true}),'new.jsonl');await expect(row(page,1)).toContainText('Scene 1');await jump(page,300);
+ await expect(page.locator('#position')).toHaveText('300 / 300');
+});
+test('scrolling preserves increasing DOM order and bounded window',async({page})=>{
+ await page.goto('/');await open(page,fixture(1000));await jump(page,500);
+ for(const dy of [600,600,-400,-800,200]){await page.locator('#viewport').evaluate((e,dy)=>e.scrollTop+=dy,dy);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const ids=await page.locator('.message').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.id)));expect(ids).toEqual([...ids].sort((a,b)=>a-b));expect(ids.length).toBeLessThanOrEqual(40)}
+});

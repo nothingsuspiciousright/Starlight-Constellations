@@ -2,23 +2,33 @@ name: First Light checks
 on: [push, pull_request]
 jobs:
   core:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm test
-  browser:
-    runs-on: ubuntu-latest
+  windows-smoke:
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --package-lock=false @playwright/test@1.51.1
+      - run: npm test
+      - run: node scripts/windows-smoke.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npm run benchmark:browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
