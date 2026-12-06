@@ -60,3 +60,10 @@ test('minimal reader header preserves navigation in the final ellipsis',async({p
  await expect(page.locator('.message[data-id="0"] .body')).toHaveText('First');await expect(page.locator('#orbit-menu')).toBeHidden();
  await page.locator('#orbit-toggle').click();await page.locator('#last').click();await expect(page.locator('#orbit-menu')).toBeHidden();await expect(page.locator('.message[data-id="1"] .body')).toHaveText('Second');
 });
+
+test('Arcana Actions menu and unified glass composer at mobile width',async({page})=>{
+ await page.setViewportSize({width:320,height:720});await page.goto('/');await page.locator('#orbit-toggle').click();
+ await expect(page.locator('#orbit-menu .arcana-inner')).toBeVisible();await expect(page.locator('#orbit-menu .arcana-inner')).toHaveCSS('background-image',/data:image\/svg/);
+ const cards=page.locator('#orbit-menu .arcana-action');const a=await cards.nth(0).boundingBox(),b=await cards.nth(1).boundingBox();expect(b.y).toBeGreaterThan(a.y);expect(Math.abs(b.x-a.x)).toBeLessThan(2);
+ await page.keyboard.press('Escape');await expect(page.locator('#orbit-menu')).toBeHidden();await expect(page.locator('.composer')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(page.locator('#narrative-draft')).toHaveCSS('border-top-width','0px');await expect(page.locator('#quick-persona')).toBeDisabled();
+});

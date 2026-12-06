@@ -5,13 +5,57 @@ const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
-let active=null,serial=0,busy=false,opening=false,generation=null;
+let active=null,serial=0,busy=false,opening=false,generation=null,activePersona=null;
 const stop=$('generation-stop');
 export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
 export async function saveSpectrum(expected,settings){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');if(!await operation({op:'spectrum',settings},Math.max(0,Number($('number').value)-1)))throw Error('Could not save settings');return currentStory()}
 export async function bindStory(expected,binding){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');return currentStory()}
 
 const draft=$('narrative-draft'),tools=$('narrative-tools'),send=$('narrative-send'),dialog=$('narrative-dialog');
+
+const personaButton=$('quick-persona'),personaPopup=$('persona-popover'),personaContent=$('persona-quick-content');
+let personaEpoch=0;
+function closePersonas(){personaEpoch++;personaPopup.hidden=true;personaButton.setAttribute('aria-expanded','false')}
+function paintPersonaButton(){
+ personaButton.disabled=!active||busy;
+ const name=activePersona?.name??'Персона не выбрана',hash=activePersona?.portrait;
+ personaButton.title=name+(active?.identity?.locked?' · закреплена':'')+' · быстрый выбор';
+ personaButton.replaceChildren();
+ if(hash&&/^[a-f0-9]{64}$/.test(hash)){const img=el('img');img.src='/api/identity/asset/'+hash;img.alt='';personaButton.append(img)}else personaButton.append(el('span','','♧'));
+ if(active?.identity?.locked)personaButton.append(el('span','persona-lock-mark','✦'));
+ if(!active)closePersonas();
+}
+async function openPersonas(){
+ if(!active||busy)return;const expected=currentStory(),token=++personaEpoch;personaPopup.style.setProperty('--persona-available',Math.max(80,personaButton.getBoundingClientRect().top-document.querySelector('.story-workspace').getBoundingClientRect().top-15)+'px');personaPopup.hidden=false;personaButton.setAttribute('aria-expanded','true');personaContent.replaceChildren(el('p','persona-quick-status','Загрузка…'));
+ const still=()=>token===personaEpoch&&!personaPopup.hidden&&active?.id===expected.id&&active?.revision===expected.revision;
+ try{const response=await fetch('/api/identity');if(!response.ok)throw Error('Не удалось открыть персоны');const data=await response.json();if(!still())return;
+ const binding=expected.identity??{},locked=!!binding.locked,items=data.items.filter(x=>x.kind==='persona'),grid=el('div','persona-quick-grid'),status=el('p','persona-quick-status',locked?'Персона закреплена · разблокируй в Personas.':'Выбери портрет'),filter=el('input','persona-quick-search');filter.type='search';filter.placeholder='Поиск персоны…';filter.setAttribute('aria-label','Поиск персоны');
+ const facetHost=el('div','persona-quick-facets');let saving=false;
+ async function choose(persona,facet){
+  if(!still()||saving||locked)return;
+  if((binding.persona??null)===persona&&(binding.facet??null)===facet){closePersonas();return}
+  saving=true;for(const b of personaContent.querySelectorAll('button'))b.disabled=true;status.textContent='Сохранение…';
+  try{await bindStory(expected,{...binding,persona,facet});closePersonas()}catch(e){if(still()){status.textContent=e.message;for(const b of personaContent.querySelectorAll('button'))b.disabled=locked;saving=false}}
+ }
+ function showFacets(item){facetHost.replaceChildren();if(!item.facets?.length){choose(item.id,null);return}
+  facetHost.append(el('p','persona-quick-status',item.name+' · воплощение'));
+  for(const [id,name] of [[null,'Original'],...item.facets.map(f=>[f.id,f.name])]){const b=button(name,()=>choose(item.id,id));b.disabled=locked;b.setAttribute('aria-pressed',String(binding.persona===item.id&&(binding.facet??null)===id));facetHost.append(b)}facetHost.scrollIntoView({block:'nearest'});
+ }
+ function render(){grid.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();for(const item of items.filter(x=>!q||x.name.toLocaleLowerCase().includes(q))){
+  const b=button('',()=>showFacets(item));b.className='persona-tarot';b.title=item.name;b.setAttribute('aria-label','Выбрать персону '+item.name);b.setAttribute('aria-pressed',String(binding.persona===item.id));b.disabled=locked;
+  const portrait=el('span','persona-tarot-art');if(item.portrait&&/^[a-f0-9]{64}$/.test(item.portrait)){const img=el('img');img.src='/api/identity/asset/'+item.portrait;img.alt='';img.loading='lazy';img.decoding='async';portrait.append(img)}else portrait.append(el('span','','✧'));
+  b.append(portrait,el('span','persona-tarot-name',item.name));if(binding.persona===item.id)b.append(el('span','persona-selected-star','✦'));grid.append(b);
+ }if(!grid.children.length)grid.append(el('p','persona-quick-status','Нет подходящих персон.'))}
+ filter.oninput=render;const clear=button('Без персоны',()=>choose(null,null));clear.disabled=locked;clear.className='persona-clear';
+ personaContent.replaceChildren(status,filter,grid,facetHost,clear);render();
+ }catch(e){if(still())personaContent.replaceChildren(el('p','persona-quick-status',e.message))}
+}
+personaButton.onclick=()=>personaPopup.hidden?openPersonas():closePersonas();
+document.addEventListener('pointerdown',e=>{if(!personaPopup.hidden&&!personaPopup.contains(e.target)&&!personaButton.contains(e.target))closePersonas()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!personaPopup.hidden){closePersonas();personaButton.focus()}});
+document.addEventListener('starlight:opening',closePersonas);
+document.addEventListener('starlight:closed',closePersonas);
+
 function draftKey(id){return 'starlight-draft:'+id}
 function saveDraft(){if(active)try{localStorage.setItem(draftKey(active.id),JSON.stringify({text:draft.value,role:$('narrative-role').value}))}catch{}}
 function readDraft(id){try{return JSON.parse(localStorage.getItem(draftKey(id))||'{}')}catch{return {}}}
@@ -23,9 +67,9 @@ function sync(){
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
  for(const id of ['narrative-clone','narrative-rename','narrative-refresh','narrative-role'])$(id).disabled=busy||!enabled;
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
- document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
+ paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
 }
-function clear(){generation?.controller.abort();saveDraft();active=null;serial++;draft.value='';sync()}
+function clear(){generation?.controller.abort();saveDraft();active=null;activePersona=null;serial++;draft.value='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
 document.addEventListener('starlight:closed',clear);
 document.addEventListener('starlight:connections',sync);
@@ -39,7 +83,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft();const saved=readDraft(id);draft.value=typeof saved.text==='string'?saved.text:'';$('narrative-role').value=saved.role==='assistant'?'assistant':'user'}
- active=v;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState})}finally{opening=false}sync();return true;
+ active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState})}finally{opening=false}sync();return true;
 }
 async function operation(payload,anchor){
  if(!active||busy)return false;discardLive(false);

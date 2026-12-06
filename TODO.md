@@ -302,3 +302,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P08 compact inline message actions; verify mobile layout and hit targets.
 
 - [ ] P08.1 minimal header/portrait, native original CSS controls and typography, prompt drag reorder and Characters active marker. P08 CI 47715577328 green; new CI/device check pending.
+
+- [ ] P08.2 Arcana Actions shared popover style, glass composer and panel surfaces, native quick persona/Facet picker with lock protection. P08.1 CI 47716739918 green; P08.2 CI and visual test pending.

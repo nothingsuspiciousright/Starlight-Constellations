@@ -323,3 +323,78 @@ body[data-motion="off"] #generation-stop.orbit-busy svg{animation:none!important
 .prompt-dragging{opacity:.48!important}.spectrum-block.drop-before::before,.spectrum-block.drop-after::after{content:"";position:absolute;left:2px;right:2px;height:2px;background:var(--accent);box-shadow:0 0 5px #fff5;z-index:2;pointer-events:none}.spectrum-block.drop-before::before{top:-3px}.spectrum-block.drop-after::after{bottom:-3px}
 
 #orbit-menu .orbit-reader-controls #first:not(:disabled),#orbit-menu .orbit-reader-controls #last:not(:disabled),#orbit-menu .orbit-reader-controls #cancel:not(:disabled){box-shadow:none;background:transparent;border:0}
+
+/* P08.2 — ARCANA ACTIONS / Moonlit Echoes (Rivelle), archived original filigree and glass treatment. */
+:root{--arcana-filigree:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2026%2026%22%20fill%3D%22none%22%3E%3Cg%20transform%3D%22rotate%280%2013%2013%29%22%3E%3Cpath%20d%3D%22M1%2022V1H22%20M5%2017V5H17%20M5%2017Q5%205%2017%205%20M1%2022Q8%2021%209%2014%22%20stroke%3D%22%23dedede%22%20stroke-opacity%3D%22.62%22%20stroke-width%3D%22.65%22%2F%3E%3Cpath%20d%3D%22M5%202L8%205L5%208L2%205Z%22%20fill%3D%22%23e6e6e6%22%20fill-opacity%3D%22.78%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%225%22%20r%3D%22.8%22%20fill%3D%22%23ddd%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),
+        url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2026%2026%22%20fill%3D%22none%22%3E%3Cg%20transform%3D%22rotate%2890%2013%2013%29%22%3E%3Cpath%20d%3D%22M1%2022V1H22%20M5%2017V5H17%20M5%2017Q5%205%2017%205%20M1%2022Q8%2021%209%2014%22%20stroke%3D%22%23dedede%22%20stroke-opacity%3D%22.62%22%20stroke-width%3D%22.65%22%2F%3E%3Cpath%20d%3D%22M5%202L8%205L5%208L2%205Z%22%20fill%3D%22%23e6e6e6%22%20fill-opacity%3D%22.78%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%225%22%20r%3D%22.8%22%20fill%3D%22%23ddd%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),
+        url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2026%2026%22%20fill%3D%22none%22%3E%3Cg%20transform%3D%22rotate%28180%2013%2013%29%22%3E%3Cpath%20d%3D%22M1%2022V1H22%20M5%2017V5H17%20M5%2017Q5%205%2017%205%20M1%2022Q8%2021%209%2014%22%20stroke%3D%22%23dedede%22%20stroke-opacity%3D%22.62%22%20stroke-width%3D%22.65%22%2F%3E%3Cpath%20d%3D%22M5%202L8%205L5%208L2%205Z%22%20fill%3D%22%23e6e6e6%22%20fill-opacity%3D%22.78%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%225%22%20r%3D%22.8%22%20fill%3D%22%23ddd%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),
+        url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2026%2026%22%20fill%3D%22none%22%3E%3Cg%20transform%3D%22rotate%28270%2013%2013%29%22%3E%3Cpath%20d%3D%22M1%2022V1H22%20M5%2017V5H17%20M5%2017Q5%205%2017%205%20M1%2022Q8%2021%209%2014%22%20stroke%3D%22%23dedede%22%20stroke-opacity%3D%22.62%22%20stroke-width%3D%22.65%22%2F%3E%3Cpath%20d%3D%22M5%202L8%205L5%208L2%205Z%22%20fill%3D%22%23e6e6e6%22%20fill-opacity%3D%22.78%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%225%22%20r%3D%22.8%22%20fill%3D%22%23ddd%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");--glass-tint:color-mix(in srgb,var(--surface) calc(var(--panel-alpha)*100%),transparent)}
+
+.arcana-popover{box-sizing:border-box;padding:5px;border:1px solid #ffffff42;border-radius:12px;background:linear-gradient(145deg,#2b2b2b42,#1a1a1a38 70%);box-shadow:0 8px 26px #0006;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink)}
+.arcana-inner{box-sizing:border-box;min-width:0;padding:11px 9px 8px;border:1px solid #ffffff1c;border-radius:8px;background-image:var(--arcana-filigree);background-position:left top,right top,right bottom,left bottom;background-repeat:no-repeat;background-size:24px 24px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#777 transparent}
+.header-actions #orbit-menu.arcana-popover{display:block;width:min(252px,calc(100vw - 16px));padding:5px;max-height:none;overflow:visible;border-radius:12px;background:linear-gradient(145deg,#2b2b2b42,#1a1a1a38 70%);box-shadow:0 8px 26px #0006}
+#orbit-menu .arcana-inner{max-height:calc(100dvh - 65px - env(safe-area-inset-top))}
+.arcana-popover .orbit-caption{font-size:10px;font-weight:400;letter-spacing:.19em;color:var(--muted);margin:0 2px 6px;padding:2px 0 9px;background:linear-gradient(90deg,transparent,#ffffff52,transparent) center bottom/100% 1px no-repeat}
+#orbit-menu .arcana-action,#orbit-menu .narrative-actions>button,#orbit-menu .narrative-actions>a{display:flex;align-items:center;width:100%;gap:11px;min-height:36px;padding:6px 8px;margin:0;border:0;border-radius:5px;background:transparent;box-shadow:none;text-decoration:none;text-align:left;font-size:13px;font-weight:300;line-height:1.25;color:var(--ink)}
+#orbit-menu .arcana-action>span:first-child{width:20px;flex:0 0 20px;text-align:center;color:var(--muted);font-size:16px}
+#orbit-menu .arcana-action>span:last-child{min-width:0;overflow-wrap:anywhere}
+#orbit-menu .arcana-action:not(:disabled):is(:hover,:active,:focus-visible),#orbit-menu .narrative-actions>button:not(:disabled):is(:hover,:active,:focus-visible){background:#ffffff17;box-shadow:none}
+#orbit-menu .orbit-story{padding:1px 5px 5px;border:0}
+#orbit-menu .orbit-story h1{font-size:13px;font-weight:400}
+#orbit-menu .orbit-reader-controls{display:flex;gap:3px;padding:4px 1px 7px;border:0;background:linear-gradient(90deg,transparent,#ffffff38,transparent) center bottom/100% 1px no-repeat}
+#orbit-menu .orbit-reader-controls #mode{min-width:0;flex-basis:100%}
+#orbit-menu .orbit-reader-controls #cancel{margin:0;min-width:28px}
+#orbit-menu .orbit-story .file{background:transparent;box-shadow:none;border-color:#ffffff12;min-height:28px}
+#orbit-menu .narrative-actions{display:block;margin:5px 0 0;padding-top:5px;background:linear-gradient(90deg,transparent,#ffffff38,transparent) center top/100% 1px no-repeat}
+#orbit-menu .narrative-actions select{width:100%;min-height:32px;margin:4px 0}
+#orbit-menu .narrative-actions>a{color:var(--ink)}
+#orbit-menu .orbit-reader-controls input,#orbit-menu select{background:#ffffff06;border-color:#ffffff12;box-shadow:none}
+/* Composer uses the same tint as the message cards, not a second opaque bar. */
+.composer{position:relative;z-index:6;background:transparent;border:0;padding:2px 8px 4px;box-shadow:none}
+.composer-line{position:relative;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 5px!important;border:1px solid #ffffff12;border-radius:15px;background:color-mix(in srgb,var(--surface) calc(var(--chat-alpha)*100%),transparent);box-shadow:3px 3px 8px #00000014;backdrop-filter:none}
+.composer-line:focus-within{border-color:#ffffff12;box-shadow:3px 3px 8px #00000014;outline:none}
+.composer-line #narrative-draft{height:var(--composer-height);min-height:36px;padding:8px 3px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:14px;font-weight:300;line-height:1.4;outline:none}
+.composer-line #narrative-draft:focus-visible{outline:none}
+.composer-line #narrative-draft::placeholder{text-align:center;color:var(--muted);opacity:.85}
+.composer .send,#generation-stop.orbit-busy{flex:0 0 36px;width:36px;height:40px;min-height:40px;padding:2px;border:0;box-shadow:none;background:transparent}
+.composer .send svg,#generation-stop.orbit-busy svg{width:30px;height:30px;margin:auto}
+#quick-persona{position:relative;display:grid;place-items:center;flex:0 0 36px;width:36px;height:40px;padding:3px;border:0;box-shadow:none;background:transparent;border-radius:50%;color:var(--muted)}
+#quick-persona>img{display:block;width:29px;height:29px;object-fit:cover;border-radius:50%;border:1px solid #ffffff30}
+#quick-persona>span:not(.persona-lock-mark){font-size:21px}
+#quick-persona .persona-lock-mark{position:absolute;right:0;bottom:2px;font-size:10px;color:var(--accent);text-shadow:0 0 3px #000}
+#persona-popover{position:absolute;left:max(8px,calc((100% - var(--story-width))/2));bottom:calc(100% + 3px);width:min(360px,calc(100% - 16px));z-index:15}
+#persona-popover .arcana-inner{max-height:min(65dvh,520px)}
+.persona-quick-status{font-size:11px;font-weight:400;color:var(--muted);margin:3px 0 8px;overflow-wrap:anywhere}
+.persona-quick-search{width:100%;min-width:0;border:1px solid #ffffff1c;background:#ffffff06;border-radius:12px;padding:5px 9px;margin-bottom:8px;font-size:12px}
+.persona-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;align-items:start}
+.persona-tarot{position:relative;display:grid;gap:3px;min-width:0;padding:0;border:0;background:transparent;box-shadow:none;text-align:center}
+.persona-tarot-art{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:120/186;background:#ffffff07;border-radius:5px;overflow:hidden}
+.persona-tarot-art img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.persona-tarot-art::after{content:"";position:absolute;inset:0;background:var(--tarot-frame) center/100% 100% no-repeat;pointer-events:none}
+.persona-tarot-name{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.persona-selected-star{position:absolute;right:1px;top:0;font-size:15px;color:var(--accent);text-shadow:0 0 4px #000}
+.persona-tarot[aria-pressed=true] .persona-tarot-art{outline:1px solid #ffffff69;outline-offset:1px}
+.persona-quick-facets{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.persona-quick-facets p{flex-basis:100%}
+.persona-quick-facets button,.persona-clear{background:#ffffff05;border:1px solid #ffffff1c;border-radius:6px;font-size:12px;font-weight:300;min-height:36px}
+.persona-quick-facets button[aria-pressed=true]{border-color:#ffffff75}
+.persona-clear{margin-top:7px;width:100%}
+/* Shared light glass surfaces, controls and cards. Panel alpha/blur remain user-adjustable. */
+.masthead,.mobile-nav,.rail,.inspector{background:var(--glass-tint);border-color:#ffffff12}
+#panel,#narrative-dialog{background:var(--glass-tint);border-color:#ffffff24;box-shadow:0 8px 26px #0004}
+#panel::backdrop,#narrative-dialog::backdrop{background:#0002}
+#panel .panel-top,#narrative-dialog .panel-top{background:transparent;border-color:#ffffff12;padding:9px 12px}
+#panel .panel-top #panel-close,#narrative-dialog #narrative-close{border:0;background:transparent;box-shadow:none;font-weight:300;color:var(--muted)}
+#panel .panel-content,#narrative-dialog .panel-content{padding:10px 12px max(16px,env(safe-area-inset-bottom))}
+#panel :is(.library-field input,.library-field textarea,.library-field select,.library-search,.library-select,.library-bar input,.model-picker input[type=search]),#narrative-dialog :is(input,textarea){background:color-mix(in srgb,var(--ink) 3%,transparent);border-color:color-mix(in srgb,var(--ink) 14%,transparent);box-shadow:none}
+#panel :is(.library-field input,.library-field select,.library-search,.library-select){min-height:36px;padding:5px 8px}
+#panel :is(.identity-card,.library-story,.model-picker,.panel-card,.model-row){background:linear-gradient(100deg,#ffffff0b,#ffffff02 85%);border-color:#ffffff17;box-shadow:none}
+#panel :is(.library-bar button,.panel-card button,.identity-view button,.spectrum-view button):not(.prompt-grip,.prompt-row-title){font-weight:300}
+body[data-theme=light] .arcana-popover,body[data-theme=light] .header-actions #orbit-menu.arcana-popover{background:color-mix(in srgb,var(--surface) 78%,transparent);border-color:#322b2440}
+body[data-theme=light] .arcana-inner{border-color:#322b242b}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.arcana-popover,.header-actions #orbit-menu.arcana-popover,#panel,#narrative-dialog{background:color-mix(in srgb,var(--surface) 94%,transparent)}}
+@media(max-width:350px){.persona-quick-grid{gap:5px}.composer{padding-inline:4px}}
+
+/* Match Silver Control Atlas selector specificity; action rows must remain borderless. */
+#orbit-menu.arcana-popover .arcana-action:not(:disabled),#orbit-menu.arcana-popover .narrative-actions>button:not(:disabled){background:transparent;box-shadow:none;border:0;font-weight:300}#orbit-menu.arcana-popover .arcana-action:not(:disabled):is(:hover,:active,:focus-visible),#orbit-menu.arcana-popover .narrative-actions>button:not(:disabled):is(:hover,:active,:focus-visible){background:#ffffff17;box-shadow:none}
+#persona-popover .arcana-inner{max-height:min(65dvh,520px,var(--persona-available,520px))}
