@@ -261,3 +261,10 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P04 CI, owner review, long rich-history benchmark, real device and remaining G1/G2 acceptance. See docs/CELESTIAL-MANUSCRIPT.md.
 
 - [ ] P04 owner-requested demo library: seed three formatted working stories and original copies, 9 identity/lore records, 6 emblems, Facets, media choices; repeat-safe explicit button; verification pending.
+
+
+### P05 Silver Grimoire & Horizon checkpoint
+
+- [ ] UI05/RC10: default Horizon, optional desktop workspace, Silver Grimoire idle welcome/cover grid, real portrait margin, Astral Orbit disclosure; visual acceptance pending.
+- [ ] RC07/ID15: local theme profiles, per-story overrides, safe JSON import/export, additional colors/typography/geometry/background controls; custom fonts/CSS, device-specific profiles and full parity open.
+- [ ] P05: review CI, narrow/short viewport, portrait/reflow and actual Android performance. P04 CI 47704996676 passed all jobs, 50 browser tests and 8 benchmarks. G1/G2 not closed. See docs/SILVER-GRIMOIRE-HORIZON.md.

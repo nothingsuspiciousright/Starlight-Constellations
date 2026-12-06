@@ -64,3 +64,4 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Narrative Foundations](docs/NARRATIVE-FOUNDATIONS.md) — editable working stories, revision storage and recovery.
 - [Identity & Worlds](docs/IDENTITY-WORLDS.md) — character cards, Facets, lorebooks, local gallery and backgrounds.
 - [Celestial Manuscript](docs/CELESTIAL-MANUSCRIPT.md) — native safe rendering, book mode and display regex.
+- [Silver Grimoire & Horizon](docs/SILVER-GRIMOIRE-HORIZON.md) — visual family and appearance profiles.

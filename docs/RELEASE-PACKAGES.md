@@ -27,3 +27,5 @@ P03 v0.1.2-dev.1: native identity, local media, lorebooks and owner-requested ba
 P04 v0.1.3-dev.1: native manuscript display, book mode, display regex preview implemented; CI pending. P03 core/Windows and 42/44 browser passed; background slider test locator corrected. P05 next after review.
 
 P04 additionally includes explicit demo seeding for owner visual testing (3 stories, character/persona/facet/lore data, gallery emblems); no existing library overwritten.
+
+P05 v0.1.4-dev.1: visual family, native story portraits, expanded Appearance Studio and theme profiles implemented; new CI pending. P04 fully green (50 browser tests + 8 benchmarks, core and Windows). P06 Spectrum Engine next after review.

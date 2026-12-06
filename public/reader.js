@@ -37,7 +37,8 @@ function restoreAnchor(a){
  place(anchorTop(prefix,restore));schedule();
 }
 const observer=new ResizeObserver(entries=>{
- for(const e of entries){const id=Number(e.target.dataset.id);if(nodes.get(id)!==e.target)continue;pendingSizes.set(id,Math.max(56,Math.ceil(e.target.getBoundingClientRect().height)+12))}
+ const gap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;
+ for(const e of entries){const id=Number(e.target.dataset.id);if(nodes.get(id)!==e.target)continue;pendingSizes.set(id,Math.max(56,Math.ceil(e.target.getBoundingClientRect().height)+gap))}
  if(!sizeFrame)sizeFrame=requestAnimationFrame(applySizes);
 });
 function applySizes(){
@@ -55,6 +56,7 @@ function textEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.class
 function makeRow(row){
  const el=document.createElement('article');el.className='message '+row.role;el.dataset.id=row.id;
  const heading=textEl('div','heading',row.name+' · #'+(row.id+1));if(row.date)heading.title=row.date;
+ const portrait=working?.portraits?.[row.role];if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){const image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';heading.prepend(image);el.classList.add('has-portrait');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');svg.setAttribute('class','message-thread celestial-thread');svg.setAttribute('aria-hidden','true');use.setAttribute('href','#thread');svg.append(use);heading.append(svg)}
  el.append(heading);renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds);
  if(row.swipeCount>1){
   const controls=document.createElement('div');controls.className='swipes';
@@ -111,7 +113,7 @@ function jump(id){
 }
 export function openHistory(f,options=null){
  if(!(f instanceof File))return;
- save();epoch++;worker?.terminate();reset();working=options;initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
+ save();epoch++;worker?.terminate();reset();working=options;initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
  worker.onerror=e=>{status.textContent='Ошибка чтения: '+e.message;pending.clear()};
  worker.onmessage=({data:m})=>{
@@ -148,7 +150,7 @@ try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw'
 document.addEventListener('starlight:display-rules',()=>{display.reload();for(const row of cache.values())delete row.displayText;reflow()});
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.1.3-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.1.4-dev.1',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

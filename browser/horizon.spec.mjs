@@ -1,0 +1,29 @@
+import {test,expect} from '@playwright/test';
+const settings=page=>page.getByRole('button',{name:'Оформление',exact:true}).click();
+const close=page=>page.getByRole('button',{name:'Закрыть меню',exact:true}).click();
+test('Horizon and desktop workspace, Astral Orbit and portable profiles',async({page})=>{
+ await page.goto('/');await expect(page.locator('body')).toHaveAttribute('data-layout','horizon');await expect(page.locator('.rail')).toBeHidden();
+ await page.locator('#orbit-toggle').click();await expect(page.locator('#orbit-menu')).toBeVisible();
+ await page.locator('#orbit-menu').getByRole('button',{name:'Референсы'}).click();await expect(page.locator('#panel-title')).toHaveText('Celestial Gallery');await close(page);
+ await settings(page);await page.getByLabel('Рабочее пространство').selectOption('workspace');await expect(page.locator('body')).toHaveAttribute('data-layout','workspace');
+ await page.getByRole('slider',{name:'Промежуток между сообщениями'}).fill('18');await page.getByLabel('Название темы',{exact:true}).fill('Silver custom');await page.getByRole('button',{name:'Сохранить профиль',exact:true}).click();
+ await page.getByLabel('Рабочее пространство').selectOption('horizon');await page.getByLabel('Сохранённые темы').selectOption({label:'Silver custom'});await page.getByRole('button',{name:'Применить профиль',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-layout','workspace');
+ await page.getByLabel('Импорт темы',{exact:true}).setInputFiles({name:'theme.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:1,type:'starlight-theme',theme:{layout:'horizon',size:21,gap:16}}))});
+ await expect(page.locator('body')).toHaveAttribute('data-layout','horizon');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--prose-size').trim())).toBe('21px');
+ await close(page);await page.reload();await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--message-gap').trim())).toBe('16px');
+});
+test('Grimoire covers, actual message portraits and independent story appearance',async({page})=>{
+ await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ const card=page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})});
+ await expect(card.locator('.grimoire-cover-image')).toBeVisible();await card.getByRole('button',{name:'Открыть рабочую историю'}).click();
+ await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
+ await settings(page);await page.getByRole('button',{name:'Отдельная тема для этой истории',exact:true}).click();
+ await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');await close(page);
+ await page.locator('#cancel').click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
+ await page.locator('.mobile-menu').click();await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('body')).toHaveAttribute('data-background','forest');await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
+ await settings(page);await page.getByRole('button',{name:'Вернуться к общей теме',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
+});
+for(const width of [320,360,390,430])test('Horizon narrow orbit and keyboard geometry '+width,async({page})=>{
+ await page.setViewportSize({width,height:720});await page.goto('/');await page.locator('#orbit-toggle').click();await expect(page.locator('#orbit-menu')).toBeVisible();expect(await page.locator('#orbit-menu').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0})).toBeTruthy();
+ await page.locator('#orbit-toggle').click();await page.setViewportSize({width,height:420});expect(await page.locator('#viewport').evaluate(e=>e.clientHeight)).toBeGreaterThan(40);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});

@@ -10,3 +10,5 @@ P03 CI 47703987411: core and Windows passed, 42/44 browser tests passed. Two bac
 
 ## Demo library
 Library → Заполнить тестовыми историями. Creates three explicitly marked fictional worlds (3 messages each, original + working copy), 3 character cards, 3 personas with 2 facets each, 3 lorebooks, six original generated emblem PNGs, gallery and binding choices. Includes actual upper/lower statblocks, mobile_header, RU/EN, transition, letter, reasoning fixture, Braille spaces, alternate swipe. Same server storage and APIs; no fake cards. DemoKey is internal, repeated seed skips existing demo records and stories without overwriting; single-server serialization. Partial failure may leave orphan files or incomplete records; retry skips completed records. No automatic seeding, deletion or cleanup. Backed up like normal library data. Unit/browser checks added, CI pending.
+
+P04 CI 47704996676 all jobs passed (50 browser tests + 8 benchmarks). P05 builds on this verified baseline; new results pending.
