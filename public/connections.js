@@ -1,12 +1,14 @@
-// Non-secret profiles persist in browser. API keys are held only in this page's memory.
-const KEY='starlight-connections-v1',keys=new Map();
+// Non-secret profiles in browser; secrets are write-only through the local server.
+const KEY='starlight-connections-v1';
+async function credential(op,id,endpoint,key){const r=await fetch('/api/credentials',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({op,id,endpoint,key})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка хранилища ключей');return v}
+function sameOrigin(a,b){try{return new URL(a).origin===new URL(b).origin}catch{return false}}
 function read(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {profiles:Array.isArray(v.profiles)?v.profiles.filter(p=>p&&typeof p.id==='string'&&typeof p.endpoint==='string'&&typeof p.model==='string').slice(0,30):[],selected:v.selected??null,lastEdited:v.lastEdited??null,stories:v.stories&&typeof v.stories==='object'?v.stories:{}}}catch{return {profiles:[],selected:null,lastEdited:null,stories:{}}}}
 let state=read();
 const catalogKey='starlight-model-catalog-v1';let catalogs={};try{const x=JSON.parse(localStorage.getItem(catalogKey)||'{}');if(x&&typeof x==='object'&&!Array.isArray(x))catalogs=x}catch{}
 function saveCatalogs(){try{while(Object.keys(catalogs).length>12)delete catalogs[Object.keys(catalogs)[0]];localStorage.setItem(catalogKey,JSON.stringify(catalogs))}catch{}}
 function catalogScope(value,mode){try{const u=new URL(value);let p=u.pathname.replace(/\/+$/,'').replace(/\/(?:chat\/completions|models)$/,'');if(mode==='proxy'||mode==='auto'&&(!p||/\/proxy(?:\/|$)/.test(p)))p=p.replace(/\/proxy(?:\/.*)?$/,'');return JSON.stringify([u.origin+p,mode])}catch{return ''}}
 function persist(next=state){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{throw Error('Не удалось записать профиль в хранилище браузера. Настройки не сохранены.')}state=next;document.dispatchEvent(new Event('starlight:connections'))}
-export function selectedConnection(story){const id=story&&Object.hasOwn(state.stories,story)?state.stories[story]:state.selected;const p=state.profiles.find(x=>x.id===id);return p?{...p,key:keys.get(p.id)??''}:null}
+export function selectedConnection(story){const id=story&&Object.hasOwn(state.stories,story)?state.stories[story]:state.selected;const p=state.profiles.find(x=>x.id===id);return p?{...p,profileId:p.id,key:''}:null}
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 function field(host,label,value='',type='text'){const l=el('label','library-field',label),i=el('input');i.type=type;if(type==='checkbox')i.checked=!!value;else i.value=value??'';i.setAttribute('aria-label',label);l.append(i);host.append(l);return i}
@@ -16,20 +18,23 @@ export function mountConnections(parent,story){
  const say=t=>status.textContent=t;
  const blank=()=>({id:null,name:'Новый профиль',endpoint:'',model:'',stream:true,media:false,usage:false,keyless:false,reasoning:'',discoveryMode:'auto',adaptSystem:false,temperature:'',top_p:'',frequency_penalty:'',presence_penalty:''});
  function render(id){
-  body.replaceChildren();body.append(el('h3','panel-section','✧ First Generation · OpenAI-compatible'),el('p','panel-note','Адрес, модель, маршрут и параметры сохраняются локально. Первый профиль активируется автоматически, остальные можно активировать кнопкой «Сохранить и использовать». API-ключ живёт только в памяти текущей вкладки, после перезагрузки вводится заново. Генерация только по твоему действию. Sync запрашивает лишь списки моделей, без отправки истории.'));
+  body.replaceChildren();body.append(el('h3','panel-section','✧ First Generation · OpenAI-compatible'),el('p','panel-note','Адрес, модель, маршрут и параметры сохраняются локально. Первый профиль активируется автоматически, остальные можно активировать кнопкой «Сохранить и использовать». API-ключ сохраняется на локальном сервере и используется после перезапуска. В браузер и экспорт ключ не возвращается. Генерация только по твоему действию. Sync запрашивает лишь списки моделей, без отправки истории.'));
   const selected=selectedConnection(story?.id);
   const scope=select(body,'Подключение для истории',[['inherit','Общий профиль'],['manual','Ручной режим'],...state.profiles.map(p=>[p.id,p.name])],story&&Object.hasOwn(state.stories,story.id)?state.stories[story.id]??'manual':'inherit');
   if(!story)scope.disabled=true;
   const global=select(body,'Общий профиль',[['','Ручной режим'],...state.profiles.map(p=>[p.id,p.name])],state.selected??'');
   const activeLabel=el('p','panel-note');
-  function updateActive(){const a=selectedConnection(story?.id);activeLabel.textContent='Активный профиль: '+(a?.name??'ручной режим')+(a?.key?' · ключ введён':a&&!a.keyless?' · требуется API-ключ':'');}
+  function updateActive(){const a=selectedConnection(story?.id);activeLabel.textContent='Активный профиль: '+(a?.name??'ручной режим')+(a&&!a.keyless?' · ключ из профиля':'');}
   global.onchange=()=>{try{persist({...state,selected:global.value||null});updateActive()}catch(e){global.value=state.selected??'';say(e.message)}};
   scope.onchange=()=>{if(!story)return;const stories={...state.stories};if(scope.value==='inherit')delete stories[story.id];else stories[story.id]=scope.value==='manual'?null:scope.value;try{persist({...state,stories});updateActive()}catch(e){scope.value=Object.hasOwn(state.stories,story.id)?state.stories[story.id]??'manual':'inherit';say(e.message)}};
   updateActive();body.append(activeLabel);
   const pick=select(body,'Редактировать профиль',[['','＋ Новый профиль'],...state.profiles.map(p=>[p.id,p.name])],id??(state.profiles.some(p=>p.id===state.lastEdited)?state.lastEdited:selected?.id??state.profiles[0]?.id??''));
   pick.onchange=()=>render(pick.value||'');
   const profile=state.profiles.find(p=>p.id===pick.value)??blank(),card=el('div','panel-card');body.append(card);
-  const name=field(card,'Название подключения',profile.name),endpoint=field(card,'API Base URL',profile.endpoint),key=field(card,'API ключ',keys.get(profile.id)??'','password');
+  const name=field(card,'Название подключения',profile.name),endpoint=field(card,'API Base URL',profile.endpoint),key=field(card,'API ключ','','password');
+  const keyStatus=el('p','panel-note credential-status');key.parentElement.after(keyStatus);let stored=false;
+  async function checkKey(){stored=false;keyStatus.textContent='Ключ не сохранён';if(!profile.id||!sameOrigin(endpoint.value,profile.endpoint))return;try{const v=await credential('status',profile.id,endpoint.value);if(!key.isConnected||!sameOrigin(endpoint.value,profile.endpoint))return;stored=v.saved;key.placeholder=stored?'•••••••• · сохранён':'Введи API-ключ';keyStatus.textContent=stored?'Ключ сохранён на устройстве. Пустое поле оставляет его без изменений.':'Ключ не сохранён'}catch(e){if(key.isConnected)keyStatus.textContent=e.message}}
+  checkKey();
  const discovery=select(card,'Режим адреса',[['auto','Автоматически'],['proxy','Мультипровайдерный прокси'],['direct','Прямой API']],profile.discoveryMode??'auto');
  const model=field(card,'ID модели',profile.model);let selection=profile.selection??null;model.oninput=()=>{selection=null;showSelection()};
   key.autocomplete='off';key.spellcheck=false;endpoint.placeholder='https://proxy.example';model.placeholder='model-id';
@@ -41,7 +46,8 @@ export function mountConnections(parent,story){
   const reasoning=select(card,'Reasoning effort',[['','Не отправлять'],['low','low'],['medium','medium'],['high','high']],profile.reasoning||'');
   const numbers={};for(const [k,l] of [['temperature','Temperature'],['top_p','Top P'],['frequency_penalty','Frequency penalty'],['presence_penalty','Presence penalty']]){numbers[k]=field(card,l,profile[k]??'','number');numbers[k].step='0.05';numbers[k].placeholder='По умолчанию провайдера'}
   const saveStatus=el('p','panel-note');
-  function saveProfile(activate=false){
+  let saving=false;
+  async function saveProfile(activate=false){if(saving)return;saving=true;
    try{
     const u=new URL(endpoint.value.trim());if(u.username||u.password||u.search||u.hash||!(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))throw Error('Нужен HTTPS или локальный HTTP');
     if(!name.value.trim()||!model.value.trim())throw Error('Укажи название и ID модели');if(!profile.id&&state.profiles.length>=30)throw Error('До 30 профилей');
@@ -53,12 +59,14 @@ export function mountConnections(parent,story){
     // First profile is useful immediately; explicit "save and use" can select a different profile.
     if(!state.profiles.length&&!selected&&!Object.hasOwn(stories,story?.id??''))selected=v.id;
     if(activate){if(story)stories[story.id]=v.id;else selected=v.id}
-    persist({...state,profiles,selected,stories,lastEdited:v.id});keys.set(v.id,key.value);
+    if(key.value)await credential('set',v.id,v.endpoint,key.value);
+    else if(profile.id&&!sameOrigin(v.endpoint,profile.endpoint)&&!v.keyless)throw Error('При смене сервера введи новый ключ.');
+    persist({...state,profiles,selected,stories,lastEdited:v.id});
     document.dispatchEvent(new Event('starlight:connections'));
     render(v.id);const active=selectedConnection(story?.id)?.id===v.id;
     const message=active?'Профиль сохранён и активен.':'Профиль сохранён. Активный профиль не изменён.';
     say(message);root.querySelector('.connection-save-status').textContent=message;
-   }catch(e){say(e.message);saveStatus.textContent=e.message}
+   }catch(e){say(e.message);saveStatus.textContent=e.message}finally{saving=false}
   }
   saveStatus.className='panel-note connection-save-status';saveStatus.setAttribute('role','status');
   card.append(button('Сохранить подключение',()=>saveProfile()),button('Сохранить и использовать',()=>saveProfile(true)),saveStatus);
@@ -71,7 +79,7 @@ export function mountConnections(parent,story){
   const entry=()=>catalogs[catalogScope(endpoint.value,discovery.value)]??{models:[],pins:[],errors:[]};
   function showSelection(){badge.textContent=selection?'Выбрано: '+selection.name+' · '+selection.label+' · '+selection.protocol+' · '+selection.base:'Ручной ID · адрес используется без автоматического маршрута'}
   function invalidate(){selection=null;group='all';limit=60;showSelection();paint()}
-  endpoint.addEventListener('input',invalidate);discovery.onchange=invalidate;
+  endpoint.addEventListener('input',()=>{invalidate();checkKey()});discovery.onchange=invalidate;
   search.oninput=()=>{limit=60;paint()};
   function paint(){
    const data=entry(),models=Array.isArray(data.models)?data.models:[],pins=Array.isArray(data.pins)?data.pins:[],pinSet=new Set(pins);
@@ -89,10 +97,10 @@ export function mountConnections(parent,story){
   }
   async function syncCatalog(){
    if(syncing)return;const scope=catalogScope(endpoint.value,discovery.value);if(!scope){say('Укажи корректный адрес прокси');return}
-   if(!key.value&&!keyless.checked){say('Введи API-ключ или включи режим без ключа');return}
+   if(!key.value&&!stored&&!keyless.checked){say('Введи API-ключ или включи режим без ключа');return}
    syncing=true;sync.disabled=true;paint();
    try{
-    const response=await fetch('/api/models/sync',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({endpoint:endpoint.value,key:key.value,keyless:keyless.checked,mode:discovery.value})});
+    const response=await fetch('/api/models/sync',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({endpoint:endpoint.value,key:key.value,profileId:stored?profile.id:undefined,keyless:keyless.checked,mode:discovery.value})});
     const result=await response.json();if(!response.ok)throw Error(result.error||'Sync failed');
     if(!Array.isArray(result.models))throw Error('Некорректный каталог');
     const old=catalogs[scope]??{},pins=old.pins??[];
@@ -103,7 +111,7 @@ export function mountConnections(parent,story){
    }catch(e){if(root.isConnected)say(e.message)}finally{syncing=false;sync.disabled=false;if(root.isConnected)paint()}
   }
   showSelection();paint();
-  if(profile.id)card.append(button('Очистить ключ',()=>{keys.delete(profile.id);key.value='';updateActive();document.dispatchEvent(new Event('starlight:connections'));say('Ключ удалён из памяти вкладки')}),button('Удалить профиль',()=>{try{const stories={...state.stories};for(const k of Object.keys(stories))if(stories[k]===profile.id)stories[k]=null;persist({...state,profiles:state.profiles.filter(p=>p.id!==profile.id),selected:state.selected===profile.id?null:state.selected,lastEdited:state.lastEdited===profile.id?null:state.lastEdited,stories});keys.delete(profile.id);render('');say('Профиль удалён')}catch(e){say(e.message)}}));
+  if(profile.id)card.append(button('Очистить ключ',async()=>{try{await credential('clear',profile.id);key.value='';await checkKey();say('Ключ удалён с устройства')}catch(e){say(e.message)}}),button('Удалить профиль',async()=>{try{await credential('clear',profile.id);const stories={...state.stories};for(const k of Object.keys(stories))if(stories[k]===profile.id)stories[k]=null;persist({...state,profiles:state.profiles.filter(p=>p.id!==profile.id),selected:state.selected===profile.id?null:state.selected,lastEdited:state.lastEdited===profile.id?null:state.lastEdited,stories});render('');say('Профиль удалён')}catch(e){say(e.message)}}));
  }
  render();
 }

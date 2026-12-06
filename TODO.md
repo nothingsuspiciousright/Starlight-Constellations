@@ -290,3 +290,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P07.3 right-swipe regeneration on latest assistant reply, including 1/1; existing variants and archives remain local. P07.2 CI 47711921404 green; P07.3 tests pending.
 
 - [ ] P07.3 separate character and persona catalogs and shortcuts; shared story identity binding and existing records preserved. CI pending.
+
+- [ ] P07.4 persistent local API key store, portrait original lightbox and unified default library; CI and owner smoke pending. OS credential vault and full unified favorites/collection metadata remain open.

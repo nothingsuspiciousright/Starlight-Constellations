@@ -39,3 +39,13 @@ test('mobile polish: clean composer and tarot ornaments',async({page})=>{
  await settings(page);await page.getByRole('slider',{name:'Фейд краёв чата'}).fill('24');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--edge-fade').trim())).toBe('24px');await close(page);
  await expect(page.locator('.message[data-id="0"] .post-tokens')).toContainText('recap: ≈');
 });
+
+test('chat portrait opens uncropped original and closes',async({page})=>{
+ await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
+ await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
+ const card=page.locator('.message[data-id="0"] .tarot-card');await card.click();await expect(page.locator('#portrait-dialog')).toBeVisible();
+ await expect.poll(()=>page.locator('#portrait-full').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+ await expect(page.locator('#portrait-original')).toHaveAttribute('href',/\/api\/identity\/asset\//);
+ await page.getByRole('button',{name:'Закрыть портрет'}).click();await expect(page.locator('#portrait-dialog')).toBeHidden();
+});

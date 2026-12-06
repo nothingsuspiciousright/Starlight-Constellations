@@ -1,3 +1,4 @@
+import {createCredentials} from './lib/credentials.js';
 import {discoverModels} from './lib/model-catalog.js';
 import {createGeneration} from './lib/generation.js';
 import {createSpectrum} from './lib/spectrum-store.js';
@@ -16,6 +17,7 @@ const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css
 const port=Number(process.env.PORT||8787);
 const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
+const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
 const generate=createGeneration(narrative,spectrum,identity);
 const seedDemo=createDemoSeeder(library,identity,narrative);
@@ -23,6 +25,18 @@ const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'applicatio
 createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname==='/api/credentials'){
+     try{
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>32768)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!b||typeof b!=='object'||Array.isArray(b))throw new LibraryError('Invalid request');
+      if(b.op==='set'){await credentials.set(b.id,b.endpoint,b.key);json(res,200,{saved:true})}
+      else if(b.op==='status')json(res,200,await credentials.status(b.id,b.endpoint));
+      else if(b.op==='clear'){await credentials.clear(b.id);json(res,200,{saved:false})}
+      else throw new LibraryError('Invalid credential operation');
+     }catch(e){if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Local credential storage error'})}return;
+    }
     if(url.pathname==='/api/models/sync'){
      try{
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
@@ -30,7 +44,7 @@ createServer(async(req,res)=>{
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
       const controller=new AbortController();res.on('close',()=>controller.abort());const timer=setTimeout(()=>controller.abort(),30000);
-      try{json(res,200,await discoverModels(body,controller.signal))}finally{clearTimeout(timer)}
+      try{json(res,200,await discoverModels(await credentials.resolve(body),controller.signal))}finally{clearTimeout(timer)}
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:'Model catalog unavailable'})}return;
     }
     if(url.pathname==='/api/generate'){
@@ -43,7 +57,7 @@ createServer(async(req,res)=>{
       res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(new Error('Timeout')),180000);
       res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
       const emit=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
-      await generate(body,controller.signal,emit);res.end();
+      await generate({...body,connection:await credentials.resolve(body.connection)},controller.signal,emit);res.end();
      }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped or timed out':'Generation failed';if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message})+'\n');res.end()}}
      finally{clearTimeout(timer)}return;
     }
@@ -109,7 +123,7 @@ createServer(async(req,res)=>{
     }
     if(url.pathname.startsWith('/api/library')){
       try{
-       if(req.method==='GET'&&url.pathname==='/api/library'){json(res,200,await library.list({query:url.searchParams.get('q')||'',offset:url.searchParams.get('offset'),limit:url.searchParams.get('limit'),filter:url.searchParams.get('filter')||'active',sort:url.searchParams.get('sort')||'recent',collection:url.searchParams.get('collection')||''}));return}
+       if(req.method==='GET'&&url.pathname==='/api/library'){json(res,200,await library.list({query:url.searchParams.get('q')||'',offset:url.searchParams.get('offset'),limit:url.searchParams.get('limit'),filter:url.searchParams.get('filter')||'active',sort:url.searchParams.get('sort')||'recent',collection:url.searchParams.get('collection')||'',exclude:url.searchParams.get('unlinked')==='1'?(await narrative.list()).stories.map(s=>s.source).filter(Boolean):[]}));return}
        if(req.method==='POST'&&url.pathname==='/api/library/import'){
         if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/octet-stream')throw new LibraryError('Local same-origin import required',403);
         if(Number(req.headers['content-length'])>MAX_BYTES)throw new LibraryError('File exceeds 64 MiB',413);

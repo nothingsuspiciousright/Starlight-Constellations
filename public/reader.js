@@ -53,6 +53,11 @@ function applySizes(){
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()})}
 function textEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text;return e}
+const portraitDialog=$('portrait-dialog'),portraitFull=$('portrait-full'),portraitTitle=$('portrait-title');
+function openPortrait(hash,name){if(!/^[a-f0-9]{64}$/.test(hash))return;portraitTitle.textContent=name;portraitFull.alt='Портрет '+name;portraitFull.src='/api/identity/asset/'+hash;$('portrait-original').href=portraitFull.src;if(!portraitDialog.open)portraitDialog.showModal()}
+$('portrait-close').onclick=()=>portraitDialog.close();
+portraitDialog.addEventListener('click',e=>{if(e.target===portraitDialog)portraitDialog.close()});
+portraitDialog.addEventListener('close',()=>{portraitFull.removeAttribute('src');$('portrait-original').removeAttribute('href')});
 function makeRow(row){
  const el=document.createElement('article');el.className='message '+row.role;el.dataset.id=row.id;
  const heading=textEl('div','heading',''),top=textEl('div','post-top',''),name=textEl('span','post-name',row.name);top.append(name);
@@ -68,7 +73,7 @@ function makeRow(row){
  for(const [op,label] of [['alternate','＋ Вариант'],['branch','Ветка'],['delete','Удалить']]){const b=textEl('button','',label);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
  actions.append(more,edit);top.append(actions);heading.append(top,meta,menu)}else heading.append(top,meta);
  const portrait=working?.portraits?.[row.role];if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
- const rail=textEl('div','tarot-rail',''),card=textEl('div','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.append(image);rail.append(card);if(row.role==='assistant')rail.append(textEl('div','tarot-constellation celestial-thread',''));rail.setAttribute('aria-hidden','true');el.append(rail);el.classList.add('has-portrait');
+ const rail=textEl('div','tarot-rail',''),card=textEl('button','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.type='button';card.setAttribute('aria-label','Открыть портрет '+row.name);card.title='Открыть оригинал портрета';card.onclick=()=>openPortrait(portrait,row.name);card.append(image);rail.append(card);if(row.role==='assistant')rail.append(textEl('div','tarot-constellation celestial-thread',''));el.append(rail);el.classList.add('has-portrait');
  }
  el.append(heading);renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds);
  const terminal=!!working&&!row.error&&row.role==='assistant'&&row.id===count-1;
@@ -172,7 +177,7 @@ try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw'
 document.addEventListener('starlight:display-rules',()=>{display.reload();for(const row of cache.values())delete row.displayText;reflow()});
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.3.0-dev.4',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.3.0-dev.5',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

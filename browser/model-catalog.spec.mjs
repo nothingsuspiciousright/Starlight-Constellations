@@ -24,11 +24,11 @@ test('connection survives panel reopen, refresh, scope change and route selectio
  await expect(page.locator('.connection-save-status')).toContainText('сохранён и активен');
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-connections-v1')));expect(saved.selected).toBe(saved.profiles[0].id);expect(saved.profiles[0].temperature).toBe(0.85);expect(saved.profiles[0].top_p).toBe(0.95);expect(saved.profiles[0].selection.key).toBe('carbon-route');expect(JSON.stringify(saved)).not.toContain('secret-test-only');
  await close();await open();
- await expect(page.getByLabel('ID модели')).toHaveValue('carbon-test');await expect(page.getByLabel('Temperature',{exact:true})).toHaveValue('0.85');await expect(page.getByLabel('Top P',{exact:true})).toHaveValue('0.95');await expect(page.getByLabel('API ключ')).toHaveValue('secret-test-only');
+ await expect(page.getByLabel('ID модели')).toHaveValue('carbon-test');await expect(page.getByLabel('Temperature',{exact:true})).toHaveValue('0.85');await expect(page.getByLabel('Top P',{exact:true})).toHaveValue('0.95');await expect(page.locator('.credential-status')).toContainText('Ключ сохранён');await expect(page.getByLabel('API ключ')).toHaveValue('');
  // Scope changes must not destroy the currently edited model or unsaved sampler values.
  await page.getByLabel('Temperature',{exact:true}).fill('0');await page.getByLabel('Общий профиль',{exact:true}).selectOption('');
  await expect(page.getByLabel('Temperature',{exact:true})).toHaveValue('0');await expect(page.getByLabel('ID модели')).toHaveValue('carbon-test');
  await page.getByRole('button',{name:'Сохранить и использовать',exact:true}).click();await expect(page.locator('.connection-save-status')).toContainText('сохранён и активен');
  await page.reload();await open();await expect(page.getByLabel('ID модели')).toHaveValue('carbon-test');await expect(page.getByLabel('Temperature',{exact:true})).toHaveValue('0');await expect(page.getByLabel('Top P',{exact:true})).toHaveValue('0.95');await expect(page.getByLabel('API ключ')).toHaveValue('');
- await expect(page.locator('.model-selection')).toContainText('Carbon Test');
+ await expect(page.locator('.model-selection')).toContainText('Carbon Test');await expect(page.locator('.credential-status')).toContainText('Ключ сохранён');
 });
