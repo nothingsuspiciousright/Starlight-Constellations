@@ -58,3 +58,5 @@ All 15 selected source mechanics are required built-in capabilities for the full
 ## Mandatory core requirements
 
 [Core Requirements](docs/CORE-REQUIREMENTS.md) defines baseline functionality (C01–C11): storage/history, reader, characters/personas, lorebook activation, Prompt Manager, independent display/prompt regex, macros/commands, chat/branching, provider settings, workspace and recovery. Full beta requires both the core acceptance gates and the 15 native mechanics. Compatibility claims require pinned-version fixtures and tests.
+
+**Appearance Studio (required):** native customizable background and panel blur, typography, spacing, colors, transparency, layout and saved theme profiles with live preview. Basic controls in Reading Constellation (0.1.x), full studio in Identity & Luminance (0.4.x); see [Core Requirements](docs/CORE-REQUIREMENTS.md).

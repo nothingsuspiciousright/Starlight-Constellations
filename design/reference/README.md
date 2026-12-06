@@ -36,3 +36,7 @@ Use this stylesheet as a visual reference, **not a runtime dependency**. Do not 
 - Preserve the reference's visual identity while redesigning implementation for Starlight Constellations.
 
 Before each UI milestone: compare the component to this reference, verify on narrow Android widths and desktop, and record performance implications. Do not treat the stylesheet as the specification of the app's data or behavior.
+
+## Appearance Studio
+
+The visual reference guides the defaults, not a fixed theme. Expose independent background blur/dimming and panel backdrop blur, surface opacity, typography (UI and prose separately), line height, letter spacing, chat width, padding, gaps, density, avatars, colors, borders and ornament/motion controls through the native settings UI. Provide live preview, reset, reusable theme profiles and portable import/export. Default to silver-white; allow other user palettes. Preserve reading position on reflow. Use bounded effects and a zero-blur fallback, and benchmark on Android. See [Core Requirements](../../docs/CORE-REQUIREMENTS.md) for acceptance criteria.
