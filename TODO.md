@@ -278,3 +278,7 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P06 new CI and owner actual preset preview; compatibility warnings and Android/large history performance review before P07. See docs/SPECTRUM-ENGINE.md.
 
 - [ ] P06.1 actual Sola macro compatibility: block/inline setvar, request-local getvar, trim, persona, Summary, basic card macros. Dev.1 CI 47708799761 green; dev.2 verification pending. Persistent variable state and full ST macro parity remain open.
+
+### P07 First Generation checkpoint
+- [ ] OpenAI-compatible connection profiles, model ID, parameters, SSE/JSON, explicit send/stop, regenerate/continue, inline media subset; mocked regression tests added, real provider and CI verification pending.
+- [ ] Native provider adapters, separate auxiliary profiles, credential persistence, model discovery/custom headers, exact media accounting, incremental streaming render and P08 ledger remain open. See docs/FIRST-GENERATION.md.

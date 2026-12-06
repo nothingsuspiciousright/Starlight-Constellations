@@ -31,3 +31,5 @@ P04 additionally includes explicit demo seeding for owner visual testing (3 stor
 P05 v0.1.4-dev.1: visual family, native story portraits, expanded Appearance Studio and theme profiles implemented; new CI pending. P04 fully green (50 browser tests + 8 benchmarks, core and Windows). P06 Spectrum Engine next after review.
 
 P06 v0.2.0-dev.1: local Spectrum compiler preview, preset import/editor, story settings, lore/macros/regex subsets, allocation and inspector. CI pending. P07 after review of actual preset payload and compatibility gaps.
+
+P07 v0.3.0-dev.1: First Generation OpenAI-compatible adapter and preview, atomic successful persistence, optional explicit media, volatile keys; CI and owner real provider smoke pending. P08 next after review.

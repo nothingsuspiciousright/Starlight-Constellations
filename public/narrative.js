@@ -1,9 +1,11 @@
 import {openHistory} from './reader.js';
+import {selectedConnection} from './connections.js';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
-let active=null,serial=0,busy=false,opening=false;
+let active=null,serial=0,busy=false,opening=false,generation=null;
+const preview=$('generation-preview'),liveText=$('generation-text'),liveState=$('generation-state'),stop=$('generation-stop');
 export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
 export async function saveSpectrum(expected,settings){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');if(!await operation({op:'spectrum',settings},Math.max(0,Number($('number').value)-1)))throw Error('Could not save settings');return currentStory()}
 export async function bindStory(expected,binding){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');return currentStory()}
@@ -13,18 +15,20 @@ function draftKey(id){return 'starlight-draft:'+id}
 function saveDraft(){if(active)try{localStorage.setItem(draftKey(active.id),JSON.stringify({text:draft.value,role:$('narrative-role').value}))}catch{}}
 function readDraft(id){try{return JSON.parse(localStorage.getItem(draftKey(id))||'{}')}catch{return {}}}
 function sync(){
- const enabled=!!active;tools.hidden=!enabled;draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?'Добавить сообщение вручную…':'Продолжение истории… (макет)';
- draft.setAttribute('aria-label',enabled?'Черновик сообщения':'Поле ввода будущей генерации');send.setAttribute('aria-label',enabled?'Добавить сообщение':'Отправить — пока недоступно');send.title=enabled?'Сохранить сообщение без API':'Генерация ещё не реализована';
- $('composer-status').textContent=enabled?(active.identity?.persona?'Персона выбрана для истории · вручную':'Ручное редактирование · API не подключён'):'Только чтение · генерация в плане';
+ const enabled=!!active,connection=active?selectedConnection(active.id):null;tools.hidden=!enabled;draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?(connection?'Продолжение истории…':'Добавить сообщение вручную…'):'Открой рабочую историю…';
+ draft.setAttribute('aria-label',enabled?'Черновик сообщения':'Поле ввода будущей генерации');send.setAttribute('aria-label',enabled?(connection?'Отправить модели':'Добавить сообщение'):'Отправить — пока недоступно');send.title=connection?'Отправить модели '+connection.model:enabled?'Сохранить сообщение без API':'Открой рабочую историю';stop.hidden=!generation;send.hidden=!!generation;$('generation-repeat').hidden=$('generation-continue').hidden=!connection;$('generation-repeat').disabled=$('generation-continue').disabled=$('generation-manual').disabled=busy||!enabled;
+ $('composer-status').textContent=enabled?(connection?connection.model:'Ручное редактирование'):'Только чтение';
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
  for(const id of ['narrative-clone','narrative-rename','narrative-refresh','narrative-role'])$(id).disabled=busy||!enabled;
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
 }
-function clear(){saveDraft();active=null;serial++;draft.value='';sync()}
+function clear(){generation?.controller.abort();saveDraft();active=null;serial++;draft.value='';preview.hidden=true;liveText.textContent='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
 document.addEventListener('starlight:closed',clear);
+document.addEventListener('starlight:connections',sync);
 draft.addEventListener('input',saveDraft);$('narrative-role').onchange=saveDraft;window.addEventListener('pagehide',saveDraft);
 export async function openStory(id,anchor=null,guard=()=>true){
+ if(generation&&active?.id!==id){generation.controller.abort();preview.hidden=true;liveText.textContent=''}
  const ticket=++serial;
  const v=await(await api('/'+id)).json();
  const links=v.identity||{};
@@ -63,7 +67,48 @@ async function action(op,row,variant){
  if(!args||active!==a)return;
  await operation({...base,...args},row.id);
 }
-send.onclick=async()=>{if(!active||busy||!draft.value.trim())return;const id=active.id,value=draft.value;if(await operation({op:'append',role:$('narrative-role').value,text:value},active.messages)){if(active?.id===id&&draft.value===value){draft.value='';saveDraft()}}};
+async function manualSend(){if(!active||busy||!draft.value.trim())return;const id=active.id,value=draft.value;if(await operation({op:'append',role:$('narrative-role').value,text:value},active.messages)){if(active?.id===id&&draft.value===value){draft.value='';saveDraft()}}}
+async function generate(mode){
+ if(!active||busy)return;
+ const a=active,config=selectedConnection(a.id),value=draft.value;
+ if(!config||mode==='send'&&!value.trim())return;
+ if(!config.key&&!config.keyless){preview.hidden=false;liveText.textContent='';liveState.textContent='Введи API-ключ в настройках подключения.';return;}
+ // Explicit permission per call, separate from the profile's capability switch.
+ const count=a.identity?.media?.length??0;
+ if(config.media&&count>0&&!window.confirm('Отправить '+count+' выбранных изображений вместе с контекстом на '+new URL(config.endpoint).host+'?'))return;
+ const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;preview.hidden=false;liveText.textContent='';liveState.textContent='Сборка контекста…';sync();
+ let saved=null,partial='',pendingFrame=0;
+ const paint=()=>{pendingFrame=0;if(!valid())return;liveText.textContent=partial;liveText.scrollTop=liveText.scrollHeight};
+ const valid=()=>active?.id===a.id&&serial===ticket;
+ try{
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,draft:mode==='send'?value:'',connection:config,allowMedia:config.media&&count>0})});
+  if(!response.ok||!response.body)throw Error('Локальный HTTP '+response.status);
+  const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
+  const event=line=>{
+   const e=JSON.parse(line);
+   if(e.type==='error')throw Error(e.message);
+   if(e.type==='saved'){saved=e;return}
+   if(!valid())return;
+   if(e.type==='request')liveState.textContent=e.model+' · запрос отправляется';
+   if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=requestAnimationFrame(paint)}
+  };
+  try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+  if(!saved)throw Error('Ответ не сохранён. Проверь историю перед повтором.');
+  if(valid()){
+   if(mode==='send'&&draft.value===value){draft.value='';saveDraft()}
+   await openStory(a.id,mode==='send'?a.messages+1:a.messages-1,()=>active?.id===a.id);
+   preview.hidden=true;
+  }
+ }catch(e){if(valid()){if(pendingFrame)cancelAnimationFrame(pendingFrame);pendingFrame=0;paint();liveState.textContent=controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message;preview.hidden=false}}
+ finally{if(pendingFrame)cancelAnimationFrame(pendingFrame);generation=null;busy=false;sync()}
+}
+send.onclick=()=>active&&selectedConnection(active.id)?generate('send'):manualSend();
+$('generation-manual').onclick=manualSend;
+$('generation-repeat').onclick=()=>generate('regenerate');
+$('generation-continue').onclick=()=>generate('continue');
+stop.onclick=()=>generation?.controller.abort();
+$('generation-dismiss').onclick=()=>{if(generation)return;preview.hidden=true;liveText.textContent=''};
+
 $('narrative-undo').onclick=()=>operation({op:'undo'},Math.max(0,Number($('number').value)-1));
 $('narrative-redo').onclick=()=>operation({op:'redo'},Math.max(0,Number($('number').value)-1));
 $('narrative-clone').onclick=async()=>{const a=active;if(!a)return;const v=await ask('Клонировать историю',{name:a.title+' · копия'});if(v&&active===a)await operation({op:'clone',title:v.title},0)};

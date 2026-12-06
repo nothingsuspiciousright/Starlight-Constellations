@@ -1,7 +1,8 @@
 // Native UI preview. Planned capabilities are deliberately not wired to fake backends.
 import {mountSpectrum} from './spectrum.js';
 import {mountLibrary} from './library.js';
-import {openStory} from './narrative.js';
+import {openStory,currentStory} from './narrative.js';
+import {mountConnections} from './connections.js';
 import {normalizeTheme,themeDocument} from './theme-core.js';
 import {mountIdentity} from './identity.js';
 import {mountDisplayRules} from './display-regex.js';
@@ -22,7 +23,7 @@ const catalog={
  orbits:['Narrative Orbits','Визуальное дерево сюжетных веток и закладки.',[['История','Начало','Ветки','Тома и эпохи','Закладки']]],
  prompt:['Prompt Engine','Управление блоками и проверяемая компиляция запроса.',[['Prompt Manager','System','Persona / Facets','Lore','Memory','History','Author’s Note'],['Контроль','Бюджет контекста','Порядок и глубина','Payload preview','Импорт пресета']]],
  regex:['Regex & Macros','Независимые конвейеры отображения и контекста.',[['Regex','Display Regex','Prompt Regex','Before / After','Импорт / экспорт'],['Macros & Commands','Макросы','Переменные','Quick Replies','Slash-команды']]],
- providers:['Connection Profiles','Отдельные подключения RP, памяти и вспомогательных запросов. Пока нет отправки данных.',[['Провайдеры','OpenAI-compatible','Gemini','Anthropic','Custom proxy'],['Генерация','Модель','Context / Output','Sampling','Reasoning','Streaming / Inline media']]],
+ providers:['Connection Profiles','OpenAI-compatible API · локальные профили · запрос только по действию пользователя.',[['Провайдеры','OpenAI-compatible','Gemini','Anthropic','Custom proxy'],['Генерация','Модель','Context / Output','Sampling','Reasoning','Streaming / Inline media']]],
  observatory:['Observatory','Локальная диагностика уже доступна. Метрики API появятся после подключения генерации.',[['Контекст','Token Counter','Recap Savings','Last request','Gemini Cache / Prefix Guardian']]],
  atmosphere:['Celestial Atmosphere','Общий визуальный и аудиодвижок будущих сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
  luminance:['Luminance','Маленькие удобства для больших историй.',[['Коллекции','Golden Swipe','Quote Garden','Margin Notes','Reading Ribbon'],['Инструменты','Draft Keeper','Clean Copy','Reply-to','Реакции']]],
@@ -100,9 +101,10 @@ function show(id,remember=true){
  if(['persona','gallery','lore'].includes(id))mountIdentity(content,id);
  if(id==='regex')mountDisplayRules(content);
  if(id==='prompt')mountSpectrum(content);
+ if(id==='providers')mountConnections(content,currentStory());
  if(id==='observatory'){realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(glyph+'  '+label,()=>show(key,false));b.append(el('small','',key==='appearance'?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
- for(const [title,...items] of (['library','persona','gallery','lore','prompt'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
+ for(const [title,...items] of (['library','persona','gallery','lore','prompt','providers'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
  }
  if(!panel.open)panel.showModal();content.scrollTop=0;
 }

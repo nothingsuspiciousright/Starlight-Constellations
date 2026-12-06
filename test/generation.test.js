@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {connection,requestCompletion,createGeneration} from '../lib/generation.js';
+import {createLibrary} from '../lib/library-store.js';
+import {createNarrative} from '../lib/narrative-store.js';
+import {createIdentity} from '../lib/identity-store.js';
+import {createSpectrum} from '../lib/spectrum-store.js';
+const config={endpoint:'https://example.invalid/v1',model:'mock-model',key:'test-key',stream:true,usage:true};
+const signal=()=>new AbortController().signal;
+function streamResponse(events){
+ const bytes=new TextEncoder().encode(events.join(''));return new Response(new ReadableStream({start(c){for(let i=0;i<bytes.length;i+=7)c.enqueue(bytes.slice(i,i+7));c.close()}}),{headers:{'content-type':'text/event-stream'}});
+}
+const event=v=>'data: '+JSON.stringify(v)+'\r\n\r\n';
+const success=()=>streamResponse([event({model:'mock-returned',choices:[{delta:{content:'Привет '}}]}),event({choices:[{delta:{content:'мир',reasoning_content:'fixture'},finish_reason:'stop'}]}),event({choices:[],usage:{prompt_tokens:100,completion_tokens:10,total_tokens:110,prompt_tokens_details:{cached_tokens:30}}}),'data: [DONE]\r\n\r\n']);
+test('endpoint validation, fragmented SSE, usage and auth',async()=>{
+ assert.throws(()=>connection({...config,endpoint:'http://example.invalid/v1'}));assert.throws(()=>connection({...config,endpoint:'https://user:pass@example.invalid'}));assert.throws(()=>connection({...config,key:''}));
+ const c=connection(config),chunks=[];const result=await requestCompletion(c,[{role:'user',content:'hi'}],100,signal(),e=>chunks.push(e),async(url,o)=>{assert.equal(url.href,'https://example.invalid/v1/chat/completions');assert.equal(o.headers.Authorization,'Bearer test-key');assert.equal(o.redirect,'error');assert.equal(JSON.parse(o.body).stream_options.include_usage,true);return success()});
+ assert.equal(result.text,'Привет мир');assert.equal(result.model,'mock-returned');assert.equal(result.usage.cached_tokens,30);assert.equal(chunks.map(x=>x.text).join(''),result.text);
+});
+test('nonstream response, incomplete SSE, error and filter handling',async()=>{
+ const run=(c,fetcher)=>requestCompletion(connection(c),[],100,signal(),()=>{},fetcher);
+ const v=await run({...config,stream:false},async()=>Response.json({choices:[{message:{content:'Answer'},finish_reason:'stop'}]}));assert.equal(v.text,'Answer');
+ await assert.rejects(run(config,async()=>streamResponse([event({choices:[{delta:{content:'unfinished'}}]})])),/before completion/);
+ await assert.rejects(run(config,async()=>new Response('private response body',{status:503})),/HTTP 503/);
+ await assert.rejects(run(config,async()=>streamResponse([event({choices:[{delta:{content:'partial'},finish_reason:'content_filter'}]}),'data: [DONE]\n\n'])),/content_filter/);
+});
+async function setup(t){const root=await mkdtemp(join(tmpdir(),'starlight-generation-'));t.after(()=>rm(root,{recursive:true,force:true}));const id=createIdentity(root),n=createNarrative(root,createLibrary(root),id),s=createSpectrum(root,n,id);const story=await n.create({title:'Mock',text:'Opening'});return {id,n,s,story}}
+async function history(n,story){let text='';for await(const line of n.exportRows(story.id,story.revision))text+=line;return text.trim().split('\n').map(JSON.parse)}
+test('atomic send, regenerate and continue preserve old swipes and revision',async t=>{
+ const {id,n,s,story}=await setup(t);let outgoing;
+ const generate=createGeneration(n,s,id,async(url,o)=>{outgoing=JSON.parse(o.body);return success()});
+ let v=await generate({story:story.id,revision:0,connection:config,draft:'Hello'},signal(),()=>{});
+ assert.equal(v.messages,3);assert.equal(v.revision,1);assert.equal(outgoing.messages.at(-1).content,'Hello');
+ let rows=await history(n,v);assert.equal(rows.at(-1).extra.usage.total_tokens,110);
+ v=await generate({story:v.id,revision:v.revision,connection:config,mode:'regenerate'},signal(),()=>{});
+ assert.equal(v.messages,3);assert.equal(outgoing.messages.at(-1).content,'Hello');rows=await history(n,v);assert.equal(rows.at(-1).swipes.length,2);
+ v=await generate({story:v.id,revision:v.revision,connection:config,mode:'continue'},signal(),()=>{});
+ rows=await history(n,v);assert.equal(rows.at(-1).swipes.length,3);assert.equal(rows.at(-1).mes,'Привет мирПривет мир');assert.equal(v.messages,3);
+});
+test('stale revision, failed provider, aborted generation never commit',async t=>{
+ const {id,n,s,story}=await setup(t);let calls=0;
+ const generate=createGeneration(n,s,id,async()=>{calls++;return new Response('error',{status:503})});
+ await assert.rejects(generate({story:story.id,revision:99,connection:config,draft:'Hi'},signal(),()=>{}),/changed/);assert.equal(calls,0);
+ await assert.rejects(generate({story:story.id,revision:0,connection:config,draft:'Hi'},signal(),()=>{}),/503/);assert.equal((await n.snapshot(story.id)).revision,0);
+ const c=new AbortController();const g=createGeneration(n,s,id,async()=>{c.abort();return success()});
+ await assert.rejects(g({story:story.id,revision:0,connection:config,draft:'Hi'},c.signal,()=>{}));assert.equal((await n.snapshot(story.id)).revision,0);
+ const race=createGeneration(n,s,id,async()=>{await n.mutate(story.id,{revision:0,op:'rename',title:'Changed'});return success()});
+ await assert.rejects(race({story:story.id,revision:0,connection:config,draft:'Hi'},signal(),()=>{}),e=>e.status===409);assert.equal((await n.snapshot(story.id)).messages,1);
+});

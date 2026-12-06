@@ -66,3 +66,4 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Celestial Manuscript](docs/CELESTIAL-MANUSCRIPT.md) — native safe rendering, book mode and display regex.
 - [Silver Grimoire & Horizon](docs/SILVER-GRIMOIRE-HORIZON.md) — visual family and appearance profiles.
 - [Spectrum Engine](docs/SPECTRUM-ENGINE.md) — local prompt compilation and preset editor.
+- [First Generation](docs/FIRST-GENERATION.md) — local OpenAI-compatible connection and generation.
