@@ -398,3 +398,35 @@ body[data-theme=light] .arcana-inner{border-color:#322b242b}
 /* Match Silver Control Atlas selector specificity; action rows must remain borderless. */
 #orbit-menu.arcana-popover .arcana-action:not(:disabled),#orbit-menu.arcana-popover .narrative-actions>button:not(:disabled){background:transparent;box-shadow:none;border:0;font-weight:300}#orbit-menu.arcana-popover .arcana-action:not(:disabled):is(:hover,:active,:focus-visible),#orbit-menu.arcana-popover .narrative-actions>button:not(:disabled):is(:hover,:active,:focus-visible){background:#ffffff17;box-shadow:none}
 #persona-popover .arcana-inner{max-height:min(65dvh,520px,var(--persona-available,520px))}
+
+/* Celestial Flow: stable text, soft ink, silver scrollbar and glass dialogs. */
+.stream-ink{animation:starlight-ink-in 260ms ease-out both}
+@keyframes starlight-ink-in{from{opacity:0}to{opacity:1}}
+body[data-motion=off] .stream-ink{animation:none}
+@media(prefers-reduced-motion:reduce){.stream-ink{animation:none}}
+#brand-title{flex:1;min-width:0;max-width:100%;padding:0;border:0;background:transparent;box-shadow:none;text-align:left;overflow:hidden;font-weight:400}
+#brand-title:disabled{opacity:1}#brand-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.06em;font-weight:400}
+body[data-reader=open] #brand-title:not(:disabled) strong{font-size:13px;letter-spacing:.025em}
+.brand{min-width:0;flex-shrink:1}.brand #brand-title{min-width:0}
+.identity-hero{display:flex;justify-content:center;margin:5px 0 15px}
+.identity-hero:empty{display:none}.identity-hero-frame{position:relative;width:min(144px,48vw);aspect-ratio:124/190;padding:5px}
+.identity-hero-frame .identity-portrait{width:100%;height:100%;display:block;object-fit:cover;border:0;border-radius:6px}
+.identity-hero-frame::after{content:"";position:absolute;inset:0;background:var(--tarot-frame) center/100% 100% no-repeat;pointer-events:none}
+#narrative-dialog[open]{inset:0;margin:auto;width:min(420px,calc(100vw - 24px));height:auto;max-height:90dvh;padding:7px;border-radius:12px;background:var(--glass-tint);backdrop-filter:blur(var(--panel-blur));box-shadow:0 6px 26px #0005;border:1px solid #ffffff42;overflow:auto}
+#narrative-dialog[open]::before{content:"";position:absolute;inset:4px;pointer-events:none;border:1px solid #ffffff1c;border-radius:8px;background-image:var(--arcana-filigree);background-position:left top,right top,right bottom,left bottom;background-repeat:no-repeat;background-size:24px 24px}
+#narrative-dialog .panel-top,#narrative-dialog .panel-content{position:relative;z-index:1}
+body[data-theme=dark]{color-scheme:dark}body[data-theme=dark] select option,body[data-theme=dark] select optgroup{background:#242426;color:#dedbd8}
+body[data-theme=light] select option,body[data-theme=light] select optgroup{background:#f3f0e9;color:#36332f}
+:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog){scrollbar-width:thin;scrollbar-color:#b9b9b940 transparent;scrollbar-gutter:auto}
+:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog)::-webkit-scrollbar{width:3px;height:3px;background:transparent}
+:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog)::-webkit-scrollbar-track{background:transparent}
+:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog)::-webkit-scrollbar-thumb{background:#b9b9b940;border-radius:9px}
+:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog)::-webkit-scrollbar-button{display:none}
+
+.drop-cap{position:relative;border:0;background:transparent;padding:.14em .22em .16em;margin:2px 6px 0 0;isolation:isolate;text-shadow:0 0 9px #fff3}.drop-cap::before{content:"";position:absolute;inset:0;z-index:-1;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%2096%22%20fill%3D%22none%22%3E%3Cg%20stroke%3D%22%23d7d9de%22%20stroke-width%3D%22.65%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2274%22%20height%3D%2290%22%20rx%3D%228%22%20opacity%3D%22.35%22%2F%3E%3Cellipse%20cx%3D%2240%22%20cy%3D%2248%22%20rx%3D%2231%22%20ry%3D%2238%22%20transform%3D%22rotate(-22%2040%2048)%22%20opacity%3D%22.25%22%2F%3E%3Cpath%20d%3D%22M7%2025%2014%2013%2030%208M50%2088%2066%2083%2073%2070M14%2013l9%2013M66%2083l-9-13%22%20opacity%3D%22.6%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23e0e0e5%22%3E%3Cpath%20d%3D%22M14%208l1%204%204%201-4%201-1%204-1-4-4-1%204-1zM66%2078l1%204%204%201-4%201-1%204-1-4-4-1%204-1z%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%228%22%20r%3D%221.2%22%2F%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2226%22%20r%3D%221%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2288%22%20r%3D%221.2%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2270%22%20r%3D%221%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/100% 100% no-repeat;pointer-events:none}body[data-drop=off] .drop-cap::before{display:none}
+
+body[data-assistant=on] #quick-persona{display:none}.assistant-card .library-cover{color:var(--accent);border:1px solid var(--line);background:radial-gradient(ellipse,#8882,transparent)}
+@media(max-width:350px){.brand-mark{width:20px;height:20px}.header-actions .icon-button{width:26px;min-width:26px}.header-actions #orbit-toggle{width:26px;min-width:26px}.header-actions .book-toggle{width:30px;min-width:30px}}
+
+/* Prefer a true 3px Chromium scrollbar; Firefox uses its thin native setting. */
+@supports selector(::-webkit-scrollbar){:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog){scrollbar-width:auto;scrollbar-color:auto}}

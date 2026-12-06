@@ -1,4 +1,5 @@
-import {openHistory,beginLive,updateLive,discardLive,liveAnchor} from './reader.js';
+import {openHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory} from './reader.js';
+import {streamCut} from './reader-core.js';
 import {selectedConnection} from './connections.js';
 import {observeStory} from './observatory.js';
 const $=id=>document.getElementById(id);
@@ -7,7 +8,7 @@ const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;ret
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
 let active=null,serial=0,busy=false,opening=false,generation=null,activePersona=null;
 const stop=$('generation-stop');
-export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
+export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,assistant:active.assistant===true,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
 export async function saveSpectrum(expected,settings){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');if(!await operation({op:'spectrum',settings},Math.max(0,Number($('number').value)-1)))throw Error('Could not save settings');return currentStory()}
 export async function bindStory(expected,binding){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');return currentStory()}
 
@@ -17,7 +18,7 @@ const personaButton=$('quick-persona'),personaPopup=$('persona-popover'),persona
 let personaEpoch=0;
 function closePersonas(){personaEpoch++;personaPopup.hidden=true;personaButton.setAttribute('aria-expanded','false')}
 function paintPersonaButton(){
- personaButton.disabled=!active||busy;
+ personaButton.disabled=!active||busy||active.assistant===true;
  const name=activePersona?.name??'Персона не выбрана',hash=activePersona?.portrait;
  personaButton.title=name+(active?.identity?.locked?' · закреплена':'')+' · быстрый выбор';
  personaButton.replaceChildren();
@@ -26,7 +27,7 @@ function paintPersonaButton(){
  if(!active)closePersonas();
 }
 async function openPersonas(){
- if(!active||busy)return;const expected=currentStory(),token=++personaEpoch;personaPopup.style.setProperty('--persona-available',Math.max(80,personaButton.getBoundingClientRect().top-document.querySelector('.story-workspace').getBoundingClientRect().top-15)+'px');personaPopup.hidden=false;personaButton.setAttribute('aria-expanded','true');personaContent.replaceChildren(el('p','persona-quick-status','Загрузка…'));
+ if(!active||busy||active.assistant)return;const expected=currentStory(),token=++personaEpoch;personaPopup.style.setProperty('--persona-available',Math.max(80,personaButton.getBoundingClientRect().top-document.querySelector('.story-workspace').getBoundingClientRect().top-15)+'px');personaPopup.hidden=false;personaButton.setAttribute('aria-expanded','true');personaContent.replaceChildren(el('p','persona-quick-status','Загрузка…'));
  const still=()=>token===personaEpoch&&!personaPopup.hidden&&active?.id===expected.id&&active?.revision===expected.revision;
  try{const response=await fetch('/api/identity');if(!response.ok)throw Error('Не удалось открыть персоны');const data=await response.json();if(!still())return;
  const binding=expected.identity??{},locked=!!binding.locked,items=data.items.filter(x=>x.kind==='persona'),grid=el('div','persona-quick-grid'),status=el('p','persona-quick-status',locked?'Персона закреплена · разблокируй в Personas.':'Выбери портрет'),filter=el('input','persona-quick-search');filter.type='search';filter.placeholder='Поиск персоны…';filter.setAttribute('aria-label','Поиск персоны');
@@ -61,7 +62,8 @@ function saveDraft(){if(active)try{localStorage.setItem(draftKey(active.id),JSON
 function readDraft(id){try{return JSON.parse(localStorage.getItem(draftKey(id))||'{}')}catch{return {}}}
 function swipeState(row){return {busy:busy||!active,connected:!!active&&row.id===active.messages-1&&row.role==='assistant'&&!!selectedConnection(active.id)}}
 function sync(){
- const enabled=!!active,connection=active?selectedConnection(active.id):null;tools.hidden=!enabled;draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?(connection?'Продолжение истории…':'Добавить сообщение вручную…'):'Открой рабочую историю…';
+ $('brand-name').textContent=active?.title||'STARLIGHT';$('brand-subtitle').hidden=!!active;$('brand-title').disabled=!active||busy;$('brand-title').title=active?'Переименовать чат':'Starlight Constellations';
+ document.body.dataset.assistant=active?.assistant?'on':'off';const enabled=!!active,connection=active?selectedConnection(active.id):null;tools.hidden=!enabled;draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?(connection?'Продолжение истории…':'Добавить сообщение вручную…'):'Открой рабочую историю…';
  draft.setAttribute('aria-label',enabled?'Черновик сообщения':'Поле ввода будущей генерации');send.setAttribute('aria-label',enabled?(connection?'Отправить модели':'Добавить сообщение'):'Отправить — пока недоступно');send.title=connection?'Отправить модели '+connection.model:enabled?'Сохранить сообщение без API':'Открой рабочую историю';stop.hidden=!generation;send.hidden=!!generation;$('generation-repeat').hidden=$('generation-continue').hidden=!connection;$('generation-repeat').disabled=$('generation-continue').disabled=$('generation-manual').disabled=busy||!enabled;
  $('composer-status').textContent=enabled?(connection?connection.model:'Ручное редактирование'):'Только чтение';
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
@@ -83,14 +85,26 @@ export async function openStory(id,anchor=null,guard=()=>true){
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft();const saved=readDraft(id);draft.value=typeof saved.text==='string'?saved.text:'';$('narrative-role').value=saved.role==='assistant'?'assistant':'user'}
- active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState})}finally{opening=false}sync();return true;
+ active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState,assistant:v.assistant===true})}finally{opening=false}sync();return true;
+}
+async function adoptRevision(a,revision,ticket,identityChanged=false){
+ let delta;try{delta=await(await api('/'+a.id+'/delta?base='+a.revision+'&revision='+revision)).json()}catch{return null}
+ if(ticket!==serial||active?.id!==a.id)return false;
+ if(delta.reload)return null;
+ let options={};if(identityChanged){
+  const links=delta.story.identity||{},entries=await Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{const res=await fetch('/api/identity/'+id);if(!res.ok)throw Error('Не удалось загрузить портрет');return [role,await res.json()]}));
+  if(ticket!==serial||active?.id!==a.id)return false;
+  const identities=Object.fromEntries(entries);activePersona=identities.user??null;options={portraits:Object.fromEntries(entries.map(([k,v])=>[k,v.portrait])),names:Object.fromEntries(entries.map(([k,v])=>[k,v.name]))};
+ }
+ if(!patchHistory(delta,options))return null;
+ active=delta.story;$('story-title').textContent=active.title;sync();return true;
 }
 async function operation(payload,anchor){
  if(!active||busy)return false;discardLive(false);
  const a=active,ticket=serial;busy=true;sync();
  try{const v=await(await api('/'+a.id,{revision:a.revision,...payload})).json();
   if(ticket!==serial||active?.id!==a.id)return false;
-  return await openStory(v.id,anchor,()=>active?.id===a.id)
+  if(v.id===a.id){const adopted=await adoptRevision(a,v.revision,ticket,payload.op==='identity'||payload.op==='undo'||payload.op==='redo');if(adopted!==null)return adopted}return await openStory(v.id,anchor,()=>active?.id===a.id)
  }catch(e){if(active?.id===a.id){$('status').classList.remove('quiet-status');$('status').textContent=e.message;}return false}finally{busy=false;sync()}
 }
 let resolveForm=null;
@@ -127,8 +141,8 @@ async function generate(mode){
  if(config.media&&count>0&&!window.confirm('Отправить '+count+' выбранных изображений вместе с контекстом на '+new URL(config.endpoint).host+'?'))return;
  if(!beginLive(mode,value,config.model))return;
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
- let saved=null,partial='',model=config.model,pendingFrame=0;
- const paint=()=>{pendingFrame=0;if(valid())updateLive(partial,model)};
+ let saved=null,partial='',shown=0,model=config.model,pendingFrame=0;
+ const paint=()=>{pendingFrame=0;if(!valid())return;shown=streamCut(partial,shown,document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches);updateLive(partial.slice(0,shown),model);if(shown<partial.length)pendingFrame=setTimeout(paint,42)};
  const valid=()=>active?.id===a.id&&serial===ticket;
  try{
   const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,draft:mode==='send'?value:'',connection:config,allowMedia:config.media&&count>0})});
@@ -140,13 +154,14 @@ async function generate(mode){
    if(e.type==='saved'){saved=e;return}
    if(!valid())return;
    if(e.type==='request'&&e.model)model=e.model;
-   if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,80)}
+   if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,42)}
   };
   try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved)throw Error('Ответ не сохранён. Проверь историю перед повтором.');
+  if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
   if(valid()){
    if(mode==='send'&&draft.value===value){draft.value='';saveDraft()}
-   await openStory(a.id,liveAnchor(mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id);
+   const adopted=await adoptRevision(a,saved.revision,ticket);if(adopted===null)await openStory(a.id,liveAnchor(mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id);
   }
  }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
  finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true)}
@@ -161,6 +176,7 @@ stop.onclick=()=>generation?.controller.abort();
 $('narrative-undo').onclick=()=>operation({op:'undo'},Math.max(0,Number($('number').value)-1));
 $('narrative-redo').onclick=()=>operation({op:'redo'},Math.max(0,Number($('number').value)-1));
 $('narrative-clone').onclick=async()=>{const a=active;if(!a)return;const v=await ask('Клонировать историю',{name:a.title+' · копия'});if(v&&active===a)await operation({op:'clone',title:v.title},0)};
+$('brand-title').onclick=()=>$('narrative-rename').click();
 $('narrative-rename').onclick=async()=>{const a=active;if(!a)return;const v=await ask('Название истории',{name:a.title});if(v&&active===a)await operation({op:'rename',title:v.title},Math.max(0,Number($('number').value)-1))};
 $('narrative-refresh').onclick=async()=>{if(!active||busy)return;try{await openStory(active.id,Math.max(0,Number($('number').value)-1))}catch(e){$('status').textContent=e.message}};
 export async function createFromImport(entry,guard,close){const existing=(await(await api('')).json()).stories.find(s=>s.source===entry.id&&!s.parent);const v=existing??await(await api('',{source:entry.id,title:entry.displayTitle.replace(/\.jsonl$/i,'')})).json();if(guard()&&await openStory(v.id,0,guard))close()}
@@ -176,3 +192,8 @@ export function mountStories(parent,close,{query='',sort='recent'}={}){
 sync();
 
 export async function createCharacterStory(character,title,text,guard=()=>true){const v=await(await api('',{title,text,role:'assistant',name:character.name,binding:{character:character.id}})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null}
+
+export async function createAssistantStory(title,guard=()=>true){
+ const v=await(await api('',{title,assistant:true})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null;
+}
+export async function listAssistantStories(){return (await(await api('')).json()).stories.filter(s=>s.assistant)}

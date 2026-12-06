@@ -1,4 +1,4 @@
-import {currentStory,bindStory,createCharacterStory} from './narrative.js';
+import {currentStory,bindStory,createCharacterStory,createAssistantStory,listAssistantStories,openStory} from './narrative.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 const uid=()=>crypto.randomUUID().replaceAll('-','');
@@ -34,6 +34,16 @@ export function mountIdentity(parent,mode){
    fileInput(body,'Импорт лорбука JSON','.json,application/json',guard(async([f])=>{if(f.size>8*1024*1024)throw Error('Файл слишком большой');await api('',{kind:'lorebook',name:f.name.replace(/\.json$/i,''),payload:JSON.parse(await f.text())});await refresh()}));
   }
   const list=el('div','identity-list');body.append(list);
+  if(mode==='character'){
+   const card=el('article','identity-card assistant-card'),avatar=el('div','identity-avatar-wrap'),art=el('div','library-cover','✧'),info=el('div','identity-detail');
+   avatar.append(art);if(currentStory()?.assistant)avatar.append(el('span','identity-active-star','✦'));
+   info.append(el('h3','','Assistant'),el('p','muted','Обычный разговор · без RP-промптов'),button('Открыть Assistant',guard(async()=>{
+    ++token;body.replaceChildren();body.append(button('‹ Назад',guard(refresh)),el('h3','panel-section','✧ Assistant'),el('p','panel-note','Только сообщения разговора. Без персонажа, пресета, лорбуков и рекапов.'));
+    const title=field(body,'Название чата','Assistant');
+    body.append(button('＋ Новый чат',guard(async()=>{if(await createAssistantStory(title.value,()=>root.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()})));
+    for(const s of await listAssistantStories())if(root.isConnected)body.append(button(s.title,guard(async()=>{if(await openStory(s.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()})));
+   })));card.append(avatar,info);list.append(card);
+  }
   for(const item of catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode)){
    const card=el('article','identity-card'),info=el('div','identity-detail'),avatar=el('div','identity-avatar-wrap');if(item.portrait)avatar.append(image(item.portrait));else avatar.append(el('div','library-cover','✧'));
    if(mode==='character'&&currentStory()?.identity?.character===item.id){const mark=el('span','identity-active-star','✦');mark.title='Текущая история';mark.setAttribute('aria-label','Персонаж текущей истории');avatar.append(mark)}card.append(avatar);
@@ -69,6 +79,7 @@ export function mountIdentity(parent,mode){
  }
  function editor(item,galleryOnly=false){
   ++token;body.replaceChildren();const draft=structuredClone(item),bar=el('div','library-bar');bar.append(button('‹ Назад',guard(refresh)));body.append(bar,el('h3','panel-section',item.name||item.payload?.data?.name||'Новая запись'));
+  const hero=el('div','identity-hero');if(item.kind==='character'||item.kind==='persona')body.append(hero);
   let collect;
   if(item.kind==='character'){
    const payload=draft.payload,d=payload.data||payload;
@@ -99,7 +110,7 @@ export function mountIdentity(parent,mode){
    const oldCollect=collect;collect=()=>advanced.value.trim()?{name:n.value,payload:JSON.parse(advanced.value)}:large?{name:n.value,payload}:oldCollect();
   }
   const pics=el('div','identity-pictures');let portrait=draft.portrait||null,gallery=[...(draft.gallery||[])];body.append(el('h3','panel-section','Портрет и галерея'),pics);
-  function paint(){pics.replaceChildren();if(portrait){const p=el('div','identity-ref');p.append(image(portrait),button('Убрать портрет',()=>{portrait=null;paint()}));pics.append(p)}for(const h of gallery){const p=el('div','identity-ref');p.append(image(h),button('В портрет',()=>{portrait=h;paint()}),button('Убрать',()=>{gallery=gallery.filter(x=>x!==h);paint()}));pics.append(p)}}
+  function paint(){hero.replaceChildren();if(portrait){const frame=el('div','identity-hero-frame');frame.append(image(portrait));hero.append(frame)}pics.replaceChildren();if(portrait){const p=el('div','identity-ref');p.append(image(portrait),button('Убрать портрет',()=>{portrait=null;paint()}));pics.append(p)}for(const h of gallery){const p=el('div','identity-ref');p.append(image(h),button('В портрет',()=>{portrait=h;paint()}),button('Убрать',()=>{gallery=gallery.filter(x=>x!==h);paint()}));pics.append(p)}}
   paint();fileInput(body,'Загрузить портрет','image/png,image/jpeg,image/webp',guard(async([f])=>{portrait=(await api('/asset',f,true)).hash;paint()}));
   fileInput(body,'Добавить изображения в галерею','image/png,image/jpeg,image/webp',guard(async files=>{for(const f of files){if(gallery.length>=40)break;const h=(await api('/asset',f,true)).hash;if(!gallery.includes(h))gallery.push(h)}paint()}),true);
   const save=button('Сохранить запись',guard(async()=>{save.disabled=true;try{const fields=collect();await api(item.id?'/'+item.id:'',{kind:item.kind,revision:item.revision,...fields,portrait,gallery});await refresh();tell('Запись сохранена')}finally{save.disabled=false}}));body.append(save);

@@ -1,10 +1,10 @@
-import {parseMessage} from './reader-core.js';
-let file=null, offsets=[], generation=0, latest=null, busy=false, desired=0;
+import {readerRow} from './reader-core.js';
+let file=null, offsets=[], generation=0, latest=null, busy=false, desired=0,patches=new Map();
 const decoder=new TextDecoder(), CHUNK=1024*1024, MAX_ROWS=20000, MAX_RECORD=16*1024*1024;
 const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
 const send=(m,data)=>postMessage({epoch:m.epoch,...data});
 async function open(m){
- generation=m.epoch;file=null;offsets=[];desired=0;latest=null;
+ generation=m.epoch;file=null;offsets=[];desired=0;latest=null;patches.clear();
  const f=m.file,pairs=[],hashes=[];let start=0,nonblank=false;
  try{
  for(let base=0;base<f.size;base+=CHUNK){
@@ -29,15 +29,12 @@ async function pump(){
   const m=latest;latest=null;const source=file,table=offsets;if(!source||m.epoch!==generation)continue;
   for(const item of m.items){
    if(m.epoch!==generation||m.request!==desired)break;
-   const id=item.id;if(!Number.isInteger(id)||!table[id])continue;let row;
-   try{const [a,b]=table[id];if(b-a>MAX_RECORD)throw Error('Record exceeds 16 MiB preview limit.');
-    const parsed=parseMessage(decoder.decode(await source.slice(a,b).arrayBuffer()),id,item.variant);
-    const valid=parsed.swipes.flatMap((s,i)=>typeof s==='string'?[i]:[]);
-    const {swipes,...rest}=parsed; if(!valid.includes(rest.chosen)&&valid.length)rest.chosen=valid[0];row={...rest,valid,swipeCount:valid.length};
+   const id=item.id;if(!Number.isInteger(id)||(!table[id]&&!patches.has(id)))continue;let row;
+   try{let raw=patches.get(id);if(raw===undefined){const [a,b]=table[id];if(b-a>MAX_RECORD)throw Error('Record exceeds 16 MiB preview limit.');raw=decoder.decode(await source.slice(a,b).arrayBuffer())}row=readerRow(raw,id,item.variant);
    }catch(e){row={id,name:'Unreadable record',role:'system',text:String(e.message||e),date:'',valid:[],swipeCount:0,chosen:0,error:true}}
    if(m.epoch!==generation||m.request!==desired)break;send(m,{type:'row',request:m.request,row});
   }
   if(m.epoch===generation&&m.request===desired)send(m,{type:'done',request:m.request});
  }}finally{busy=false;if(latest)void pump()}
 }
-self.onmessage=({data:m})=>{if(m.type==='open'){void open(m);return}if(m.type!=='window'||m.epoch!==generation||!file||m.request<=desired)return;desired=m.request;latest=m;void pump()};
+self.onmessage=({data:m})=>{if(m.type==='open'){void open(m);return}if(m.type==='patch'&&m.epoch===generation&&file){desired=m.request;latest=null;for(const x of m.rows)patches.set(x.index,x.raw);return}if(m.type!=='window'||m.epoch!==generation||!file||m.request<=desired)return;desired=m.request;latest=m;void pump()};

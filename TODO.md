@@ -304,3 +304,5 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P08.1 minimal header/portrait, native original CSS controls and typography, prompt drag reorder and Characters active marker. P08 CI 47715577328 green; new CI/device check pending.
 
 - [ ] P08.2 Arcana Actions shared popover style, glass composer and panel surfaces, native quick persona/Facet picker with lock protection. P08.1 CI 47716739918 green; P08.2 CI and visual test pending.
+
+- [ ] P08.3 revision delta reader, stream fade, framed character portrait, original star drop cap, glass modal, dark select, thin scrollbar, chat title/rename and navigation cleanup, built-in Assistant card with isolated plain conversation compiler. P08.2 CI passed; new CI/device check pending.

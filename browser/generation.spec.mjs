@@ -44,3 +44,12 @@ test('read-only last swipe never generates',async({page})=>{
  await page.locator('#file').setInputFiles({name:'read-only.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes:'B',swipes:['A','B'],swipe_id:1}))});
  const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('B');await expect(row.getByRole('button',{name:'Следующий вариант',exact:true})).toBeDisabled();await expect(row.getByRole('button',{name:'Сгенерировать новый вариант'})).toHaveCount(0);expect(calls).toBe(0);
 });
+
+test('saved swipe does not reload unchanged reader rows',async({page})=>{
+ await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Stable '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message[data-id="0"] .body')).toHaveText('Opening');
+ await page.getByLabel('Черновик сообщения').fill('Second');await page.getByRole('button',{name:'Добавить сообщение',exact:true}).click();await expect(page.locator('.message[data-id="1"] .body')).toHaveText('Second');
+ const row=page.locator('.message[data-id="1"]');await row.getByRole('button',{name:'Действия сообщения'}).click();await row.getByRole('button',{name:'＋ Вариант',exact:true}).click();await page.locator('#narrative-text').fill('Alternate');await page.locator('#narrative-confirm').click();await expect(row.locator('.body')).toHaveText('Alternate');
+ await page.locator('.message[data-id="0"]').evaluate(e=>e.dataset.stabilityProbe='preserved');
+ await row.getByRole('button',{name:'Предыдущий вариант'}).click();await expect(row.locator('.body')).toHaveText('Second');await expect(page.locator('.message[data-id="0"]')).toHaveAttribute('data-stability-probe','preserved');
+});

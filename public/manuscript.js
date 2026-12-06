@@ -37,6 +37,7 @@ function details(kind,text,label,rowId,index,folds){
 }
 export function renderManuscript(article,row,mode,folds){
  const body=el('div','body');if(mode==='raw'){body.textContent=row.text;article.append(body);return}
+ if(row.assistant){markdown(body,row.text,null,false);article.append(body);return}
  const {parts,large}=splitMessage(row.text),drop={pending:row.id===0&&row.role!=='system'&&document.body.dataset.drop!=='off'};
  // Keep .body restricted to narrative for legacy tests/selection. Put metadata beside it,
  // preserving ordering for transitions and in-story paper elements.
@@ -56,4 +57,27 @@ export function renderManuscript(article,row,mode,folds){
  }
  if(!added){article.append(body)}
  if(large)article.append(el('div','muted','Очень длинное сообщение · упрощённый рендеринг'));
+}
+
+export function reconcileStream(host,next){
+ const motion=()=>document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function sync(a,b){
+  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
+  if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return}
+  if(a.className!==b.className){a.replaceWith(b);return}
+  if(a.tagName==='DETAILS'&&!a.open&&a.querySelector('summary')?.textContent===b.querySelector('summary')?.textContent)return;
+  const children=[...a.childNodes],incoming=[...b.childNodes];
+  if(incoming.every(x=>x.nodeType===3)&&children.every(x=>x.nodeType===3||x.classList?.contains('stream-ink'))){
+   const value=b.textContent,old=a.textContent;if(value===old)return;
+   if(value.startsWith(old)&&motion()&&!a.closest('summary,code,pre,.drop-cap')){
+    const tail=el('span','stream-ink',value.slice(old.length));a.append(tail);
+    const settle=()=>{if(tail.isConnected){tail.replaceWith(document.createTextNode(tail.textContent));a.normalize()}};
+    tail.addEventListener('animationend',settle,{once:true});setTimeout(settle,350);return;
+   }
+   a.textContent=value;return
+  }
+  for(let i=0;i<incoming.length;i++){if(children[i])sync(children[i],incoming[i]);else a.append(incoming[i])}
+  for(let i=incoming.length;i<children.length;i++)children[i].remove();
+ }
+ sync(host,next);
 }

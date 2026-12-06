@@ -38,7 +38,7 @@ export function messageMeta(m,chosen,overridden,text){
  const estimate=s=>Math.ceil(s.length/3.5);
  return {model,tokenLabel:'≈'+estimate(text)+'t'+(recap?' (recap: ≈'+estimate(recap)+'t)':'')};
 }
-export function parseMessage(raw,id,variant){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const overridden=Number.isInteger(variant)&&typeof swipes[variant]==='string';const chosen=overridden?variant:Number.isInteger(m.swipe_id)?m.swipe_id:0;const text=overridden?swipes[chosen]:String(m.mes??'');return {...messageMeta(m,chosen,overridden,text),id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String((overridden?m.swipe_info?.[chosen]?.send_date:m.send_date)??''),text:overridden?swipes[chosen]:String(m.mes??""),reasoning:typeof m.swipe_info?.[chosen]?.extra?.reasoning==='string'?m.swipe_info[chosen].extra.reasoning:!overridden&&typeof m.extra?.reasoning==='string'?m.extra.reasoning:'',swipes,chosen}}
+export function parseMessage(raw,id,variant){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const overridden=Number.isInteger(variant)&&typeof swipes[variant]==='string';const chosen=overridden?variant:Number.isInteger(m.swipe_id)?m.swipe_id:0;const text=overridden?swipes[chosen]:String(m.mes??'');return {...messageMeta(m,chosen,overridden,text),assistantWelcome:m.extra?.assistant_welcome===true,id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String((overridden?m.swipe_info?.[chosen]?.send_date:m.send_date)??''),text:overridden?swipes[chosen]:String(m.mes??""),reasoning:typeof m.swipe_info?.[chosen]?.extra?.reasoning==='string'?m.swipe_info[chosen].extra.reasoning:!overridden&&typeof m.extra?.reasoning==='string'?m.extra.reasoning:'',swipes,chosen}}
 
 export function trimCache(cache,keep,maxRows=96,maxBytes=16*1024*1024){
  const cost=r=>2*(r.text.length+r.name.length+r.date.length+(r.reasoning?.length||0)+(r.displayText?.length||0)+(r.model?.length||0)+(r.tokenLabel?.length||0))+256;
@@ -48,3 +48,20 @@ export function trimCache(cache,keep,maxRows=96,maxBytes=16*1024*1024){
 }
 export function captureAnchor(prefix,top){const id=rowAt(prefix,top);return {id,offset:Math.max(0,top-(prefix[id]||0))}}
 export function anchorTop(prefix,a){if(prefix.length<=1)return 0;const id=Math.max(0,Math.min(prefix.length-2,Math.trunc(a.id)||0));return prefix[id]+Math.min(Math.max(0,Number(a.offset)||0),Math.max(0,prefix[id+1]-prefix[id]-1))}
+
+export function readerRow(raw,id,variant){
+ const parsed=parseMessage(raw,id,variant),valid=parsed.swipes.flatMap((s,i)=>typeof s==='string'?[i]:[]);
+ const {swipes,...rest}=parsed;if(!valid.includes(rest.chosen)&&valid.length)rest.chosen=valid[0];
+ return {...rest,valid,swipeCount:valid.length};
+}
+export function streamCut(text,shown,flush=false){
+ if(shown>=text.length)return text.length;
+ const remaining=text.length-shown;
+ if(flush||remaining<=12)return text.length;
+ const budget=Math.min(remaining,Math.max(14,Math.ceil(remaining/6))),end=Math.min(text.length,shown+budget);
+ let cut=end;
+ while(cut>shown&&cut>end-18&&!/[\s\u2800,.;!?…»]/u.test(text[cut-1]))cut--;
+ if(cut<=shown||cut<=end-18)cut=end;
+ if(/[\uD800-\uDBFF]/.test(text[cut-1])&&cut<text.length)cut++;
+ return cut;
+}

@@ -116,6 +116,11 @@ createServer(async(req,res)=>{
        const p=url.pathname.split('/'),id=p[3],valid=/^[a-f0-9]{32}$/.test(id||'');
        if(req.method==='GET'&&url.pathname==='/api/stories'){json(res,200,await narrative.list());return}
        if(req.method==='GET'&&valid&&p.length===4){json(res,200,await narrative.snapshot(id));return}
+       if(req.method==='GET'&&valid&&p.length===5&&p[4]==='delta'){
+        const rev=url.searchParams.get('revision'),arg=url.searchParams.get('base');
+        if(!/^\d{1,10}$/.test(rev??'')||!/^\d{1,10}$/.test(arg??''))throw new LibraryError('Revision and base required');
+        json(res,200,await narrative.delta(id,Number(arg),Number(rev)));return;
+       }
        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='jsonl'){
         const rev=url.searchParams.get('revision');if(rev===null||!/^\d{1,10}$/.test(rev))throw new LibraryError('Revision required');
         await narrative.snapshot(id,Number(rev));res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store','Content-Disposition':'attachment; filename="'+id+'.jsonl"','X-Content-Type-Options':'nosniff'});
