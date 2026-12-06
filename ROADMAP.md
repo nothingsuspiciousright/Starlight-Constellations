@@ -54,3 +54,7 @@ All 15 selected source mechanics are required built-in capabilities for the full
 - [ST-ambient-soundscape](https://github.com/nothingsuspiciousright/ST-ambient-soundscape) — Atmosphere / Audio (0.4.x)
 - [ST-Corvus-Dark-Academia-Engine](https://github.com/nothingsuspiciousright/ST-Corvus-Dark-Academia-Engine) — Narrative / Corvus + Atmosphere (0.3.x → 0.4.x)
 - [SillyTavern-PicturePrompt](https://github.com/RetroVioletRed/SillyTavern-PicturePrompt/tree/main) — Identity / Celestial Gallery / Multimodal Prompt Engine (0.2.x → 0.4.x); independently designed native equivalent.
+
+## Mandatory core requirements
+
+[Core Requirements](docs/CORE-REQUIREMENTS.md) defines baseline functionality (C01–C11): storage/history, reader, characters/personas, lorebook activation, Prompt Manager, independent display/prompt regex, macros/commands, chat/branching, provider settings, workspace and recovery. Full beta requires both the core acceptance gates and the 15 native mechanics. Compatibility claims require pinned-version fixtures and tests.
