@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compile,defaultPreset,presetBlocks,normalizeSettings,promptRegex} from '../lib/spectrum-core.js';
+import {createSpectrum} from '../lib/spectrum-store.js';
+import {createNarrative} from '../lib/narrative-store.js';
+import {createLibrary} from '../lib/library-store.js';
+import {createIdentity} from '../lib/identity-store.js';
+import {makeBackup,restoreBackup} from '../lib/library-backup.js';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+const rows=[{mes:'<ru>Earlier scene</ru><en>Earlier recap</en>'},{is_user:true,mes:'The moon rises'},{mes:'Current answer'}];
+const p=(identifier,content,options={})=>({identifier,name:identifier,role:'system',content,...options});
+test('ST order, roles, depth and markers, facet, lore and stable macros',()=>{
+ const preset={prompts:[p('a','{{char}} / {{user}} {{random::A::B}}'),p('personaDescription','',{marker:true}),p('chatHistory','',{marker:true}),p('late','Depth',{role:'user',injection_position:1,injection_depth:1}),p('worldInfoBefore','',{marker:true}),p('off','NEVER')],prompt_order:[{character_id:'undefined',order:[{identifier:'off',enabled:true}]},{character_id:100001,order:['a','personaDescription','worldInfoBefore','chatHistory','late','off'].map(identifier=>({identifier,enabled:identifier!=='off'}))}]};
+ const input={preset,rows,seed:'fixed',character:{payload:{data:{name:'Elias'}}},persona:{name:'Mira',description:'Original',facets:[{id:'facet',name:'Adult',description:'Active description'}]},facet:'facet',books:[{id:'book',payload:{entries:{0:{key:['moon'],content:'Moon lore',position:0},1:{key:['unmatched'],content:'Never'}}}}],settings:{note:{enabled:true,text:'Note',depth:0,role:'assistant'}}};
+ const a=compile(input);assert.deepEqual(a,compile(input));assert.equal(a.blocked,false);assert.equal(a.messages[1].content,'Active description');assert.match(a.messages[0].content,/Elias \/ Mira/);assert.equal(a.messages[2].content,'Moon lore');
+ assert.deepEqual(a.messages.slice(-3).map(x=>x.content),['Depth','Current answer','Note']);assert.equal(a.messages.at(-3).role,'user');assert.equal(a.lore[1].active,false);assert(!a.messages.some(x=>x.content==='NEVER'));
+});
+test('depth-specific prompt regex, display isolation, missing recap and allocation',()=>{
+ const preset=defaultPreset();preset.extensions.regex_scripts=[{findRegex:'/Earlier/g',replaceString:'Old',placement:[2],minDepth:2,promptOnly:true},{findRegex:'/Current/g',replaceString:'BAD',placement:[2],markdownOnly:true}];
+ const a=compile({preset,rows,settings:{recapOnly:true,recapDepth:2}});
+ assert(a.messages.some(x=>x.content==='<en>Old recap</en>'));assert(a.messages.some(x=>x.content==='Current answer'));assert.equal(rows[0].mes,'<ru>Earlier scene</ru><en>Earlier recap</en>');
+ const b=compile({rows:[{mes:'x'.repeat(10000)},{is_user:true,mes:'newest'}],settings:{context:2048,output:512}});assert.equal(b.budget.dropped,1);assert.equal(b.messages.at(-1).content,'newest');
+ const c=compile({rows,settings:{context:2048,output:2048}});assert.equal(c.blocked,true);
+ assert.equal(compile({rows:[{mes:'No recap'},{mes:'Current'}],settings:{recapOnly:true,recapDepth:1}}).messages.some(x=>x.content==='No recap'),true);
+});
+test('unsupported macros and missing markers are visible; no side effects',()=>{
+ const preset={prompts:[p('x','{{setvar::x::y}} {{unknown}}')]};const a=compile({preset,rows});assert.equal(a.blocked,true);assert(a.warnings.some(w=>w.includes('Side-effect')));assert(a.warnings.some(w=>w.includes('History marker')));
+ assert.throws(()=>presetBlocks({prompts:[p('a',''),p('a','')]}));
+});
+test('server preview pins story and record revisions, backups include presets',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-spectrum-'));t.after(()=>rm(root,{recursive:true,force:true}));const data=join(root,'data'),identity=createIdentity(data),n=createNarrative(data,createLibrary(data),identity),s=createSpectrum(data,n,identity);
+ const a=await s.save({name:'Test',preset:defaultPreset()});let story=await n.create({title:'Story',text:'Original'});story=await n.mutate(story.id,{revision:0,op:'spectrum',settings:{preset:a.id,context:48000}});
+ const result=await s.preview({story:story.id,revision:story.revision,draft:'Draft'});assert.equal(result.providerSent,false);assert.equal(result.versions.preset.id,a.id);assert.equal(result.messages.at(-1).content,'Draft');assert.equal((await n.snapshot(story.id)).revision,story.revision);
+ await assert.rejects(s.preview({story:story.id,revision:0}),e=>e.status===409);
+ const backup=join(root,'backup'),restored=join(root,'restored');await makeBackup(data,backup);await restoreBackup(backup,restored);const id2=createIdentity(restored),n2=createNarrative(restored,createLibrary(restored),id2),s2=createSpectrum(restored,n2,id2);assert.equal((await s2.get(a.id)).name,'Test');assert.equal((await n2.snapshot(story.id)).spectrum.preset,a.id);
+});

@@ -4,7 +4,8 @@ const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cl
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
 let active=null,serial=0,busy=false,opening=false;
-export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,identity:structuredClone(active.identity)}:null;
+export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
+export async function saveSpectrum(expected,settings){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');if(!await operation({op:'spectrum',settings},Math.max(0,Number($('number').value)-1)))throw Error('Could not save settings');return currentStory()}
 export async function bindStory(expected,binding){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');return currentStory()}
 
 const draft=$('narrative-draft'),tools=$('narrative-tools'),send=$('narrative-send'),dialog=$('narrative-dialog');

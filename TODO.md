@@ -270,3 +270,9 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - [ ] P05: review CI, narrow/short viewport, portrait/reflow and actual Android performance. P04 CI 47704996676 passed all jobs, 50 browser tests and 8 benchmarks. G1/G2 not closed. See docs/SILVER-GRIMOIRE-HORIZON.md.
 
 - [ ] P05.1 mobile polish and post metadata per screenshots; real tokenizer/provider usage later P08. CI/visual and actual Android verification pending.
+
+
+### P06 Spectrum Engine checkpoint
+- [ ] SP01–SP08: preset catalogue, ordered modules, basic markers/macros, author note, lore/regex subsets, context allocator and local revision snapshot implemented; actual ST golden parity, stateful macros and advanced lore unresolved.
+- [ ] SP09: preview source/role/depth/budget trace and JSON export; no actual provider traffic. Exact tokenizer and provider usage later P08.
+- [ ] P06 new CI and owner actual preset preview; compatibility warnings and Android/large history performance review before P07. See docs/SPECTRUM-ENGINE.md.

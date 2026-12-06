@@ -1,4 +1,5 @@
 // Native UI preview. Planned capabilities are deliberately not wired to fake backends.
+import {mountSpectrum} from './spectrum.js';
 import {mountLibrary} from './library.js';
 import {openStory} from './narrative.js';
 import {normalizeTheme,themeDocument} from './theme-core.js';
@@ -98,9 +99,10 @@ function show(id,remember=true){
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['persona','gallery','lore'].includes(id))mountIdentity(content,id);
  if(id==='regex')mountDisplayRules(content);
+ if(id==='prompt')mountSpectrum(content);
  if(id==='observatory'){realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(glyph+'  '+label,()=>show(key,false));b.append(el('small','',key==='appearance'?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
- for(const [title,...items] of (['library','persona','gallery','lore'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
+ for(const [title,...items] of (['library','persona','gallery','lore','prompt'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
  }
  if(!panel.open)panel.showModal();content.scrollTop=0;
 }
