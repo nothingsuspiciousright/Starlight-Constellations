@@ -100,7 +100,7 @@ const server=createServer(async(req,res)=>{
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8192)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!b||b.consent!==true)throw new LibraryError('Explicit snapshot consent required');
-      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),900000);
+      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),3600000);
       res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
       const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
       const value=await createMigrationSnapshot(root,{source:b.source,profileName:b.profileName,fingerprint:b.fingerprint,signal:controller.signal,progress:emit,lazy:b.lazy===true});

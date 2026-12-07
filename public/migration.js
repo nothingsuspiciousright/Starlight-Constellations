@@ -78,10 +78,10 @@ export function mountMigration(host){
     results.append(el('p','panel-note','Путь новой библиотеки:'),el('code','',v.root));
     for(const [k,n] of Object.entries(v.stats??{})){const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',String(n)));results.append(row)}
     results.append(el('p','panel-note','Замечаний: '+v.issueCount+' · полный список в migration-report.json (до 200 показанных записей). Запусти отдельный экземпляр с STARLIGHT_DATA, указывающим этот путь, и PORT=8788. Затем в Migration Studio подключи фоны и профили. Старый сервер оставь без изменений.'));for(const i of v.issues??[])results.append(el('p','panel-note',(i.path??i.kind)+' · '+i.reason));
-   }else{status.textContent=(x.phase==='copy'?'Копирование':'Конвертация')+' '+x.done+' / '+x.total}};
+   }else if(x.phase==='validate'){status.textContent='Повторная проверка · '+x.files+' файлов · '+(x.bytesRead/1e6).toFixed(1)+' МБ'}else{status.textContent=(x.phase==='copy'?'Копирование':'Конвертация')+' '+x.done+' / '+x.total+(x.phase==='copy'&&x.reused?' · восстановлено '+x.reused:'')}};
    while(true){const {value,done:eof}=await reader.read();if(eof)break;tail+=decoder.decode(value,{stream:true});let i;while((i=tail.indexOf('\n'))>=0){const line=tail.slice(0,i);tail=tail.slice(i+1);if(line.trim())event(JSON.parse(line))}}
    tail+=decoder.decode();if(tail.trim())event(JSON.parse(tail));if(!done)throw Error('Сервер не подтвердил публикацию снимка');
-  }catch(e){status.textContent=controller.signal.aborted?'Перенос отменён. Если публикация уже произошла, повторная проверка покажет существующий снимок.':e.message}
+  }catch(e){status.textContent=controller.signal.aborted?'Перенос отменён. Завершённые копии сохранены. Повтори проверку неизменённого источника и запусти перенос снова.':e.message}
   finally{cancel.remove();loader.end();busy=false;browse.disabled=false;button.disabled=validate.disabled=bridge.disabled=path.disabled=profile.disabled=false;snapshot.disabled=!approved}
  };
  bridge.onclick=async()=>{

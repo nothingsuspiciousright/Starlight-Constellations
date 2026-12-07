@@ -32,3 +32,24 @@ test('lazy snapshot indexes identical independent chats and materializes only re
  const remaining=b.stories.find(s=>s.lazy);await writeFile(join(v.root,'migration-sources','chats/A',remaining.title+'.jsonl'),'corrupt');await assert.rejects(narrative.materialize(remaining.id),/изменился|SHA-256/);
  assert.equal(await readFile(join(source,'chats/A/one.jsonl'),'utf8'),chat);
 });
+
+test('lazy copy resumes verified files after cancellation, repairs damaged cache and publishes once',async t=>{
+ const tmp=await mkdtemp(join(tmpdir(),'starlight-resume-'));t.after(()=>rm(tmp,{recursive:true,force:true}));
+ const source=join(tmp,'source'),active=join(tmp,'active');
+ await mkdir(join(source,'characters'),{recursive:true});await mkdir(join(source,'chats/A'),{recursive:true});await mkdir(active);
+ await writeFile(join(source,'settings.json'),'{}');
+ await writeFile(join(source,'characters/A.json'),'{"name":"A","description":"D"}');
+ for(const name of ['one','two','three'])await writeFile(join(source,'chats/A',name+'.jsonl'),JSON.stringify({name:'A',mes:name})+'\n');
+ const scan=await scanMigration(source,{validate:true}),fingerprint=scan.validation.fingerprint,opts={source,fingerprint,lazy:true};
+ const cancel=new AbortController();
+ await assert.rejects(createMigrationSnapshot(active,{...opts,signal:cancel.signal,progress:p=>{if(p.phase==='copy'&&p.done===2)cancel.abort()}}));
+ const cache=join(active+'.migrations','.resume-'+fingerprint);
+ const children=await readdir(active+'.migrations');assert.deepEqual(children,['.resume-'+fingerprint]);
+ // A damaged checkpoint must never be treated as valid or injected into a story.
+ const damaged=join(cache,'characters','A.json');await writeFile(damaged,'invalid');
+ const resumed=await createMigrationSnapshot(active,opts);
+ assert.equal(resumed.stats.copied,4);assert.equal(resumed.stats.reusedCopies,1);assert.equal(resumed.stats.lazyStories,3);assert.equal(resumed.stats.characters,1);
+ assert.equal(await readFile(join(resumed.root,'migration-sources','characters','A.json'),'utf8'),'{"name":"A","description":"D"}');
+ assert.equal((await createMigrationSnapshot(active,opts)).reused,true);
+ assert.deepEqual(await readdir(active+'.migrations'),[fingerprint+'-lazy']);
+});
