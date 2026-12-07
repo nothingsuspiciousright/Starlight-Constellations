@@ -15,7 +15,8 @@ test('navigator returns literal passage and source range with competing sense lo
  const n=searchNavigator({accepted,query:'Ключ от замка двери'});assert.equal(n.hits[0].volume,'v0');assert.equal(n.hits[0].text,volumes[0].text);assert.deepEqual(n.hits[0].offset,[0,volumes[0].text.length]);assert.equal(n.hits[0].scope,'unknown');assert.equal(n.hits[0].from,1);
 });
 test('manual graph association is retrieval only, not an automatic candidate',()=>{
- const accepted=[{v:vol(0,'She kept a photograph.'),start:0,end:1}];
+ const accepted=[{v:vol(0,'She felt nostalgia.'),start:0,end:1}];
+ assert(!expandConcepts(new Set(['fleeting_beauty'])).has('photography')); // Three hops; original graph deliberately stops after two.
  const manual=searchNavigator({accepted,query:'мимолетная красота'});assert(manual.hits.some(h=>h.reasons.some(r=>r.startsWith('association only:'))));
  assert.equal(searchNavigator({accepted,query:'мимолетная красота',manual:false}).hits.length,0);
 });
