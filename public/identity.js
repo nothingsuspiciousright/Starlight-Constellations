@@ -22,15 +22,16 @@ export function mountIdentity(parent,mode){
   body.replaceChildren();
   if(['gallery','lore'].includes(mode))renderBinding(body);
   const title=el('h3','panel-section',mode==='lore'?'Silver Lorebooks':mode==='gallery'?'Портреты и галереи':mode==='character'?'Персонажи · Character Cards':'Персоны · Facets');body.append(title);
+  const createActions=el('div','identity-create-actions');
   if(mode==='persona'){
-   body.append(el('p','panel-note','Твои игровые личности: Original, Facets, портрет и привязка к истории.'),button('＋ Персона',()=>editor({kind:'persona',name:'Новая персона',description:'',facets:[]})));
+   body.append(el('p','panel-note','Твои игровые личности: Original, Facets, портрет и привязка к истории.'));createActions.append(button('＋ Персона',()=>editor({kind:'persona',name:'Новая персона',description:'',facets:[]})));body.append(createActions);
   }
   if(mode==='character'){
-   body.append(el('p','panel-note','Карточки рассказчиков и NPC, вступления, сценарии и новые истории.'),button('＋ Персонаж',()=>editor({kind:'character',payload:{spec:'chara_card_v2',spec_version:'2.0',data:{name:'Новый персонаж',description:'',personality:'',scenario:'',first_mes:'',mes_example:'',alternate_greetings:[]}}})));
+   body.append(el('p','panel-note','Карточки рассказчиков и NPC, вступления, сценарии и новые истории.'));createActions.append(button('＋ Персонаж',()=>editor({kind:'character',payload:{spec:'chara_card_v2',spec_version:'2.0',data:{name:'Новый персонаж',description:'',personality:'',scenario:'',first_mes:'',mes_example:'',alternate_greetings:[]}}})));body.append(createActions);
    fileInput(body,'Импорт карточки JSON / PNG','.json,.png,application/json,image/png',guard(async([f])=>{if(f.size>12*1024*1024)throw Error('Файл слишком большой');if(f.name.toLowerCase().endsWith('.png'))await api('/png',f,true);else await api('',{kind:'character',payload:JSON.parse(await f.text())});await refresh()}));
   }
   if(mode==='lore'){
-   body.append(button('＋ Лорбук',()=>editor({kind:'lorebook',name:'Новый лорбук',payload:{entries:{}}})));
+   createActions.append(button('＋ Лорбук',()=>editor({kind:'lorebook',name:'Новый лорбук',payload:{entries:{}}})));body.append(createActions);
    fileInput(body,'Импорт лорбука JSON','.json,application/json',guard(async([f])=>{if(f.size>8*1024*1024)throw Error('Файл слишком большой');await api('',{kind:'lorebook',name:f.name.replace(/\.json$/i,''),payload:JSON.parse(await f.text())});await refresh()}));
   }
   const list=el('div','identity-list');body.append(list);

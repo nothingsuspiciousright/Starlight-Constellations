@@ -447,7 +447,7 @@ body[data-assistant=on] #quick-persona{display:none}.assistant-card .library-cov
  --control-edge:color-mix(in srgb,var(--ink) 17%,transparent);
  --control-hover:color-mix(in srgb,var(--ink) 9%,transparent);
 }
-#panel :is(button,.file,.library-export):not(.prompt-grip,.prompt-row-title,.model-choice,.icon-button,.persona-tarot,#panel-close):not([aria-pressed=true]),
+#panel :is(button,.file,.library-export):not(.prompt-grip,.prompt-row-title,.model-choice,.icon-button,.persona-tarot,.background-choice,#panel-close):not([aria-pressed=true]),
 #narrative-dialog .panel-content button,
 #panel :is(select,input:not([type=checkbox],[type=range],[type=color],[type=radio]),textarea),
 .arcana-popover :is(select,input:not([type=checkbox]),.file),
@@ -455,12 +455,12 @@ body[data-assistant=on] #quick-persona{display:none}.assistant-card .library-cov
  background:var(--control-glass);border:1px solid var(--control-edge);box-shadow:none;
  font-weight:300;color:var(--ink);text-shadow:none;
 }
-#panel :is(button,.file,.library-export):not(.prompt-grip,.prompt-row-title,.model-choice,.icon-button,.persona-tarot,#panel-close):not(:disabled):is(:hover,:active),
+#panel :is(button,.file,.library-export):not(.prompt-grip,.prompt-row-title,.model-choice,.icon-button,.persona-tarot,.background-choice,#panel-close):not(:disabled):is(:hover,:active),
 #narrative-dialog .panel-content button:not(:disabled):is(:hover,:active),
 #persona-popover :is(.persona-quick-facets button,.persona-clear):not(:disabled):is(:hover,:active){
  background:var(--control-hover);border-color:color-mix(in srgb,var(--ink) 32%,transparent);box-shadow:none;
 }
-#panel button[aria-pressed=true]:not(.model-choice){background:color-mix(in srgb,var(--ink) 13%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 44%,transparent)}
+#panel button[aria-pressed=true]:not(.model-choice,.background-choice){background:color-mix(in srgb,var(--ink) 13%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 44%,transparent)}
 #panel .panel-content input[type=file]::file-selector-button{
  font:inherit;color:var(--ink);background:var(--control-glass);border:1px solid var(--control-edge);border-radius:5px;padding:4px 8px;margin-inline-end:7px;cursor:pointer;
 }
@@ -497,3 +497,41 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 .message .swipes>button:disabled{opacity:.3;background:transparent;border:0;box-shadow:none}
 .message .swipes>button:focus-visible{outline:1px solid var(--accent);outline-offset:-7px;border-radius:50%}
 .message .swipes>span{min-width:30px;text-align:center;font-variant-numeric:tabular-nums;font-weight:300}
+
+/* Silver Miniatures — compact text actions throughout the application.
+   Keep artwork, navigational icons, prompt reorder handles and Arcana primary separate. */
+:root{--minor-action-height:30px;--minor-action-edge:color-mix(in srgb,var(--ink) 13%,transparent)}
+#panel .panel-content :is(button,.file,.library-export):not(.arcana-primary,.background-choice,.model-choice,.prompt-grip,.prompt-row-title,.persona-tarot,.icon-button){
+ min-height:var(--minor-action-height);max-width:100%;padding:4px 9px;
+ font-size:clamp(11px,calc(var(--ui-size) - 1px),14px);line-height:1.35;
+ border-radius:5px;border-color:var(--minor-action-edge);font-weight:300;
+ white-space:normal;overflow-wrap:anywhere;box-shadow:none;
+}
+#panel .panel-content .panel-grid button{min-height:44px;padding:6px 9px;gap:2px;text-align:left}
+#panel .panel-content .panel-grid small{font-size:10px;line-height:1.2}
+#panel .panel-content .model-filters button{border-radius:20px;white-space:nowrap;overflow-wrap:normal;padding-inline:9px}
+#panel .panel-content .model-picker-head button{border-radius:20px}
+#panel .panel-content .prompt-order-tools button{min-width:32px;padding:3px 5px}
+#panel .panel-content .panel-card button:not(.arcana-primary,.model-choice){margin-top:5px}
+#panel .panel-content .grimoire-story button:not(.arcana-primary){margin-top:auto}
+#panel .panel-content :is(.panel-toolbar,.library-bar){gap:6px;align-items:center}
+#panel .panel-content .library-export{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+#panel .panel-content input[type=file]::file-selector-button{font-size:11px;padding:3px 7px;border-radius:4px}
+#narrative-dialog .panel-content button:not(.arcana-primary){min-height:var(--minor-action-height);padding:4px 10px;font-size:12px;line-height:1.35}
+.home-actions button,.home-recent button{min-height:var(--minor-action-height);padding:4px 9px;background:var(--control-glass);border-color:var(--minor-action-edge);font-size:12px;font-weight:300}
+#persona-popover :is(.persona-quick-facets button,.persona-clear){min-height:var(--minor-action-height);padding:4px 8px;line-height:1.35}
+#orbit-menu .arcana-action,#orbit-menu .narrative-actions>button,#orbit-menu .narrative-actions>a{min-height:32px;padding:4px 8px}
+#panel .identity-create-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 12px;min-width:0}
+#panel .identity-body>.identity-list{margin-top:8px;gap:9px;min-width:0}
+#panel .identity-card{min-width:0;align-items:start}
+#panel .identity-detail{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+#panel .identity-detail>button{margin:3px 0 0;align-self:flex-start;max-width:100%}
+#panel .identity-detail>h3{max-width:100%;overflow-wrap:anywhere}
+#panel .identity-detail>.muted{line-height:1.35}
+#panel .identity-body>.identity-create-actions+.identity-list{margin-top:0}
+#panel .identity-body>.identity-create-actions>button{flex:0 1 auto}
+#panel .identity-body>.identity-create-actions>button:not(:disabled){background:var(--control-glass)}
+/* The quick persona remains a circle; the draft consumes only the remaining space. */
+.composer-line #narrative-draft{flex:1 1 0;min-width:0;width:0}
+#quick-persona{flex-shrink:0;min-width:36px;margin:0}
+@media(pointer:coarse){:root{--minor-action-height:36px}}

@@ -64,3 +64,14 @@ test('quick persona picker binds facet without losing draft and respects lock',a
  await panel(page,'Персоны');await page.locator('.identity-card').filter({hasText:name}).getByRole('button',{name:'Открыть',exact:true}).click();await expect(page.getByLabel('Персона',{exact:true})).toHaveValue(/^[a-f0-9]{32}$/);await expect(page.getByLabel('Воплощение Facet')).toHaveValue(/^[a-f0-9]{32}$/);await page.getByLabel('Закрепить персону (Persona Lock)').check();await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('Персона',{exact:true})).toBeDisabled();await page.getByRole('button',{name:'Закрыть меню'}).click();
  await page.locator('#quick-persona').click();await expect(page.locator('#persona-popover')).toContainText('Персона закреплена');await expect(page.locator('#persona-popover').getByRole('button',{name:'Без персоны'})).toBeDisabled();await page.keyboard.press('Escape');await expect(page.locator('#persona-popover')).toBeHidden();
 });
+
+test('persona creation and catalog actions are compact and separated on narrow screens',async({page})=>{
+ await page.setViewportSize({width:320,height:740});await page.goto('/');
+ await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
+ await expect(page.locator('.library-import-report')).toContainText('Демо готово');await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');
+ const add=page.getByRole('button',{name:'＋ Персона',exact:true}),list=page.locator('.identity-list'),open=list.getByRole('button',{name:'Открыть',exact:true}).first();
+ await expect(add).toBeVisible();await expect(open).toBeVisible();
+ const a=await add.boundingBox(),b=await list.boundingBox(),c=await open.boundingBox();
+ expect(a.y+a.height).toBeLessThanOrEqual(b.y-6);expect(a.height).toBeLessThanOrEqual(38);expect(c.height).toBeLessThanOrEqual(38);
+ await expect.poll(()=>page.locator('.identity-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+});
