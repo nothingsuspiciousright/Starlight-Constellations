@@ -1,6 +1,6 @@
 import {prefixHeights,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange} from './reader-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
-import {streamProjection} from './manuscript-core.js';
+import {streamProjection,cleanCopy} from './manuscript-core.js';
 import {createDisplayPipeline} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
@@ -59,14 +59,15 @@ async function quickErase(button){const picked=eraseSelection;if(!picked||picked
  try{if(!await working?.action('inline-save',row,{ticket,text:next}))note('Фрагмент не удалён. История не изменена.')}catch(err){note(err.message)}
 }
 async function saveQuote(button){const picked=eraseSelection;if(!picked||picked.quote!==button)return;clearErase();document.getSelection()?.removeAllRanges();await working?.action('luminance',picked.row,{kind:'quote',text:picked.text})}
-function markButton(label,glyph,kind,row,cls='post-icon'){const b=textEl('button',cls,glyph);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=async()=>{b.disabled=true;try{await working?.action('luminance',row,{kind})}finally{b.disabled=false}};return b}
+function markButton(label,glyph,kind,row,cls='post-icon',text=''){const b=textEl('button',cls,glyph);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=async()=>{b.disabled=true;try{await working?.action('luminance',row,{kind,text})}finally{b.disabled=false}};return b}
 function decorateMarks(article,row){
- article.querySelector(':scope > .lunar-bookmark')?.remove();const menu=article.querySelector('.post-menu');menu?.querySelectorAll('.luminance-mark').forEach(n=>n.remove());article.querySelector(':scope > .margin-note')?.remove();article.querySelector('.golden-swipe')?.remove();
+ article.querySelector(':scope > .lunar-bookmark')?.remove();const menu=article.querySelector('.post-menu');menu?.querySelectorAll('.luminance-mark').forEach(n=>n.remove());article.querySelector(':scope > .margin-note')?.remove();article.querySelector(':scope > .reading-ribbon')?.remove();article.querySelector(':scope > .reaction-mark')?.remove();article.querySelector(':scope > .reaction-picker')?.remove();
  if(!working||row.temporary||row.error||row.assistantWelcome)return;
- const items=working.marksFor?.(row)??[],moon=items.some(x=>x.kind==='moon'),gold=items.some(x=>x.kind==='gold'&&x.variant===row.chosen),memo=items.find(x=>x.kind==='note');article.classList.toggle('has-lunar-bookmark',moon);
+ const items=working.marksFor?.(row)??[],moon=items.some(x=>x.kind==='moon'),memo=items.find(x=>x.kind==='note'),ribbon=items.find(x=>x.kind==='ribbon'),reaction=items.find(x=>x.kind==='reaction');article.classList.toggle('has-lunar-bookmark',moon);
  if(moon){const ribbon=markButton('Снять лунную закладку','','moon',row,'lunar-bookmark');ribbon.innerHTML='<svg viewBox="0 0 32 48" aria-hidden="true"><path class="lunar-ribbon" d="M2 1H30V46L16 38 2 46Z"/><path class="lunar-seam" d="M5 4H27V40L16 34 5 40Z"/><path class="lunar-shield" d="M9 10H23V20Q23 27 16 31Q9 27 9 20Z"/><path class="lunar-crescent" d="M19 13A8 8 0 1 0 21 25A7 7 0 0 1 19 13Z"/><path class="lunar-star" d="M21 13V19M18 16H24"/></svg>';article.append(ribbon)}
- if(menu){const mark=markButton(moon?'Снять лунную закладку':'Лунная закладка','☾','moon',row,'post-icon luminance-mark');mark.setAttribute('aria-pressed',String(moon));menu.prepend(mark,markButton('Заметка на полях','✎','note',row,'post-icon luminance-mark'))}
- if(row.role==='assistant'&&mode.value!=='book'){const b=markButton(gold?'Убрать любимый свайп':'Любимый свайп',gold?'✦':'✧','gold',row,'post-icon golden-swipe');b.setAttribute('aria-pressed',String(gold));const host=article.querySelector('.swipes')??article.querySelector('.post-actions');host?.prepend(b)}
+ if(menu){const mark=markButton(moon?'Убрать закладку':'Лунная закладка','☾','moon',row,'post-icon luminance-mark');mark.setAttribute('aria-pressed',String(moon));menu.prepend(mark,markButton('Заметка на полях','✎','note',row,'post-icon luminance-mark'),markButton('Оставить ленту чтения','⌑','ribbon',row,'post-icon luminance-mark'));const copy=textEl('button','post-icon luminance-mark','▣');copy.type='button';copy.title='Копировать чистый текст';copy.setAttribute('aria-label',copy.title);copy.onclick=async()=>{try{await navigator.clipboard.writeText(cleanCopy(row.text));note('✧ Повествование скопировано')}catch{note('Не удалось скопировать: разреши доступ к буферу обмена')}};const react=textEl('button','post-icon luminance-mark','♡');react.type='button';react.title='Поставить реакцию';react.setAttribute('aria-label',react.title);react.onclick=()=>{const old=article.querySelector('.reaction-picker');if(old){old.remove();return}const picker=textEl('div','reaction-picker','');for(const glyph of ['♡','✧','☾','❦','☀','☄'])picker.append(markButton('Реакция '+glyph,glyph,'reaction',row,'post-icon',glyph));article.append(picker)};menu.append(copy,react)}
+ if(ribbon)article.append(textEl('span','reading-ribbon','⌑'));
+ if(reaction&&mode.value!=='book')article.append(markButton('Снять реакцию '+reaction.text,reaction.text,'reaction',row,'reaction-mark',reaction.text));
  if(memo&&mode.value!=='book'&&!article.classList.contains('is-editing')){const note=textEl('button','margin-note','✎  '+memo.text);note.type='button';note.title='Править заметку на полях';note.onclick=()=>working?.action('luminance',row,{kind:'note'});article.append(note)}
 }
 document.addEventListener('starlight:luminance',()=>{for(const [id,node] of nodes){const row=cache.get(id);if(row&&node.dataset.temporary!=='true')decorateMarks(node,row)}});

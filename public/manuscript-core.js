@@ -169,3 +169,10 @@ export function legacyInlineTokens(source){
  if(end<s.length)out.push({kind:'text',text:s.slice(end)});
  return out;
 }
+
+// Known technical blocks are excluded; unknown or malformed markup stays literal.
+export function cleanCopy(source){
+ const raw=String(source??'');
+ const stripped=raw.replace(/<mobile_header\b(?:"[^"]*"|'[^']*'|[^'">])*\/\s*>/gi,'').replace(/<(en|statblock|sola_easel|reasoning|think)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi,'').replace(/\[CURRENT POSES AND PHYSICAL CONTACT\][\s\S]*?\[\/CURRENT POSES AND PHYSICAL CONTACT\]/gi,'');
+ const {parts}=splitMessage(stripped);return parts.filter(p=>p.kind==='prose'||p.kind==='paper'||p.kind==='transition').map(p=>p.kind==='transition'?'['+p.text+']':p.kind==='paper'?p.label+'\n'+p.text:p.text).join('\n\n').replace(/<\/?ru(?:\s[^>]*)?>/gi,'').trim();
+}
