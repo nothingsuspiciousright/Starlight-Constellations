@@ -882,3 +882,7 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .demo-winter-header>small{padding:0 8px;margin-top:5px;font-size:11px;line-height:1.4}
 .demo-winter-header .demo-header-temperature{display:flex;justify-content:center;gap:12px}
 .demo-winter-header .demo-header-atmosphere{margin-top:8px;padding:8px 10px;border-top:1px solid var(--line);font:italic 13px/1.45 var(--prose-font);color:var(--ink)}
+
+/* Stale library session: preserve the old draft, never auto-reload. */
+.library-session-notice{position:fixed;z-index:9999;inset:auto 10px 12px;max-width:560px;margin:auto;display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:12px/1.5 var(--ui-font);box-shadow:0 6px 24px #0008}
+.library-session-notice>span{flex:1;min-width:0}.library-session-notice>button{flex-shrink:0;min-height:36px}

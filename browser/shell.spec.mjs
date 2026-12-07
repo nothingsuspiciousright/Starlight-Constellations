@@ -56,3 +56,13 @@ test('settings service cards follow all workspace sections',async({page})=>{
 });
 
 test('winter home prologue has eight poem lines and native state, pose and recap blocks',async({page})=>{await page.goto('/');const demo=page.locator('.demo-message');await expect(demo.locator('.demo-author')).toContainText('Ви');await expect(demo.locator('.scene-header')).toContainText('Снегопад',{ignoreCase:true});await expect(demo.locator('.demo-header-time')).toContainText('Пн, 07 | Дек');await expect(demo.locator('.demo-header-temperature')).toContainText('I 19°C');await expect(demo.locator('.demo-header-temperature')).toContainText('O −4°C');await expect(demo.locator('.demo-header-atmosphere')).toContainText('Старая бумага');await expect(demo.locator('.demo-poem > span')).toHaveCount(8);await expect(demo.locator('.demo-poem')).toContainText('Had I the heaven');await expect(demo.locator('.manuscript-stat')).toHaveCount(1);await expect(demo.locator('.manuscript-stat')).toContainText('CURRENT POSES AND PHYSICAL CONTACT');await expect(demo.locator('.recap')).toHaveCount(1);await demo.locator('.recap summary').first().click();await expect(demo.locator('.recap').first()).toContainText('Shadow rested at his feet');});
+
+test('browser session pin blocks stale API writes and reads but permits restart probes',async({page})=>{
+ await page.goto('/');const instance=await page.locator('meta[name="starlight-instance"]').getAttribute('content');expect(instance).toMatch(/^[a-f0-9-]{36}$/);
+ const current=await page.evaluate(async()=>{const r=await fetch('/api/stories/page?limit=1');return r.status});expect(current).toBe(200);
+ const headers={'X-Starlight-Import':'1','X-Starlight-Instance':'stale','Content-Type':'application/json',Origin:new URL(page.url()).origin};
+ const stale=await page.request.post('/api/stories',{headers,data:{title:'Must not be written',assistant:true}});expect(stale.status()).toBe(409);expect((await stale.json()).code).toBe('STALE_LIBRARY_SESSION');
+ const read=await page.request.get('/api/stories',{headers});expect(read.status()).toBe(409);
+ const probe=await page.request.get('/api/migration/libraries',{headers});expect(probe.status()).toBe(200);
+ const missing=await page.request.post('/api/stories',{headers:{'Sec-Fetch-Dest':'empty','X-Starlight-Import':'1','Content-Type':'application/json',Origin:new URL(page.url()).origin},data:{title:'Old unpinned tab',assistant:true}});expect(missing.status()).toBe(409);
+});
