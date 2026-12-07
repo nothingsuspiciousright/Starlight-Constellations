@@ -27,7 +27,9 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: node scripts/windows-smoke.mjs
+        id: windows-core
+      - if: ${{ !cancelled() && (steps.windows-core.outcome == 'success' || steps.windows-core.outcome == 'failure') }}
+        run: node scripts/windows-smoke.mjs
   browser:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[beta-ci]')
     runs-on: ubuntu-24.04
@@ -38,8 +40,14 @@ jobs:
           node-version: 22
       - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
-      - run: npm run benchmark:browser
+      - run: npm run test:browser -- --output=test-results/regression
+        id: browser-regression
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/regression
+      - if: ${{ !cancelled() && (steps.browser-regression.outcome == 'success' || steps.browser-regression.outcome == 'failure') }}
+        run: npm run benchmark:browser -- --output=test-results/benchmark
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/benchmark
       - uses: actions/upload-artifact@v4
         if: always()
         with:

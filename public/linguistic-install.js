@@ -17,7 +17,7 @@ export function mountLinguisticInstall(host,{compact=false}={}){
  async function start(mode){
   if(active)return;if(mode==='local'&&!path.value.trim()){status.textContent='Укажи путь к локальной Хронике';return}
   if(!confirm(mode==='download'?'Скачать словари из закрытого репозитория Sola Chronicle через сохранённую Git-авторизацию? Только локальное личное использование.':'Скопировать проверенные словари из выбранной локальной папки?'))return;
-  const controller=new AbortController();active=controller;download.disabled=local.disabled=apply.disabled=true;
+  const controller=new AbortController();active=controller;pruneMounts();for(const c of mounted.keys())for(const b of c.querySelectorAll('button'))b.disabled=true;
   const loader=beginLoading('✧ Linguistic Intelligence',{detail:'Preparing dictionary installation…'});
   // Cancel inside the existing modal loader, not behind it.
   const loading=document.getElementById('starlight-loading'),cancel=el('button','','Отменить загрузку');cancel.type='button';cancel.onclick=()=>controller.abort();loading?.append(cancel);
@@ -26,9 +26,9 @@ export function mountLinguisticInstall(host,{compact=false}={}){
    if(!r.ok){const v=await r.json();throw Error(v.error||'Dictionary installation failed')}
    const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',done=false;
    for(;;){const x=await reader.read();buffer+=decoder.decode(x.value??new Uint8Array(),{stream:!x.done});const lines=buffer.split('\n');buffer=lines.pop()??'';for(const line of lines){if(!line.trim())continue;const v=JSON.parse(line);if(v.phase==='error')throw Error(v.detail);if(v.phase==='done')done=true;loader.update({detail:v.detail,done:v.done,total:v.phase==='fetch'?null:v.total});status.textContent=v.detail}if(x.done)break}
-   if(!done)throw Error('Download interrupted; retry safely');document.dispatchEvent(new CustomEvent('starlight:linguistics-installed'));await refresh();
+   if(!done)throw Error('Download interrupted; retry safely');
   }catch(e){status.textContent=controller.signal.aborted?'Загрузка отменена · можно повторить':e.message}
-  finally{cancel.remove();loader.end();active=null;download.disabled=local.disabled=apply.disabled=false}
+  finally{cancel.remove();loader.end();active=null;pruneMounts();for(const c of mounted.keys())for(const b of c.querySelectorAll('button'))b.disabled=false;document.dispatchEvent(new CustomEvent('starlight:linguistics-installed'))}
  }
  if(compact){download.hidden=local.hidden=true;status.textContent='Проверяем словари…'}pruneMounts();mounted.set(card,refresh);void refresh();
 }
