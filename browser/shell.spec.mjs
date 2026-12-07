@@ -117,3 +117,8 @@ test('story-specific Arcana controls are disabled without an open RP story',asyn
  await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="arcana"]').click();
  await expect(page.getByRole('button',{name:'Сбросить колоду этого чата'})).toBeDisabled();await expect(page.getByLabel('Рассудок',{exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Предпросмотр эффектов'})).toBeEnabled();
 });
+
+test('dictionary status failure offers retry in settings',async({page})=>{
+ let fail=true;await page.route('**/api/linguistic-pack',r=>r.fulfill(fail?{status:503,contentType:'application/json',body:'{}'}:{json:{state:'ready',files:3,bytes:100,running:false}}));await page.goto('/');await page.getByRole('button',{name:'Меню',exact:true}).click();
+ const pack=page.locator('#panel .linguistic-pack-card');await expect(pack.getByRole('button',{name:'Повторить проверку'})).toBeVisible();fail=false;await pack.getByRole('button',{name:'Повторить проверку'}).click();await expect(pack).toContainText('Словари установлены');await expect(pack.getByRole('button',{name:'Повторить проверку'})).toBeHidden();
+});
