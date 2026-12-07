@@ -1147,3 +1147,29 @@ body[data-weather-effects="off"] .scene-header.header-weather-starfall::before,b
  body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="center"] .message.has-portrait>.tarot-rail{float:none;margin:7px auto 12px}
  body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="center"] .tarot-stick .tarot-constellation{height:35px}
 }
+
+/* Equal portrait gutters on mobile, independent of the prose padding slider. */
+@media(max-width:760px){
+ body[data-avatars="on"]:not([data-reading="book"]) .message.has-portrait{
+  --portrait-gutter:min(var(--pad),10px);
+ }
+ body[data-avatars="on"]:not([data-reading="book"]):not([data-mobile-portrait="header"]):not([data-mobile-portrait="center"]) .message.has-portrait{
+  padding-left:calc(var(--tarot-w) + 2 * var(--portrait-gutter));
+ }
+ body[data-avatars="on"]:not([data-reading="book"]):not([data-mobile-portrait="header"]):not([data-mobile-portrait="center"]) .message.has-portrait>.tarot-rail{
+  left:var(--portrait-gutter);
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait{
+  padding-left:var(--portrait-gutter);
+  padding-right:var(--portrait-gutter);
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait>.tarot-rail{
+  margin-right:var(--portrait-gutter);
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header){
+  column-gap:var(--portrait-gutter);
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header)>.tarot-rail{
+  margin-right:0;
+ }
+}

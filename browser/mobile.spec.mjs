@@ -15,5 +15,18 @@ test('mobile header portrait preserves full prose width and optional centered co
  const m=document.createElement('article');m.className='message has-portrait assistant';m.style.cssText='position:fixed;top:100px;left:0;right:0;z-index:100';m.innerHTML='<div class="tarot-rail"><div class="tarot-stick"><button class="tarot-card"></button><div class="cartographer-meta">#1</div></div></div><div class="heading">Story title</div><div class="scene-header manuscript-header">Scene location</div><div class="body">Full width prose</div>';document.body.append(m);
  const width=()=>({message:m.clientWidth,body:m.querySelector('.body').clientWidth,rail:m.querySelector('.tarot-rail').getBoundingClientRect().toJSON(),article:m.getBoundingClientRect().toJSON()});
  const header=width();document.body.dataset.mobilePortrait='center';const center=width();document.body.dataset.mobilePortrait='side';const side=width();m.remove();return {header,center,side}});
- expect(sizes.header.body).toBeGreaterThan(sizes.side.body+65);expect(sizes.center.body).toBe(sizes.header.body);expect(Math.abs(sizes.center.rail.left+sizes.center.rail.width/2-sizes.center.article.left-sizes.center.article.width/2)).toBeLessThan(2);
+ expect(sizes.header.body).toBeGreaterThan(sizes.side.body+65);expect(sizes.center.body).toBeGreaterThan(sizes.side.body+65);expect(Math.abs(sizes.center.rail.left+sizes.center.rail.width/2-sizes.center.article.left-sizes.center.article.width/2)).toBeLessThan(2);
+});
+
+test('mobile portrait has equal left and right gutters in side and header layouts',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ const gaps=await page.evaluate(()=>{
+  document.body.dataset.avatars='on';document.body.dataset.reading='reader';
+  document.documentElement.style.setProperty('--avatar-size','96px');
+  const m=document.createElement('article');m.className='message has-portrait assistant';m.style.cssText='position:fixed;top:100px;left:0;right:0';
+  m.innerHTML='<div class="tarot-rail"><div class="tarot-stick"><button class="tarot-card"></button></div></div><div class="heading">Story title</div><div class="scene-header manuscript-header">Scene location</div><div class="body">Full width prose</div>';document.body.append(m);
+  const measure=()=>{const a=m.getBoundingClientRect(),c=m.querySelector('.tarot-card').getBoundingClientRect(),h=m.querySelector('.heading').getBoundingClientRect();return [c.left-a.left-parseFloat(getComputedStyle(m).borderLeftWidth),h.left-c.right]};
+  const out=[];for(const pad of [8,16,30]){document.documentElement.style.setProperty('--pad',pad+'px');for(const mode of ['side','header']){document.body.dataset.mobilePortrait=mode;out.push(measure())}}m.remove();return out;
+ });
+ for(const [left,right] of gaps)expect(Math.abs(left-right)).toBeLessThan(1.1);
 });
