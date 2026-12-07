@@ -41,3 +41,12 @@ test('working story create, append, edit, swipe, undo, branch and draft',async({
  await row.locator('.body').evaluate(el=>{const r=document.createRange();r.setStart(el.firstChild,6);r.setEnd(el.firstChild,16);const sel=document.getSelection();sel.removeAllRanges();sel.addRange(r);document.dispatchEvent(new Event('selectionchange'))});await row.getByRole('button',{name:'Удалить выделенный фрагмент'}).click();await expect(row.locator('.body')).toHaveText('Alpha omega');
  await page.locator('#orbit-toggle').click();await page.locator('#narrative-undo').click();await expect(row.locator('.body')).toHaveText('Alpha remove me omega');
  });
+
+ test('lunar ribbon persists, favorites and private notes remain separate from story',async({page})=>{
+ const name='Lunar '+randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill(name);await page.locator('#narrative-text').fill('Moonlit words');await page.locator('#narrative-confirm').click();
+ const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Moonlit words');await row.getByRole('button',{name:'Действия сообщения'}).click();await row.getByRole('button',{name:'Лунная закладка',exact:true}).click();await expect(row.locator('.lunar-bookmark svg')).toBeVisible();
+ await row.getByRole('button',{name:'Любимый свайп',exact:true}).click();await expect(row.getByRole('button',{name:'Убрать любимый свайп'})).toBeVisible();
+ await page.locator('#cancel').click();await page.reload();await library(page);await page.getByLabel('Поиск в библиотеке').fill(name);await page.locator('.working-list article').filter({has:page.getByRole('heading',{name,exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(row.locator('.lunar-bookmark svg')).toBeVisible();
+ await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="luminance"]').click();await expect(page.locator('.luminance-card')).toContainText(name);await page.getByRole('button',{name:'К сообщению',exact:true}).click();await expect(row.locator('.body')).toHaveText('Moonlit words');
+ await row.getByRole('button',{name:'Снять лунную закладку'}).click();await expect(row.locator('.lunar-bookmark')).toHaveCount(0);
+ });

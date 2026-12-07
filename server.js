@@ -4,6 +4,7 @@ import {inspectUpdate,applyUpdate,assertExclusiveLauncher} from './lib/updater.j
 import {createLibrarySelection} from './lib/library-selection.js';
 import {randomUUID,createHash} from 'node:crypto';
 import {createDraftStore} from './lib/draft-store.js';
+import {createLuminance} from './lib/luminance-store.js';
 import {createMigrationSnapshot,migrationCapacity} from './lib/migration-copy.js';
 import {join as joinPath} from 'node:path';
 import {createLinguisticInstaller} from './lib/linguistic-installer.js';
@@ -28,7 +29,7 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/library-session.js',['library-session.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/updater.js',['updater.js','text/javascript']],['/migration.js',['migration.js','text/javascript']],['/linguistic-install.js',['linguistic-install.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/utility-prompts.js',['utility-prompts.js','text/javascript']],['/reasoning-capabilities.js',['reasoning-capabilities.js','text/javascript']],['/provider-options.js',['provider-options.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/lore-core.js',['lore-core.js','text/javascript']],['/lore-editor.js',['lore-editor.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/regex-core.js',['regex-core.js','text/javascript']],['/regex-studio.js',['regex-studio.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/luminance.js',['luminance.js','text/javascript']],['/library-session.js',['library-session.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/updater.js',['updater.js','text/javascript']],['/migration.js',['migration.js','text/javascript']],['/linguistic-install.js',['linguistic-install.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/utility-prompts.js',['utility-prompts.js','text/javascript']],['/reasoning-capabilities.js',['reasoning-capabilities.js','text/javascript']],['/provider-options.js',['provider-options.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/lore-core.js',['lore-core.js','text/javascript']],['/lore-editor.js',['lore-editor.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/regex-core.js',['regex-core.js','text/javascript']],['/regex-studio.js',['regex-studio.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
 const selection=await createLibrarySelection(process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url)));
 const ignoreSelection=process.env.STARLIGHT_LIBRARY_BASE_ONLY==='1';
@@ -36,7 +37,7 @@ let selected;try{selected=await selection.current({ignore:ignoreSelection})}catc
 const root=selected.root;
 const drafts=createDraftStore(root),draftScope=createHash('sha256').update(root).digest('hex');
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
-const sceneFinder=createSceneFinder(narrative);
+const sceneFinder=createSceneFinder(narrative),luminance=createLuminance(root,narrative);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
 const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
@@ -336,6 +337,16 @@ const server=createServer(async(req,res)=>{
       }
       json(res,404,{error:'Not found'});
      }catch(e){if(res.headersSent){res.destroy();return}if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Identity operation failed',e.code||e.name);json(res,500,{error:'Ошибка локальной записи'})}}return;
+    }
+    if(url.pathname==='/api/luminance'){
+     try{
+      if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      if(req.method==='GET'){const query=Object.fromEntries(url.searchParams);json(res,200,query.locate?await luminance.locate(query.locate):query.marks?{items:await luminance.marks(query.marks)}:await luminance.list(query));return}
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>65536)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      json(res,200,await luminance.mutate(body??{}));
+     }catch(e){if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Luminance failed',e.code||e.name);json(res,500,{error:'Ошибка локальной коллекции'})}}return;
     }
     if(url.pathname.startsWith('/api/stories')){
       try{

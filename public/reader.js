@@ -13,7 +13,7 @@ const inlineDrafts=new Map();let eraseSelection=null;
 const currentEdit=()=>working&&inlineDrafts.get(working.id);
 function editFor(row){const e=currentEdit(),t=working?.editTicket?.(row);return e&&t?.message===e.ticket.message?e:null}
 function note(message){status.classList.remove('quiet-status');status.textContent=message}
-function clearErase(){if(eraseSelection?.button)eraseSelection.button.hidden=true;eraseSelection=null}
+function clearErase(){if(eraseSelection?.button)eraseSelection.button.hidden=true;if(eraseSelection?.quote)eraseSelection.quote.hidden=true;eraseSelection=null}
 function startEdit(row,selection=null){
  const ticket=working?.editTicket?.(row);if(!ticket||working?.swipeState?.(row)?.busy)return;
  const existing=currentEdit();if(existing&&existing.ticket.message!==ticket.message){note('Сначала сохрани или отмени открытый редактор сообщения #'+(existing.ticket.index+1));return}
@@ -50,7 +50,7 @@ function updateEraseSelection(){
  let match=null;
  if(mode.value==='raw'&&host.textContent===row.text){const before=document.createRange();before.selectNodeContents(host);before.setEnd(start,r.startOffset);match=eraseRange(row.text,text,row.text,before.toString().length,true)}
  else if((row.displayText??row.text)===row.text&&start===end&&start.nodeType===Node.TEXT_NODE&&!start.parentElement?.closest('.scene-transition,.manuscript-paper,.list-marker,.drop-cap'))match=eraseRange(row.text,text,start.nodeValue,r.startOffset);
- eraseSelection={button,row,text,match,ticket:working.editTicket?.(row)};button.hidden=false;
+ const quote=article.querySelector('.quick-quote');eraseSelection={button,quote,row,text,match,ticket:working.editTicket?.(row)};button.hidden=false;if(quote)quote.hidden=false;
 }
 document.addEventListener('selectionchange',updateEraseSelection);
 async function quickErase(button){const picked=eraseSelection;if(!picked||picked.button!==button)return;const {row,text,match,ticket}=picked;clearErase();document.getSelection()?.removeAllRanges();if(!ticket)return;
@@ -58,6 +58,18 @@ async function quickErase(button){const picked=eraseSelection;if(!picked||picked
  const next=row.text.slice(0,match.start)+row.text.slice(match.end);
  try{if(!await working?.action('inline-save',row,{ticket,text:next}))note('Фрагмент не удалён. История не изменена.')}catch(err){note(err.message)}
 }
+async function saveQuote(button){const picked=eraseSelection;if(!picked||picked.quote!==button)return;clearErase();document.getSelection()?.removeAllRanges();await working?.action('luminance',picked.row,{kind:'quote',text:picked.text})}
+function markButton(label,glyph,kind,row,cls='post-icon'){const b=textEl('button',cls,glyph);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=async()=>{b.disabled=true;try{await working?.action('luminance',row,{kind})}finally{b.disabled=false}};return b}
+function decorateMarks(article,row){
+ article.querySelector(':scope > .lunar-bookmark')?.remove();const menu=article.querySelector('.post-menu');menu?.querySelectorAll('.luminance-mark').forEach(n=>n.remove());article.querySelector(':scope > .margin-note')?.remove();article.querySelector('.golden-swipe')?.remove();
+ if(!working||row.temporary||row.error||row.assistantWelcome)return;
+ const items=working.marksFor?.(row)??[],moon=items.some(x=>x.kind==='moon'),gold=items.some(x=>x.kind==='gold'&&x.variant===row.chosen),memo=items.find(x=>x.kind==='note');article.classList.toggle('has-lunar-bookmark',moon);
+ if(moon){const ribbon=markButton('Снять лунную закладку','','moon',row,'lunar-bookmark');ribbon.innerHTML='<svg viewBox="0 0 32 48" aria-hidden="true"><path class="lunar-ribbon" d="M2 1H30V46L16 38 2 46Z"/><path class="lunar-seam" d="M5 4H27V40L16 34 5 40Z"/><path class="lunar-shield" d="M9 10H23V20Q23 27 16 31Q9 27 9 20Z"/><path class="lunar-crescent" d="M19 13A8 8 0 1 0 21 25A7 7 0 0 1 19 13Z"/><path class="lunar-star" d="M21 13V19M18 16H24"/></svg>';article.append(ribbon)}
+ if(menu){const mark=markButton(moon?'Снять лунную закладку':'Лунная закладка','☾','moon',row,'post-icon luminance-mark');mark.setAttribute('aria-pressed',String(moon));menu.prepend(mark,markButton('Заметка на полях','✎','note',row,'post-icon luminance-mark'))}
+ if(row.role==='assistant'&&mode.value!=='book'){const b=markButton(gold?'Убрать любимый свайп':'Любимый свайп',gold?'✦':'✧','gold',row,'post-icon golden-swipe');b.setAttribute('aria-pressed',String(gold));const host=article.querySelector('.swipes')??article.querySelector('.post-actions');host?.prepend(b)}
+ if(memo&&mode.value!=='book'&&!article.classList.contains('is-editing')){const note=textEl('button','margin-note','✎  '+memo.text);note.type='button';note.title='Править заметку на полях';note.onclick=()=>working?.action('luminance',row,{kind:'note'});article.append(note)}
+}
+document.addEventListener('starlight:luminance',()=>{for(const [id,node] of nodes){const row=cache.get(id);if(row&&node.dataset.temporary!=='true')decorateMarks(node,row)}});
 const regexNotice=document.createElement('button');regexNotice.type='button';regexNotice.className='regex-compat-notice';regexNotice.hidden=true;status.after(regexNotice);let regexNoticeRefs=[];
 function clearRegexNotice(){regexNoticeRefs=[];regexNotice.hidden=true;regexNotice.textContent=''}
 function showRegexNotice(refs){regexNoticeRefs.push(...refs);regexNotice.textContent='Native compatibility · HTML display skipped: '+[...new Set(regexNoticeRefs.map(x=>x.name))].join(', ')+' ↗';regexNotice.title='Открыть и подсветить эти регексы';regexNotice.hidden=false;}
@@ -162,9 +174,10 @@ function makeRow(row){
  const actions=textEl('div','post-actions',''),more=textEl('button','post-icon','⋯'),edit=textEl('button','post-icon','✎'),menu=textEl('div','post-menu','');
  more.setAttribute('aria-label','Действия сообщения');more.setAttribute('aria-expanded','false');edit.setAttribute('aria-label','Править текст');edit.onclick=()=>startEdit(row);menu.hidden=true;
  const erase=textEl('button','post-icon quick-erase','⌫');erase.type='button';erase.hidden=true;erase.title='Удалить выделенный фрагмент';erase.setAttribute('aria-label',erase.title);erase.onpointerdown=e=>e.preventDefault();erase.onclick=()=>quickErase(erase);
+ const quote=textEl('button','post-icon quick-quote','❦');quote.type='button';quote.hidden=true;quote.title='Сохранить выделенную цитату';quote.setAttribute('aria-label',quote.title);quote.onpointerdown=e=>e.preventDefault();quote.onclick=()=>saveQuote(quote);
  more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))};
  for(const [op,label,path] of [['alternate','＋ Вариант','M12 5v14M5 12h14'],['branch','Ветка','M6 4v16m0-7c0-5 12-1 12-7M15 5l3-3 3 3'],['delete','Удалить','M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7']]){const b=textEl('button','post-icon','');b.type='button';b.title=label;b.setAttribute('aria-label',label);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);b.append(svg);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
- actions.append(menu,erase,more,edit);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
+ actions.append(menu,quote,erase,more,edit);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
  updatePortrait(el,row);
  if(!el.classList.contains('has-portrait'))meta.prepend(cartographerMeta(row));
  el.append(heading);
@@ -175,7 +188,7 @@ function makeRow(row){
   el.updateLive=next=>{const nextContent=textEl('div','live-content','');const projected=mode.value==='raw'||next.role==='user'?next.text:streamProjection(next.text);renderManuscript(nextContent,{...next,assistant:working?.assistant,text:working?.assistant?next.text:projected},mode.value,live?.folds??new Set(),display.features());reconcileStream(content,nextContent);state.hidden=!next.failure;message.textContent=next.failure??'';el.classList.toggle('live-failed',!!next.failure);el.setAttribute('aria-busy',String(next.role==='assistant'&&!next.failure));tokens.textContent=next.text?'≈'+Math.ceil(next.text.length/3.5)+'t':''};
   el.updateLive(row);return el;
  }
- const editing=editFor(row);if(editing&&mode.value!=='book'){renderInline(el,row,editing);return el}
+ const editing=editFor(row);if(editing&&mode.value!=='book'){renderInline(el,row,editing);decorateMarks(el,row);return el}
  renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds,display.features());
  const terminal=!!working&&!row.assistantWelcome&&!row.error&&row.role==='assistant'&&row.id===count-1;
  if(row.swipeCount>1||terminal){
@@ -196,7 +209,7 @@ function makeRow(row){
   next.onclick=()=>generateNext?working?.action('regenerate',row):working?working.action('select',row,row.valid[chosen+1]):select(chosen+1);
   controls.append(prev,label,next);el.append(controls);
  }
- return el;
+ decorateMarks(el,row);return el;
 }
 // Transient rows share the virtual reader's height index, never the source cache.
 function tailTop(){return Math.max(0,(prefix[count]||0)-view.clientHeight)}

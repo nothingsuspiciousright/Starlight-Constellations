@@ -14,6 +14,7 @@ test('Horizon and desktop workspace, Astral Orbit and portable profiles',async({
 });
 test('Grimoire covers, actual message portraits and independent story appearance',async({page})=>{
  await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');
  const card=page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})});
  await expect(card.locator('.grimoire-cover-image')).toBeVisible();await card.getByRole('button',{name:'Открыть рабочую историю'}).click();
  await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();

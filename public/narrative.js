@@ -1,5 +1,6 @@
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait} from './reader.js';
 import {streamCut} from './reader-core.js';
+import {luminanceRequest,mountLuminance} from './luminance.js';
 import {beginLoading} from './loading.js';
 import {selectedConnection} from './connections.js';
 import {observeStory} from './observatory.js';
@@ -119,6 +120,16 @@ async function readDraft(id){
  if(remote){rememberDraft(id,remote);return remote}
  return emptyDraft();
 }
+let marks=new Map(),marksSerial=0;
+function marksFor(row){return marks.get(active?.rowIds[row.id])??[]}
+async function refreshMarks(story){const ticket=++marksSerial;try{const data=await luminanceRequest({marks:story});if(ticket!==marksSerial||active?.id!==story)return;marks=new Map();for(const item of data.items){const rows=marks.get(item.message)??[];rows.push(item);marks.set(item.message,rows)}document.dispatchEvent(new Event('starlight:luminance'))}catch(e){if(active?.id===story){$('status').classList.remove('quiet-status');$('status').textContent=e.message}}}
+export function mountStoryLuminance(parent,close){
+ mountLuminance(parent,{current:currentStory,changed:id=>{if(active?.id===id)refreshMarks(id)},locate:async(target,guard)=>{
+  if(!await openStory(target.story,target.index,guard))return;
+  if(target.kind==='gold'&&target.variant!==target.chosen){if(active.revision!==target.revision||active.rowIds[target.index]!==target.message)throw Error('История изменилась; открой запись заново');if(!await operation({op:'select',message:target.message,variant:target.variant},target.index))throw Error('Не удалось открыть вариант')}
+  close();if(target.changed){$('status').classList.remove('quiet-status');$('status').textContent='Исходный текст изменился; первоначальный фрагмент сохранён в Luminance.'}
+ }});
+}
 function editTicket(row){return active&&active.rowIds[row.id]?{story:active.id,revision:active.revision,message:active.rowIds[row.id],index:row.id}:null}
 function swipeState(row){return {busy:busy||!active,connected:!!active&&row.id===active.messages-1&&row.role==='assistant'&&!!selectedConnection(active.id)}}
 const brandTitle=$('brand-title'),brandName=$('brand-name'),brandSubtitle=$('brand-subtitle');
@@ -152,7 +163,7 @@ function sync(){
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
  paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
 }
-function clear(){generation?.controller.abort();saveDraft(true);active=null;activePersona=null;serial++;draftState=emptyDraft();draft.value='';draft.title='';sync()}
+function clear(){generation?.controller.abort();saveDraft(true);active=null;activePersona=null;marks=new Map();marksSerial++;serial++;draftState=emptyDraft();draft.value='';draft.title='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
 document.addEventListener('starlight:closed',clear);
 document.addEventListener('starlight:connections',sync);
@@ -167,7 +178,8 @@ export async function openStory(id,anchor=null,guard=()=>true){
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft(true);const saved=await readDraft(id);if(ticket!==serial||!guard())return false;saveDraft(true);draftState=saved;draft.value=saved.text;$('narrative-role').value=saved.role==='assistant'?'assistant':'user';draft.title=''}
- active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();return true;
+ if(active?.id!==id){marks=new Map();marksSerial++}
+ active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();refreshMarks(id);return true;
 }
 async function adoptRevision(a,revision,ticket,identityChanged=false){
  let delta;try{delta=await(await api('/'+a.id+'/delta?base='+a.revision+'&revision='+revision)).json()}catch{return null}
@@ -203,6 +215,12 @@ async function action(op,row,variant){
  if(!active||busy)return;
  const a=active,message=a.rowIds[row.id];if(!message)return;
  const base={op,message};
+ if(op==='luminance'){
+  const kind=variant?.kind,t=editTicket(row);let text=variant?.text??'';
+  if(kind==='note'){const existing=marksFor(row).find(x=>x.kind==='note'),answer=await ask('Margin Notes · Заметка на полях',{value:existing?.text??'',note:'Личная заметка. Не отправляется модели.'});if(!answer)return false;text=answer.text}
+  if(!t||active?.id!==t.story||active.revision!==t.revision)return false;
+  try{await luminanceRequest({}, {op:'add',kind,story:t.story,message:t.message,revision:t.revision,text});await refreshMarks(t.story);if(kind==='quote'){$('status').classList.remove('quiet-status');$('status').textContent='✧ Цитата сохранена в Quote Garden'}return true}catch(e){$('status').classList.remove('quiet-status');$('status').textContent=e.message;return false}
+ }
  if(op==='inline-save'){
   const t=variant?.ticket;if(!t||t.story!==a.id||t.revision!==a.revision||t.message!==message)throw Error('История изменилась. Скопируй черновик, отмени редактирование и открой актуальный текст.');
   if(typeof variant.text!=='string'||!variant.text.trim())throw Error('Сообщение не может быть пустым. Для удаления целиком используй действие удаления.');
