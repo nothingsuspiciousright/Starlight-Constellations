@@ -475,3 +475,15 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 #brand-title[data-story=true] #brand-name{font-size:var(--fitted-title,13px);line-height:1.16;letter-spacing:.025em;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip}
 #brand-title[data-story=true]:disabled{opacity:1}
 #brand-title[data-story=true]:is(:hover,:active){background:transparent;border:0;box-shadow:none}
+
+/* Lunar Swipe — crescents only. Keep the invisible touch target, not a button tile. */
+.message .swipes{gap:4px;align-items:center}
+.message .swipes>button{
+ appearance:none;display:inline-grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;
+ padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+ color:var(--accent);font:300 21px/1 Georgia,serif;text-shadow:none;
+}
+.message .swipes>button:not(:disabled):is(:hover,:active){background:transparent;border:0;box-shadow:none;text-shadow:0 0 7px color-mix(in srgb,var(--accent) 45%,transparent)}
+.message .swipes>button:disabled{opacity:.3;background:transparent;border:0;box-shadow:none}
+.message .swipes>button:focus-visible{outline:1px solid var(--accent);outline-offset:-7px;border-radius:50%}
+.message .swipes>span{min-width:30px;text-align:center;font-variant-numeric:tabular-nums;font-weight:300}
