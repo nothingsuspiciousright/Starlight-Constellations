@@ -17,7 +17,7 @@ test('connection profiles and streamed UI, keys not persisted',async({page})=>{
  expect(await page.evaluate(()=>localStorage.getItem('starlight-connections-v1'))).not.toContain('"key":');
 });
 
-test('right swipe generates at the end, including first answer; existing swipes stay local',async({page})=>{
+test('left swipe generates at the end, including first answer; existing swipes stay local',async({page})=>{
  const title='Swipe '+randomUUID();await page.goto('/');
  await page.evaluate(()=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'fixture',name:'Mock',endpoint:'https://example.invalid/v1',model:'mock',stream:true,keyless:true}],selected:'fixture',stories:{}})));
  await page.reload();await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
@@ -34,10 +34,11 @@ test('right swipe generates at the end, including first answer; existing swipes 
   expect(response.ok()).toBeTruthy();const saved=await response.json();
   await route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'delta',text:'Generated '+calls})+'\n'+JSON.stringify({type:'saved',story:saved.id,revision:saved.revision})+'\n'});
  });
- await next().click();await expect(row.locator('.body')).toHaveText('Generated 1');await expect(row.locator('.swipes span')).toHaveText('2 / 2');
- await row.getByRole('button',{name:'Предыдущий вариант'}).click();await expect(row.locator('.body')).toHaveText('Opening');
- await row.getByRole('button',{name:'Следующий вариант',exact:true}).click();await expect(row.locator('.body')).toHaveText('Generated 1');expect(calls).toBe(1);
- await next().click();await expect(row.locator('.body')).toHaveText('Generated 2');await expect(row.locator('.swipes span')).toHaveText('3 / 3');expect(calls).toBe(2);
+ const gesture=dx=>row.locator('.body').evaluate((e,dx)=>{const x=195,y=200,opts={pointerId:7,pointerType:'touch',isPrimary:true,bubbles:true};e.dispatchEvent(new PointerEvent('pointerdown',{...opts,clientX:x,clientY:y}));e.dispatchEvent(new PointerEvent('pointermove',{...opts,clientX:x+dx,clientY:y+2}));e.dispatchEvent(new PointerEvent('pointerup',{...opts,clientX:x+dx,clientY:y+2}))},dx);
+ await gesture(-95);await expect(row.locator('.body')).toHaveText('Generated 1');await expect(row.locator('.swipes span')).toHaveText('2 / 2');
+ await gesture(95);await expect(row.locator('.body')).toHaveText('Opening');
+ await gesture(-95);await expect(row.locator('.body')).toHaveText('Generated 1');expect(calls).toBe(1);
+ await gesture(-95);await expect(row.locator('.body')).toHaveText('Generated 2');await expect(row.locator('.swipes span')).toHaveText('3 / 3');expect(calls).toBe(2);
 });
 test('read-only last swipe never generates',async({page})=>{
  await page.goto('/');let calls=0;await page.route('**/api/generate',r=>{calls++;return r.abort()});

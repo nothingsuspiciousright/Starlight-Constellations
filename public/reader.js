@@ -308,7 +308,7 @@ const swipeExcluded='button,a,input,textarea,select,label,summary,[contenteditab
 view.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!e.isPrimary){swipeGesture=null;return}const node=e.target.closest?.('.message[data-gesture-swipes]');if(!node||e.target.closest(swipeExcluded)||!document.getSelection()?.isCollapsed||e.clientX<24||e.clientX>innerWidth-24)return;swipeGesture={node,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()}});
 view.addEventListener('pointermove',e=>{const g=swipeGesture;if(!g||g.id!==e.pointerId)return;const dx=Math.abs(e.clientX-g.x),dy=Math.abs(e.clientY-g.y);if(dy>18&&dy>dx)swipeGesture=null},{passive:true});
 window.addEventListener('pointercancel',e=>{if(swipeGesture?.id===e.pointerId)swipeGesture=null});
-window.addEventListener('pointerup',e=>{const g=swipeGesture;if(!g||g.id!==e.pointerId)return;swipeGesture=null;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(!g.node.isConnected||!document.getSelection()?.isCollapsed||performance.now()-g.t>700||Math.abs(dx)<65||Math.abs(dx)<2*Math.abs(dy))return;g.node.selectGesture?.(dx>0?1:-1)});
+window.addEventListener('pointerup',e=>{const g=swipeGesture;if(!g||g.id!==e.pointerId)return;swipeGesture=null;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(!g.node.isConnected||!document.getSelection()?.isCollapsed||performance.now()-g.t>700||Math.abs(dx)<65||Math.abs(dx)<2*Math.abs(dy))return;g.node.selectGesture?.(dx<0?1:-1)});
 document.addEventListener('starlight:swipe-state',()=>{for(const node of nodes.values())node.refreshSwipes?.()});
 let activeWeather=null,activeHeader=null;
 function syncHeaderWeather(){
