@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 async function library(page){await page.locator('.mobile-menu:visible, #desktop-nav button:has-text("Библиотека"):visible').first().click()}
-async function panel(page,name){await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('#panel-content').getByRole('button',{name:new RegExp(name)}).click()}
+async function panel(page,name){while(await page.locator('#panel').isVisible()&&await page.locator('#panel').getAttribute('data-section')!=='settings')await page.getByRole('button',{name:'Закрыть меню'}).click();if(!await page.locator('#panel').isVisible())await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('#panel-content').getByRole('button',{name:new RegExp(name)}).click()}
 test('native persona facets, character and lore binding',async({page})=>{
  const unique=randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill('Story '+unique);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
@@ -124,4 +124,15 @@ test('character catalog icon toolbar, filters, favorites and alphabetical sortin
  await page.getByRole('button',{name:'В избранное: '+names[0],exact:true}).click();await expect(page.getByRole('button',{name:'Убрать из избранного: '+names[0],exact:true})).toBeVisible();
  await page.getByLabel('Фильтр персонажей').selectOption('favorite');await expect(page.locator('.character-tarot-name')).toHaveText([names[0]]);
  await page.getByLabel('Фильтр персонажей').selectOption('empty');await expect(page.locator('.character-tarot-name')).toHaveText([names[1],names[0]]);
+});
+
+test('persona catalog supports bulk trash, restore and nested close',async({page})=>{
+ const suffix=randomUUID();await page.goto('/');await panel(page,'Персоны');
+ for(const prefix of ['A','B']){await page.getByRole('button',{name:'＋ Персона',exact:true}).click();await page.getByLabel('Имя персоны').fill(prefix+' '+suffix);await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть '+prefix+' '+suffix,exact:true})).toBeVisible()}
+ await page.getByRole('button',{name:'Открыть A '+suffix,exact:true}).click();await expect(page.getByLabel('Имя персоны')).toBeVisible();await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.getByRole('button',{name:'Открыть A '+suffix,exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Выбрать несколько',exact:true}).click();for(const prefix of ['A','B'])await page.getByRole('button',{name:'Открыть '+prefix+' '+suffix,exact:true}).click();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Удалить (2)',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть A '+suffix,exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Корзина',exact:true}).click();for(const prefix of ['A','B'])await page.getByRole('button',{name:'Открыть '+prefix+' '+suffix,exact:true}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Восстановить (2)',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть A '+suffix,exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'‹ Обычный список',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть A '+suffix,exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.locator('#panel')).toHaveAttribute('data-section','settings');
 });

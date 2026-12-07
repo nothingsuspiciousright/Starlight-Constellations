@@ -27,7 +27,11 @@ function download(name,data){const url=URL.createObjectURL(new Blob([JSON.string
 function fileInput(root,label,accept,fn,multiple=false){const wrap=el('label','library-field',label),i=el('input');i.type='file';i.accept=accept;i.multiple=multiple;i.setAttribute('aria-label',label);i.onchange=async()=>{const files=Array.from(i.files||[]);i.value='';if(!files.length)return;i.disabled=true;try{await fn(files)}finally{i.disabled=false}};wrap.append(i);root.append(wrap);return i}
 export function mountIdentity(parent,mode,options={}){
  const root=el('section','identity-view'),status=el('p','library-status'),body=el('div','identity-body');root.append(status,body);parent.append(root);
- let token=0,catalog=[],initial=options.characterId??null,requestedAction=options.action??null;
+ let token=0,catalog=[],initial=options.characterId??null,requestedAction=options.action??null,selecting=false,trash=false,selected=new Set(),inEditor=false,listScroll=0;
+ const scroller=()=>root.closest('#panel-content');
+ function leaveEditor(){if(!inEditor)return false;inEditor=false;void guard(async()=>{await refresh();if(scroller())scroller().scrollTop=listScroll})();return true}
+ root.starlightBack=leaveEditor;
+ function enterEditor(){if(!inEditor)listScroll=scroller()?.scrollTop??0;inEditor=true;if(scroller())scroller().scrollTop=0}
  const sortOptions=[['recent','Последняя правка карточки'],['activity','Последнее изменение чата'],['count','Больше всего чатов'],['countAsc','Меньше всего чатов'],['name','По имени А–Я'],['nameDesc','По имени Я–А']];
  let characterSort='name',characterFilter='all',characterQuery='',filtersOpen=false;
  try{const saved=JSON.parse(localStorage.getItem('starlight-character-catalog-v1')||'{}');if(sortOptions.some(([k])=>k===saved.sort))characterSort=saved.sort;if(['all','favorite','empty'].includes(saved.filter))characterFilter=saved.filter}catch{}
@@ -40,7 +44,7 @@ export function mountIdentity(parent,mode,options={}){
  }
  const tell=s=>{status.textContent=s};
  const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){tell(e.message)}};
- async function refresh(){const t=++token;const result=await api(mode==='character'?'?characterStats=1':'');if(!root.isConnected||t!==token)return;catalog=result.items;renderList();if(mode==='character'&&initial){const id=initial;initial=null;const record=await api('/'+id);if(!root.isConnected||t!==token)return;if(record.kind==='character')editor(record)}tell(result.warnings||result.storyWarnings?'Недоступные записи: '+(result.warnings||0)+' · истории: '+(result.storyWarnings||0)+' (счётчики могут быть неполными)':'Локальные данные · без отправки модели')}
+ async function refresh(){const t=++token;const params=new URLSearchParams();if(mode==='character')params.set('characterStats','1');if(trash)params.set('trash','1');const result=await api('?'+params);if(!root.isConnected||t!==token)return;catalog=result.items;inEditor=false;selected=new Set([...selected].filter(id=>catalog.some(x=>x.id===id)));renderList();if(mode==='character'&&initial){const id=initial;initial=null;const record=await api('/'+id);if(!root.isConnected||t!==token)return;if(record.kind==='character')editor(record)}tell(result.warnings||result.storyWarnings?'Недоступные записи: '+(result.warnings||0)+' · истории: '+(result.storyWarnings||0)+' (счётчики могут быть неполными)':'Локальные данные · без отправки модели')}
  function renderList(){
   body.replaceChildren();
   if(['gallery','lore'].includes(mode))renderBinding(body);
@@ -60,15 +64,24 @@ export function mountIdentity(parent,mode,options={}){
    createActions.append(button('＋ Лорбук',()=>editor({kind:'lorebook',name:'Новый лорбук',payload:{entries:{}}})));body.append(createActions);
    fileInput(body,'Импорт лорбука JSON','.json,application/json',guard(async([f])=>{if(f.size>8*1024*1024)throw Error('Файл слишком большой');await api('',{kind:'lorebook',name:f.name.replace(/\.json$/i,''),payload:JSON.parse(await f.text())});await refresh()}));
   }
+  const selectionTools=el('div','identity-bulk-tools');
+  function paintSelection(){const del=selectionTools.querySelector('.identity-bulk-apply');if(del){del.disabled=selected.size===0;del.textContent=(trash?'Восстановить':'Удалить')+' ('+selected.size+')'}for(const tile of body.querySelectorAll('[data-bulk-id]')){const on=selected.has(tile.dataset.bulkId);tile.setAttribute('aria-pressed',String(on));tile.classList.toggle('identity-bulk-selected',on);tile.querySelector('.identity-select-indicator').textContent=on?'✓':'○'}}
+  function toggleSelection(id){if(selected.has(id))selected.delete(id);else if(selected.size<500)selected.add(id);else tell('За один раз можно выбрать до 500 записей');paintSelection()}
+  function selectable(tile,item){if(!selecting&&!trash)return false;tile.dataset.bulkId=item.id;tile.append(el('span','identity-select-indicator','○'));tile.onclick=()=>toggleSelection(item.id);return true}
+  if(['character','persona'].includes(mode)){
+   const toggle=button(selecting?'Отменить выбор':'Выбрать несколько',()=>{selecting=!selecting;selected.clear();renderList()});toggle.setAttribute('aria-pressed',String(selecting));selectionTools.append(toggle,button(trash?'‹ Обычный список':'Корзина',guard(async()=>{trash=!trash;selecting=trash;selected.clear();await refresh()})));
+   if(selecting||trash){selectionTools.append(button('Выбрать видимые',()=>{const ids=[...body.querySelectorAll('[data-bulk-id]')].map(x=>x.dataset.bulkId);selected=new Set(ids.slice(0,500));paintSelection()}));const del=button('',guard(async()=>{const records=catalog.filter(x=>selected.has(x.id)&&x.kind===mode);if(!records.length)return;if(!confirm((trash?'Восстановить ':'Переместить в корзину ')+records.length+' записей? Истории и изображения сохранятся.'))return;del.disabled=true;const result=await api('/bulk',{op:trash?'restore':'delete',items:records.map(x=>({id:x.id,revision:x.revision}))});const failed=result.results.filter(x=>!x.ok);selected=new Set(failed.map(x=>x.id));await refresh();tell('Готово: '+(records.length-failed.length)+' из '+records.length+(failed.length?' · '+failed[0].error:''))}));del.className='identity-bulk-apply';selectionTools.append(del)}
+   body.append(selectionTools);if(trash)body.append(el('p','panel-note','Корзина · карточки скрыты из обычных списков. Существующие истории и портреты сохранены.'));
+  }
   function characterTile(name,avatar,open,active=false){const tile=button('',open);tile.className='identity-card character-tarot-tile';tile.setAttribute('aria-label','Открыть '+name);tile.title=name;tile.append(avatar,el('span','character-tarot-name',name));if(active)tile.setAttribute('aria-current','true');return tile}
   const list=el('div','identity-list'+(mode==='character'?' identity-character-grid':''));body.append(list);
   function paintCharacters(){
    if(mode!=='character')return;list.replaceChildren();
-   if(characterFilter==='all'&&!characterQuery.trim()){
+   if(!selecting&&!trash&&characterFilter==='all'&&!characterQuery.trim()){
    const avatar=el('div','identity-avatar-wrap'),art=el('div','library-cover','✧');
    avatar.append(art);if(currentStory()?.assistant)avatar.append(el('span','identity-active-star','✦'));
    const openAssistant=guard(async()=>{
-    ++token;body.replaceChildren();body.append(button('‹ Назад',guard(refresh)),el('h3','panel-section','✧ Assistant'),el('p','panel-note','Только сообщения разговора. Без персонажа, пресета, лорбуков и рекапов.'));
+    enterEditor();++token;body.replaceChildren();body.append(button('‹ Назад',leaveEditor),el('h3','panel-section','✧ Assistant'),el('p','panel-note','Только сообщения разговора. Без персонажа, пресета, лорбуков и рекапов.'));
     const title=field(body,'Название чата','Assistant');
     body.append(button('＋ Новый чат',guard(async()=>{if(await createAssistantStory(title.value,()=>root.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()})));
     for(const s of await listAssistantStories())if(root.isConnected)body.append(button(s.title,guard(async()=>{if(await openStory(s.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()})));
@@ -77,10 +90,10 @@ export function mountIdentity(parent,mode,options={}){
    for(const item of characterItems()){
     const avatar=el('div','identity-avatar-wrap');if(item.portrait)avatar.append(image(item.portrait));else avatar.append(el('div','library-cover','✧'));
     const active=currentStory()?.identity?.character===item.id;if(active){const mark=el('span','identity-active-star','✦');mark.title='Текущая история';mark.setAttribute('aria-label','Персонаж текущей истории');avatar.append(mark)}
-    const tile=characterTile(item.name,avatar,guard(async()=>{const ticket=++token,dialog=parent.closest('dialog'),valid=()=>ticket===token&&root.isConnected&&dialog?.open;tile.disabled=true;try{if(!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory({id:item.id,name:item.name});if(valid())dialog.close()}finally{tile.disabled=false}}),active);tile.dataset.characterId=item.id;
-    const wrap=el('div','character-tile-shell'),fav=button(item.favorite?'★':'☆',guard(async()=>{fav.disabled=true;try{const next=await api('/'+item.id,{revision:item.revision,favorite:!item.favorite});item.favorite=next.favorite;item.revision=next.revision;item.updatedAt=next.updatedAt;if(root.isConnected&&wrap.isConnected)paintCharacters()}finally{fav.disabled=false}}));fav.className='character-favorite';fav.setAttribute('aria-label',(item.favorite?'Убрать из избранного: ':'В избранное: ')+item.name);fav.setAttribute('aria-pressed',String(item.favorite));fav.title=fav.getAttribute('aria-label');wrap.append(tile,fav,el('small','character-chat-count',(item.chatCount??0)+' чатов'));list.append(wrap);
+    const tile=characterTile(item.name,avatar,guard(async()=>{const ticket=++token,dialog=parent.closest('dialog'),valid=()=>ticket===token&&root.isConnected&&dialog?.open;tile.disabled=true;try{if(!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory({id:item.id,name:item.name});if(valid())dialog.close()}finally{tile.disabled=false}}),active);tile.dataset.characterId=item.id;const picking=selectable(tile,item);
+    const wrap=el('div','character-tile-shell'),fav=button(item.favorite?'★':'☆',guard(async()=>{fav.disabled=true;try{const next=await api('/'+item.id,{revision:item.revision,favorite:!item.favorite});item.favorite=next.favorite;item.revision=next.revision;item.updatedAt=next.updatedAt;if(root.isConnected&&wrap.isConnected)paintCharacters()}finally{fav.disabled=false}}));fav.className='character-favorite';fav.setAttribute('aria-label',(item.favorite?'Убрать из избранного: ':'В избранное: ')+item.name);fav.setAttribute('aria-pressed',String(item.favorite));fav.title=fav.getAttribute('aria-label');wrap.append(tile,...(picking?[]:[fav]),el('small','character-chat-count',(item.chatCount??0)+' чатов'));list.append(wrap);
    }
-   if(!list.children.length)list.append(el('p','panel-note','Нет подходящих персонажей.'));
+   if(!list.children.length)list.append(el('p','panel-note','Нет подходящих персонажей.'));paintSelection();
   }
   if(mode==='character'){paintCharacters();return}
   for(const item of catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode)){
@@ -90,11 +103,11 @@ export function mountIdentity(parent,mode,options={}){
     const ticket=++token,dialog=parent.closest('dialog'),valid=()=>ticket===token&&root.isConnected&&dialog?.open;
     tile.disabled=true;try{if(!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory({id:item.id,name:item.name});if(valid())dialog.close()}finally{tile.disabled=false}
    }),currentStory()?.identity?.character===item.id);tile.dataset.characterId=item.id;list.append(tile);continue}
-   if(mode==='persona'){const tile=button('',guard(async()=>editor(await api('/'+item.id))));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);info.append(el('span','persona-profile-name',item.name),el('span','muted persona-profile-meta',item.facets.length+' Facets · '+((item.portrait?1:0)+(item.portraitVariants?.length??0))+' портр.'));if(currentStory()?.identity?.persona===item.id){info.append(el('span','identity-active-label','✦ Привязана к истории'));tile.setAttribute('aria-current','true')}tile.append(avatar,info);list.append(tile);continue}
+   if(mode==='persona'){const tile=button('',guard(async()=>editor(await api('/'+item.id))));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);info.append(el('span','persona-profile-name',item.name),el('span','muted persona-profile-meta',item.facets.length+' Facets · '+((item.portrait?1:0)+(item.portraitVariants?.length??0))+' портр.'));if(currentStory()?.identity?.persona===item.id){info.append(el('span','identity-active-label','✦ Привязана к истории'));tile.setAttribute('aria-current','true')}tile.append(avatar,info);selectable(tile,item);list.append(tile);continue}
    card.append(avatar);
    info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':item.global?'Global World Info':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));if(mode==='persona'&&currentStory()?.identity?.persona===item.id)info.append(el('p','identity-active-label','✦ Привязана к истории'));card.append(info);list.append(card);
   }
-  if(!list.children.length)list.append(el('p','panel-note','Пока нет записей.'));
+  if(!list.children.length)list.append(el('p','panel-note','Пока нет записей.'));paintSelection();
  }
  function renderBinding(host,personaItem=null){
   const story=currentStory(),card=el('section',personaItem?'panel-card persona-binding':'panel-card');host.append(card);card.append(el('h3','','Привязка к истории'));
@@ -135,7 +148,7 @@ export function mountIdentity(parent,mode,options={}){
   }
  }
  function editor(item,galleryOnly=false){
-  ++token;body.replaceChildren();const draft=structuredClone(item),bar=el('div','library-bar');bar.append(button('‹ Назад',guard(refresh)));body.append(bar,el('h3','panel-section',item.name||item.payload?.data?.name||'Новая запись'));
+  enterEditor();++token;body.replaceChildren();const draft=structuredClone(item),bar=el('div','library-bar');bar.append(button('‹ Назад',leaveEditor));body.append(bar,el('h3','panel-section',item.name||item.payload?.data?.name||'Новая запись'));
   const hero=el('div','identity-hero');if(item.kind==='character'||item.kind==='persona')body.append(hero);
   const wardrobe=el('section','persona-wardrobe');if(item.kind==='persona')body.append(wardrobe);
   if(item.id&&item.kind==='persona'&&!galleryOnly){const binding=el('div','persona-binding-host');body.append(binding);renderBinding(binding,item)}

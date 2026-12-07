@@ -1075,3 +1075,12 @@ body[data-motion="off"] .header-glitch .header-field,body[data-motion="off"] .he
 body[data-theme="light"] .scene-header.header-weather-starfall[data-weather-active="true"]::before,body[data-theme="light"] .scene-header.header-weather-starfall[data-weather-active="true"]::after{filter:brightness(.5);opacity:.45}
 body[data-weather-effects="off"] .scene-header.header-weather-starfall::before,body[data-weather-effects="off"] .scene-header.header-weather-starfall::after,body[data-motion="off"] .scene-header.header-weather-starfall::before,body[data-motion="off"] .scene-header.header-weather-starfall::after,body[data-reading="book"] .scene-header.header-weather-starfall::before,body[data-reading="book"] .scene-header.header-weather-starfall::after{display:none;animation:none}
 @media(prefers-reduced-motion:reduce){.scene-header.header-weather-starfall::before,.scene-header.header-weather-starfall::after{display:none;animation:none}}
+
+/* Bulk identity selection: preserve the normal catalog and its card dimensions. */
+.identity-bulk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:7px 0}
+.identity-bulk-tools button{font-size:11px;min-height:32px;padding:4px 8px}
+.identity-bulk-apply{border-color:var(--muted)}
+.identity-card[data-bulk-id]{position:relative}
+.identity-select-indicator{position:absolute;top:5px;right:5px;z-index:2;display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--muted);font-size:14px}
+.identity-card.identity-bulk-selected{outline:1px solid var(--accent);outline-offset:-1px}
+.identity-bulk-selected .identity-select-indicator{color:var(--ink);background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
