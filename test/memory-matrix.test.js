@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyMemory} from '../lib/memory-core.js';
+import {volumeSignature} from '../lib/stable-memory.js';
+import {compile,defaultPreset,estimate} from '../lib/spectrum-core.js';
+function fixture(n){
+ const rows=Array.from({length:n},(_,i)=>({mes:i%2?'User response '+i:'<ru>'+('A long ordinary scene unfolded. '.repeat(15))+i+'</ru><en>Recap '+i+'</en>',is_user:i%2===1,_memoryRef:{id:'r'+i,hash:'h'+i}}));
+ const volumes=[],capsules=[];const end=Math.floor((n-20)/40)*40;
+ for(let i=0;i<end;i+=40){const v={id:'v'+i,title:'Volume '+i,source:rows.slice(i,i+40).map(r=>r._memoryRef),text:'History '+i+' '+('A detailed ordinary sequence. '.repeat(10)),from:i+1,to:i+40};volumes.push(v);capsules.push({volume:v.id,signature:volumeSignature(v),text:'Milestone '+i,pins:[]})}
+ const memory={...emptyMemory(),mode:'chronicle',recent:14,budget:32000,chronicleConfig:{reservePercent:48},stableConfig:{enabled:true,recallBudget:4000,maxRecall:3},volumes,capsules,evidenceConfig:{genesis:true,anima:true},facts:[{id:'secret',kind:'genesis',hidden:true,knows:[],text:'SENTINEL SECRET',source:rows[0]._memoryRef}],summaryEnabled:true,summary:{manual:true,text:'OVERVIEW SENTINEL'},summaryConfig:{position:'before-history',template:'[Summary: {{summary}}]',budget:32000}};
+ return {rows,memory,end,preset:defaultPreset(),draft:'CURRENT USER DRAFT'};
+}
+for(const n of [300,1000,3000,10000])for(const context of [48000,64000,100000])test('memory matrix '+n+' rows / '+context,()=>{
+ const f=fixture(n),input={...f,settings:{context,output:4096,recapOnly:true,recapDepth:4}};
+ const p=compile(input);assert.equal(p.blocked,false,p.warnings.join('; '));assert.equal(p.memory.covered,f.end);assert.equal(p.memory.skipped,0);
+ assert.equal(p.messages.filter(m=>m.content.includes('SENTINEL SECRET')).length,1);assert.equal(p.messages.filter(m=>m.content.includes('OVERVIEW SENTINEL')).length,1);
+ assert.equal(p.messages.at(-1).content,'CURRENT USER DRAFT');assert.equal(p.budget.estimated,p.messages.reduce((n,m)=>n+estimate(m.content),0));assert(p.budget.estimated<=p.budget.available);
+ const sources=p.trace.map(x=>x.source);assert.equal(new Set(sources.filter(x=>x.startsWith('memory:'))).size,sources.filter(x=>x.startsWith('memory:')).length);
+ assert(sources.indexOf('memory:v0')<sources.indexOf('memory:v40'));assert(sources.indexOf('memory:v0')<sources.indexOf('draft'));assert(p.savings.archive.estimated>0);
+ for(let i=n-14;i<n;i++)assert(sources.includes('history:'+i));
+ assert.deepEqual(p,compile(input));
+});
+test('stale volume restores surviving originals without recap-only shortening, or blocks if omitted',()=>{
+ const f=fixture(300);f.rows[1]={...f.rows[1],mes:'Changed source',_memoryRef:{id:'r1',hash:'changed'}};
+ const roomy=compile({...f,settings:{context:100000,output:4096,recapOnly:true,recapDepth:0}});
+ assert.equal(roomy.blocked,false,roomy.warnings.join('; '));assert.equal(roomy.memory.integrity.fallbackRequired,40);assert.equal(roomy.memory.integrity.fallbackIncluded,40);assert(roomy.messages.some(m=>m.content.includes('A long ordinary scene unfolded.')));
+ const tight=compile({...f,settings:{context:2048,output:1024,recapOnly:true,recapDepth:0}});assert(tight.blocked);assert(tight.memory.integrity.fallbackMissing>0);assert(tight.warnings.some(w=>w.includes('Archive continuity')));
+});
+test('zero reserve still protects tail; duplicate volume identity blocks',()=>{
+ const f=fixture(300);f.memory.chronicleConfig={reservePercent:0};f.rows.at(-2).mes='x'.repeat(16000);
+ const p=compile({...f,settings:{context:2048,output:1000}});assert(p.blocked);assert(p.warnings.some(w=>w.includes('protected history')));
+ f.memory.volumes.push({...f.memory.volumes[0]});
+ const q=compile({...f,settings:{context:100000,output:1000}});assert(q.blocked);assert(q.memory.integrity.archiveIssues.some(x=>x.reason==='duplicate-volume-id'));
+});
+test('deleted source is reported separately from surviving fallback',()=>{
+ const f=fixture(300);f.rows.splice(2,1);const p=compile({...f,settings:{context:100000,output:4096}});assert.equal(p.memory.integrity.archiveIssues[0].missing,1);assert.equal(p.memory.integrity.fallbackRequired,39);
+});

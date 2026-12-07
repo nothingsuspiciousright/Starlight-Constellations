@@ -385,9 +385,15 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [x] Opt-in reviewed per-volume Stable Memory backbones, exact protected excerpts, immutable full Deep Archive, conservative marked-secret full-volume protection and mandatory approved hidden records.
 - [x] Local bilingual cue/unique alias ranking, budgeted optional full-volume recall without displacing allocated history, recall diagnostics; no extra provider requests.
 - [x] Reviewed evidence-linked relations with temporal guards, no automatic reveal or obligation closure; source-bound prefix inheritance of approved memory in opt-in branches, no pending jobs.
-- [ ] P09.6 CI; generated backbone/audit workflow, robust semantic recall beyond local cues, hierarchical epoch compression, richer epistemic/temporal graph, real long-history and device validation. Reviewed backbone does not guarantee semantic completeness. Recall budget and count follow shared/local Chronicle configuration; activation stays per chat.
+- [x] P09.6 CI 47733691437 passed.
+- [ ] P09.6 generated backbone/audit workflow, robust semantic recall beyond local cues, hierarchical epoch compression, richer epistemic/temporal graph, real long-history and device validation. Reviewed backbone does not guarantee semantic completeness. Recall budget and count follow shared/local Chronicle configuration; activation stays per chat.
 
-- [x] Reader tail hotfix: remove artificial last-row alignment scroll range; preserve terminal navigation, measured tail-follow, and disable vertical elastic overscroll. Unit and mobile/desktop browser regressions added; CI pending.
+- [x] Reader tail hotfix: remove artificial last-row alignment scroll range; preserve terminal navigation, measured tail-follow, and disable vertical elastic overscroll. Unit and mobile/desktop browser regressions added; CI 47734080308 all jobs passed.
 
 - [x] Silver starlight loader restored from owner video: charcoal backdrop, central constellation, falling silver stars, original motto; delayed display for startup catalog request and real bulk JSONL import file counts. Reduced-motion support. Browser regression added; CI pending.
 - [ ] P09.9 Migration Studio: reuse operation-bound loader with actual scan/copy/verify stages, progress, failure report and safe cancellation where supported. No artificial waits.
+
+### P09.7 stabilization increment
+- [x] Detect invalid and overlapping archive source coverage, duplicate volume/source IDs, recover surviving originals or block generation if they cannot fit. Protected history enforced even with reserve disabled; faster indexed archive validation and reverse allocation. Diagnostics distinguish missing/excluded source records from surviving fallback.
+- [x] Deterministic synthetic regression matrix at 300, 1000, 3000, 10000 rows × 48k, 64k, 100k context; verify coverage, chronology, hidden records, Summary coexistence, budget accounting, source mutation and recall. Tests added, CI pending.
+- [ ] Real long-story/provider/device test, full semantic completeness and epoch compaction, full recovery/migration acceptance. No claim of production readiness from synthetic fixtures alone.

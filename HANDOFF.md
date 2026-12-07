@@ -59,3 +59,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Reader tail hotfix after P09.6: physical end is total measured height minus viewport (no extra last-row-top padding); terminal jump/report remains available and reflow follows bottom when appropriate. Unit and mobile/desktop browser tests added. CI pending.
 
 - Owner video loader restored: native CSS falling silver stars and central constellation, 350ms delayed operation-bound dialog, startup catalog initialization and existing bulk JSONL import counts; closes on success/failure, reduced motion supported. Future Migration Studio must reuse it with real stage progress. CI pending.
+
+- P09.7 v0.5.0-dev.7 stabilization: P09.6 and reader tail fix green (47733691437 / 47734080308). Invalid archive surviving originals bypass recap-only shortening and must fit or generation blocks; explicit integrity diagnostics. Protected tail enforced even at zero reserve. Indexed coverage validation and reverse history allocation. Synthetic matrix 300–10000 rows, 48k–100k context added. CI pending. Actual device/provider tests and semantic quality still open.
