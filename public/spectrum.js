@@ -1,6 +1,7 @@
 import {utilityDefaults,utilityPrompts,utilityKey} from './utility-prompts.js';
 import {currentStory,saveSpectrum} from './narrative.js';
 import {observePreview} from './observatory.js';
+import {selectedConnection} from './connections.js';
 import {mountScriptList,mountInlineRegexTester} from './regex-studio.js';
 import {scriptList,setScriptList,rememberInspectedPreset} from './regex-core.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -56,7 +57,7 @@ export function mountSpectrum(parent){
   }
   if(story){
    settings.append(el('p','panel-note',story.title+(story.assistant?' · настройки Assistant':' · только сценарий, Summary и Author’s Note. Остальные параметры сохраняй кнопкой для всех RP-историй.')),button('Сохранить настройки истории',safe(async()=>{const v=collect();const local=story.assistant?v:{...(story.spectrum??{}),scenario:v.scenario,summary:v.summary,note:v.note};story=await saveSpectrum(story,local);say('Настройки истории сохранены'+(story.assistant?'':' · общий RP-пресет не изменён'))})));
-   inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??''});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
+   inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
   }else settings.append(el('p','panel-note','Открой рабочую историю для привязки и предпросмотра.'));
   inspect.append(result);
   let editorEpoch=0;
@@ -120,7 +121,7 @@ export function mountSpectrum(parent){
   choose.onchange=safe(loadEditor);await safe(loadEditor)();
  }
  function showResult(v,host){
-  host.replaceChildren();const b=v.budget;host.append(el('h3','',v.blocked?'⚠ Требуется проверка':'✧ Снимок собран'),el('p','panel-note','≈ '+b.estimated+' / '+b.available+' токенов · резерв '+b.output+' · история '+b.kept+' · исключено '+b.dropped),el('p','panel-note','Оценка, не модельный токенизатор. Отправлено провайдеру: нет.'));
+  host.replaceChildren();const b=v.budget;host.append(el('h3','',v.blocked?'⚠ Требуется проверка':'✧ Снимок собран'),el('p','panel-note','≈ '+b.estimated+' / '+b.available+' токенов · резерв '+b.output+' · история '+b.kept+' · исключено '+b.dropped),el('p','panel-note',(b.method??'Оценка')+' · Отправлено провайдеру: нет.'));
   for(const w of v.warnings)host.append(el('p','library-error',w));
   const trace=el('details','panel-card');trace.append(el('summary','','Порядок и роли · '+v.trace.length));for(const t of v.trace)trace.append(el('p','panel-note',t.role+' · '+t.source+' · ≈'+t.estimatedTokens+(t.depth===null?'':' · depth '+t.depth)));host.append(trace);
   const lore=el('details','panel-card');lore.append(el('summary','','Активация лора · '+v.lore.length));for(const t of v.lore)lore.append(el('p','panel-note',(t.active?'✓ ':'— ')+t.label+' · '+(t.scope?t.scope+' · ':'')+t.reason));host.append(lore);

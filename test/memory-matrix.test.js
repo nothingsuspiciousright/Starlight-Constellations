@@ -54,3 +54,11 @@ test('verified archive skips irrelevant oversized prompt regex input while inval
  const changed={...f,rows:[{...f.rows[0],_memoryRef:{id:'r0',hash:'changed'}},...f.rows.slice(1)]};const q=compile({...changed,globalRegex:rules,settings:{context:100000,output:4096,regex:true,recapOnly:false}});assert(q.blocked);assert.equal(q.memory.integrity.fallbackRequired,40);assert.equal(q.savings.archivedRowsSkipped,f.end-40);
 });
 test('token estimator preserves UTF-8 accounting for Cyrillic, emoji and isolated surrogates',()=>{for(const s of ['','plain text','Звёзды⠀над морем','🌙✧','\\ud800','\\udc00'])assert.equal(estimate(s),Math.ceil(new TextEncoder().encode(s).length/3)+6)});
+
+test('single injected counter governs prompt, archive, evidence, summary and savings',()=>{
+ const f=fixture(300),measure=s=>Math.ceil(s.length/7)+6,counter={name:'fixture',estimate:measure,method:'fixture counter'};
+ const p=compile({...f,settings:{context:48000,output:4096,recapOnly:true,recapDepth:4}},counter);
+ assert(!p.blocked,p.warnings.join('; '));assert.equal(p.budget.estimated,p.messages.reduce((n,m)=>n+measure(m.content),0));assert.equal(p.budget.available,48000-4096-2400);assert.equal(p.budget.safety,2400);assert.equal(p.budget.tokenizer,'fixture');
+ assert(p.messages.some(m=>m.content.includes('SENTINEL SECRET')));assert(p.messages.some(m=>m.content.includes('OVERVIEW SENTINEL')));assert.equal(p.memory.covered,f.end);
+ assert.equal(p.budget.layers.archive,p.trace.filter(m=>m.source.startsWith('memory:v')).reduce((n,m)=>n+m.estimatedTokens,0));assert(p.savings.archive.estimated>0);
+});

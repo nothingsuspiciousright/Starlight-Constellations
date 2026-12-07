@@ -23,16 +23,16 @@ function paintCounter(){
   const savings=el('span','orbit-context-line');savings.append(el('span','','Экономия'),el('span','orbit-context-saved',saved===null?'—':saved<0?'−'+fmt(-saved)+' t':'≈ '+fmt(saved)+' t'));
   const tok=local?.tokenization,extra=[];
   if(tok?.status==='local-text'){
-   heading.firstChild.textContent='Бюджет компилятора';
-   for(const [name,n] of [['Токенизатор · текст',tok.textTokens],['Пресет / лор',tok.layers.instructions],['История',tok.layers.history],['Память',tok.layers.memory],['Черновик',tok.layers.draft]]){
+   heading.firstChild.textContent='Контекст';
+   for(const [name,n] of [['Пресет / лор',tok.layers.instructions],['История',tok.layers.history],['Память',tok.layers.memory],['Черновик',tok.layers.draft]]){
     const row=el('span','orbit-context-line');row.append(el('span','',name),el('span','orbit-context-value',(tok.approximate?'≈ ':'')+fmt(n)+' t'));extra.push(row)
    }
-   extra.push(el('span','orbit-context-state',tok.engine+' · без служебной упаковки'));
+   if(b?.safety){const row=el('span','orbit-context-line');row.append(el('span','','Резерв ответа + запас'),el('span','orbit-context-value',fmt(b.output+b.safety)+' t'));extra.push(row)}extra.push(el('span','orbit-context-state',tok.engine+' · вход + 6 на блок'));
   }else{
    if(b?.layers){for(const [name,n] of [['Пресет / лор',b.layers.other],['История',b.layers.history+b.layers.fallback],['Память',b.layers.archive+b.layers.verified+b.layers.summary+b.layers.recall]]){const row=el('span','orbit-context-line');row.append(el('span','',name),el('span','orbit-context-value','≈ '+fmt(n)+' t'));extra.push(row)}}
    if(tok)extra.push(el('span','orbit-context-state',tok.status==='unsupported'?'Модель не поддерживается локальным пакетом':'Токенизатор недоступен · npm run tokenizer:install'));
   }
-  const state=el('span','orbit-context-state',orbitState||label);
+  const state=el('span','orbit-context-state',orbitState||(b?.tokenizerStatus==='fallback'?'Запасной UTF-8 расчёт':label));
   caption.replaceChildren(heading,track,savings,...extra,state);
   caption.title=label+' · вход без резерва ответа · экономия рекапов, prompt regex и подтверждённого архива; не provider cache. Нажми для деталей.';
  }
@@ -66,7 +66,7 @@ export async function refreshOrbitContext(){
 function budgetCard(host,b,s,title){
  const card=el('section','panel-card');card.append(el('h3','',title));
  if(!b){card.append(el('p','panel-note','Нет снимка запроса.'));host.append(card);return}
- line(card,'Контекст (оценка)','≈ '+fmt(b.estimated)+' / '+fmt(b.context));line(card,'Резерв ответа',fmt(b.output));line(card,'Доступно для входа',fmt(b.available));line(card,'История · вошло / исключено',fmt(b.kept)+' / '+fmt(b.dropped));
+ line(card,'Контекст (оценка)','≈ '+fmt(b.estimated)+' / '+fmt(b.context));line(card,'Резерв ответа',fmt(b.output));if(b.safety)line(card,'Запас токенизации',fmt(b.safety));line(card,'Метод подсчёта',b.method??'—');line(card,'Доступно для входа',fmt(b.available));line(card,'История · вошло / исключено',fmt(b.kept)+' / '+fmt(b.dropped));
  if(b.layers){for(const [k,label] of Object.entries({archive:'Chronicle · архив',verified:'Genesis / Anima · подтверждённая память',summary:'Summary · отдельный блок',recall:'Deep Archive · дополнительный поиск',history:'Обычная история',fallback:'Восстановленные оригиналы',draft:'Текущий ввод',other:'Пресет, лор и прочее'}))line(card,label,'≈ '+fmt(b.layers[k]));if(b.summaryDelivery==='macro')line(card,'Summary','Внутри блока пресета · учтено в прочем');if(b.summaryDelivery==='not-injected')line(card,'Summary','Не включён в запрос · None без макроса')}if(b.chronicleReserve){line(card,'Chronicle · резерв истории',b.chronicleReserve.percent+'% · ≈ '+fmt(b.chronicleReserve.target));line(card,'Защищённая история / доступно','≈ '+fmt(b.chronicleReserve.required)+' / '+fmt(b.chronicleReserve.available))}
  if(s?.summary)line(card,'Summary · память (оценка)','≈ '+fmt(s.summary.tokens)+' · '+s.summary.position);
  if(s?.archive){line(card,'Chronicle / Palimpest · замещено',fmt(s.archive.covered));line(card,'Архив · экономия (оценка)',s.archive.estimated==null?'Не подтверждена':'≈ '+fmt(s.archive.estimated));line(card,'Архив · токены памяти','≈ '+fmt(s.archive.tokens));line(card,'Архив · пропущено томов',fmt(s.archive.skipped));if(s.archive.integrity){const i=s.archive.integrity;line(card,'Восстановленные исходники',fmt(i.fallbackIncluded)+' / '+fmt(i.fallbackRequired));if(i.fallbackMissing)line(card,'⚠ Не поместились в контекст',fmt(i.fallbackMissing));for(const issue of i.archiveIssues??[])card.append(el('p','panel-note',issue.volume.slice(0,12)+' · '+issue.reason+' · '+issue.surviving+' доступно / '+issue.missing+' удалено или исключено'));}for(const note of s.archive.notes??[])card.append(el('p','panel-note',note))}
