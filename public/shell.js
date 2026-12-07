@@ -152,7 +152,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='settings'){mountWorkspace(content);mountQuickReplyToggle(content);mountUpdater(content);mountLinguisticInstall(content)}
  }
  if(opening)panel.showModal();content.scrollTop=previousScroll;
- if(switching){$('panel-title').focus({preventScroll:true});if(document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof content.animate==='function'){const a=content.animate([{opacity:.88},{opacity:1}],{duration:140,easing:'cubic-bezier(.18,.78,.28,1)'});panelMotion=a;a.onfinish=()=>{if(panelMotion===a)panelMotion=null}}}
+ if(switching||opening){$('panel-title').focus({preventScroll:true});if(!['character','persona','gallery','lore'].includes(id)&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof content.animate==='function'){const a=content.animate([{opacity:.88},{opacity:1}],{duration:140,easing:'cubic-bezier(.18,.78,.28,1)'});panelMotion=a;a.onfinish=()=>{if(panelMotion===a)panelMotion=null}}}
 }
 const nav=$('desktop-nav');function paintDesktopNav(){nav.replaceChildren();for(const [name,items] of groups){const visible=items;if(!visible.length)continue;nav.append(el('div','nav-group',name));for(const [key,glyph,label] of visible){const b=button('',()=>show(key),'nav-item');b.dataset.shortcut=key;b.dataset.shortcutGroup=name;b.append(key==='persona'?el('span','persona-star-glyph'):el('span','',glyph),el('span','',label),el('small','','›'));nav.append(b)}}}paintDesktopNav();initWorkspace();
 document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));

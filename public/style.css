@@ -1496,3 +1496,9 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 
 /* Recent stories keep their own compact row; errors never masquerade as titles. */
 .home-recent-list{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;max-width:100%;min-width:0}.home-recent-list[hidden],.home-recent>p[hidden]{display:none!important}.home-recent>p{flex-basis:100%;margin:0;text-align:center}
+
+/* On touch devices keep the glass compositing layer steady. Only content settles;
+   do not fade the live blurred conversation underneath an entire dialog. */
+@media(pointer:coarse){#panel[open]{opacity:1;transition:none;animation:none}#panel[open]::backdrop{opacity:1;transition:none;animation:none}}
+#panel .identity-view>.library-status{min-height:1.65em}
+#panel .identity-hero-frame>.identity-portrait{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px)}

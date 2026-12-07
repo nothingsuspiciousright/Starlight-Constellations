@@ -160,3 +160,15 @@ test('character catalog uses equal portrait and outer frame geometry even for lo
   await page.getByRole('button',{name:'Закрыть меню'}).click();await page.getByRole('button',{name:'Закрыть меню'}).click();
  }
 });
+
+test('direct character defs never mount the character grid and defer chat statistics until back',async({page})=>{
+ await page.goto('/');const name='Smooth defs '+randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const card=await(await page.request.post('/api/identity',{headers,data:{kind:'character',payload:{name,description:'Editor content'}}})).json();
+ await panel(page,'Персонажи');await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();await expect(page.locator('#character-defs')).toBeVisible();
+ let stats=0;page.on('request',r=>{const u=new URL(r.url());if(u.pathname==='/api/identity'&&u.searchParams.get('characterStats')==='1')stats++});
+ let release,requested=false;const gate=new Promise(r=>release=r);await page.route('**/api/identity/'+card.id,async route=>{if(route.request().method()!=='GET')return route.continue();requested=true;await gate;await route.continue()});
+ await page.locator('#character-defs').click();try{await expect.poll(()=>requested).toBe(true);await expect(page.locator('#panel .identity-character-grid')).toHaveCount(0);expect(stats).toBe(0)}finally{release()}
+ await expect(page.getByLabel('Имя персонажа',{exact:true})).toHaveValue(name);await expect(page.locator('#panel .identity-character-grid')).toHaveCount(0);expect(stats).toBe(0);
+ await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть '+name,exact:true})).toBeVisible();expect(stats).toBe(1);
+ await page.getByRole('button',{name:'Дефы текущего персонажа',exact:true}).click();await expect(page.getByLabel('Имя персонажа',{exact:true})).toHaveValue(name);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть '+name,exact:true})).toBeVisible();expect(stats).toBe(1);
+});
