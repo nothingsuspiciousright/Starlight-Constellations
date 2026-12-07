@@ -8,7 +8,7 @@ test('working story create, append, edit, swipe, undo, branch and draft',async({
  await page.getByLabel('Черновик сообщения').fill('Second');await page.getByRole('button',{name:'Добавить сообщение',exact:true}).click();
  await expect(page.locator('.message[data-id="1"] .body')).toHaveText('Second');
  const first=page.locator('.message[data-id="0"]');await page.locator('#orbit-toggle').click();await page.locator('#first').click();await first.getByRole('button',{name:'Править текст',exact:true}).click();
- await page.locator('#narrative-text').fill('Edited');await page.locator('#narrative-confirm').click();await expect(first.locator('.body')).toHaveText('Edited');
+ await first.getByLabel('Исходный текст сообщения').fill('Edited');await first.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(first.locator('.body')).toHaveText('Edited');
  await first.getByRole('button',{name:'Действия сообщения'}).click();await expect(first.locator('.post-actions .post-menu')).toBeVisible();await first.getByRole('button',{name:'＋ Вариант',exact:true}).click();await page.locator('#narrative-text').fill('Alternate');await page.locator('#narrative-confirm').click();await expect(first.locator('.body')).toHaveText('Alternate');
  await first.getByRole('button',{name:'Предыдущий вариант'}).click();await expect(first.locator('.body')).toHaveText('Edited');
  await page.locator('#orbit-toggle').click();await page.locator('#narrative-undo').click();await expect(first.locator('.body')).toHaveText('Alternate');
@@ -31,4 +31,13 @@ test('working story create, append, edit, swipe, undo, branch and draft',async({
  await page.reload();await open(names[0]);await expect(field).toHaveValue('First draft\n  ✧');await page.locator('#cancel').click();
  await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(key.startsWith('starlight-draft:'))localStorage.removeItem(key)});
  await page.reload();await open(names[1]);await expect(field).toHaveValue('Second draft');await page.getByRole('button',{name:'Добавить сообщение',exact:true}).click();await expect(field).toHaveValue('');await page.locator('#cancel').click();await open(names[0]);await expect(field).toHaveValue('First draft\n  ✧');
+ });
+
+ test('inline editor retains unsaved text through reader reflow and quick erase has undo',async({page})=>{
+ const name='Inline '+randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill(name);await page.locator('#narrative-text').fill('Alpha remove me omega');await page.locator('#narrative-confirm').click();
+ const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Alpha remove me omega');await row.getByRole('button',{name:'Править текст'}).click();const edit=row.getByLabel('Исходный текст сообщения');await expect(edit).toHaveValue('Alpha remove me omega');await edit.fill('Edited unsaved ✧');await expect(page.locator('#narrative-dialog')).not.toBeVisible();
+ const size=page.viewportSize();await page.setViewportSize({width:size.width+30,height:size.height});await expect(edit).toHaveValue('Edited unsaved ✧');await row.getByRole('button',{name:'Отмена',exact:true}).click();await expect(row.locator('.body')).toHaveText('Alpha remove me omega');
+ await page.locator('#mode').evaluate(el=>{el.value='raw';el.dispatchEvent(new Event('change'))});await expect(row.locator('.body')).toHaveText('Alpha remove me omega');
+ await row.locator('.body').evaluate(el=>{const r=document.createRange();r.setStart(el.firstChild,6);r.setEnd(el.firstChild,16);const sel=document.getSelection();sel.removeAllRanges();sel.addRange(r);document.dispatchEvent(new Event('selectionchange'))});await row.getByRole('button',{name:'Удалить выделенный фрагмент'}).click();await expect(row.locator('.body')).toHaveText('Alpha omega');
+ await page.locator('#orbit-toggle').click();await page.locator('#narrative-undo').click();await expect(row.locator('.body')).toHaveText('Alpha remove me omega');
  });

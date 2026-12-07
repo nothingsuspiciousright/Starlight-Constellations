@@ -119,6 +119,7 @@ async function readDraft(id){
  if(remote){rememberDraft(id,remote);return remote}
  return emptyDraft();
 }
+function editTicket(row){return active&&active.rowIds[row.id]?{story:active.id,revision:active.revision,message:active.rowIds[row.id],index:row.id}:null}
 function swipeState(row){return {busy:busy||!active,connected:!!active&&row.id===active.messages-1&&row.role==='assistant'&&!!selectedConnection(active.id)}}
 const brandTitle=$('brand-title'),brandName=$('brand-name'),brandSubtitle=$('brand-subtitle');
 let titleFitFrame=0,lastTitleWidth=-1;
@@ -166,7 +167,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft(true);const saved=await readDraft(id);if(ticket!==serial||!guard())return false;saveDraft(true);draftState=saved;draft.value=saved.text;$('narrative-role').value=saved.role==='assistant'?'assistant':'user';draft.title=''}
- active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();return true;
+ active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();return true;
 }
 async function adoptRevision(a,revision,ticket,identityChanged=false){
  let delta;try{delta=await(await api('/'+a.id+'/delta?base='+a.revision+'&revision='+revision)).json()}catch{return null}
@@ -202,6 +203,11 @@ async function action(op,row,variant){
  if(!active||busy)return;
  const a=active,message=a.rowIds[row.id];if(!message)return;
  const base={op,message};
+ if(op==='inline-save'){
+  const t=variant?.ticket;if(!t||t.story!==a.id||t.revision!==a.revision||t.message!==message)throw Error('История изменилась. Скопируй черновик, отмени редактирование и открой актуальный текст.');
+  if(typeof variant.text!=='string'||!variant.text.trim())throw Error('Сообщение не может быть пустым. Для удаления целиком используй действие удаления.');
+  return operation({op:'edit',message,text:variant.text},row.id);
+ }
  if(op==='regenerate'){if(swipeState(row).connected)await generate('regenerate');return}
  if(op==='select'){await operation({...base,variant},row.id);return}
  let args;

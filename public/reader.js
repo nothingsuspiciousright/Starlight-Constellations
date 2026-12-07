@@ -1,4 +1,4 @@
-import {prefixHeights,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow} from './reader-core.js';
+import {prefixHeights,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange} from './reader-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
 import {streamProjection} from './manuscript-core.js';
 import {createDisplayPipeline} from './display-regex.js';
@@ -9,6 +9,55 @@ const EPIGRAPH=72,ESTIMATE=520,KEY='starlight-position-v1';
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
 let scrollIdle=0,liveFrame=0,readingWindow=null,messageGap=12;
 const folds=new Set();
+const inlineDrafts=new Map();let eraseSelection=null;
+const currentEdit=()=>working&&inlineDrafts.get(working.id);
+function editFor(row){const e=currentEdit(),t=working?.editTicket?.(row);return e&&t?.message===e.ticket.message?e:null}
+function note(message){status.classList.remove('quiet-status');status.textContent=message}
+function clearErase(){if(eraseSelection?.button)eraseSelection.button.hidden=true;eraseSelection=null}
+function startEdit(row,selection=null){
+ const ticket=working?.editTicket?.(row);if(!ticket||working?.swipeState?.(row)?.busy)return;
+ const existing=currentEdit();if(existing&&existing.ticket.message!==ticket.message){note('Сначала сохрани или отмени открытый редактор сообщения #'+(existing.ticket.index+1));return}
+ const e=existing??{ticket,text:row.text,start:0,end:0,focus:true,saving:false,note:''};
+ if(selection&&!existing){const at=row.text.indexOf(selection);if(at>=0&&row.text.indexOf(selection,at+1)<0){e.start=at;e.end=at+selection.length}e.note='Выделение не имеет однозначного соответствия исходнику. Проверь текст и удали нужный фрагмент вручную.'}
+ if(!existing){if(inlineDrafts.size>=12){note('Открыто 12 редакторов. Сохрани или отмени один из них перед новым редактированием.');return}inlineDrafts.set(ticket.story,e)}
+ clearErase();replaceRow(row.id,row,true);
+}
+function renderInline(article,row,e){
+ article.classList.add('is-editing');const form=textEl('form','inline-editor',''),area=document.createElement('textarea');area.value=e.text;area.setAttribute('aria-label','Исходный текст сообщения');area.spellcheck=false;area.rows=4;
+ const hint=textEl('p','inline-editor-note',e.note||'Исходный текст · разметка сохраняется');hint.setAttribute('role','status');
+ const actions=textEl('div','inline-editor-actions',''),save=textEl('button','','Сохранить'),cancel=textEl('button','','Отмена');save.type='submit';cancel.type='button';actions.append(cancel,save);form.append(area,hint,actions);article.append(form);
+ function fit(){area.style.height='auto';area.style.height=Math.min(Math.max(100,area.scrollHeight+2),Math.max(120,view.clientHeight*.65))+'px'}
+ function capture(){e.text=area.value;e.start=area.selectionStart;e.end=area.selectionEnd}
+ area.addEventListener('input',()=>{capture();fit()});area.addEventListener('select',capture);area.addEventListener('blur',capture);area.addEventListener('keyup',capture);
+ const t=working?.editTicket?.(row),stale=t?.revision!==e.ticket.revision||row.chosen!==e.chosen&&e.chosen!==undefined;
+ if(e.chosen===undefined)e.chosen=row.chosen;
+ if(stale){e.note='Версия сообщения изменилась. Черновик сохранён здесь; скопируй его перед отменой.';hint.textContent=e.note}
+ save.disabled=e.saving||stale;area.readOnly=e.saving;cancel.disabled=e.saving;
+ cancel.onclick=()=>{inlineDrafts.delete(e.ticket.story);replaceRow(row.id,cache.get(row.id)??row,true);schedule()};
+ form.onsubmit=async ev=>{ev.preventDefault();if(e.saving||stale)return;capture();if(!e.text.trim()){hint.textContent='Сообщение не может быть пустым.';return}e.saving=true;save.disabled=cancel.disabled=true;area.readOnly=true;
+  try{const ok=await working?.action('inline-save',row,{ticket:e.ticket,text:e.text});if(!ok)throw Error('Не удалось сохранить. Черновик остался в редакторе.');inlineDrafts.delete(e.ticket.story);if(working?.id===e.ticket.story){const fresh=cache.get(row.id);if(fresh)replaceRow(row.id,fresh,true);else remove(row.id);schedule()}}
+  catch(err){e.note=err.message;hint.textContent=e.note}finally{e.saving=false;save.disabled=stale;cancel.disabled=false;area.readOnly=false}
+ };
+ area.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='Enter'){ev.preventDefault();form.requestSubmit()}if(ev.key==='Escape'){ev.stopPropagation();if(!e.saving)cancel.click()}});
+ requestAnimationFrame(()=>{if(!area.isConnected)return;fit();area.setSelectionRange(Math.min(e.start,area.value.length),Math.min(e.end,area.value.length));if(e.focus){e.focus=false;area.focus({preventScroll:true})}});
+}
+function updateEraseSelection(){
+ clearErase();if(!working||mode.value==='book'||currentEdit())return;
+ const sel=document.getSelection();if(!sel||sel.isCollapsed||sel.rangeCount!==1)return;
+ const r=sel.getRangeAt(0),start=r.startContainer,end=r.endContainer,host=start.parentElement?.closest('.body');if(!host||!host.contains(end))return;
+ const article=host.closest('.message'),id=Number(article?.dataset.id),row=cache.get(id),button=article?.querySelector('.quick-erase');if(!row||!button||row.temporary||working.swipeState?.(row)?.busy)return;
+ const text=sel.toString();if(!text.trim())return;
+ let match=null;
+ if(mode.value==='raw'&&host.textContent===row.text){const before=document.createRange();before.selectNodeContents(host);before.setEnd(start,r.startOffset);match=eraseRange(row.text,text,row.text,before.toString().length,true)}
+ else if((row.displayText??row.text)===row.text&&start===end&&start.nodeType===Node.TEXT_NODE&&!start.parentElement?.closest('.scene-transition,.manuscript-paper,.list-marker,.drop-cap'))match=eraseRange(row.text,text,start.nodeValue,r.startOffset);
+ eraseSelection={button,row,text,match,ticket:working.editTicket?.(row)};button.hidden=false;
+}
+document.addEventListener('selectionchange',updateEraseSelection);
+async function quickErase(button){const picked=eraseSelection;if(!picked||picked.button!==button)return;const {row,text,match,ticket}=picked;clearErase();document.getSelection()?.removeAllRanges();if(!ticket)return;
+ if(!match){startEdit(row,text);return}
+ const next=row.text.slice(0,match.start)+row.text.slice(match.end);
+ try{if(!await working?.action('inline-save',row,{ticket,text:next}))note('Фрагмент не удалён. История не изменена.')}catch(err){note(err.message)}
+}
 const regexNotice=document.createElement('button');regexNotice.type='button';regexNotice.className='regex-compat-notice';regexNotice.hidden=true;status.after(regexNotice);let regexNoticeRefs=[];
 function clearRegexNotice(){regexNoticeRefs=[];regexNotice.hidden=true;regexNotice.textContent=''}
 function showRegexNotice(refs){regexNoticeRefs.push(...refs);regexNotice.textContent='Native compatibility · HTML display skipped: '+[...new Set(regexNoticeRefs.map(x=>x.name))].join(', ')+' ↗';regexNotice.title='Открыть и подсветить эти регексы';regexNotice.hidden=false;}
@@ -25,7 +74,7 @@ function save(){
  if(!identity||!count||live)return;
  try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');delete v[identity];v[identity]=restore??captureAnchor(prefix,logicalTop());const keys=Object.keys(v);while(keys.length>64)delete v[keys.shift()];localStorage.setItem(KEY,JSON.stringify(v))}catch{}
 }
-function replaceRow(id,row){const old=nodes.get(id);if(!old)return;const next=makeRow(row);next.style.top=old.style.top;
+function replaceRow(id,row,force=false){const old=nodes.get(id);if(!old)return;if(!force&&old.classList.contains('is-editing')&&editFor(row))return;if(eraseSelection?.row.id===id)clearErase();const next=makeRow(row);next.style.top=old.style.top;
  const oldRail=old.querySelector(':scope > .tarot-rail'),newRail=next.querySelector(':scope > .tarot-rail');
  if(oldRail&&newRail&&oldRail.dataset.hash===newRail.dataset.hash&&old.classList.contains(row.role)){
   const card=oldRail.querySelector('.tarot-card');if(card){card.setAttribute('aria-label','Открыть портрет '+row.name);card.onclick=()=>openPortrait(oldRail.dataset.hash,row.name)}
@@ -34,7 +83,7 @@ function replaceRow(id,row){const old=nodes.get(id);if(!old)return;const next=ma
  }
  if(old.dataset.temporary!=='true'&&old.dataset.chosen!==next.dataset.chosen){for(const x of next.children)if(!x.matches('.heading,.tarot-rail,.swipes'))x.classList.add('velvet-swipe-ink')}
  const a=old.querySelector(':scope > .live-content');if(a&&old.dataset.temporary==='true'){const parts=[...next.children].filter(x=>!x.matches('.heading,.tarot-rail,.swipes'));const temp=textEl('div','live-content','');temp.append(...parts);reconcileStream(a,temp);for(const x of [...a.children])next.insertBefore(x,next.querySelector('.swipes'));}observer.unobserve(old);pendingSizes.delete(id);old.replaceWith(next);nodes.set(id,next);observer.observe(next)}
-function remove(id){const n=nodes.get(id);if(n){observer.unobserve(n);n.remove();nodes.delete(id)}pendingSizes.delete(id)}
+function remove(id){if(eraseSelection?.row.id===id)clearErase();const n=nodes.get(id);if(n){observer.unobserve(n);n.remove();nodes.delete(id)}pendingSizes.delete(id)}
 const rowTop=id=>prefix[id]-origin+(id===0?EPIGRAPH:0);
 let epigraph=null;
 function positionNodes(){for(const [id,n] of nodes)n.style.top=rowTop(id)+'px';if(epigraph)epigraph.style.top=-origin+'px'}
@@ -111,10 +160,11 @@ function makeRow(row){
  if(row.model)meta.append(textEl('span','post-model',row.model));else if(row.role==='assistant')meta.append(textEl('span','post-model','Модель неизвестна'));
  if(working&&!row.assistantWelcome&&!row.temporary&&!row.error&&mode.value!=='book'){
  const actions=textEl('div','post-actions',''),more=textEl('button','post-icon','⋯'),edit=textEl('button','post-icon','✎'),menu=textEl('div','post-menu','');
- more.setAttribute('aria-label','Действия сообщения');more.setAttribute('aria-expanded','false');edit.setAttribute('aria-label','Править текст');edit.onclick=()=>working?.action('edit',row);menu.hidden=true;
+ more.setAttribute('aria-label','Действия сообщения');more.setAttribute('aria-expanded','false');edit.setAttribute('aria-label','Править текст');edit.onclick=()=>startEdit(row);menu.hidden=true;
+ const erase=textEl('button','post-icon quick-erase','⌫');erase.type='button';erase.hidden=true;erase.title='Удалить выделенный фрагмент';erase.setAttribute('aria-label',erase.title);erase.onpointerdown=e=>e.preventDefault();erase.onclick=()=>quickErase(erase);
  more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))};
  for(const [op,label,path] of [['alternate','＋ Вариант','M12 5v14M5 12h14'],['branch','Ветка','M6 4v16m0-7c0-5 12-1 12-7M15 5l3-3 3 3'],['delete','Удалить','M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7']]){const b=textEl('button','post-icon','');b.type='button';b.title=label;b.setAttribute('aria-label',label);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);b.append(svg);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
- actions.append(menu,more,edit);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
+ actions.append(menu,erase,more,edit);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
  updatePortrait(el,row);
  if(!el.classList.contains('has-portrait'))meta.prepend(cartographerMeta(row));
  el.append(heading);
@@ -125,6 +175,7 @@ function makeRow(row){
   el.updateLive=next=>{const nextContent=textEl('div','live-content','');const projected=mode.value==='raw'||next.role==='user'?next.text:streamProjection(next.text);renderManuscript(nextContent,{...next,assistant:working?.assistant,text:working?.assistant?next.text:projected},mode.value,live?.folds??new Set(),display.features());reconcileStream(content,nextContent);state.hidden=!next.failure;message.textContent=next.failure??'';el.classList.toggle('live-failed',!!next.failure);el.setAttribute('aria-busy',String(next.role==='assistant'&&!next.failure));tokens.textContent=next.text?'≈'+Math.ceil(next.text.length/3.5)+'t':''};
   el.updateLive(row);return el;
  }
+ const editing=editFor(row);if(editing&&mode.value!=='book'){renderInline(el,row,editing);return el}
  renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds,display.features());
  const terminal=!!working&&!row.assistantWelcome&&!row.error&&row.role==='assistant'&&row.id===count-1;
  if(row.swipeCount>1||terminal){
@@ -244,6 +295,7 @@ function render(){
  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
 }
 function reset(){
+ clearErase();
  activeWeather?.removeAttribute('data-weather-active');activeWeather=null;
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.reset();
@@ -282,6 +334,7 @@ $('file').addEventListener('change',()=>openHistory($('file').files?.[0]));
 view.addEventListener('scroll',()=>{if(!view.dataset.scrolling)view.dataset.scrolling='true';clearTimeout(scrollIdle);scrollIdle=setTimeout(()=>{delete view.dataset.scrolling;scrollIdle=0},140);schedule()},{passive:true});
 for(const event of ['wheel','touchstart','pointerdown','keydown'])view.addEventListener(event,()=>{restore=null;tailHold=false},{passive:true});
 function reflow(){
+ clearErase();
  messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;
  if(!count)return;const follow=!restore&&(tailHold&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2),a=restore??captureAnchor(prefix,logicalTop());
  for(const id of nodes.keys())remove(id);

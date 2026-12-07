@@ -75,3 +75,14 @@ export function streamCut(text,shown,flush=false){
  if(/[\uD800-\uDBFF]/.test(text[cut-1])&&cut<text.length)cut++;
  return cut;
 }
+
+// A formatted selection is safe only when its entire containing text node
+// has one exact source occurrence. Raw mode provides exact source offsets.
+export function eraseRange(raw,selected,nodeText,offset,exactRaw=false){
+ if(typeof raw!=='string'||typeof selected!=='string'||!selected||!Number.isInteger(offset)||offset<0||typeof nodeText!=='string'||nodeText.slice(offset,offset+selected.length)!==selected)return null;
+ const base=exactRaw?(nodeText===raw?0:-1):raw.indexOf(nodeText);
+ if(base<0||!exactRaw&&raw.indexOf(nodeText,base+1)>=0)return null;
+ const start=base+offset,end=start+selected.length;
+ if(raw.slice(start,end)!==selected||!raw.slice(0,start).concat(raw.slice(end)).trim())return null;
+ return {start,end};
+}
