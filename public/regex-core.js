@@ -1,9 +1,17 @@
 // Non-destructive ST-style projection. Execute untrusted patterns only inside bounded workers.
-export const scriptList=p=>p?.extensions?.regex_scripts??p?.regex_scripts??[];
-export function setScriptList(p,rules){if(p.extensions&&Object.hasOwn(p.extensions,'regex_scripts')||!Object.hasOwn(p,'regex_scripts'))p.extensions={...p.extensions,regex_scripts:rules};else p.regex_scripts=rules;return p}
+// Preset exporters may carry both canonical and legacy arrays. Preserve order and
+// suppress duplicate IDs (canonical wins); do not silently hide a distinct legacy list.
+function scriptSources(p){return [[p?.extensions,'regex_scripts'],[p,'regex_scripts'],[p?.extensions,'regex']].filter(([o,k])=>Array.isArray(o?.[k]))}
+export function scriptList(p){const out=[],ids=new Set(),anonymous=new Set();for(const [o,k] of scriptSources(p)){for(const r of o[k]){if(r?.id!=null){if(ids.has(r.id))continue;ids.add(r.id)}else{const key=JSON.stringify(r);if(anonymous.has(key))continue;anonymous.add(key)}out.push(r)}}return out}
+export function setScriptList(p,rules){const sources=scriptSources(p);if(sources.length===1){const [o,k]=sources[0];o[k]=rules;return p}p.extensions={...p.extensions,regex_scripts:rules};delete p.regex_scripts;if(Array.isArray(p.extensions.regex))delete p.extensions.regex;return p}
+export function effectivePresetId(story,shared){return story?.assistant?null:shared?shared.preset??null:story?.spectrum?.preset??null}
+let inspectedPreset=null;
+export function rememberInspectedPreset(id){inspectedPreset=id||null}
+export function lastInspectedPreset(){return inspectedPreset}
+
 export function parsePattern(value){if(typeof value!=='string'||!value||value.length>4000)throw Error('Invalid regex pattern');const end=value.lastIndexOf('/');return value.startsWith('/')&&end>0?[value.slice(1,end),value.slice(end+1)]:[value,'']}
 export function validateRules(rules){if(!Array.isArray(rules)||rules.length>200)throw Error('Up to 200 scripts');const ids=new Set();for(const r of rules){if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.findRegex!=='string'||r.findRegex.length>4000||typeof r.replaceString!=='string'||r.replaceString.length>100000||!Array.isArray(r.placement)||!r.placement.every(Number.isInteger))throw Error('Invalid regex script');if(r.id!=null){if(typeof r.id!=='string'||ids.has(r.id))throw Error('Duplicate or invalid script ID');ids.add(r.id)}}return rules}
-export function importedRules(value){const a=Array.isArray(value)?value:Array.isArray(value?.extensions?.regex_scripts)?value.extensions.regex_scripts:Array.isArray(value?.regex_scripts)?value.regex_scripts:Array.isArray(value?.extension_settings?.regex)?value.extension_settings.regex:Array.isArray(value?.regex)?value.regex:value?.findRegex!==undefined?[value]:null;return validateRules(a)}
+export function importedRules(value){const a=Array.isArray(value)?value:scriptSources(value).length?scriptList(value):Array.isArray(value?.extension_settings?.regex)?value.extension_settings.regex:Array.isArray(value?.regex)?value.regex:value?.findRegex!==undefined?[value]:null;return validateRules(a)}
 export const escapePattern=s=>String(s).replace(/[.*+?^${}()|[\]\\/]/g,'\\$&').replace(/\n/g,'\\n').replace(/\r/g,'\\r');
 function substitute(s,env,escaped=false){return s.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(m,k)=>{k=k.toLowerCase();if(!Object.hasOwn(env,k))return m;return escaped?escapePattern(env[k]):String(env[k])})}
 // Built-in render features are separate from imported scripts.

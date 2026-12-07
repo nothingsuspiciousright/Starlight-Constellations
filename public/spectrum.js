@@ -2,7 +2,7 @@ import {utilityDefaults,utilityPrompts,utilityKey} from './utility-prompts.js';
 import {currentStory,saveSpectrum} from './narrative.js';
 import {observePreview} from './observatory.js';
 import {mountScriptList,mountInlineRegexTester} from './regex-studio.js';
-import {scriptList,setScriptList} from './regex-core.js';
+import {scriptList,setScriptList,rememberInspectedPreset} from './regex-core.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path='',body){const r=await fetch('/api/spectrum'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r.json()}
@@ -61,7 +61,7 @@ export function mountSpectrum(parent){
   inspect.append(result);
   let editorEpoch=0;
   async function loadEditor(){
-   const n=++editorEpoch;editor.replaceChildren();record=null;const id=choose.value;
+   const n=++editorEpoch;editor.replaceChildren();record=null;const id=choose.value;rememberInspectedPreset(id);
    if(!id){order.replaceChildren();const o=el('option','','Стандартный');o.value='100001';order.append(o);editor.append(el('p','panel-note','Встроенный пресет: системный блок, карточка, персона, лор, история и post-history instructions.'));mountUtilityPrompts(editor,null,true);return}
    const v=await api('/'+id);if(!live()||n!==editorEpoch)return;record=v;
    const preset=structuredClone(v.preset),orders=Array.isArray(preset.prompt_order)?preset.prompt_order:[];

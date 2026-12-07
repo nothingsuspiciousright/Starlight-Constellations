@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {projectScripts,importedRules,scriptList,setScriptList} from '../public/regex-core.js';
+import {projectScripts,importedRules,scriptList,setScriptList,effectivePresetId} from '../public/regex-core.js';
 import {createRegexStore} from '../lib/regex-store.js';
 import {compile,defaultPreset} from '../lib/spectrum-core.js';
 const rule=(findRegex,replaceString,extra={})=>({scriptName:'fixture',findRegex,replaceString,placement:[2],disabled:false,trimStrings:[],...extra});
@@ -35,3 +35,5 @@ test('global storage persists complete rules and rejects stale revision',async t
 });
 
 test('native display guard skips HTML-producing rule only, preserving safe rules and original tags',()=>{const rules=[rule('/<en>([^]*?)<\\/en>/g','<div class="sv3"><details><summary>recap</summary>$1</details></div>',{markdownOnly:true}),rule('/moon/g','star',{markdownOnly:true})];const original='<ru>moon</ru><en>moon recap</en>';const v=projectScripts(original,rules,{mode:'display',trace:true});assert.equal(v.text,'<ru>star</ru><en>star recap</en>');assert.equal(v.guarded.length,1);assert.equal(v.steps[0].reason,'native HTML compatibility guard');assert.equal(projectScripts(original,rules,{mode:'prompt'}).text,original);});
+
+test('preset catalog merges distinct canonical and legacy scripts, preserving order and preventing duplicate execution',()=>{const a={...rule('/a/','b'),id:'a'},b={...rule('/b/','c'),id:'b'},c={...rule('/c/','d'),id:'c'};const p={extensions:{regex_scripts:[a],regex:[c],other:1},regex_scripts:[a,b]};assert.deepEqual(scriptList(p),[a,b,c]);assert.deepEqual(importedRules(p),[a,b,c]);setScriptList(p,[b,c]);assert.deepEqual(scriptList(p),[b,c]);assert.equal(p.extensions.other,1);assert.equal(p.regex_scripts,undefined);assert.equal(p.extensions.regex,undefined);assert.equal(effectivePresetId({spectrum:{preset:'local'}},{preset:'shared'}),'shared');assert.equal(effectivePresetId({spectrum:{preset:'local'}},{preset:null}),null);assert.equal(effectivePresetId({assistant:true},{preset:'shared'}),null)});
