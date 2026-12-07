@@ -158,7 +158,32 @@ const nav=$('desktop-nav');function paintDesktopNav(){nav.replaceChildren();for(
 document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));
 document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.detail?.refs??[]));
 document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelEpoch++;panelMotion?.cancel();panelMotion=null;if(lastTrigger?.isConnected)lastTrigger.focus({preventScroll:true})});
-function showHome(initial=false){if(document.body.dataset.reader==='open')return;selectedCharacter=null;$('character-defs').hidden=true;$('cancel').hidden=true;const loading=initial?beginLoading('Initializing…'):null;$('canvas').style.height='auto';$('canvas').replaceChildren($('demo').content.cloneNode(true));$('story-title').textContent='Silver Grimoire';$('story-subtitle').textContent='Зимний сад';$('story-state').textContent='ГЛАВНАЯ';for(const b of $('canvas').querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);const recent=$('canvas').querySelector('.home-recent');if(recent)mountLinguisticInstall(recent,{compact:true});fetch('/api/stories/page?limit=3').then(r=>r.ok?r.json():{stories:[]}).then(data=>{if(!recent?.isConnected)return;for(const story of data.stories.slice(0,3)){const b=button('✧  '+story.title,async()=>{b.disabled=true;try{await openStory(story.id,null,()=>recent.isConnected)}catch(e){b.textContent=e.message}finally{b.disabled=false}});b.classList.add('home-story-title');recent.append(b)}}).catch(()=>{}).finally(()=>loading?.end())}
+function showHome(initial=false){
+ if(document.body.dataset.reader==='open')return;selectedCharacter=null;$('character-defs').hidden=true;$('cancel').hidden=true;
+ const loading=initial?beginLoading('Initializing…'):null,canvas=$('canvas');canvas.style.height='auto';canvas.replaceChildren($('demo').content.cloneNode(true));
+ $('story-title').textContent='Silver Grimoire';$('story-subtitle').textContent='Зимний сад';$('story-state').textContent='ГЛАВНАЯ';
+ for(const b of canvas.querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);
+ const recent=canvas.querySelector('.home-recent');if(!recent){loading?.end();return}
+ mountLinguisticInstall(recent,{compact:true});
+ const list=el('div','home-recent-list'),notice=el('p','panel-note');notice.setAttribute('role','status');notice.hidden=true;
+ recent.append(list,notice);list.hidden=true;
+ const tell=message=>{notice.textContent=message;notice.hidden=!message};
+ async function load(){
+  list.replaceChildren();list.hidden=true;tell('');
+  try{
+   const r=await fetch('/api/stories/page?limit=3');if(!r.ok)throw Error('HTTP '+r.status);
+   const data=await r.json();if(!recent.isConnected)return;
+   if(!Array.isArray(data.stories))throw Error('Invalid catalog');
+   for(const story of data.stories.slice(0,3)){
+    const b=button('✧  '+story.title,async()=>{b.disabled=true;tell('');try{await openStory(story.id,null,()=>recent.isConnected)}catch(e){if(recent.isConnected)tell('Не удалось открыть историю: '+e.message)}finally{b.disabled=false}});
+    b.classList.add('home-story-title');list.append(b);
+   }
+   list.hidden=!list.childElementCount;
+  }catch{if(recent.isConnected){tell('Не удалось загрузить недавние истории.');const retry=button('Повторить',()=>void load());list.append(retry);list.hidden=false}}
+  finally{loading?.end()}
+ }
+ void load();
+}
 document.addEventListener('starlight:opening',e=>{selectedCharacter=null;$('character-defs').hidden=true;switchStory(e.detail?.id);$('story-title').textContent='Локальная история';$('story-state').textContent='ЗАГРУЗКА';$('story-subtitle').textContent='First Light · только чтение'});
 document.addEventListener('starlight:opened',e=>{const character=currentStory()?.identity?.character;selectedCharacter=character?{id:character}:null;$('character-defs').hidden=!character;$('story-title').textContent=e.detail.name;$('story-state').textContent=e.detail.working?'РАБОЧАЯ ИСТОРИЯ':'ЧТЕНИЕ';$('story-subtitle').textContent=e.detail.working?'Локальная рабочая история':'Исходный JSONL · без изменений'});
 const orbit=$('orbit-menu'),orbitToggle=$('orbit-toggle');function closeOrbit(){finishPanelReorder();orbit.hidden=true;orbitToggle.setAttribute('aria-expanded','false')}orbitToggle.onclick=()=>{if(!orbit.hidden){closeOrbit();return}orbit.hidden=false;orbitToggle.setAttribute('aria-expanded','true');void refreshOrbitContext()};for(const id of ['first','last','jump','cancel','narrative-undo','narrative-redo'])$(id).addEventListener('click',()=>closeOrbit());$('mode').addEventListener('change',closeOrbit);orbit.addEventListener('click',e=>{if(e.target.closest('[data-panel]')){closeOrbit();lastTrigger=orbitToggle}});document.addEventListener('pointerdown',e=>{if(!orbit.hidden&&!orbit.contains(e.target)&&!orbitToggle.contains(e.target))closeOrbit()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!orbit.hidden){closeOrbit();orbitToggle.focus()}});document.addEventListener('starlight:opening',closeOrbit);document.addEventListener('starlight:closed',closeOrbit);

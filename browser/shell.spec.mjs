@@ -107,3 +107,13 @@ test('Scene Finder initial state and panel switches remain quiet and accessible'
  expect(await page.locator('#panel-content').evaluate(e=>e.getAnimations().length)).toBe(0);
  await page.locator('#panel-close').click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');
 });
+
+test('home recent stories reports catalog failure and allows retry without a fake story',async({page})=>{
+ let fail=true;await page.route('**/api/stories/page?limit=3',r=>r.fulfill(fail?{status:503,contentType:'application/json',body:'{}'}:{json:{stories:[]}}));await page.goto('/');
+ const recent=page.locator('.home-recent');await expect(recent.getByText('Не удалось загрузить недавние истории.')).toBeVisible();await expect(recent.locator('.home-story-title')).toHaveCount(0);
+ fail=false;await recent.getByRole('button',{name:'Повторить',exact:true}).click();await expect(recent.getByText('Не удалось загрузить недавние истории.')).toBeHidden();await expect(recent.getByRole('button',{name:'Повторить',exact:true})).toHaveCount(0);
+});
+test('story-specific Arcana controls are disabled without an open RP story',async({page})=>{
+ await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="arcana"]').click();
+ await expect(page.getByRole('button',{name:'Сбросить колоду этого чата'})).toBeDisabled();await expect(page.getByLabel('Рассудок',{exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Предпросмотр эффектов'})).toBeEnabled();
+});

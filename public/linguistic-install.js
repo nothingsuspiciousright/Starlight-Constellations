@@ -1,6 +1,9 @@
 import {beginLoading} from './loading.js';
 const headers={'X-Starlight-Import':'1'},el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 let active=null;
+const mounted=new Map();
+function pruneMounts(){for(const card of mounted.keys())if(!card.isConnected)mounted.delete(card)}
+document.addEventListener('starlight:linguistics-installed',()=>{pruneMounts();for(const refresh of mounted.values())void refresh()});
 export async function packStatus(){const r=await fetch('/api/linguistic-pack',{headers});if(!r.ok)throw Error('Dictionary status unavailable');return r.json()}
 export function mountLinguisticInstall(host,{compact=false}={}){
  const card=el('section','panel-card linguistic-pack-card'),title=el('h3','','✧ Linguistic Intelligence'),status=el('p','panel-note'),actions=el('div','library-bar');
@@ -8,7 +11,7 @@ export function mountLinguisticInstall(host,{compact=false}={}){
  const btn=(text,fn)=>{const b=el('button','',text);b.type='button';b.onclick=fn;actions.append(b);return b};
  const download=btn('Скачать словари',()=>start('download')),local=btn('Из локальной Хроники',()=>{path.hidden=!path.hidden;apply.hidden=path.hidden;if(!path.hidden)path.focus()}),path=el('input');path.placeholder='Путь к папке Recap-Chronicle';path.setAttribute('aria-label','Путь к локальной Хронике');path.hidden=true;card.append(path);
  const apply=el('button','','Установить из папки');apply.type='button';apply.hidden=true;apply.onclick=()=>start('local');card.append(apply);
- const refresh=async()=>{try{const s=await packStatus();if(!card.isConnected)return;const ready=s.state==='ready';status.textContent=ready?'✧ Словари установлены · '+s.files+' файлов':s.running?'Установка словарей уже выполняется':'Словари '+(s.state==='update required'?'требуют обновления':'не установлены')+' · '+Math.round(s.bytes/1e6)+' МБ · базовый поиск доступен';actions.hidden=download.hidden=local.hidden=ready;download.disabled=local.disabled=!!active||s.running;if(ready){path.hidden=apply.hidden=true;if(compact)card.remove()}else download.textContent=s.state==='update required'?'Обновить словари':'Скачать словари'}catch(e){if(card.isConnected){status.textContent=e.message;download.disabled=local.disabled=true}}};
+ const refresh=async()=>{try{const s=await packStatus();if(!card.isConnected)return;const ready=s.state==='ready';status.textContent=ready?'✧ Словари установлены · '+s.files+' файлов':s.running?'Установка словарей уже выполняется':'Словари '+(s.state==='update required'?'требуют обновления':'не установлены')+' · '+Math.round(s.bytes/1e6)+' МБ · базовый поиск доступен';actions.hidden=download.hidden=local.hidden=ready;download.disabled=local.disabled=!!active||s.running;if(ready){path.hidden=apply.hidden=true;if(compact){mounted.delete(card);card.remove()}}else download.textContent=s.state==='update required'?'Обновить словари':'Скачать словари'}catch(e){if(card.isConnected){status.textContent=e.message;download.disabled=local.disabled=true}}};
  async function start(mode){
   if(active)return;if(mode==='local'&&!path.value.trim()){status.textContent='Укажи путь к локальной Хронике';return}
   if(!confirm(mode==='download'?'Скачать словари из закрытого репозитория Sola Chronicle через сохранённую Git-авторизацию? Только локальное личное использование.':'Скопировать проверенные словари из выбранной локальной папки?'))return;
@@ -25,7 +28,5 @@ export function mountLinguisticInstall(host,{compact=false}={}){
   }catch(e){status.textContent=controller.signal.aborted?'Загрузка отменена · можно повторить':e.message}
   finally{cancel.remove();loader.end();active=null;download.disabled=local.disabled=apply.disabled=false}
  }
- if(compact){download.hidden=local.hidden=true;status.textContent='Проверяем словари…'}void refresh();
- const onInstalled=()=>{if(card.isConnected)void refresh();else document.removeEventListener('starlight:linguistics-installed',onInstalled)};
- document.addEventListener('starlight:linguistics-installed',onInstalled);
+ if(compact){download.hidden=local.hidden=true;status.textContent='Проверяем словари…'}pruneMounts();mounted.set(card,refresh);void refresh();
 }
