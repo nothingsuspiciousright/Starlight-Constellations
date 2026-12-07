@@ -50,10 +50,10 @@ export function mountMigration(host){
    if(v.settings){results.append(el('h3','','Из settings.json · только количество'));for(const [k,c] of Object.entries(v.settings)){if(typeof c!=='number')continue;const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',String(c)));results.append(row)}}
    else results.append(el('p','panel-note','settings.json: '+(v.settingsPresent?'найден, но не обработан':'не найден')));
    if(v.validation){
-    const m=v.validation;if(!v.partial&&!m.limited&&m.snapshotSizeAllowed!==false&&m.capacity?.spaceAllowed!==false){approved={source:path.value.trim(),profileName:profile.hidden?'':profile.value,fingerprint:m.fingerprint};snapshot.disabled=false}results.append(el('h3','','✧ Манифест · проверка содержимого'));
+    const m=v.validation;if(!v.partial&&!m.limited&&m.capacity?.spaceAllowed!==false){approved={source:path.value.trim(),profileName:profile.hidden?'':profile.value,fingerprint:m.fingerprint,lazy:true};snapshot.disabled=false}results.append(el('h3','','✧ Манифест · проверка содержимого'));
     for(const [k,c] of Object.entries(m.counts)){const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',c.candidate+' допустимо · '+c.invalid+' ошибки · '+c.deferred+' отложено'));results.append(row)}
     results.append(el('p','panel-note','Проверено '+m.files+' файлов · '+(m.bytesRead/1e6).toFixed(2)+' МБ прочитано · одинаковое содержимое: '+m.duplicateContent+(m.limited?' · достигнут лимит проверки':'')));
-    if(m.snapshotSizeAllowed===false)results.append(el('p','panel-note','Большой архив: проверка поддерживается, но массовый перенос свыше 512 МиБ пока заблокирован до добавления возобновляемого импорта.'));
+    if(m.snapshotSizeAllowed===false)results.append(el('p','panel-note','Большой архив: будет перенесён в ленивом режиме. Сообщения преобразуются только при открытии истории.'));
     if(m.capacity){const gb=n=>(n/1e9).toFixed(2)+' ГБ';results.append(el('p','panel-note','Оценка места для копии: '+gb(m.capacity.estimatedRequiredBytes)+' · свободно '+(m.capacity.availableBytes===null?'не определено':gb(m.capacity.availableBytes))+(m.capacity.spaceAllowed===false?' · недостаточно места':'')+'. Оценка предварительная.'))}
     const details=el('details');details.append(el('summary','','Примеры файлов и диагностика'));for(const row of m.sample){if(row.status!=='candidate'||row.duplicateContent)details.append(el('p','panel-note',row.path+' · '+(row.reason??'одинаковое содержимое; не объединено')))}if(m.sampleTruncated)details.append(el('p','panel-note','Показана только часть файлов; итоговые количества учитывают весь проверенный набор.'));results.append(details);
     results.append(el('p','panel-note','SHA-256 манифеста: '+m.fingerprint));
@@ -66,7 +66,7 @@ export function mountMigration(host){
  };
  button.onclick=()=>run(false);validate.onclick=()=>run(true);
  snapshot.onclick=async()=>{
-  if(busy||!approved)return;if(!confirm('Создать отдельную библиотеку из проверенного снимка? Нынешняя библиотека и SillyTavern не изменятся. Повреждённые или неподдерживаемые файлы будут перечислены в отчёте.'))return;
+  if(busy||!approved)return;if(!confirm('Создать отдельную библиотеку в ленивом режиме? Чаты будут преобразованы при первом открытии. Нынешняя библиотека и SillyTavern не изменятся. Повреждённые или неподдерживаемые файлы будут перечислены в отчёте.'))return;
   closePicker();busy=true;browse.disabled=true;button.disabled=validate.disabled=snapshot.disabled=bridge.disabled=path.disabled=profile.disabled=true;
   const controller=new AbortController(),loader=beginLoading('✧ Migration Studio',{detail:'Preparing verified snapshot…'}),cancel=el('button','','Отменить перенос');cancel.type='button';cancel.onclick=()=>controller.abort();document.getElementById('starlight-loading')?.append(cancel);
   const status=el('p','panel-note','Повторная проверка источников…');results.append(status);

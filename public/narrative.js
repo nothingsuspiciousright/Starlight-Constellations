@@ -1,5 +1,6 @@
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait} from './reader.js';
 import {streamCut} from './reader-core.js';
+import {beginLoading} from './loading.js';
 import {selectedConnection} from './connections.js';
 import {observeStory} from './observatory.js';
 const $=id=>document.getElementById(id);
@@ -114,7 +115,8 @@ draft.addEventListener('input',saveDraft);$('narrative-role').onchange=saveDraft
 export async function openStory(id,anchor=null,guard=()=>true){
  if(generation&&active?.id!==id){generation.controller.abort();discardLive(false)}
  const ticket=++serial;
- const v=await(await api('/'+id)).json();
+ let v=await(await api('/'+id)).json();
+ if(v.lazy){if(ticket!==serial||!guard())return false;const loader=beginLoading('✧ Архив истории',{detail:'Подготавливаю рабочую историю…'});try{v=await(await api('/'+id+'/materialize',{})).json()}finally{loader.end()}if(ticket!==serial||!guard())return false}
  const links=v.identity||{};
  const [blob,identities]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,{portrait:data.portrait,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
  if(ticket!==serial||!guard())return false;
@@ -222,7 +224,7 @@ export function mountStories(parent,close,{query='',sort='recent'}={}){
  parent.append(root);
  (async()=>{try{const data=await(await api('')).json();if(!root.isConnected)return;const q=query.trim().toLocaleLowerCase();const stories=data.stories.filter(s=>s.title.toLocaleLowerCase().includes(q));if(sort==='title')stories.sort((a,b)=>a.title.localeCompare(b.title,'ru'));if(sort==='size')stories.sort((a,b)=>b.messages-a.messages);status.textContent=stories.length+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');
  list.classList.add('grimoire-grid');const cards=await fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}));const byId=new Map(cards.items.map(x=>[x.id,x]));if(!root.isConnected)return;
- for(const story of stories){const card=el('article','panel-card grimoire-story');card.append(el('div','grimoire-cover','✧'),el('h3','',story.title),el('p','',story.messages+' сообщений · ревизия '+story.revision+(story.parent?' · ветка/копия':'')),button('Открыть рабочую историю',async()=>{try{if(await openStory(story.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}}));const portrait=byId.get(story.identity?.character)?.portrait;if(portrait){const image=el('img','grimoire-cover-image');image.src='/api/identity/asset/'+portrait;image.alt='';image.loading='lazy';image.decoding='async';card.querySelector('.grimoire-cover').prepend(image)}if(story.source){const source=el('details','grimoire-source');source.append(el('summary','','Исходник JSONL'));const download=el('a','','Экспорт оригинала');download.href='/api/library/'+story.source+'/original';download.download=story.title+'.jsonl';source.append(download,button('Читать оригинал',async()=>{try{const res=await fetch('/api/library/'+story.source+'/original');if(!res.ok)throw Error('Исходник недоступен');const blob=await res.blob();if(!root.isConnected)return;openHistory(new File([blob],story.title+'.jsonl',{type:'application/json'}));close()}catch(e){status.textContent=e.message}}));card.append(source)}list.append(card)}
+ for(const story of stories){const card=el('article','panel-card grimoire-story');card.append(el('div','grimoire-cover','✧'),el('h3','',story.title),el('p','',story.messages+' сообщений · '+(story.lazy?'архив · откроется по запросу':'ревизия '+story.revision)+(story.parent?' · ветка/копия':'')),button('Открыть рабочую историю',async()=>{try{if(await openStory(story.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}}));const portrait=byId.get(story.identity?.character)?.portrait;if(portrait){const image=el('img','grimoire-cover-image');image.src='/api/identity/asset/'+portrait;image.alt='';image.loading='lazy';image.decoding='async';card.querySelector('.grimoire-cover').prepend(image)}if(story.source){const source=el('details','grimoire-source');source.append(el('summary','','Исходник JSONL'));const download=el('a','','Экспорт оригинала');download.href='/api/library/'+story.source+'/original';download.download=story.title+'.jsonl';source.append(download,button('Читать оригинал',async()=>{try{const res=await fetch('/api/library/'+story.source+'/original');if(!res.ok)throw Error('Исходник недоступен');const blob=await res.blob();if(!root.isConnected)return;openHistory(new File([blob],story.title+'.jsonl',{type:'application/json'}));close()}catch(e){status.textContent=e.message}}));card.append(source)}list.append(card)}
  }catch(e){status.textContent=e.message}})();
 }
 sync();

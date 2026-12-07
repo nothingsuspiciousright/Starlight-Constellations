@@ -103,7 +103,7 @@ const server=createServer(async(req,res)=>{
       res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),900000);
       res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
       const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
-      const value=await createMigrationSnapshot(root,{source:b.source,profileName:b.profileName,fingerprint:b.fingerprint,signal:controller.signal,progress:emit});
+      const value=await createMigrationSnapshot(root,{source:b.source,profileName:b.profileName,fingerprint:b.fingerprint,signal:controller.signal,progress:emit,lazy:b.lazy===true});
       emit({phase:'ready',value});if(!res.destroyed)res.end();
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Migration failed'});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({phase:'error',detail:controller.signal.aborted?'Migration cancelled or timed out':e instanceof LibraryError?e.message:'Migration failed; no snapshot published'})+'\n');res.end()}}
      finally{clearTimeout(timer)}return;
@@ -120,7 +120,7 @@ const server=createServer(async(req,res)=>{
       const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
       if(streaming){res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders()}
       const v=await scanMigration(b.source,{profileName:b.profileName,signal:controller.signal,validate:b.validate===true,manifestLimits:{progress:streaming?emit:()=>{}}});
-      if(v.validation)v.validation.capacity=await migrationCapacity(root,v.validation);
+      if(v.validation)v.validation.capacity=await migrationCapacity(root,v.validation,{lazy:true});
       if(!res.destroyed){if(streaming){emit({phase:'ready',value:v});res.end()}else json(res,200,v)}
      }catch(e){
       if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Source scan failed or timed out'});
@@ -289,6 +289,11 @@ const server=createServer(async(req,res)=>{
       try{
        const p=url.pathname.split('/'),id=p[3],valid=/^[a-f0-9]{32}$/.test(id||'');
        if(req.method==='GET'&&url.pathname==='/api/stories'){json(res,200,await narrative.list());return}
+       if(req.method==='POST'&&valid&&p.length===5&&p[4]==='materialize'){
+        if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+        let size=0;for await(const chunk of req){size+=chunk.length;if(size>1024)throw new LibraryError('Request too large',413)}
+        json(res,200,await narrative.materialize(id));return;
+       }
        if(req.method==='GET'&&valid&&p.length===4){json(res,200,await narrative.snapshot(id));return}
        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='memory'){if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);json(res,200,await narrative.memory(id));return;}
        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='delta'){
