@@ -38,7 +38,7 @@ export function mountConnections(parent,story){
   const profile=state.profiles.find(p=>p.id===pick.value)??blank(),card=el('div','panel-card');body.append(card);
   const name=field(card,'Название подключения',profile.name),endpoint=field(card,'API Base URL',profile.endpoint),key=field(card,'API ключ','','password');
   const keyStatus=el('p','panel-note credential-status');key.parentElement.after(keyStatus);let stored=false;
-  async function checkKey(){stored=false;keyStatus.textContent='Ключ не сохранён';if(!profile.id||!sameOrigin(endpoint.value,profile.endpoint))return;try{const v=await credential('status',profile.id,endpoint.value);if(!key.isConnected||!sameOrigin(endpoint.value,profile.endpoint))return;stored=v.saved;key.placeholder=stored?'•••••••• · сохранён':'Введи API-ключ';keyStatus.textContent=stored?'Ключ сохранён на устройстве. Пустое поле оставляет его без изменений.':'Ключ не сохранён'}catch(e){if(key.isConnected)keyStatus.textContent=e.message}}
+  async function checkKey(){stored=false;keyStatus.textContent='Ключ не сохранён';if(!profile.id||!sameOrigin(endpoint.value,profile.endpoint))return;try{const v=await credential('status',profile.id,endpoint.value);if(!key.isConnected||!sameOrigin(endpoint.value,profile.endpoint))return;stored=v.saved;void refreshHealth();key.placeholder=stored?'•••••••• · сохранён':'Введи API-ключ';keyStatus.textContent=stored?'Ключ сохранён на устройстве. Пустое поле оставляет его без изменений.':'Ключ не сохранён'}catch(e){if(key.isConnected)keyStatus.textContent=e.message}}
   checkKey();
  const discovery=select(card,'Режим адреса',[['auto','Автоматически'],['proxy','Мультипровайдерный прокси'],['direct','Прямой API']],profile.discoveryMode??'auto');
  const model=field(card,'ID модели',profile.model);let selection=profile.selection??null;model.oninput=()=>{selection=null;showSelection()};
@@ -100,29 +100,43 @@ export function mountConnections(parent,story){
   saveStatus.className='panel-note connection-save-status';saveStatus.setAttribute('role','status');
   const actions=el('div','connection-save-actions');actions.append(button('Сохранить подключение',()=>saveProfile()),button('Сохранить и использовать',()=>saveProfile(true)));card.append(actions,saveStatus);
   // Model picker is bounded to 60 mounted rows. Pins are scoped by origin and route.
-  const picker=el('section','model-picker'),head=el('div','model-picker-head'),title=el('h3','','✧ Models'),count=el('span','model-count','0'),sync=button('↻ Sync',syncCatalog),manual=button('＋ ID',()=>{selection=null;model.value='';showSelection();model.focus()});head.append(title,count,sync,manual);picker.append(head);
+  const picker=el('section','model-picker'),head=el('div','model-picker-head'),title=el('h3','','✧ Models'),count=el('span','model-count','0'),sync=button('↻ Sync',syncCatalog),manual=button('＋ ID',()=>{selection=null;model.value='';showSelection();model.focus()});const pulse=button('◉',()=>void refreshHealth());pulse.className='model-pulse';pulse.title='Stellar Pulse · обновить статусы';pulse.setAttribute('aria-label','Обновить статусы моделей');head.append(title,count,pulse,sync,manual);picker.append(head);
   const search=el('input');search.type='search';search.placeholder='Поиск модели…';search.setAttribute('aria-label','Поиск моделей');picker.append(search);
-  const filters=el('div','model-filters'),notice=el('p','panel-note'),list=el('div','model-results'),more=button('Показать ещё',()=>{limit+=60;paint()});picker.append(filters,notice,list,more);
+  const filters=el('div','model-filters'),notice=el('p','panel-note'),list=el('div','model-results'),more=button('Показать ещё',()=>{limit+=60;paint()});const pulseNote=el('p','model-health-note');picker.append(filters,notice,pulseNote,list,more);
   const badge=el('p','panel-note model-selection');card.insertBefore(picker,model.parentElement);card.insertBefore(actions,model.parentElement);card.insertBefore(saveStatus,model.parentElement);card.insertBefore(badge,model.parentElement.nextSibling);
-  let group='all',limit=60,syncing=false;
+  let group='all',limit=60,syncing=false,health=null,healthTicket=0;
+  const normalizeRoute=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  function healthFor(m,models){
+   const candidates=health?.rows?.filter(r=>r.id===m.id)??[],route=normalizeRoute(m.route),matching=candidates.filter(r=>route&&normalizeRoute(r.provider)===route);
+   const remote=matching.length===1?matching[0]:candidates.length===1&&models.filter(x=>x.id===m.id).length===1?candidates[0]:null;
+   const local=health?.local?.find(r=>r.id===m.id&&r.base===m.base&&r.protocol===m.protocol)??null;
+   const fresh=local&&Date.now()-Date.parse(local.checked)<300000;
+   const state=remote?.healthy===false?'bad':remote?.lastStatus>=400||fresh&&!local.success?'warn':remote?.healthy===true||fresh&&local.success?'good':'unknown';
+   return {remote,local,state};
+  }
+  async function refreshHealth(){
+   if(!root.isConnected||!endpoint.value||(!stored&&!key.value&&!keyless.checked))return;
+   const scope=catalogScope(endpoint.value,discovery.value),ticket=++healthTicket;if(!scope)return;const inputKey=key.value;pulse.disabled=true;
+   try{const r=await fetch('/api/models/health',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({endpoint:endpoint.value,key:inputKey,profileId:stored?profile.id:undefined,keyless:keyless.checked})});const v=await r.json();if(ticket!==healthTicket||scope!==catalogScope(endpoint.value,discovery.value)||inputKey!==key.value||!picker.isConnected)return;health=r.ok?v:{status:'unavailable',rows:[],local:[]};paint()}catch{if(ticket===healthTicket&&picker.isConnected){health={status:'unavailable',rows:[],local:[]};paint()}}finally{if(ticket===healthTicket)pulse.disabled=false}
+  }
   const entry=()=>catalogs[catalogScope(endpoint.value,discovery.value)]??{models:[],pins:[],errors:[]};
   function showSelection(){updateReasoning();badge.textContent=selection?'Выбрано: '+selection.name+' · '+selection.label+' · '+selection.protocol+' · '+selection.base:'Ручной ID · адрес используется без автоматического маршрута'}
-  function invalidate(){selection=null;group='all';limit=60;showSelection();paint()}
+  function invalidate(){health=null;healthTicket++;pulse.disabled=false;selection=null;group='all';limit=60;showSelection();paint()}
   endpoint.addEventListener('input',()=>{invalidate();checkKey()});discovery.onchange=invalidate;
-  search.oninput=()=>{limit=60;paint()};
+  search.oninput=()=>{limit=60;paint()};key.addEventListener('input',()=>{health=null;healthTicket++;pulse.disabled=false;paint()});
   function paint(){
    const data=entry(),models=Array.isArray(data.models)?data.models:[],pins=Array.isArray(data.pins)?data.pins:[],pinSet=new Set(pins);
    count.textContent=String(models.length);filters.replaceChildren();
-   const groups=[['all','Все'],['pinned','★ Избранные'],...Array.from(new Set(models.map(m=>m.route))).map(r=>[r||'direct',models.find(m=>m.route===r)?.label??r])];
+   const groups=[['all','Все'],['pinned','★ Избранные'],['healthy','Доступные'],...Array.from(new Set(models.map(m=>m.route))).map(r=>[r||'direct',models.find(m=>m.route===r)?.label??r])];
    for(const [id,label] of groups){const b=button(label,()=>{group=id;limit=60;paint()});b.setAttribute('aria-pressed',String(group===id));filters.append(b)}
-   const q=search.value.trim().toLowerCase(),visible=models.filter(m=>(group==='all'||group==='pinned'&&pinSet.has(m.key)||group===(m.route||'direct'))&&(!q||[m.name,m.id,m.label].some(s=>s.toLowerCase().includes(q)))).sort((a,b)=>Number(pinSet.has(b.key))-Number(pinSet.has(a.key))||a.name.localeCompare(b.name));
+   const q=search.value.trim().toLowerCase(),visible=models.filter(m=>(group==='all'||group==='pinned'&&pinSet.has(m.key)||group==='healthy'&&healthFor(m,models).state==='good'||group===(m.route||'direct'))&&(!q||[m.name,m.id,m.label].some(s=>s.toLowerCase().includes(q)))).sort((a,b)=>Number(pinSet.has(b.key))-Number(pinSet.has(a.key))||a.name.localeCompare(b.name));
    list.replaceChildren();let marked=false;
    for(const m of visible.slice(0,limit)){
     if(pinSet.has(m.key)&&!marked){list.append(el('div','model-section-label','★ ИЗБРАННЫЕ'));marked=true}
     const row=el('div','model-row'),choose=button('',()=>{selection=m;model.value=m.id;showSelection();paint()}),pin=button(pinSet.has(m.key)?'★':'☆',()=>{const scope=catalogScope(endpoint.value,discovery.value);if(!scope)return;const d=entry(),next=new Set(d.pins??[]);if(next.has(m.key))next.delete(m.key);else next.add(m.key);catalogs[scope]={...d,pins:[...next].slice(0,500)};saveCatalogs();paint()});
-    choose.className='model-choice';choose.append(el('span','model-name',(selection?.key===m.key?'✓  ':'')+m.name),el('small','model-id',m.id),el('span','model-route',m.label+(m.stale?' · старый каталог':'')));choose.setAttribute('aria-label','Выбрать '+m.name+' · '+m.label);pin.className='model-pin';pin.setAttribute('aria-label',(pinSet.has(m.key)?'Открепить ':'Закрепить ')+m.name+' · '+m.label);pin.setAttribute('aria-pressed',String(pinSet.has(m.key)));row.append(choose,pin);list.append(row);
+    choose.className='model-choice';choose.append(el('span','model-name',(selection?.key===m.key?'✓  ':'')+m.name),el('small','model-id',m.id),el('span','model-route',m.label+(m.stale?' · старый каталог':'')));choose.setAttribute('aria-label','Выбрать '+m.name+' · '+m.label);pin.className='model-pin';pin.setAttribute('aria-label',(pinSet.has(m.key)?'Открепить ':'Закрепить ')+m.name+' · '+m.label);pin.setAttribute('aria-pressed',String(pinSet.has(m.key)));const h=healthFor(m,models),dot=button('',()=>{const f=x=>x?new Date(x).toLocaleString():'—';pulseNote.textContent=[m.name,h.remote?'Pestcore · '+(h.remote.healthy===true?'Healthy':h.remote.healthy===false?'Unhealthy':'Нет данных')+' · HTTP '+(h.remote.lastStatus??'—')+' · ошибок '+(h.remote.errorCount??'—')+' · успех '+f(h.remote.lastSuccess)+' · ошибка '+f(h.remote.lastError)+' · проверено '+f(h.remote.checked):'Нет подтверждённого статуса прокси',h.local?'Starlight · '+(h.local.success?'успех':'ошибка')+' · HTTP '+(h.local.httpStatus??'—')+' · '+f(h.local.checked):'Нет локальных запросов'].join('\n')});dot.className='model-health-dot '+h.state;dot.setAttribute('aria-label','Статус '+m.name);dot.title='Stellar Pulse · '+(h.state==='good'?'Доступна':h.state==='bad'?'Недоступна':h.state==='warn'?'Последняя ошибка':'Нет данных');row.append(dot,choose,pin);list.append(row);
    }
-   more.hidden=visible.length<=limit;notice.textContent=syncing?'Синхронизация каталогов…':data.updatedAt?'Последний Sync: '+new Date(data.updatedAt).toLocaleString()+(data.errors?.length?' · некоторые маршруты недоступны ('+data.errors.length+')':''):'Нажми Sync, чтобы получить модели. Список не содержит придуманных ID.';
+   pulseNote.textContent=health?.status==='ok'?'Stellar Pulse · Pestcore · '+new Date(health.checked).toLocaleTimeString():health?.status==='unsupported'?'Stellar Pulse · только локальные наблюдения':health?'Stellar Pulse · данные прокси недоступны':'Stellar Pulse · нет данных';more.hidden=visible.length<=limit;notice.textContent=syncing?'Синхронизация каталогов…':data.updatedAt?'Последний Sync: '+new Date(data.updatedAt).toLocaleString()+(data.errors?.length?' · некоторые маршруты недоступны ('+data.errors.length+')':''):'Нажми Sync, чтобы получить модели. Список не содержит придуманных ID.';
   }
   async function syncCatalog(){
    if(syncing)return;const scope=catalogScope(endpoint.value,discovery.value);if(!scope){say('Укажи корректный адрес прокси');return}
@@ -136,10 +150,10 @@ export function mountConnections(parent,story){
     // Failed refresh must not erase the last successful catalog or favorite routes.
     if(result.models.length){const fresh=new Map(result.models.map(m=>[m.key,m]));for(const m of old.models??[])if(pins.includes(m.key)&&!fresh.has(m.key))fresh.set(m.key,{...m,stale:true});catalogs[scope]={...result,models:[...fresh.values()].slice(0,2500),pins}}
     else catalogs[scope]={...old,errors:result.errors??[],pins,updatedAt:result.updatedAt};
-    saveCatalogs();if(root.isConnected){say(result.models.length?'Найдено моделей: '+result.models.length:'Ни один каталог не ответил. Сохранённые модели не удалены.');group='all';limit=60}
+    saveCatalogs();void refreshHealth();if(root.isConnected){say(result.models.length?'Найдено моделей: '+result.models.length:'Ни один каталог не ответил. Сохранённые модели не удалены.');group='all';limit=60}
    }catch(e){if(root.isConnected)say(e.message)}finally{syncing=false;sync.disabled=false;if(root.isConnected)paint()}
   }
-  showSelection();paint();
+  showSelection();paint();if(profile.keyless)void refreshHealth();
   if(profile.id){const remove=button('Удалить профиль',async()=>{if(saving||!confirm('Удалить профиль «'+profile.name+'» вместе с его сохранённым API-ключом?'))return;saving=true;remove.disabled=true;try{await credential('clear',profile.id);const stories={...state.stories};for(const k of Object.keys(stories))if(stories[k]===profile.id)stories[k]=null;persist({...state,profiles:state.profiles.filter(p=>p.id!==profile.id),selected:state.selected===profile.id?null:state.selected,lastEdited:state.lastEdited===profile.id?null:state.lastEdited,stories});render('');say('Профиль удалён')}catch(e){say(e.message)}finally{saving=false;remove.disabled=false}});const danger=el('div','connection-delete-actions');danger.append(remove);card.append(danger)}
  }
  render();
