@@ -364,4 +364,11 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [x] Automatic local draft planning on saved mutations, fallback for missing recap, review-first, pause/discard, protected tail and stale-source guard.
 - [x] Configurable recap target, automatic epoch grouping of contiguous approved volumes, independent reserve and inspector. Epochs group volumes only; hierarchical compaction remains P09.6.
 - [x] Streaming model draft checkpoints, frozen input, continuation across providers, explicit save to local draft and backup inclusion implemented; mocked regression tests added.
-- [ ] P09.4 CI and actual provider/device validation. Automatic paid generation is not enabled; epochs are groups, not semantic consolidation.
+- [x] P09.4 CI 47731258566 passed.
+- [ ] P09.4 actual provider/device validation. Automatic paid generation is not enabled; epochs are groups, not semantic consolidation.
+
+### P09.5 implementation checkpoint
+- [x] Independent Genesis and Anima toggles (Summary-only disables both), isolated model-assisted extraction from full selected source rows, strict JSON and exact quote validation, ASK, persistent candidates and reports.
+- [x] Editable candidates, independent mixed batch review, source digest checkpoints, proposed bilingual entity/alias registry with explicit approval and no automatic merging.
+- [x] Reviewed Anima current-state replay by explicit slot, old state retained in ledger; non-current/unknown scope and HIDDEN facts never overwritten by latest-value logic; same-source contradictory state blocks compilation. Literal obligation due dates retained.
+- [ ] P09.5 CI, real provider and Android verification; automatic scheduled extraction, richer temporal/reveal/obligation graph, branch inheritance, canonical subject linkage and semantic retrieval remain open (P09.6–P09.7). Exact quotes are provenance, not proof of interpretation/completeness.

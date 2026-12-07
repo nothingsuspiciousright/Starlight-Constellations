@@ -5,6 +5,7 @@ import {createGeneration} from './lib/generation.js';
 import {createMemoryAuxiliary} from './lib/memory-auxiliary.js';
 import {createSummaryService} from './lib/summary-service.js';
 import {createChronicleService} from './lib/chronicle-service.js';
+import {createEvidenceService} from './lib/evidence-service.js';
 import {createSpectrum} from './lib/spectrum-store.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
 import {createIdentity,pngCard} from './lib/identity-store.js';
@@ -28,6 +29,7 @@ const generate=createGeneration(narrative,spectrum,identity,fetch,observatory);
 const generateMemory=createMemoryAuxiliary(narrative,observatory);
 const summaries=createSummaryService(root,narrative,identity,observatory);
 const chronicles=createChronicleService(root,narrative,observatory);
+const extractEvidence=createEvidenceService(narrative,observatory);
 const seedDemo=createDemoSeeder(library,identity,narrative);
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 createServer(async(req,res)=>{
@@ -84,7 +86,7 @@ createServer(async(req,res)=>{
      }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Memory generation stopped or timed out':'Memory operation failed';if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message})+'\n');res.end()}}
      finally{clearTimeout(timer)}return;
     }
-    if(url.pathname==='/api/memory/generate'){
+    if(url.pathname==='/api/memory/generate'||url.pathname==='/api/evidence/extract'){
      const controller=new AbortController();let timer;
      try{
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
@@ -92,7 +94,8 @@ createServer(async(req,res)=>{
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
       res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(new Error('Timeout')),180000);
-      const result=await generateMemory({...body,connection:await credentials.resolve(body.connection)},controller.signal);
+      const service=url.pathname==='/api/evidence/extract'?extractEvidence:generateMemory;
+      const result=await service({...body,connection:await credentials.resolve(body.connection)},controller.signal);
       if(!res.destroyed)json(res,200,result);
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:controller.signal.aborted?'Auxiliary generation stopped or timed out':'Auxiliary generation failed'})}
      finally{clearTimeout(timer)}return;

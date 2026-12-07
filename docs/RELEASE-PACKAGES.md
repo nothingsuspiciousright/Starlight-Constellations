@@ -45,3 +45,5 @@ P09.3 v0.5.0-dev.3: independent native Palimpest workflow, rolling source snapsh
 Owner clarification 2026-12-07: P09.4–P09.7 complete automation, Genesis/Anima, semantic memory and stabilization. P09.8 Regex/Preset/World Info Compatibility includes full detailed ST lorebook editing and bidirectional file round-trip with equivalent activation; no live synchronization. P09.9 Migration Studio performs staged import from copies before P10. P12 retains final migration, security, compatibility and device gates. See TODO WI01–WI06.
 
 P09.8 owner refinement: ST-style compact Preset Scripts inside Prompt Engine, central Regex & Macros showing globals and the current active preset, independent scope switches, copy/move both ways, native global ST JSON import/export and a bounded same-engine tester. See TODO RX01–RX06. This is planned scope, not an implemented feature.
+
+P09.5 v0.5.0-dev.5: independent Genesis/Anima, isolated evidence extraction, ASK, candidate edit/review and source checkpoints, bilingual registry proposals and explicit current-state slot replay; CI pending. P09.6 semantic graph and P09.7 validation still open.

@@ -135,11 +135,64 @@ export function mountMemory(parent,mode){
   else{
    const archive=section(body,'Тома · '+s.volumes.length);for(const v of s.volumes){const c=details(archive,v.title+' · #'+v.from+'–'+v.to);note(c,v.text);button(c,'Убрать из активного архива',()=>{if(confirm('Убрать том? Оригинальные сообщения сохранены.'))action({type:'volume-remove',id:v.id})()})}
    const epochs=section(body,'Эпохи · '+s.epochs.length);for(const e of s.epochs)note(epochs,e.title+' · '+e.volumes.length+' томов');if(s.volumes.length){const title=field(epochs,'Название эпохи'),choices=s.volumes.map(v=>[v.id,field(epochs,v.title,false,'checkbox')]);button(epochs,'Создать эпоху',()=>action({type:'epoch',title:title.value,volumes:choices.filter(([,i])=>i.checked).map(([id])=>id)})())}
-   const evidence=section(body,'Genesis · Anima · Evidence'),kind=select(evidence,'Тип записи',[['genesis','Genesis · факт'],['anima','Anima · состояние']],'genesis'),message=field(evidence,'Номер сообщения',1,'number'),quote=field(evidence,'Точная цитата','','textarea'),fact=field(evidence,'Запись памяти','','textarea'),hidden=field(evidence,'HIDDEN · скрытый факт',false,'checkbox'),knows=field(evidence,'Кто знает (через запятую)','');
-   button(evidence,'Создать кандидата',()=>action({type:'candidate',kind:kind.value,message:Number(message.value),quote:quote.value,text:fact.value,hidden:hidden.checked,knows:knows.value.split(',').map(x=>x.trim()).filter(Boolean)})());
-   for(const c of s.candidates){const d=details(evidence,'Кандидат · '+c.kind+' · '+c.text.slice(0,60));note(d,c.text);note(d,'Evidence: '+c.quote);if(c.hidden)note(d,'HIDDEN · '+(c.knows.join(', ')||'NOBODY'));button(d,'Подтвердить',action({type:'approve',id:c.id}));button(d,'Отклонить',action({type:'reject',id:c.id}))}
-   for(const c of s.facts){const d=details(evidence,'✦ '+c.kind+' · '+c.text.slice(0,60));note(d,c.text);note(d,'Evidence: '+c.quote);if(c.hidden)note(d,'HIDDEN · '+(c.knows.join(', ')||'NOBODY'));button(d,'Убрать запись',()=>{if(confirm('Убрать утверждённую запись?'))action({type:'fact-remove',id:c.id})()})}
-   const entities=section(body,'Реестр имён · EN / RU');for(const e of s.entities)note(entities,e.en+' · '+e.ru+' · '+e.id.slice(0,8));const en=field(entities,'Имя EN'),ru=field(entities,'Имя RU'),ae=field(entities,'Aliases EN'),ar=field(entities,'Aliases RU');button(entities,'Добавить отдельную сущность',()=>action({type:'entity',en:en.value,ru:ru.value,aliases_en:ae.value.split(',').map(x=>x.trim()).filter(Boolean),aliases_ru:ar.value.split(',').map(x=>x.trim()).filter(Boolean)})());
+   const evidence=section(body,'✧ Genesis · Anima · Evidence');
+   const gEnabled=field(evidence,'Genesis · постоянные факты',s.evidenceConfig?.genesis??(s.mode!=='off'),'checkbox'),aEnabled=field(evidence,'Anima · состояние сцены',s.evidenceConfig?.anima??(s.mode!=='off'),'checkbox');
+   button(evidence,'Сохранить переключатели',()=>action({type:'evidence-config',genesis:gEnabled.checked,anima:aEnabled.checked})());
+   note(evidence,'Модули независимы от архивных томов. Проверенная цитата подтверждает источник, а не автоматически истинность интерпретации. Только подтверждённые записи попадают в контекст.');
+   const extract=details(evidence,'✦ Извлечь кандидатов · независимая модель');
+   const key='starlight-evidence-profile:'+story.id;let pref={};try{pref=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+   const xKind=select(extract,'Модуль извлечения',[['both','Genesis + Anima'],['genesis','Genesis'],['anima','Anima']],'both');
+   const xFrom=field(extract,'Начальное сообщение',Math.max(1,data.messages-39),'number'),xTo=field(extract,'Конечное сообщение',data.messages,'number');
+   const profile=select(extract,'Профиль Evidence',[['','Выбери профиль'],...auxiliaryProfiles().map(p=>[p.id,p.name+' · '+p.model])],pref.profile||'');
+   const ctx=field(extract,'Контекст',pref.context??100000,'number'),out=field(extract,'Max output',pref.output??8192,'number'),custom=field(extract,'Дополнительный промпт',pref.prompt||'','textarea');
+   note(extract,'До 200 сообщений за запрос, оригиналы с активными свайпами. Без RP-пресета. Отправка расходует квоту только после подтверждения. Результат сохраняется кандидатами и ASK, не фактами.');
+   button(extract,'Извлечь кандидатов',run(async()=>{
+    const connection=auxiliaryConnection(profile.value);if(!connection)throw Error('Выбери отдельный профиль');
+    if(!confirm('Отправить выбранные оригиналы сообщений вспомогательной модели?'))return;
+    const expected={...story},opts={profile:profile.value,context:Number(ctx.value),output:Number(out.value),prompt:custom.value};
+    try{localStorage.setItem(key,JSON.stringify(opts))}catch{}
+    streamController=new AbortController();status.textContent='✧ Извлечение Evidence…';
+    try{
+     const r=await fetch('/api/evidence/extract',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({story:expected.id,revision:expected.revision,kind:xKind.value,from:Number(xFrom.value),to:Number(xTo.value),context:opts.context,maxOutput:opts.output,prompt:opts.prompt,connection})});
+     const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка Evidence');
+     if(!same()||currentStory()?.revision!==expected.revision)return;
+     story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent='✧ Кандидаты сохранены · проверь Evidence и ASK'}
+    }finally{streamController=null}
+   }));
+   button(extract,'Остановить запрос',()=>streamController?.abort());
+   const categories=['event','relationship','obligation','object','secret','world','location','time','weather','atmosphere','scene','condition','other'];
+   const scopes=['current','flashback','dream','meanwhile','interlude','alternate','unknown'];
+   const names=t=>t.split(',').map(x=>x.trim()).filter(Boolean);
+   function candidateEditor(host,c){
+    const kind=select(host,'Модуль',[['genesis','Genesis'],['anima','Anima'],['entity','Имя / алиасы']],c?.kind??'genesis');kind.disabled=!!c;
+    const message=field(host,'Номер сообщения',c?.message??1,'number'),quote=field(host,'Точная цитата',c?.quote??'','textarea'),fact=field(host,'Запись памяти',c?.text??'','textarea');
+    const category=select(host,'Категория',categories.map(v=>[v,v]),c?.category??'other'),scope=select(host,'Временной контекст',scopes.map(v=>[v,v]),c?.scope??'unknown');
+    const slot=field(host,'Ключ Anima (например location или relationship:entityID)',c?.slot??''),due=field(host,'Срок обязательства (как в источнике)',c?.due??'');
+    const hidden=field(host,'HIDDEN · скрытый факт',c?.hidden??false,'checkbox'),knows=field(host,'Кто знает (через запятую)',(c?.knows??[]).join(', '));
+    const en=field(host,'Имя EN',c?.entity?.en??''),ru=field(host,'Имя RU',c?.entity?.ru??''),ae=field(host,'Aliases EN',(c?.entity?.aliases_en??[]).join(', ')),ar=field(host,'Aliases RU',(c?.entity?.aliases_ru??[]).join(', '));
+    const toggle=()=>{const entity=kind.value==='entity';for(const el of [en,ru,ae,ar])el.parentElement.hidden=!entity;for(const el of [fact,category,scope,due,hidden,knows])el.parentElement.hidden=entity;slot.parentElement.hidden=kind.value!=='anima'};
+    kind.onchange=toggle;toggle();
+    return ()=>({kind:kind.value,message:Number(message.value),quote:quote.value,text:fact.value,category:kind.value==='entity'?'other':category.value,scope:kind.value==='entity'?'unknown':scope.value,slot:kind.value==='anima'?slot.value:'',due:kind.value==='entity'?'':due.value,hidden:kind.value==='entity'?false:hidden.checked,knows:kind.value==='entity'?[]:names(knows.value),en:en.value,ru:ru.value,aliases_en:names(ae.value),aliases_ru:names(ar.value)});
+   }
+   const createEvidence=details(evidence,'＋ Кандидат вручную'),collect=candidateEditor(createEvidence,null);
+   button(createEvidence,'Создать кандидата',()=>{const c=collect();action({type:'evidence-batch',from:c.message,to:c.message,items:[c],origin:'manual'})()});
+   const list=section(evidence,'Кандидаты · '+s.candidates.length),selected=[];
+   for(const c of s.candidates){
+    const d=details(list,c.kind+' · '+c.text.slice(0,70));note(d,'Evidence: '+c.quote);if(c.hidden)note(d,'HIDDEN · '+(c.knows.join(', ')||'NOBODY'));
+    const decision=select(d,'Пакетное решение',[['','Не выбрано'],['approve','Подтвердить'],['reject','Отклонить']],'');selected.push({id:c.id,decision});
+    const editor=details(d,'Редактировать текст, цитату, срок и осведомлённость'),collect=candidateEditor(editor,c);
+    button(editor,'Сохранить правки кандидата',()=>action({type:'evidence-edit',id:c.id,...collect()})());
+    button(d,'Подтвердить сохранённое',()=>{if(confirm('Подтвердить именно сохранённую запись и её интерпретацию?'))action({type:'evidence-review',items:[{id:c.id,decision:'approve'}]})()});
+    button(d,'Отклонить',action({type:'evidence-review',items:[{id:c.id,decision:'reject'}]}));
+   }
+   button(list,'Применить выбранные решения',()=>{const items=selected.filter(x=>x.decision.value).map(x=>({id:x.id,decision:x.decision.value}));if(items.length&&confirm('Применить '+items.length+' решений независимо? Ошибка одной записи не отменяет остальные.'))action({type:'evidence-review',items})()}).disabled=!selected.length;
+   if(s.evidenceReport){const report=details(evidence,'Последний отчёт · '+s.evidenceReport.kind);report.open=true;for(const r of s.evidenceReport.results)note(report,(r.index!==undefined?'#'+(r.index+1):r.id?.slice(0,8)??'ASK')+' · '+r.status+(r.reason?' · '+r.reason:''))}
+   const asks=section(evidence,'ASK · '+s.questions.length);for(const q of s.questions){const d=details(asks,'#'+q.message+' · '+q.text.slice(0,70));note(d,q.text);button(d,'Закрыть вопрос',action({type:'evidence-ask-dismiss',id:q.id}))}
+   const checks=details(evidence,'Checkpoints · '+s.evidenceChecks.length);for(const c of s.evidenceChecks){const d=details(checks,'#'+c.from+'–'+c.to+' · '+(c.reviewed?'просмотрен':'не проверен'));note(d,'Источник: '+c.signature.slice(0,12)+' · '+c.candidateIds.length+' кандидатов. Проверка не гарантирует полноту извлечения.');if(!c.reviewed)button(d,'Отметить проверенным',()=>{if(confirm('Все кандидаты этого диапазона рассмотрены?'))action({type:'evidence-check-review',id:c.id})()})}
+   const facts=section(evidence,'Утверждённые записи · '+s.facts.length);
+   for(const c of s.facts){const d=details(facts,'✦ '+c.kind+' · '+c.text.slice(0,60));note(d,c.text);note(d,'Evidence: '+c.quote);if(c.category||c.scope||c.slot||c.due)note(d,[c.category,c.scope,c.slot,c.due].filter(Boolean).join(' · '));if(c.hidden)note(d,'HIDDEN · '+(c.knows.join(', ')||'NOBODY'));button(d,'Убрать запись',()=>{if(confirm('Убрать утверждённую запись?'))action({type:'fact-remove',id:c.id})()})}
+   const entities=section(body,'Реестр имён · EN / RU');for(const e of s.entities){const d=details(entities,e.en+' · '+e.ru+' · '+e.id.slice(0,8));note(d,'EN: '+e.aliases_en.join(', ')+' · RU: '+e.aliases_ru.join(', '));if(e.quote)note(d,'Evidence: '+e.quote);button(d,'Убрать сущность',()=>{if(confirm('Убрать эту сущность? Другие записи не объединяются.'))action({type:'evidence-entity-remove',id:e.id})()})}
+   note(entities,'Предложенные имена находятся в кандидатах Evidence. Одинаковые имена никогда не объединяются автоматически.');
   }
   button(body,'Экспорт памяти JSON',()=>download(data));
  }

@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createLibrary} from '../lib/library-store.js';
+import {createNarrative} from '../lib/narrative-store.js';
+import {createEvidenceService,parseEvidenceResponse} from '../lib/evidence-service.js';
+import {projectMemory} from '../lib/memory-core.js';
+
+async function setup(t,lines){
+ const root=await mkdtemp(join(tmpdir(),'starlight-evidence-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root));let v=await n.create({title:'Evidence',text:lines[0]});const id=v.id;
+ for(const text of lines.slice(1))v=await n.mutate(id,{revision:v.revision,op:'append',text});
+ return {n,id,get revision(){return v.revision},async refresh(){v=await n.snapshot(id)},async act(action){v=await n.mutate(id,{revision:v.revision,op:'memory',action});return (await n.memory(id)).memory},async edit(index,text){v=await n.mutate(id,{revision:v.revision,op:'edit',message:(await n.snapshot(id)).rowIds[index],text})},async project(){const rows=[];for await(const r of n.contextRows(id,v.revision))rows.push(r);return projectMemory((await n.memory(id)).memory,rows)}};
+}
+const candidate=(message,quote,text,extra={})=>({kind:'genesis',message,quote,text,category:'event',scope:'current',...extra});
+test('isolated extraction retains evidence omitted from recap, rejects invented quotes and stores ASK only',async t=>{
+ const x=await setup(t,['<ru>The key was buried.</ru><en>They went home.</en>','Noah entered.']);
+ let requests=0;
+ const service=createEvidenceService(x.n,null,async(url,o)=>{
+  requests++;const p=JSON.parse(o.body);assert.match(p.messages[1].content,/The key was buried/);assert.match(p.messages[1].content,/They went home/);
+  return Response.json({choices:[{message:{content:JSON.stringify({items:[candidate(1,'The key was buried.','The key is buried',{category:'secret',knows:[]}),candidate(2,'Nonexistent quote','False fact')],questions:[{message:2,text:'Who saw Noah enter?'}]})},finish_reason:'stop'}]});
+ });
+ const body={story:x.id,revision:x.revision,from:1,to:2,context:10000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'fixture',stream:false}};
+ const result=await service(body,new AbortController().signal);assert.equal(requests,1);await x.refresh();assert.equal(x.revision,result.revision);
+ let m=(await x.n.memory(x.id)).memory;assert.equal(m.facts.length,0);assert.equal(m.candidates.length,1);assert.equal(m.questions.length,1);assert.equal(m.evidenceReport.results[1].status,'rejected');assert.equal(m.candidates[0].hidden,true);
+ await x.act({type:'evidence-config',genesis:true,anima:false});
+ assert(!(await x.project()).blocks.some(b=>b.content.includes('The key is buried')));
+ m=await x.act({type:'evidence-review',items:[{id:m.candidates[0].id,decision:'approve'}]});
+ assert.equal(m.facts.length,1);assert((await x.project()).blocks.some(b=>b.content.includes('HIDDEN · KNOWS: NOBODY')));
+ m=await x.act({type:'evidence-check-review',id:m.evidenceChecks[0].id});assert.equal(m.evidenceChecks[0].reviewed,true);
+ await x.act({type:'summary-only'});assert(!(await x.project()).blocks.some(b=>b.content.includes('The key is buried')));
+});
+test('mixed decisions validate independently and reject stale exact sources',async t=>{
+ const x=await setup(t,['First source','Second source','Third source']);
+ let m=await x.act({type:'evidence-batch',from:1,to:3,items:[candidate(1,'First source','First'),candidate(2,'Second source','Second'),candidate(3,'Third source','Third')]});
+ const ids=m.candidates.map(c=>c.id);
+ await x.edit(1,'Changed second');
+ m=await x.act({type:'evidence-review',items:[{id:ids[0],decision:'approve'},{id:ids[1],decision:'approve'},{id:ids[2],decision:'reject'}]});
+ assert.deepEqual(m.evidenceReport.results.map(x=>x.status),['approve','error','reject']);assert.equal(m.facts.length,1);assert.equal(m.candidates.length,1);
+ await assert.rejects(x.act({type:'evidence-check-review',id:m.evidenceChecks[0].id}),e=>e.status===409);
+});
+test('Anima replay preserves historical scope and hidden facts, distinct bilingual identities',async t=>{
+ const x=await setup(t,['At the pier','At the inn','Dream of the garden','Noah told nobody the secret','Noah and another Noah']);
+ const loc=(i,q,text,extra={})=>candidate(i,q,text,{kind:'anima',category:'location',slot:'location',...extra});
+ let m=await x.act({type:'evidence-batch',from:1,to:5,items:[loc(1,'At the pier','LOCATION PIER'),loc(2,'At the inn','LOCATION INN'),loc(3,'Dream of the garden','DREAM GARDEN',{scope:'dream'}),loc(4,'Noah told nobody the secret','PRIVATE LOCATION',{hidden:true}),{kind:'entity',message:5,quote:'Noah and another Noah',en:'Noah',ru:'Ноа',aliases_en:['N.'],aliases_ru:[]},{kind:'entity',message:5,quote:'another Noah',en:'Noah',ru:'Ноа',aliases_en:['Other'],aliases_ru:[]} ]});
+ assert.equal(m.candidates.length,6);m=await x.act({type:'evidence-review',items:m.candidates.map(c=>({id:c.id,decision:'approve'}))});
+ assert.equal(m.entities.length,2);assert.notEqual(m.entities[0].id,m.entities[1].id);assert.equal(m.facts.length,4);
+ await x.act({type:'evidence-config',genesis:false,anima:true});
+ const p=await x.project(),text=p.blocks.map(b=>b.content).join('\n');
+ assert.equal(p.blocked,false);assert.doesNotMatch(text,/LOCATION PIER/);assert.match(text,/LOCATION INN/);assert.match(text,/DREAM GARDEN/);assert.match(text,/HIDDEN · KNOWS: NOBODY.*PRIVATE LOCATION/);assert.equal(p.evidence.historical,1);
+ m=await x.act({type:'evidence-batch',from:2,to:2,items:[loc(2,'At the inn','CONFLICTING LOCATION')]});
+ await x.act({type:'evidence-review',items:[{id:m.candidates[0].id,decision:'approve'}]});assert.equal((await x.project()).blocked,true);
+});
+test('strict JSON response parsing does not silently repair malformed output',()=>{
+ assert.throws(()=>parseEvidenceResponse('almost JSON'),e=>e.status===422);
+ assert.deepEqual(parseEvidenceResponse('```json\n{"items":[]}\n```'),{items:[],questions:[]});
+});
