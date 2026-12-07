@@ -133,3 +133,14 @@ test('persona catalog supports bulk trash, restore and nested close',async({page
  await page.getByRole('button',{name:'‹ Обычный список',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть A '+suffix,exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.locator('#panel')).toHaveAttribute('data-section','settings');
 });
+
+test('character chat shortcut lists only bound stories and opens another without losing draft',async({page})=>{
+ await page.goto('/');const name='Chat shortcut '+randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const card=await (await page.request.post('/api/identity',{headers,data:{kind:'character',payload:{name}}})).json();
+ for(const title of [name+' old',name+' latest'])await page.request.post('/api/stories',{headers,data:{title,text:title,binding:{character:card.id}}});
+ await page.request.post('/api/stories',{headers,data:{title:name+' unrelated',text:'Other'}});
+ await panel(page,'Персонажи');await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();await expect(page.locator('#panel')).toBeHidden();
+ await expect(page.locator('#character-chats')).toBeVisible();await page.locator('#narrative-draft').fill('Preserve draft');await page.locator('#character-chats').click();
+ const list=page.locator('.character-chat-rows');await expect(list.locator('button')).toHaveCount(2);await expect(list.locator('[aria-current=true]')).toContainText(name+' latest');await list.getByRole('button',{name:new RegExp(name+' old')}).click();await expect(page.locator('#panel')).toBeHidden();await expect(page.locator('#story-title')).toHaveText(name+' old');
+ await page.locator('#character-chats').click();await page.locator('.character-chat-rows').getByRole('button',{name:new RegExp(name+' latest')}).click();await expect(page.locator('#narrative-draft')).toHaveValue('Preserve draft');
+});

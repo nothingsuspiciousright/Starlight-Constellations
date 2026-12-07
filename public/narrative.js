@@ -336,6 +336,24 @@ export async function createAssistantStory(title,guard=()=>true){
  const v=await(await api('',{title,assistant:true})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null;
 }
 export async function characterStoriesPage(characterId,offset=0,limit=24){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit)}))).json()}
+export function mountCharacterChats(parent,characterId,close){
+ const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar');root.append(status,list,nav);parent.append(root);let sequence=0;
+ const guard=()=>root.isConnected&&(!root.closest('dialog')||root.closest('dialog').open);
+ async function load(offset=0){
+  const ticket=++sequence;status.textContent='Загрузка…';nav.replaceChildren();
+  try{
+   const data=await characterStoriesPage(characterId,offset);
+   if(!guard()||ticket!==sequence)return;
+   list.replaceChildren();status.textContent=data.total?data.total+' · чаты':'Пока нет чатов';
+   for(const s of data.stories){
+    const current=currentStory()?.id===s.id,b=button('',async()=>{if(current){close();return}b.disabled=true;try{if(await openStory(s.id,null,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{b.disabled=false}});
+    b.className='character-chat-row';b.append(el('span','character-chat-title',s.title),el('small','muted',s.messages+' сообщ.'));if(current){b.setAttribute('aria-current','true');b.prepend(el('span','character-chat-mark','✧'))}list.append(b);
+   }
+   if(offset>0)nav.append(button('‹ Назад',()=>load(Math.max(0,offset-24))));if(data.next!==null)nav.append(button('Дальше ›',()=>load(data.next)));
+  }catch(e){if(guard()&&ticket===sequence)status.textContent=e.message}
+ }
+ if(characterId)void load();else status.textContent='Персонаж не выбран';
+}
 export async function listCharacterStories(characterId){return (await characterStoriesPage(characterId)).stories}
 export function emptyCharacterStory(character){closeHistory({id:character.id,name:character.name})}
 export async function openLatestCharacterStory(characterId,guard=()=>true){

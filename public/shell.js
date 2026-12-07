@@ -15,7 +15,7 @@ import {beginLoading} from './loading.js';
 import {mountMigration} from './migration.js';
 import {mountUpdater} from './updater.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
-import {openStory,currentStory,generateOpening,createCharacterStory,mountSceneFinder,mountStoryLuminance} from './narrative.js';
+import {openStory,currentStory,generateOpening,createCharacterStory,mountCharacterChats,mountSceneFinder,mountStoryLuminance} from './narrative.js';
 import {mountConnections,selectedConnection} from './connections.js';
 import {normalizeTheme,themeDocument,glassPresets} from './theme-core.js';
 import {mountIdentity} from './identity.js';
@@ -28,6 +28,7 @@ const groups=[
 const catalog={
  library:['Celestial Library','Все истории, персонажи, коллекции и ветки в одном пространстве.',[['Истории','Недавние истории','Избранное','Коллекции','Импорт библиотеки']]],
  search:['Scene Finder','Локальный поиск по фразам во всех историях, включая архивные.',[['Область поиска','Текущий чат','Чаты персонажа','Вся библиотека'],['Фильтры','Точная фраза','Повествование / recap','Автор сообщения','Группировка веток']]],
+ characterChats:['Чаты персонажа','',[]],
  character:['Characters','Карточки персонажей, сценарии, приветствия и создание историй.',[]],
  persona:['Personas · Facets','Твои игровые личности, Original и независимые воплощения.',[]],
  gallery:['Celestial Gallery','Локальные портреты и визуальные референсы, отдельно от отправки модели.',[['Галерея','Portrait','Gallery','References'],['Отправка модели','Inline media','Pin to prompt','Качество / бюджет','Предпросмотр вложений']]],
@@ -133,6 +134,7 @@ function show(id,remember=true,diagnostic=null){
  
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id,id==='character'?{...(diagnostic??{}),selectedCharacterId:currentStory()?.identity?.character??selectedCharacter?.id??null}:{});
+ if(id==='characterChats')mountCharacterChats(content,diagnostic?.characterId,()=>panel.close());
  if(id==='regex'){mountRegexStudio(content,diagnostic);mountVariables(content);mountQuickReplies(content,currentStory)}
  if(id==='prompt')mountSpectrum(content);
  if(id==='memory'||id==='palimpest')mountMemory(content,id);
@@ -159,6 +161,10 @@ function demo(initial=false){if(document.body.dataset.reader==='open')return;sel
 document.addEventListener('starlight:opening',e=>{selectedCharacter=null;$('character-defs').hidden=true;switchStory(e.detail?.id);$('story-title').textContent='Локальная история';$('story-state').textContent='ЗАГРУЗКА';$('story-subtitle').textContent='First Light · только чтение'});
 document.addEventListener('starlight:opened',e=>{const character=currentStory()?.identity?.character;selectedCharacter=character?{id:character}:null;$('character-defs').hidden=!character;$('story-title').textContent=e.detail.name;$('story-state').textContent=e.detail.working?'РАБОЧАЯ ИСТОРИЯ':'ЧТЕНИЕ';$('story-subtitle').textContent=e.detail.working?'Локальная версия · ручное редактирование':'Исходный JSONL · без изменений'});
 const orbit=$('orbit-menu'),orbitToggle=$('orbit-toggle');function closeOrbit(){finishPanelReorder();orbit.hidden=true;orbitToggle.setAttribute('aria-expanded','false')}orbitToggle.onclick=()=>{if(!orbit.hidden){closeOrbit();return}orbit.hidden=false;orbitToggle.setAttribute('aria-expanded','true')};for(const id of ['first','last','jump','cancel','narrative-undo','narrative-redo'])$(id).addEventListener('click',()=>closeOrbit());$('mode').addEventListener('change',closeOrbit);orbit.addEventListener('click',e=>{if(e.target.closest('[data-panel]')){closeOrbit();lastTrigger=orbitToggle}});document.addEventListener('pointerdown',e=>{if(!orbit.hidden&&!orbit.contains(e.target)&&!orbitToggle.contains(e.target))closeOrbit()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!orbit.hidden){closeOrbit();orbitToggle.focus()}});document.addEventListener('starlight:opening',closeOrbit);document.addEventListener('starlight:closed',closeOrbit);
+ const chatShortcut=$('character-chats');
+ function syncChatShortcut(){chatShortcut.hidden=!currentStory()?.identity?.character}
+ document.addEventListener('starlight:swipe-state',syncChatShortcut);document.addEventListener('starlight:opened',syncChatShortcut);document.addEventListener('starlight:opening',()=>{chatShortcut.hidden=true});document.addEventListener('starlight:closed',()=>{chatShortcut.hidden=true});
+ chatShortcut.onclick=()=>{const id=currentStory()?.identity?.character;if(id){closeOrbit();show('characterChats',true,{characterId:id})}};
  $('character-defs').onclick=()=>{const id=currentStory()?.identity?.character??selectedCharacter?.id;if(id){closeOrbit();show('character',true,{characterId:id})}};
  function emptyCharacter(character,story=null){selectedCharacter=character;$('character-defs').hidden=false;$('cancel').hidden=!story;$('cancel').disabled=!story;const canvas=$('canvas');canvas.style.height='auto';const stage=el('div','character-empty-state'),stars=el('span','epigraph-stars','✧ · ✦ · ✧'),quote=el('span','epigraph-quote','Omnis fabula sub stella incipit'),actions=el('div','character-empty-actions');stage.append(stars,quote,actions);canvas.replaceChildren(stage);if(!story){$('story-title').textContent=character.name;$('story-state').textContent='НОВАЯ ИСТОРИЯ';$('story-subtitle').textContent='Ещё не начата'}
  const choose=kind=>show('character',true,{characterId:character.id,action:kind});

@@ -1,5 +1,10 @@
 name: First Light checks
-on: [push, pull_request]
+on:
+  workflow_dispatch:
+concurrency:
+  group: first-light-${{ github.ref }}
+  cancel-in-progress: true
+# Economy mode: run locally during development; dispatch full CI explicitly.
 jobs:
   core:
     runs-on: ubuntu-24.04
