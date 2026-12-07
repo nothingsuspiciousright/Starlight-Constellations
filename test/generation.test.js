@@ -297,3 +297,20 @@ test('provider refusal metadata is distinct from ordinary response text; no auto
   assert.equal(result.text,reply);assert.equal(result.finish,'stop');
  }
 });
+
+test('provider rejection audit records only outcome category and does not commit or retry',async t=>{
+ const {id,n,s,story}=await setup(t);
+ const cases=[
+  [{message:{refusal:'PRIVATE_FIXTURE'},finish_reason:'stop'},'structured_refusal'],
+  [{message:{content:null},finish_reason:'content_filter'},'provider_block'],
+  [{message:{content:''},finish_reason:'stop'},'empty_response']
+ ];
+ for(const [choice,outcome] of cases){
+  let calls=0,record=null;
+  const observatory={begin:async()=>({id:'fixture'}),finish:async(row,status,usage,details)=>{record={status,details}}};
+  const generate=createGeneration(n,s,id,async()=>{calls++;return Response.json({choices:[choice]})},observatory,()=>{});
+  await assert.rejects(generate({story:story.id,revision:story.revision,connection:{...config,stream:false},draft:'Library fixture'},signal(),()=>{}),e=>e.providerOutcome===outcome);
+  assert.deepEqual(record,{status:'error',details:{providerOutcome:outcome}});
+  assert.equal(calls,1);assert.equal((await n.snapshot(story.id)).revision,story.revision);
+ }
+});
