@@ -452,3 +452,6 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 
 - [x] Linguistic Intelligence IV native evidence metadata: cues/facets/anticipation/fingerprints/patterns/motifs/world lexicon, source-bound validation and review, manual editor, search-only integration and regression fixtures. CI pending.
 - [ ] Verify phase IV CI and full-pack benchmark; structured multi-source ledger migration, real-world recall calibration, hierarchy, optional WikDict and Android latency/RSS. Do not claim original full parity yet.
+
+- [x] Eternal Memory V first increment: reviewed multi-source evidence and source-safe branch/projection checks, epoch/volume/event Navigator hierarchy and individual exact-source links. CI pending.
+- [ ] Actual local dictionary installation/benchmark and original structured ledger migration, Android RSS/latency, extractive hierarchy compaction proof if needed; prepare Migration Studio only after explicit compatibility review.
