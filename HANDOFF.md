@@ -221,3 +221,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Mobile portrait gutter correction: equal left inset and portrait-to-heading gap using one responsive value (8–10px), applies to classic side and header modes without reducing portrait size, centered mode unchanged. Browser geometry regression added; real-device visual check pending.
 
 - Celestial Whisper now applies to persona/user narrative as well as narrator/assistant narrative in RP. Raw and standalone assistant modes unchanged, Markdown thought protection retained. Added browser regression for straight quotes and italic inner quotation marks in user messages. CI pending.
+
+- Mobile width polish: reduce paired portrait gutters from 10px cap to 6px cap; classic side text right padding capped at 8px. Header composition retains matching 6px horizontal padding. Avatar width, fonts, desktop and book layouts unchanged. Extended geometry regression checks gutter, right padding and portrait size; real phone acceptance pending.

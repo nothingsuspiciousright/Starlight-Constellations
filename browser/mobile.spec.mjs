@@ -25,8 +25,8 @@ test('mobile portrait has equal left and right gutters in side and header layout
   document.documentElement.style.setProperty('--avatar-size','96px');
   const m=document.createElement('article');m.className='message has-portrait assistant';m.style.cssText='position:fixed;top:100px;left:0;right:0';
   m.innerHTML='<div class="tarot-rail"><div class="tarot-stick"><button class="tarot-card"></button></div></div><div class="heading">Story title</div><div class="scene-header manuscript-header">Scene location</div><div class="body">Full width prose</div>';document.body.append(m);
-  const measure=()=>{const a=m.getBoundingClientRect(),c=m.querySelector('.tarot-card').getBoundingClientRect(),h=m.querySelector('.heading').getBoundingClientRect();return [c.left-a.left-parseFloat(getComputedStyle(m).borderLeftWidth),h.left-c.right]};
+  const measure=()=>{const a=m.getBoundingClientRect(),c=m.querySelector('.tarot-card').getBoundingClientRect(),h=m.querySelector('.heading').getBoundingClientRect();return [c.left-a.left-parseFloat(getComputedStyle(m).borderLeftWidth),h.left-c.right,a.right-h.right-parseFloat(getComputedStyle(m).borderRightWidth),c.width]};
   const out=[];for(const pad of [8,16,30]){document.documentElement.style.setProperty('--pad',pad+'px');for(const mode of ['side','header']){document.body.dataset.mobilePortrait=mode;out.push(measure())}}m.remove();return out;
  });
- for(const [left,right] of gaps)expect(Math.abs(left-right)).toBeLessThan(1.1);
+ for(const [left,right,end,portraitWidth] of gaps){expect(Math.abs(left-right)).toBeLessThan(1.1);expect(left).toBeCloseTo(6,0);expect(end).toBeLessThanOrEqual(8.1);expect(portraitWidth).toBeCloseTo(96,0)}
 });
