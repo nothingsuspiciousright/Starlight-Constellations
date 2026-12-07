@@ -34,9 +34,9 @@ test('atomic send, regenerate and continue preserve old swipes and revision',asy
  const generate=createGeneration(n,s,id,async(url,o)=>{outgoing=JSON.parse(o.body);return success()});
  let v=await generate({story:story.id,revision:0,connection:config,draft:'Hello'},signal(),()=>{});
  assert.equal(v.messages,3);assert.equal(v.revision,1);assert.equal(outgoing.messages.at(-1).content,'Hello');
- let rows=await history(n,v);assert.equal(rows.at(-1).extra.usage.total_tokens,110);
+ let rows=await history(n,v);assert.equal(rows.at(-1).extra.usage.total_tokens,110);assert.ok(Number.isInteger(rows.at(-1).extra.generation_ms));const firstDuration=rows.at(-1).extra.generation_ms;
  v=await generate({story:v.id,revision:v.revision,connection:config,mode:'regenerate'},signal(),()=>{});
- assert.equal(v.messages,3);assert.equal(outgoing.messages.at(-1).content,'Hello');rows=await history(n,v);assert.equal(rows.at(-1).swipes.length,2);
+ assert.equal(v.messages,3);assert.equal(outgoing.messages.at(-1).content,'Hello');rows=await history(n,v);assert.equal(rows.at(-1).swipes.length,2);assert.equal(rows.at(-1).swipe_info[0].extra.generation_ms,firstDuration);assert.ok(Number.isInteger(rows.at(-1).swipe_info[1].extra.generation_ms));
  v=await generate({story:v.id,revision:v.revision,connection:config,mode:'continue'},signal(),()=>{});
  rows=await history(n,v);assert.equal(rows.at(-1).swipes.length,3);assert.equal(rows.at(-1).mes,'Привет мирПривет мир');assert.equal(v.messages,3);
 });

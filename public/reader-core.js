@@ -32,12 +32,20 @@ export function scrollSegment(prefix,viewport,top,previousOrigin=0,limit=2000000
 
 export function storyText(text,mode){const s=String(text??"");if(mode==="raw")return s;const ru=[...s.matchAll(/<ru(?:\s[^>]*)?>([\s\S]*?)<\/ru>/gi)];return (ru.length?ru.map(x=>x[1]).join("\n\n"):s.replace(/<en(?:\s[^>]*)?>[\s\S]*?<\/en>/gi,"").replace(/<mobile_header\b[^>]*\/>/gi,"")).trim()}
 
+function timing(source){
+ const ms=source?.extra?.generation_ms;
+ if(typeof ms==='number'&&Number.isFinite(ms)&&ms>=0)return ms;
+ const timestamp=v=>typeof v==='number'?v:typeof v==='string'&&v.trim()?Date.parse(v):NaN;
+ const a=timestamp(source?.gen_started),b=timestamp(source?.gen_finished);
+ return Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>=a?b-a:null;
+}
 export function messageMeta(m,chosen,overridden,text){
  const info=m.swipe_info?.[chosen],extra=overridden?(info?.extra||{}):{...(m.extra||{}),...(info?.extra||{})};
  const model=typeof extra.model==='string'?extra.model.slice(0,160):'';
  const recap=text.length<=256000?[...text.matchAll(/<en(?:\s[^>]*)?>([\s\S]*?)<\/en>/gi)].map(x=>x[1]).join('\n').replace(/<[^>]*>/g,''):'';
  const estimate=s=>Math.ceil(s.length/3.5);
- return {model,tokenLabel:'≈'+estimate(text)+'t'+(recap?' (recap: ≈'+estimate(recap)+'t)':'')};
+ const generationMs=m.is_user||m.is_system?null:timing(info)??(overridden?null:timing(m));
+ return {model,generationMs,tokenLabel:'≈'+estimate(text)+'t'+(recap?' (recap: ≈'+estimate(recap)+'t)':'')};
 }
 export function parseMessage(raw,id,variant){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const overridden=Number.isInteger(variant)&&typeof swipes[variant]==='string';const chosen=overridden?variant:Number.isInteger(m.swipe_id)?m.swipe_id:0;const text=overridden?swipes[chosen]:String(m.mes??'');return {...messageMeta(m,chosen,overridden,text),assistantWelcome:m.extra?.assistant_welcome===true,id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String((overridden?m.swipe_info?.[chosen]?.send_date:m.send_date)??''),text:overridden?swipes[chosen]:String(m.mes??""),reasoning:typeof m.swipe_info?.[chosen]?.extra?.reasoning==='string'?m.swipe_info[chosen].extra.reasoning:!overridden&&typeof m.extra?.reasoning==='string'?m.extra.reasoning:'',swipes,chosen}}
 

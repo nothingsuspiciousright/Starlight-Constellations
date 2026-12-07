@@ -24,6 +24,7 @@ function replaceRow(id,row){const old=nodes.get(id);if(!old)return;const next=ma
  const oldRail=old.querySelector(':scope > .tarot-rail'),newRail=next.querySelector(':scope > .tarot-rail');
  if(oldRail&&newRail&&oldRail.dataset.hash===newRail.dataset.hash&&old.classList.contains(row.role)){
   const card=oldRail.querySelector('.tarot-card');if(card){card.setAttribute('aria-label','Открыть портрет '+row.name);card.onclick=()=>openPortrait(oldRail.dataset.hash,row.name)}
+  const label=newRail.querySelector('.cartographer-meta');oldRail.querySelector('.cartographer-meta')?.remove();if(label)oldRail.querySelector('.tarot-card').after(label);
   newRail.replaceWith(oldRail);
  }
  if(old.dataset.temporary!=='true'&&old.dataset.chosen!==next.dataset.chosen){for(const x of next.children)if(!x.matches('.heading,.tarot-rail,.swipes'))x.classList.add('velvet-swipe-ink')}
@@ -74,6 +75,7 @@ function openPortrait(hash,name){if(!/^[a-f0-9]{64}$/.test(hash))return;portrait
 $('portrait-close').onclick=()=>portraitDialog.close();
 portraitDialog.addEventListener('click',e=>{if(e.target===portraitDialog||e.target===portraitFull||e.target.classList.contains('portrait-stage'))portraitDialog.close()});
 portraitDialog.addEventListener('close',()=>{portraitFull.removeAttribute('src');$('portrait-original').removeAttribute('href')});
+function cartographerMeta(row){const note=textEl('div','cartographer-meta','');note.append(textEl('span','cartographer-number','#'+(row.id+1)));if(row.role==='assistant'&&Number.isFinite(row.generationMs)&&row.generationMs>=0){const seconds=Math.round(row.generationMs/1000);const t=textEl('span','cartographer-time',seconds+'с');t.title='Время ответа API: '+(row.generationMs/1000).toFixed(2)+' с';note.append(t)}return note}
 function updatePortrait(el,row){if(!el)return;const portrait=working?.portraits?.[row.role];const old=el.querySelector(':scope > .tarot-rail');if(old&&old.dataset.hash===portrait||!old&&!portrait)return;
  if(old&&portrait&&/^[a-f0-9]{64}$/.test(portrait)){
   const card=old.querySelector('.tarot-card'),prior=card?.querySelector('img');
@@ -84,9 +86,9 @@ function updatePortrait(el,row){if(!el)return;const portrait=working?.portraits?
    if(typeof img.decode==='function')img.decode().then(swap,swap);else{img.onload=swap;img.onerror=swap;if(img.complete)swap()}return;
   }
  }
- old?.remove();el.classList.remove('has-portrait');if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
- const rail=textEl('div','tarot-rail',''),card=textEl('button','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.type='button';card.setAttribute('aria-label','Открыть портрет '+row.name);card.title='Открыть оригинал портрета';card.onclick=()=>openPortrait(portrait,row.name);card.append(image);const stick=textEl('div','tarot-stick','');stick.append(card);if(row.role==='assistant')stick.append(textEl('div','tarot-constellation celestial-thread',''));rail.append(stick);rail.dataset.hash=portrait;el.prepend(rail);el.classList.add('has-portrait');
- }
+ old?.remove();el.classList.remove('has-portrait');const meta=el.querySelector('.post-meta');meta?.querySelector('.cartographer-meta')?.remove();if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
+ const rail=textEl('div','tarot-rail',''),card=textEl('button','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.type='button';card.setAttribute('aria-label','Открыть портрет '+row.name);card.title='Открыть оригинал портрета';card.onclick=()=>openPortrait(portrait,row.name);card.append(image);const stick=textEl('div','tarot-stick','');stick.append(card,cartographerMeta(row));if(row.role==='assistant')stick.append(textEl('div','tarot-constellation celestial-thread',''));rail.append(stick);rail.dataset.hash=portrait;el.prepend(rail);el.classList.add('has-portrait');
+ }else if(meta)meta.prepend(cartographerMeta(row));
 
 }
 export function refreshIdentityPortrait(storyId,role,portrait){
@@ -110,6 +112,7 @@ function makeRow(row){
  for(const [op,label,path] of [['alternate','＋ Вариант','M12 5v14M5 12h14'],['branch','Ветка','M6 4v16m0-7c0-5 12-1 12-7M15 5l3-3 3 3'],['delete','Удалить','M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7']]){const b=textEl('button','post-icon','');b.type='button';b.title=label;b.setAttribute('aria-label',label);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);b.append(svg);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
  actions.append(menu,more,edit);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
  updatePortrait(el,row);
+ if(!el.classList.contains('has-portrait'))meta.prepend(cartographerMeta(row));
  el.append(heading);
  if(row.temporary){
   el.classList.add('live-message');el.dataset.temporary='true';
