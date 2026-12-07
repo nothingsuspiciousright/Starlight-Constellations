@@ -791,3 +791,27 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .linguistic-pack-card{min-width:0;margin:6px 0;padding:9px 10px}.linguistic-pack-card h3{font-size:12px;font-weight:500}.linguistic-pack-card input{width:100%;min-width:0}.linguistic-pack-card .library-bar{flex-wrap:wrap}.home-recent .linguistic-pack-card{width:100%;text-align:left}.linguistic-pack-card [hidden]{display:none!important}#starlight-loading>button{margin-top:8px;font-size:11px}
 
 .migration-card{min-width:0;display:grid;gap:8px}.migration-card input,.migration-card select{min-width:0;width:100%}.migration-card [hidden]{display:none!important}.migration-count{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12px}.migration-count small{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ✧ Silver Control Atlas · miniature service cards only.
+   Preserve readable status text, normal wrapping and accessible controls. */
+#panel[data-section="settings"] :is(.updater-card,.linguistic-pack-card){
+ display:grid;gap:4px;padding:7px 9px;margin:4px 0;
+ border-color:color-mix(in srgb,var(--ink) 10%,transparent);
+ background:color-mix(in srgb,var(--ink) 2%,transparent);
+}
+#panel[data-section="settings"] :is(.updater-card,.linguistic-pack-card)>h3{
+ margin:0;font:400 12px/1.3 Georgia,serif;letter-spacing:.015em;
+}
+#panel[data-section="settings"] :is(.updater-card,.linguistic-pack-card)>.panel-note{
+ margin:0;font-size:10px;font-weight:300;line-height:1.35;overflow-wrap:anywhere;
+}
+#panel[data-section="settings"] :is(.updater-card,.linguistic-pack-card)>.library-bar{
+ display:flex;flex-wrap:wrap;gap:4px;margin:1px 0;
+}
+#panel[data-section="settings"] :is(.updater-card,.linguistic-pack-card) button:not(.arcana-primary,.model-choice){
+ margin:0;min-height:32px;min-width:0;padding:4px 7px;font-size:10px;line-height:1.25;
+ white-space:normal;
+}
+#panel[data-section="settings"] .updater-card>.library-bar>button{flex:1 1 0}
+#panel[data-section="settings"] .linguistic-pack-card>.library-bar[hidden]{display:none!important}
+#panel[data-section="settings"] .linguistic-pack-card>input:not([hidden]){min-height:32px;padding:5px 7px;font-size:11px}

@@ -33,3 +33,17 @@ test('native updater checks configured branch and requires explicit confirmation
  page.once('dialog',d=>d.dismiss());await apply.click();expect(applied).toBe(0);
  page.once('dialog',d=>d.accept());await apply.click();await expect(page.getByText('fixture only')).toBeVisible();expect(applied).toBe(1);
 });
+
+test('settings utility cards stay miniature without affecting other sections',async({page})=>{
+ await page.route('**/api/update/status',r=>r.fulfill({json:{version:'0.5.0-dev.10',instance:'old',supervised:true,updating:false}}));
+ await page.route('**/api/linguistic-pack',r=>r.fulfill({json:{state:'ready',files:534,bytes:1000,running:false}}));
+ await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
+ const updater=page.locator('#panel .updater-card'),ling=page.locator('#panel .linguistic-pack-card');
+ await expect(updater).toBeVisible();await expect(ling).toContainText('534');
+ await expect(ling.locator('.library-bar')).toBeHidden();
+ expect((await updater.boundingBox()).height).toBeLessThan(130);
+ expect((await ling.boundingBox()).height).toBeLessThan(65);
+ const buttons=await updater.locator('button').evaluateAll(bs=>bs.map(b=>({top:b.offsetTop,height:b.offsetHeight})));
+ expect(buttons[0].top).toBe(buttons[1].top);expect(buttons[0].height).toBeGreaterThanOrEqual(32);
+ expect(await updater.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
+});

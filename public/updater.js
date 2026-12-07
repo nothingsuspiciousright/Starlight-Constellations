@@ -7,7 +7,7 @@ async function api(path,body,signal){
 }
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export function mountUpdater(host){
- const card=el('section','panel-card'),title=el('h3','panel-section','✧ Starlight Updater'),version=el('p','panel-note','Версия…'),status=el('p','panel-note','Проверка по твоей команде. Никаких фоновых загрузок.'),check=el('button','','Проверить обновления'),apply=el('button','','Обновить и перезапустить'),bar=el('div','library-bar');
+ const card=el('section','panel-card updater-card'),title=el('h3','panel-section','✧ Starlight Updater'),version=el('p','panel-note','Версия…'),status=el('p','panel-note','Проверка по твоей команде. Никаких фоновых загрузок.'),check=el('button','','Проверить обновления'),apply=el('button','','Обновить и перезапустить'),bar=el('div','library-bar');
  check.type=apply.type='button';apply.disabled=true;bar.append(check,apply);status.setAttribute('role','status');card.append(title,version,bar,status);host.append(card);
  let info=null,busy=false;
  api('status').then(v=>{version.textContent='Версия '+v.version+(v.supervised?'':' · требуется запуск через npm start / новый BAT');}).catch(e=>{version.textContent=e.message});
