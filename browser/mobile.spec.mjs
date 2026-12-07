@@ -30,3 +30,22 @@ test('mobile portrait has equal left and right gutters in side and header layout
  });
  for(const [left,right,end,portraitWidth] of gaps){expect(Math.abs(left-right)).toBeLessThan(1.1);expect(left).toBeCloseTo(6,0);expect(end).toBeLessThanOrEqual(8.1);expect(portraitWidth).toBeCloseTo(96,0)}
 });
+
+test('expanded mobile message actions stay in one row even with a large portrait and lunar bookmark',async({page})=>{
+ await page.goto('/');
+ for(const width of [320,360,390]){
+  await page.setViewportSize({width,height:844});
+  const result=await page.evaluate(()=>{
+   document.body.dataset.avatars='on';document.body.dataset.reading='normal';document.body.dataset.mobilePortrait='side';
+   document.documentElement.style.setProperty('--avatar-size','96px');
+   const article=document.createElement('article');article.className='message assistant has-portrait has-lunar-bookmark';article.style.cssText='position:fixed;left:3px;right:3px;top:80px';
+   const icon='<button class="post-icon"><svg viewBox="0 0 24 24"><path d="M3 3L20 20"/></svg></button>';
+   article.innerHTML='<div class="heading"><div class="post-top"><span class="post-name">Dark Neverland · The Neverending Night</span><div class="post-actions">'+icon.repeat(2)+'<button class="post-icon quick-quote" hidden>Q</button><div class="post-menu">'+icon.repeat(6)+'</div></div></div></div>';
+   document.body.append(article);
+   const measure=()=>{const toolbar=article.querySelector('.post-actions'),a=toolbar.getBoundingClientRect(),icons=[...toolbar.querySelectorAll('.post-icon:not([hidden])')].map(x=>x.getBoundingClientRect());return {count:icons.length,spread:Math.max(...icons.map(x=>x.top))-Math.min(...icons.map(x=>x.top)),overflow:Math.max(0,...icons.map(x=>Math.max(a.left-x.left,x.right-a.right))),minWidth:Math.min(...icons.map(x=>x.width))}};
+   const normal=measure();article.querySelector('.quick-quote').hidden=false;const selected=measure();article.remove();return {normal,selected}
+  });
+  expect(result.normal.count).toBe(8);expect(result.selected.count).toBe(9);
+  for(const state of [result.normal,result.selected]){expect(state.spread).toBeLessThan(1);expect(state.overflow).toBeLessThan(1);expect(state.minWidth).toBeGreaterThan(10)}
+ }
+});
