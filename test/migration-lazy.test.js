@@ -8,6 +8,8 @@ import {createMigrationSnapshot} from '../lib/migration-copy.js';
 import {createLibrary} from '../lib/library-store.js';
 import {createIdentity} from '../lib/identity-store.js';
 import {createNarrative} from '../lib/narrative-store.js';
+import {legacyFingerprint} from '../lib/migration-memory.js';
+import {legacyPrefixStamp} from '../lib/migration-evidence.js';
 
 test('lazy snapshot indexes identical independent chats and materializes only requested story',async t=>{
  const tmp=await mkdtemp(join(tmpdir(),'starlight-lazy-'));t.after(()=>rm(tmp,{recursive:true,force:true}));
@@ -53,4 +55,29 @@ test('lazy copy resumes verified files after cancellation, repairs damaged cache
  assert.equal(await readFile(join(resumed.root,'migration-sources','characters','A.json'),'utf8'),'{"name":"A","description":"D"}');
  assert.equal((await createMigrationSnapshot(active,opts)).reused,true);
  assert.deepEqual(await readdir(active+'.migrations'),[fingerprint+'-lazy']);
+});
+
+test('lazy first open restores verified memory atomically and isolates identical chat exports',async t=>{
+ const tmp=await mkdtemp(join(tmpdir(),'starlight-lazy-memory-'));t.after(()=>rm(tmp,{recursive:true,force:true}));
+ const source=join(tmp,'source'),active=join(tmp,'active');
+ for(const d of ['characters','chats/A','Starlight Memory/A'])await mkdir(join(source,d),{recursive:true});await mkdir(active);
+ await writeFile(join(source,'settings.json'),'{}');await writeFile(join(source,'characters/A.json'),'{"name":"A","description":"D"}');
+ const rows=[{name:'Mell',is_user:true,mes:'Mell knows the hidden key.'},{name:'A',mes:'<en><details><summary>recap</summary>Frank / Фрэнк waited.</details></en>'},...Array.from({length:15},(_,i)=>({name:'A',mes:'tail '+i}))];
+ const chat='{"chat_metadata":{}}\n'+rows.map(r=>JSON.stringify(r)).join('\n')+'\n';
+ for(const name of ['one','two','three'])await writeFile(join(source,'chats/A',name+'.jsonl'),chat);
+ const volume={active:true,start:0,end:1,text:'Verified volume',records:[{i:1,body:'Frank / Фрэнк waited.'}],signatures:rows.slice(0,2).map(legacyFingerprint)};
+ const op={op:'ADD',id:'secret_key',kind:'knowledge',scope:'HIDDEN',known:['Mell'],text:'Hidden key',evidence:[{ref:0,quote:rows[0].mes}]};
+ const cp={format:1,at:2,stamp:legacyPrefixStamp(rows,2,legacyFingerprint),branch:'main',ops:[op],refs:[0],reviewed:true};
+ const payload={format:'sola-chronicle-memory-v1',volumes:[volume],epochs:[{title:'First era',children:[{start:0,end:1}]}],animaCheckpoints:[cp]};
+ await writeFile(join(source,'Starlight Memory/A/one.json'),JSON.stringify(payload));await writeFile(join(source,'Starlight Memory/A/three.json'),JSON.stringify(payload));
+ const scan=await scanMigration(source,{validate:true}),v=await createMigrationSnapshot(active,{source,fingerprint:scan.validation.fingerprint,lazy:true});
+ const narrative=createNarrative(v.root,createLibrary(v.root),createIdentity(v.root)),stories=(await narrative.list()).stories;
+ const one=stories.find(s=>s.title==='one'),two=stories.find(s=>s.title==='two'),three=stories.find(s=>s.title==='three');
+ const restored=await narrative.materialize(one.id),m=await narrative.memory(one.id);
+ assert.equal(restored.revision,0);assert.equal(m.memory.mode,'off');assert.equal(m.memory.volumes.length,1);assert.equal(m.memory.volumes[0].text,'Verified volume');assert.equal(m.memory.epochs.length,1);
+ assert.equal(m.migrationMemory.state,'review');assert.equal(m.migrationMemory.imported,1);assert.equal(m.memory.facts.length,0);assert.equal(m.memory.candidates.length,1);
+ assert.equal((await narrative.materialize(one.id)).revision,0);await narrative.materialize(two.id);assert.equal((await narrative.memory(two.id)).memory.volumes.length,0);
+ await writeFile(join(v.root,'migration-sources','Starlight Memory/A/three.json'),'{}');
+ await narrative.materialize(three.id);const bad=await narrative.memory(three.id);assert.equal(bad.migrationMemory.state,'deferred');assert.equal(bad.memory.volumes.length,0);
+ assert.equal(await readFile(join(source,'Starlight Memory/A/one.json'),'utf8'),JSON.stringify(payload));
 });
