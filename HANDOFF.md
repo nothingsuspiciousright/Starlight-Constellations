@@ -143,3 +143,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Lazy memory restoration: exact chat-relative legacy export hash binding, verified adapter builds unpublished state and publishes revision zero with memory; no auto activation; per-story report, corrupt export deferred; existing lazy catalogs without descriptor require new snapshot. Conservative partial adapter; unsupported transitions/scoped aliases remain raw. Tests added, CI pending.
 
 - Character selection now closes the catalog and opens the latest story or unsaved empty character screen. Defs are separate via Astral Orbit, empty page or current-character catalog action. Direct profile navigation replaces polling/clicking a character tile. Reader close/cancel moved to final masthead button; empty character can also be closed. Browser expectations updated; CI pending.
+
+- Character defs moved from Astral Orbit to a compact document-outline header button immediately after close chat. Existing direct profile navigation reused; hidden without a selected RP character. Mobile and identity browser assertions adjusted. CI pending.

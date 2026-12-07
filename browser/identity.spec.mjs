@@ -103,7 +103,7 @@ test('character tile opens latest story then defs separately',async({page})=>{
  await panel(page,'Персонажи');await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();
  await expect(page.locator('#panel')).not.toBeVisible();
  await expect(page.locator('#story-title')).toHaveText(latest.title);
- await page.locator('#orbit-toggle').click();await page.locator('#character-defs').click();
+ await expect(page.locator('.header-actions > #character-defs')).toBeVisible();await page.locator('#character-defs').click();
  await expect(page.getByLabel('Имя персонажа',{exact:true})).toHaveValue(name);
 });
 test('new character can start a genuine empty story with star opening control',async({page})=>{await page.goto('/');const name='Empty '+randomUUID();const headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};await page.request.post('/api/identity',{headers,data:{kind:'character',payload:{name,first_mes:'Optional greeting'}}});await panel(page,'Персонажи');await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('.character-empty-state .epigraph-quote')).toHaveText('Omnis fabula sub stella incipit');await page.getByRole('button',{name:'Дефы персонажа',exact:true}).click();await expect(page.getByLabel('Выбор вступления')).toHaveValue('');await page.getByRole('button',{name:'Начать историю',exact:true}).click();await expect(page.locator('.character-empty-state .epigraph-quote')).toHaveText('Omnis fabula sub stella incipit');await expect(page.getByRole('button',{name:'Сгенерировать первое сообщение'})).toBeVisible();await expect(page.locator('.message')).toHaveCount(0)});

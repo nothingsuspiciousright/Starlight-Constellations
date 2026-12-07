@@ -858,3 +858,9 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 #character-defs[hidden]{display:none!important}
 #panel .character-current-defs{font-size:11px;min-height:32px;margin:4px 0 8px}
 @media(max-width:350px){.header-actions .story-close-button{width:24px;min-width:24px;font-size:19px}}
+
+/* Compact direct character definitions control after close. */
+.header-actions .character-defs-button{width:30px;min-width:30px;display:grid;place-items:center;color:var(--muted);background:transparent;border:0;box-shadow:none;padding:0}
+.header-actions .character-defs-button svg{width:17px;height:17px}
+.header-actions .character-defs-button:hover{color:var(--ink)}
+@media(max-width:350px){.header-actions .character-defs-button{width:24px;min-width:24px}.header-actions .character-defs-button svg{width:15px;height:15px}}
