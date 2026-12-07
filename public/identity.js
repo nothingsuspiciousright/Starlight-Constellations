@@ -17,10 +17,6 @@ function definitionField(root,label,value=''){
  const section=el('div','definition-editor'),input=field(section,label,value,true),bar=el('div','definition-toolbar'),preview=el('div','definition-preview');preview.hidden=true;
  const toggle=button('✧ Предпросмотр',()=>{preview.hidden=!preview.hidden;input.hidden=!preview.hidden;toggle.textContent=preview.hidden?'✧ Предпросмотр':'✎ Редактировать';toggle.setAttribute('aria-pressed',String(!preview.hidden));if(!preview.hidden)renderDefinitionMarkdown(preview,input.value)});
  toggle.type='button';toggle.setAttribute('aria-pressed','false');
- for(const [title,start,end] of [['B','**','**'],['I','*','*'],['H','# ',''],['❯','> ',''],['•','- ','']]){
-  const b=button(title,()=>{if(!preview.hidden)toggle.click();const a=input.selectionStart,z=input.selectionEnd;input.setRangeText(start+input.value.slice(a,z)+end,a,z,'select');input.focus();input.dispatchEvent(new Event('input',{bubbles:true}))});
-  b.type='button';b.setAttribute('aria-label',{'B':'Жирный','I':'Курсив','H':'Заголовок','❯':'Цитата','•':'Список'}[title]);bar.append(b);
- }
  bar.append(toggle);section.append(bar,preview);root.append(section);return input;
 }
 function field(root,label,value='',multi=false){const wrap=el('label','library-field',label),i=el(multi?'textarea':'input');i.value=value??'';i.setAttribute('aria-label',label);if(multi)i.rows=4;wrap.append(i);root.append(wrap);return i}
