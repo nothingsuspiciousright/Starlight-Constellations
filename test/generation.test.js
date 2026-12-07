@@ -62,3 +62,10 @@ test('timed World Info changes only on successful generation and undo restores s
  assert.equal((await n.snapshot(v.id)).loreEffects[0].phase,'sticky');const clone=await n.mutate(v.id,{revision:v.revision,op:'clone'});assert.deepEqual((await n.snapshot(clone.id)).loreEffects,(await n.snapshot(v.id)).loreEffects);
  v=await n.mutate(v.id,{revision:v.revision,op:'undo'});assert.deepEqual((await n.snapshot(v.id)).loreEffects,[]);
 });
+test('provider HTTP rejection exposes bounded local diagnostics without key and without retry',async()=>{
+ for(const protocol of ['openai','gemini','anthropic']){
+  let calls=0;const key='private-secret-123',c={...connection(config),protocol,key,adaptSystem:true,params:{},stream:false};
+  await assert.rejects(requestCompletion(c,[{role:'user',content:'hi'}],100,signal(),()=>{},async()=>{calls++;return new Response(JSON.stringify({error:{code:'invalid_request_error',message:'Invalid max_tokens; key='+key}}),{status:400})}),e=>e.message.includes('Provider HTTP 400')&&e.message.includes('Invalid max_tokens')&&!e.message.includes(key));assert.equal(calls,1);
+ }
+ const c=connection(config);await assert.rejects(requestCompletion(c,[{role:'user',content:'hi'}],100,signal(),()=>{},async()=>new Response('<html>gateway</html>',{status:400})),/Provider HTTP 400.*readable JSON error/);
+});
