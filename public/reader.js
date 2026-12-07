@@ -20,7 +20,14 @@ function save(){
  if(!identity||!count||live)return;
  try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');delete v[identity];v[identity]=restore??captureAnchor(prefix,logicalTop());const keys=Object.keys(v);while(keys.length>64)delete v[keys.shift()];localStorage.setItem(KEY,JSON.stringify(v))}catch{}
 }
-function replaceRow(id,row){const old=nodes.get(id);if(!old)return;const next=makeRow(row);next.style.top=old.style.top;const a=old.querySelector(':scope > .live-content');if(a&&old.dataset.temporary==='true'){const parts=[...next.children].filter(x=>!x.matches('.heading,.tarot-rail,.swipes'));const temp=textEl('div','live-content','');temp.append(...parts);reconcileStream(a,temp);for(const x of [...a.children])next.insertBefore(x,next.querySelector('.swipes'));}observer.unobserve(old);pendingSizes.delete(id);old.replaceWith(next);nodes.set(id,next);observer.observe(next)}
+function replaceRow(id,row){const old=nodes.get(id);if(!old)return;const next=makeRow(row);next.style.top=old.style.top;
+ const oldRail=old.querySelector(':scope > .tarot-rail'),newRail=next.querySelector(':scope > .tarot-rail');
+ if(oldRail&&newRail&&oldRail.dataset.hash===newRail.dataset.hash&&old.classList.contains(row.role)){
+  const card=oldRail.querySelector('.tarot-card');if(card){card.setAttribute('aria-label','Открыть портрет '+row.name);card.onclick=()=>openPortrait(oldRail.dataset.hash,row.name)}
+  newRail.replaceWith(oldRail);
+ }
+ if(old.dataset.temporary!=='true'&&old.dataset.chosen!==next.dataset.chosen){for(const x of next.children)if(!x.matches('.heading,.tarot-rail,.swipes'))x.classList.add('velvet-swipe-ink')}
+ const a=old.querySelector(':scope > .live-content');if(a&&old.dataset.temporary==='true'){const parts=[...next.children].filter(x=>!x.matches('.heading,.tarot-rail,.swipes'));const temp=textEl('div','live-content','');temp.append(...parts);reconcileStream(a,temp);for(const x of [...a.children])next.insertBefore(x,next.querySelector('.swipes'));}observer.unobserve(old);pendingSizes.delete(id);old.replaceWith(next);nodes.set(id,next);observer.observe(next)}
 function remove(id){const n=nodes.get(id);if(n){observer.unobserve(n);n.remove();nodes.delete(id)}pendingSizes.delete(id)}
 const rowTop=id=>prefix[id]-origin+(id===0?EPIGRAPH:0);
 let epigraph=null;
@@ -67,7 +74,17 @@ function openPortrait(hash,name){if(!/^[a-f0-9]{64}$/.test(hash))return;portrait
 $('portrait-close').onclick=()=>portraitDialog.close();
 portraitDialog.addEventListener('click',e=>{if(e.target===portraitDialog||e.target===portraitFull||e.target.classList.contains('portrait-stage'))portraitDialog.close()});
 portraitDialog.addEventListener('close',()=>{portraitFull.removeAttribute('src');$('portrait-original').removeAttribute('href')});
-function updatePortrait(el,row){if(!el)return;const portrait=working?.portraits?.[row.role];const old=el.querySelector(':scope > .tarot-rail');if(old&&old.dataset.hash===portrait||!old&&!portrait)return;old?.remove();el.classList.remove('has-portrait');if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
+function updatePortrait(el,row){if(!el)return;const portrait=working?.portraits?.[row.role];const old=el.querySelector(':scope > .tarot-rail');if(old&&old.dataset.hash===portrait||!old&&!portrait)return;
+ if(old&&portrait&&/^[a-f0-9]{64}$/.test(portrait)){
+  const card=old.querySelector('.tarot-card'),prior=card?.querySelector('img');
+  if(prior){
+   old.dataset.hash=portrait;card.setAttribute('aria-label','Открыть портрет '+row.name);card.onclick=()=>openPortrait(portrait,row.name);
+   const img=new Image();img.className='message-portrait velvet-portrait';img.alt='';img.decoding='async';img.src='/api/identity/asset/'+portrait;
+   const swap=()=>{if(old.dataset.hash!==portrait||!old.isConnected)return;const current=card.querySelector('img');if(current)current.replaceWith(img);else card.append(img)};
+   if(typeof img.decode==='function')img.decode().then(swap,swap);else{img.onload=swap;img.onerror=swap;if(img.complete)swap()}return;
+  }
+ }
+ old?.remove();el.classList.remove('has-portrait');if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
  const rail=textEl('div','tarot-rail',''),card=textEl('button','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.type='button';card.setAttribute('aria-label','Открыть портрет '+row.name);card.title='Открыть оригинал портрета';card.onclick=()=>openPortrait(portrait,row.name);card.append(image);const stick=textEl('div','tarot-stick','');stick.append(card);if(row.role==='assistant')stick.append(textEl('div','tarot-constellation celestial-thread',''));rail.append(stick);rail.dataset.hash=portrait;el.prepend(rail);el.classList.add('has-portrait');
  }
 
@@ -79,7 +96,7 @@ export function refreshIdentityPortrait(storyId,role,portrait){
  return true;
 }
 function makeRow(row){
- const el=document.createElement('article');el.className='message '+row.role;el.dataset.id=row.id;if(working?.assistant)row={...row,assistant:true};
+ const el=document.createElement('article');el.className='message '+row.role;el.dataset.id=row.id;el.dataset.chosen=String(row.chosen??0);if(working?.assistant)row={...row,assistant:true};
  const heading=textEl('div','heading',''),top=textEl('div','post-top',''),name=textEl('span','post-name',row.name);top.append(name);
  const meta=textEl('div','post-meta','');
  const date=row.date?new Date(row.date):null;const dateLabel=date&&!Number.isNaN(date.getTime())?date.toLocaleString():row.date;
@@ -246,7 +263,7 @@ $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()}
 function setMode(){document.body.dataset.reading=mode.value==='book'?'book':'normal';$('book-toggle').setAttribute('aria-pressed',String(mode.value==='book'));$('book-toggle').textContent=mode.value==='book'?'Выйти из книги':'Книга';try{localStorage.setItem('starlight-reading-mode',mode.value)}catch{}reflow()}
 mode.addEventListener('change',setMode);$('book-toggle').onclick=()=>{mode.value=mode.value==='book'?'story':'book';setMode()};
 try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw','book'].includes(saved))mode.value=saved}catch{}setMode();
-function configureDisplay(){const target=epoch;display.configure(working?.preset??null).then(ok=>{if(ok&&target===epoch){for(const row of cache.values())delete row.displayText;reflow()}})}
+function configureDisplay(){const target=epoch;display.configure(working?.preset??null).then(ok=>{if(ok&&target===epoch){for(const row of cache.values())delete row.displayText;for(const [id,node] of nodes){const row=liveRow(id)||cache.get(id);if(row&&node.dataset.temporary!=='true')replaceRow(id,row)}schedule()}})}
 document.addEventListener('starlight:display-rules',configureDisplay);
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);

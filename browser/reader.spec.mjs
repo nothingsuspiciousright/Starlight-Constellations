@@ -60,3 +60,11 @@ for(const width of [430,1280])test('no blank scroll tail after short terminal me
  await row(page,9).getByRole('button',{name:'Следующий вариант'}).click();await expect(row(page,9)).toContainText('Short.');
  await expect.poll(bottomGap).toBeLessThan(35);await expect.poll(bottomGap).toBeGreaterThanOrEqual(-2);
 });
+
+test('Velvet swipe leaves unrelated visible message DOM intact',async({page})=>{
+ await page.goto('/');await open(page,fixture(30));await expect(row(page,1)).toContainText('Scene 1');await expect(row(page,2)).toContainText('Scene 2');
+ await row(page,2).evaluate(e=>e.dataset.velvetSentinel='preserved');
+ await row(page,1).getByRole('button',{name:'Следующий вариант'}).click();await expect(row(page,1)).toContainText('Alternative 1');
+ await expect(row(page,2)).toHaveAttribute('data-velvet-sentinel','preserved');
+ await expect(row(page,1)).toHaveAttribute('data-chosen','2');expect(await row(page,1).evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
+});

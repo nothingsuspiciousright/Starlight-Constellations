@@ -416,3 +416,9 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [x] Native renderer controls separated above imported regex scopes, persisted server-side, safe readable fallback; per-rule display guard rejects newly generated foreign HTML while retaining original scripts and raw source. Prompt rules unchanged. CI pending.
 
 - Catalogue CI 47737811743: core and Windows passed, browser failed because hidden file input and visible import button matched the same accessibility locator. Hidden input excluded from accessibility tree and test targets visible button; recheck pending.
+
+### Starlight Velvet — soft interaction system
+- [x] Phase I: shared short easing/durations, immediate press response, native panel/popover fades, localized swipe ink fade, stable portrait rails, portrait replacement after decode, reduced motion support, no animation of scroll or virtual row geometry. Browser tests added; CI pending. Actual device feel must be verified by owner.
+- [ ] Phase II: streaming pacing and fold-height transitions only if measured safe, rapid interaction/scroll anchor benchmarks, deeper navigation transitions. No heavy animation dependencies.
+- [ ] Migration gate: port original Chronicle linguistic resources (main 4cbba23d8fb5f75e9aedc7a367a42735bf58f853, 145,005,866 bytes under linguistic-local) as optional versioned local language pack; preserve licenses, lazy bounded shard cache, semantic bridge parity and quality tests. Current native recall is a small concept lexicon, not full original Chronicle semantics. Do not copy entire resources into frontend bundle.
+- Previous CI 47738738125 core/Windows passed; browser quick persona test still expected parent name after agreed Facet gameplay name change. Updated expected tooltip to Adult; recheck pending.

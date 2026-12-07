@@ -63,7 +63,7 @@ function apply(persist=true){
 }
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn,cls)=>{const n=el('button',cls,t);n.type='button';n.onclick=fn;return n};
-const panel=$('panel'),content=$('panel-content');let lastTrigger=null;
+const panel=$('panel'),content=$('panel-content');let lastTrigger=null,panelMotion=null;
 function note(t){content.append(el('p','panel-note',t))}
 function section(t){content.append(el('h3','panel-section',t))}
 function range(label,k,min,max,step,suffix=''){
@@ -99,7 +99,7 @@ function appearance(){
 }
 function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('span','tag','ДОСТУПНО СЕЙЧАС'),el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
 function show(id,remember=true){
- if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;
+ if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id;
  content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'CONSTELLATIONS · UI PREVIEW';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id][0];
  if(id==='appearance')appearance();else{
  const data=catalog[id];note(data[1]);
@@ -115,9 +115,10 @@ function show(id,remember=true){
  for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
  }
  if(!panel.open)panel.showModal();content.scrollTop=0;
+ if(switching&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){panelMotion?.cancel();panelMotion=content.animate([{opacity:.55},{opacity:1}],{duration:175,easing:'cubic-bezier(.18,.78,.28,1)'})}
 }
 const nav=$('desktop-nav');for(const [name,items] of groups){nav.append(el('div','nav-group',name));for(const [key,glyph,label] of items){const b=button('',()=>show(key),'nav-item');b.append(key==='persona'?el('span','persona-star-glyph'):el('span','',glyph),el('span','',label),el('small','','›'));nav.append(b)}}
-document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=()=>panel.close();panel.addEventListener('click',e=>{if(e.target===panel)panel.close()});panel.addEventListener('close',()=>lastTrigger?.focus?.());
+document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=()=>panel.close();panel.addEventListener('click',e=>{if(e.target===panel)panel.close()});panel.addEventListener('close',()=>{panelMotion?.cancel();lastTrigger?.focus?.()});
 function demo(initial=false){if(document.body.dataset.reader==='open')return;const loading=initial?beginLoading('Initializing…'):null;$('canvas').style.height='auto';$('canvas').replaceChildren($('demo').content.cloneNode(true));$('story-title').textContent='Серебряный берег';$('story-subtitle').textContent='Пролог · Иллюстрация будущего интерфейса';$('story-state').textContent='ДЕМОНСТРАЦИЯ';for(const b of $('canvas').querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);const recent=$('canvas').querySelector('.home-recent');fetch('/api/stories').then(r=>r.ok?r.json():{stories:[]}).then(data=>{if(!recent?.isConnected)return;for(const story of data.stories.slice(0,3)){const b=button('✧  '+story.title,async()=>{b.disabled=true;try{await openStory(story.id,null,()=>recent.isConnected)}catch(e){b.textContent=e.message}finally{b.disabled=false}});recent.append(b)}}).catch(()=>{}).finally(()=>loading?.end())}
 document.addEventListener('starlight:opening',e=>{switchStory(e.detail?.id);$('story-title').textContent='Локальная история';$('story-state').textContent='ЗАГРУЗКА';$('story-subtitle').textContent='First Light · только чтение'});
 document.addEventListener('starlight:opened',e=>{$('story-title').textContent=e.detail.name;$('story-state').textContent=e.detail.working?'РАБОЧАЯ ИСТОРИЯ':'ЧТЕНИЕ';$('story-subtitle').textContent=e.detail.working?'Локальная версия · ручное редактирование':'Исходный JSONL · без изменений'});

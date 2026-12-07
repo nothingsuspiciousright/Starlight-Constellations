@@ -723,3 +723,41 @@ body[data-reader="open"] #viewport{overscroll-behavior-y:none}
 #panel .persona-profile-meta,#panel .persona-profile-tile .identity-active-label{font-size:10px;font-weight:400}
 
 .native-plain{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:6px 0;color:var(--ink)}
+
+/* ✧ Starlight Velvet / phase I — instant response, gentle settle.
+   Do not animate virtual row geometry, scroll positions, blur, or the whole canvas. */
+:root{--velvet-ease:cubic-bezier(.18,.78,.28,1);--velvet-touch:100ms;--velvet-settle:175ms;--velvet-surface:215ms;--velvet-ink:280ms}
+:is(button,.file,.library-export,summary,input[type=checkbox]):not(:disabled){-webkit-tap-highlight-color:transparent;transition:background-color var(--velvet-settle) var(--velvet-ease),color var(--velvet-settle) var(--velvet-ease),border-color var(--velvet-settle) var(--velvet-ease),opacity var(--velvet-settle) var(--velvet-ease),scale var(--velvet-settle) var(--velvet-ease)}
+:is(button,.file,.library-export,input[type=checkbox]):not(:disabled):not(.prompt-grip,.tarot-card,.identity-hero-frame,.character-tarot-tile):active{scale:.975;transition-duration:var(--velvet-touch)}
+input[type=checkbox]:not(:disabled):active{scale:.94}
+:is(input:not([type=checkbox]),textarea,select){transition:border-color var(--velvet-settle) var(--velvet-ease),background-color var(--velvet-settle) var(--velvet-ease),color var(--velvet-settle) var(--velvet-ease)}
+/* Discrete close transitions only where supported; semantic open/hidden changes are immediate. */
+@supports(transition-behavior:allow-discrete){
+ :is(#panel,#narrative-dialog,#portrait-dialog){opacity:0;transition:opacity var(--velvet-surface) var(--velvet-ease),display var(--velvet-surface) allow-discrete,overlay var(--velvet-surface) allow-discrete}
+ :is(#panel,#narrative-dialog,#portrait-dialog)[open]{opacity:1}
+ :is(#panel,#narrative-dialog,#portrait-dialog)::backdrop{opacity:0;transition:opacity var(--velvet-surface) var(--velvet-ease),display var(--velvet-surface) allow-discrete,overlay var(--velvet-surface) allow-discrete}
+ :is(#panel,#narrative-dialog,#portrait-dialog)[open]::backdrop{opacity:1}
+ :is(#orbit-menu,#persona-popover,.post-menu){opacity:1;transition:opacity var(--velvet-settle) var(--velvet-ease),display var(--velvet-settle) allow-discrete}
+ :is(#orbit-menu,#persona-popover,.post-menu)[hidden]{opacity:0;pointer-events:none}
+ @starting-style{
+  :is(#panel,#narrative-dialog,#portrait-dialog)[open],:is(#panel,#narrative-dialog,#portrait-dialog)[open]::backdrop{opacity:0}
+  :is(#orbit-menu,#persona-popover,.post-menu):not([hidden]){opacity:0}
+ }
+}
+@supports not (transition-behavior:allow-discrete){
+ :is(#panel,#narrative-dialog,#portrait-dialog)[open],:is(#orbit-menu,#persona-popover,.post-menu):not([hidden]){animation:velvet-veil var(--velvet-surface) var(--velvet-ease) both}
+}
+.velvet-panel-entry{animation:velvet-veil var(--velvet-surface) var(--velvet-ease) both}
+.velvet-swipe-ink{animation:velvet-ink var(--velvet-ink) var(--velvet-ease) both}
+.velvet-portrait{animation:velvet-veil var(--velvet-surface) var(--velvet-ease) both}
+.stream-ink{animation-duration:var(--velvet-ink);animation-timing-function:var(--velvet-ease)}
+@keyframes velvet-veil{from{opacity:.55}to{opacity:1}}
+@keyframes velvet-ink{from{opacity:.35}to{opacity:1}}
+body[data-motion=off] *,body[data-motion=off] *::before,body[data-motion=off] *::after,body[data-motion=off] dialog::backdrop{animation:none!important;transition:none!important}
+body[data-motion=off] :is(button,input[type=checkbox]):active{scale:1}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ :is(button,input[type=checkbox]):active{scale:1}
+}
+
+:is(#panel,#narrative-dialog,#portrait-dialog):not([open]),:is(#panel,#narrative-dialog,#portrait-dialog):not([open])::backdrop{pointer-events:none}

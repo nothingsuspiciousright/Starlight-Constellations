@@ -77,3 +77,6 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Native Scripts section above Global/Preset with independent renderer toggles. Display compatibility guard skips rules generating foreign HTML, leaves safe rules and original storage intact. No arbitrary HTML execution or complete ST display parity. CI pending.
 
 - Catalogue browser CI 47737811743 failed on duplicate import-button locator only (core/Windows passed). Fixed accessibility and test target; fresh CI pending.
+
+- Starlight Velvet phase I: short CSS transitions, panel/popover fades, localized swipe text fade and stable portrait rail reuse, decoded portrait swap, reduced-motion support; no added dependencies. Browser tests added. Previous CI 47738738125 core/Windows passed; browser failed old parent-name tooltip expectation, updated to selected Facet. New CI pending.
+- Original Chronicle language pack verified at 145 MB uncompressed (main 4cbba23d8fb5f75e9aedc7a367a42735bf58f853). Not yet ported; migration gate explicitly tracks licensed lazy local semantic resource pack.
