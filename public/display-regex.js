@@ -9,7 +9,7 @@ export function createDisplayPipeline(onResult,onError){
  function stop(reason){reset();suspended=true;onError(reason+' · исходный текст сохранён')}
  function pump(){
   if(active||!queue.length||suspended)return;
-  if(!worker){worker=new Worker('/display-regex-worker.js',{type:'module'});worker.onmessage=e=>{const row=active;clearTimeout(timer);active=null;if(!row)return;if(e.data.error){stop(e.data.error);return}onResult(row,e.data.text);const fresh=(e.data.guardedRefs??[]).filter(ref=>{const key=JSON.stringify(ref);if(reported.has(key))return false;reported.add(key);return true});if(fresh.length)onError('Native compatibility · HTML display skipped: '+fresh.map(x=>x.name).join(', '),fresh)pump()};worker.onerror=()=>stop('Ошибка display-регексов')}
+  if(!worker){worker=new Worker('/display-regex-worker.js',{type:'module'});worker.onmessage=e=>{const row=active;clearTimeout(timer);active=null;if(!row)return;if(e.data.error){stop(e.data.error);return}onResult(row,e.data.text);const fresh=(e.data.guardedRefs??[]).filter(ref=>{const key=JSON.stringify(ref);if(reported.has(key))return false;reported.add(key);return true});if(fresh.length)onError('Native compatibility · HTML display skipped: '+fresh.map(x=>x.name).join(', '),fresh);pump()};worker.onerror=()=>stop('Ошибка display-регексов')}
   active=queue.shift();timer=setTimeout(()=>stop('Display-регекс превысил лимит времени'),750);
   worker.postMessage({text:active.text,legacy:rules.map((r,index)=>({...r,_displayIndex:index})).filter(r=>r.enabled),rules:native,options:{placement:active.role==='user'?1:2,depth:active.displayDepth??0,mode:'display',env:active.displayEnv??{}}});
  }
