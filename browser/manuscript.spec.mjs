@@ -37,6 +37,9 @@ test('weather animates only the last message header and the home prologue',async
  await page.locator('#file').setInputFiles({name:'weather.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
  await page.locator('#last').click();const last=page.locator('.message[data-id="1"] .manuscript-header');
  await expect(last).toHaveAttribute('data-weather-active','true');await expect.poll(()=>animation(last)).toBe('header-rain');
+ await expect.poll(()=>last.evaluate(n=>getComputedStyle(n,'::after').animationName)).toBe('header-rain-near');
+ await expect.poll(()=>last.evaluate(n=>getComputedStyle(n,'::before').backgroundImage)).toContain('data:image/svg+xml');
+ await expect.poll(()=>last.evaluate(n=>getComputedStyle(n,'::before').maskImage)).toBe('none');
  await expect(page.locator('.message[data-id="0"] [data-weather-active]')).toHaveCount(0);await expect(page.locator('#canvas [data-weather-active]')).toHaveCount(1);
  await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(()=>animation(last)).toBe('none');
  await page.locator('#cancel').click();await expect(demo).toHaveAttribute('data-weather-active','true');

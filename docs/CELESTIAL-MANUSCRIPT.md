@@ -16,3 +16,5 @@ P04 CI 47704996676 all jobs passed (50 browser tests + 8 benchmarks). P05 builds
 ## Header weather
 
 Native miniature effects inspired by ST-weather-effects-extension: a bilingual classifier reads only the `weather` attribute. The last header of the last message receives at most two CSS pseudo-element layers; old messages remain static, including after scrolling or swiping. The home winter prologue uses the same snow effect. No external API, source modification, or extension-state import. Motion-off, reduced-motion and book mode suppress effects. This is a lightweight header-specific port, not the original full-screen weather toolbar or soundscape.
+
+Rain uses two sparse, asymmetrically spaced, tapered SVG tiles with different speeds and a very light static haze, instead of repetitive diagonal stripes. The textures are embedded in CSS, require no network requests and are confined to the active header.
