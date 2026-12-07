@@ -1,4 +1,5 @@
 import {openHistory} from './reader.js';
+import {beginLoading} from './loading.js';
 import {mountStories,createFromImport} from './narrative.js';
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const btn=(text,action)=>{const e=node('button','',text);e.type='button';e.onclick=action;return e};
@@ -45,11 +46,12 @@ export function mountLibrary(parent,close){
  }
  search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>load(0),200)};filter.onchange=sort.onchange=collection.onchange=()=>load(0);
  input.onchange=async()=>{if(busy)return;const files=Array.from(input.files||[]);input.value='';if(!files.length)return;busy=true;importBtn.disabled=true;report.replaceChildren();
-  for(let i=0;i<files.length;i++){const f=files[i];if(!visible())break;status.textContent='Импорт '+(i+1)+' / '+files.length+'…';
+  const loading=beginLoading('Gathering stories…',{total:files.length,done:0,detail:'0 / '+files.length+' файлов обработано'});
+  try{for(let i=0;i<files.length;i++){const f=files[i];if(!visible())break;status.textContent='Импорт '+(i+1)+' / '+files.length+'…';
    try{if(f.size>64*1048576)throw Error('Файл превышает 64 MiB');const data=await(await request('/api/library/import',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Starlight-Import':'1','X-Starlight-Filename':encodeURIComponent(f.name)},body:f})).json();report.append(node('p','',f.name+' — '+(data.duplicate?'уже в библиотеке':'сохранено')))}
    catch(e){report.append(node('p','library-error',f.name+' — '+e.message))}
-  }
-  busy=false;importBtn.disabled=false;if(visible())load(0);
+   loading.update({done:i+1,detail:(i+1)+' / '+files.length+' файлов обработано'});
+  }}finally{loading.end();busy=false;importBtn.disabled=false;if(visible())load(0);}
  };
  load();
 }

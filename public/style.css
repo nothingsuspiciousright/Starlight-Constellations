@@ -599,3 +599,36 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 
 /* Reader boundary: prevent scroll chaining / elastic overscroll past the last message. */
 body[data-reader="open"] #viewport{overscroll-behavior-y:none}
+
+/* Falling silver starlight — operation-bound loading, no animated blur or JS particles. */
+#starlight-loading{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:radial-gradient(ellipse at 50% 43%,#242527 0%,#1a1b1d 40%,#181819 76%);color:#e5e3e1;overflow:hidden}
+#starlight-loading[open]{display:grid;place-items:center}
+#starlight-loading::backdrop{background:#181819}
+#starlight-loading .loading-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#starlight-loading .loading-center{z-index:1;position:relative;text-align:center;width:min(80%,340px);transform:translateY(-3%);display:flex;flex-direction:column;align-items:center}
+#starlight-loading .loading-constellation{width:78px;height:68px;color:#dfdedc;filter:drop-shadow(0 0 3px #ffffff50);margin-bottom:25px}
+#starlight-loading h2{font:400 21px/1.3 Georgia,serif;letter-spacing:.085em;margin:0 0 7px}
+#starlight-loading .loading-motto{font:italic 11px/1.5 Georgia,serif;letter-spacing:.04em;color:#a6a4a2;margin:0;display:flex;align-items:center;gap:8px}
+#starlight-loading .loading-motto::before,#starlight-loading .loading-motto::after{content:'';width:25px;height:1px;background:linear-gradient(90deg,transparent,#aaa5)}
+#starlight-loading .loading-motto::after{transform:rotate(180deg)}
+#loading-detail{color:#aaa;font:11px/1.5 system-ui,sans-serif;min-height:16px;margin:12px 0 4px;overflow-wrap:anywhere}
+#loading-progress{width:140px;height:2px;appearance:none;border:0;background:#fff2;color:#bbb}
+#loading-progress::-webkit-progress-bar{background:#fff2}
+#loading-progress::-webkit-progress-value{background:#ccc}
+#loading-progress::-moz-progress-bar{background:#ccc}
+#starlight-loading .loading-star{position:absolute;top:var(--y);left:var(--x);width:2px;height:2px;border-radius:50%;background:#dfdedb;box-shadow:0 0 5px 1px #ffffff60;opacity:0;transform:translate3d(0,0,0);animation:silver-fall var(--duration) linear infinite;animation-delay:var(--delay)}
+#starlight-loading .loading-star::before{content:'';position:absolute;left:1px;bottom:1px;width:1px;height:24px;transform-origin:bottom;transform:rotate(13deg);background:linear-gradient(transparent,#ddd8)}
+#starlight-loading .star-0{--x:7%;--y:3%;--duration:5.2s;--delay:-0.00s}
+#starlight-loading .star-1{--x:44%;--y:26%;--duration:6.0s;--delay:-0.83s}
+#starlight-loading .star-2{--x:81%;--y:49%;--duration:6.8s;--delay:-1.66s}
+#starlight-loading .star-3{--x:32%;--y:72%;--duration:7.6s;--delay:-2.49s}
+#starlight-loading .star-4{--x:69%;--y:13%;--duration:8.4s;--delay:-3.32s}
+#starlight-loading .star-5{--x:20%;--y:36%;--duration:5.2s;--delay:-4.15s}
+#starlight-loading .star-6{--x:57%;--y:59%;--duration:6.0s;--delay:-4.98s}
+#starlight-loading .star-7{--x:8%;--y:82%;--duration:6.8s;--delay:-5.81s}
+#starlight-loading .star-8{--x:45%;--y:23%;--duration:7.6s;--delay:-6.64s}
+#starlight-loading .star-9{--x:82%;--y:46%;--duration:8.4s;--delay:-7.47s}
+#starlight-loading .star-10{--x:33%;--y:69%;--duration:5.2s;--delay:-8.30s}
+#starlight-loading .star-11{--x:70%;--y:10%;--duration:6.0s;--delay:-9.13s}
+@keyframes silver-fall{0%,100%{opacity:0;transform:translate3d(0,-24px,0)}12%{opacity:.15}45%{opacity:.58}75%{opacity:0;transform:translate3d(-18px,82px,0)}76%{opacity:0;transform:translate3d(0,-24px,0)}}
+@media(prefers-reduced-motion:reduce){#starlight-loading .loading-star{animation:none;opacity:.22;transform:none}#starlight-loading .loading-star::before{display:none}}

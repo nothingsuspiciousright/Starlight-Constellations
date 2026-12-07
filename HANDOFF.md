@@ -57,3 +57,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Verified previous Chronicle UI CI 47732527338 and shared configuration CI 47732934534: success. New stable recall tuning follows shared configuration, activation stays per story.
 
 - Reader tail hotfix after P09.6: physical end is total measured height minus viewport (no extra last-row-top padding); terminal jump/report remains available and reflow follows bottom when appropriate. Unit and mobile/desktop browser tests added. CI pending.
+
+- Owner video loader restored: native CSS falling silver stars and central constellation, 350ms delayed operation-bound dialog, startup catalog initialization and existing bulk JSONL import counts; closes on success/failure, reduced motion supported. Future Migration Studio must reuse it with real stage progress. CI pending.

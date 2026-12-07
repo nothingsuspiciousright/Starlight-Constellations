@@ -388,3 +388,6 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [ ] P09.6 CI; generated backbone/audit workflow, robust semantic recall beyond local cues, hierarchical epoch compression, richer epistemic/temporal graph, real long-history and device validation. Reviewed backbone does not guarantee semantic completeness. Recall budget and count follow shared/local Chronicle configuration; activation stays per chat.
 
 - [x] Reader tail hotfix: remove artificial last-row alignment scroll range; preserve terminal navigation, measured tail-follow, and disable vertical elastic overscroll. Unit and mobile/desktop browser regressions added; CI pending.
+
+- [x] Silver starlight loader restored from owner video: charcoal backdrop, central constellation, falling silver stars, original motto; delayed display for startup catalog request and real bulk JSONL import file counts. Reduced-motion support. Browser regression added; CI pending.
+- [ ] P09.9 Migration Studio: reuse operation-bound loader with actual scan/copy/verify stages, progress, failure report and safe cancellation where supported. No artificial waits.
