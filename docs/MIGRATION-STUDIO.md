@@ -36,3 +36,7 @@ Verified main-branch legacy checkpoints and strictly source-attested ledger clai
 ## Local folder picker
 
 Choose **Выбрать папку** to browse the server's home directory, the Starlight checkout's parent, and Android shared storage if accessible. Standard SillyTavern sibling folders are suggested without recursive scanning. The picker lists directories only, does not upload files, and does not follow directory symlinks. Manual absolute paths remain available for other locations. For Termux sources, run Starlight in the same Termux environment; a Windows-hosted server cannot directly see Android private storage.
+
+## Larger archive preflight
+
+Content validation now streams up to 8 GiB across files, retains existing per-file and file-count limits, and reports files/bytes read through NDJSON progress. The server allows a 30-minute deep scan, cancellable from the UI. A complete fingerprint does not mean every file is a supported native candidate. Native snapshot publication is intentionally still capped at 512 MiB of candidates until resumable bulk migration is implemented. A conservative disk estimate (three source copies, 8 KiB per message, 128 MiB overhead) is reported and blocks snapshot creation when known free space is insufficient; it is not a storage guarantee. Real multi-gigabyte and Android tests remain outstanding.

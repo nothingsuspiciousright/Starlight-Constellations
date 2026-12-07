@@ -34,16 +34,27 @@ export function mountMigration(host){
   const loader=beginLoading('✧ Migration Studio',{detail:deep?'Validating formats and SHA-256…':'Scanning source folders…'});
   const controller=new AbortController(),cancel=el('button','','Отменить проверку');cancel.type='button';cancel.onclick=()=>controller.abort();document.getElementById('starlight-loading')?.append(cancel);
   try{
-   const r=await fetch('/api/migration/scan',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({source:path.value.trim(),profileName:profile.hidden?'':profile.value,consent:true,validate:deep})}),v=await r.json();if(!r.ok)throw Error(v.error||'Scan failed');if(!card.isConnected)return;
+   const r=await fetch('/api/migration/scan',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({source:path.value.trim(),profileName:profile.hidden?'':profile.value,consent:true,validate:deep,stream:deep})});
+   let v;
+   if(!r.ok){const e=await r.json();throw Error(e.error||'Scan failed')}
+   if(deep&&r.headers.get('content-type')?.includes('application/x-ndjson')){
+    const reader=r.body.getReader(),decoder=new TextDecoder();let tail='';
+    const event=x=>{if(x.phase==='error')throw Error(x.detail);if(x.phase==='ready')v=x.value;else if(x.phase==='validate')loader.update({detail:'Проверено '+x.files+' файлов · '+(x.bytesRead/1e6).toFixed(1)+' МБ прочитано'})};
+    while(true){const {value,done}=await reader.read();if(done)break;tail+=decoder.decode(value,{stream:true});let i;while((i=tail.indexOf('\n'))>=0){const line=tail.slice(0,i);tail=tail.slice(i+1);if(line.trim())event(JSON.parse(line))}}
+    tail+=decoder.decode();if(tail.trim())event(JSON.parse(tail));if(!v)throw Error('Сервер не подтвердил завершение проверки');
+   }else v=await r.json();
+   if(!card.isConnected)return;
    if(v.state==='choose-profile'){profile.replaceChildren();for(const name of v.profiles){const o=el('option','',name);o.value=name;profile.append(o)}profile.hidden=false;results.append(el('p','panel-note','Выбери профиль и повтори проверку'));return}
    results.append(el('p','panel-note','✧ Предварительная инвентаризация · '+v.visited+' элементов'+(v.partial?' · неполная проверка':'')));
    for(const [k,c] of Object.entries(v.counts)){const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',c.count+' · '+(c.bytes/1e6).toFixed(2)+' МБ'));results.append(row)}
    if(v.settings){results.append(el('h3','','Из settings.json · только количество'));for(const [k,c] of Object.entries(v.settings)){if(typeof c!=='number')continue;const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',String(c)));results.append(row)}}
    else results.append(el('p','panel-note','settings.json: '+(v.settingsPresent?'найден, но не обработан':'не найден')));
    if(v.validation){
-    const m=v.validation;if(!v.partial&&!m.limited){approved={source:path.value.trim(),profileName:profile.hidden?'':profile.value,fingerprint:m.fingerprint};snapshot.disabled=false}results.append(el('h3','','✧ Манифест · проверка содержимого'));
+    const m=v.validation;if(!v.partial&&!m.limited&&m.snapshotSizeAllowed!==false&&m.capacity?.spaceAllowed!==false){approved={source:path.value.trim(),profileName:profile.hidden?'':profile.value,fingerprint:m.fingerprint};snapshot.disabled=false}results.append(el('h3','','✧ Манифест · проверка содержимого'));
     for(const [k,c] of Object.entries(m.counts)){const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',c.candidate+' допустимо · '+c.invalid+' ошибки · '+c.deferred+' отложено'));results.append(row)}
     results.append(el('p','panel-note','Проверено '+m.files+' файлов · '+(m.bytesRead/1e6).toFixed(2)+' МБ прочитано · одинаковое содержимое: '+m.duplicateContent+(m.limited?' · достигнут лимит проверки':'')));
+    if(m.snapshotSizeAllowed===false)results.append(el('p','panel-note','Большой архив: проверка поддерживается, но массовый перенос свыше 512 МиБ пока заблокирован до добавления возобновляемого импорта.'));
+    if(m.capacity){const gb=n=>(n/1e9).toFixed(2)+' ГБ';results.append(el('p','panel-note','Оценка места для копии: '+gb(m.capacity.estimatedRequiredBytes)+' · свободно '+(m.capacity.availableBytes===null?'не определено':gb(m.capacity.availableBytes))+(m.capacity.spaceAllowed===false?' · недостаточно места':'')+'. Оценка предварительная.'))}
     const details=el('details');details.append(el('summary','','Примеры файлов и диагностика'));for(const row of m.sample){if(row.status!=='candidate'||row.duplicateContent)details.append(el('p','panel-note',row.path+' · '+(row.reason??'одинаковое содержимое; не объединено')))}if(m.sampleTruncated)details.append(el('p','panel-note','Показана только часть файлов; итоговые количества учитывают весь проверенный набор.'));results.append(details);
     results.append(el('p','panel-note','SHA-256 манифеста: '+m.fingerprint));
     results.append(el('p','panel-note','Допустимый формат не означает готовность привязок или полного импорта. Одинаковые файлы не объединяются автоматически.'));

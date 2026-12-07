@@ -2,7 +2,7 @@ import {scanMigration} from './lib/migration-scan.js';
 import {migrationFolders} from './lib/migration-folders.js';
 import {inspectUpdate,applyUpdate} from './lib/updater.js';
 import {randomUUID} from 'node:crypto';
-import {createMigrationSnapshot} from './lib/migration-copy.js';
+import {createMigrationSnapshot,migrationCapacity} from './lib/migration-copy.js';
 import {join as joinPath} from 'node:path';
 import {createLinguisticInstaller} from './lib/linguistic-installer.js';
 import {createCredentials} from './lib/credentials.js';
@@ -115,10 +115,17 @@ const server=createServer(async(req,res)=>{
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8192)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!b||b.consent!==true)throw new LibraryError('Explicit scan consent required');
-      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),b.validate===true?120000:30000);
-      const v=await scanMigration(b.source,{profileName:b.profileName,signal:controller.signal,validate:b.validate===true});
-      if(!res.destroyed)json(res,200,v);
-     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Source scan failed or timed out'})}finally{clearTimeout(timer)}return;
+      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),b.validate===true?1800000:30000);
+      const streaming=b.validate===true&&b.stream===true;
+      const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
+      if(streaming){res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders()}
+      const v=await scanMigration(b.source,{profileName:b.profileName,signal:controller.signal,validate:b.validate===true,manifestLimits:{progress:streaming?emit:()=>{}}});
+      if(v.validation)v.validation.capacity=await migrationCapacity(root,v.validation);
+      if(!res.destroyed){if(streaming){emit({phase:'ready',value:v});res.end()}else json(res,200,v)}
+     }catch(e){
+      if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Source scan failed or timed out'});
+      else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({phase:'error',detail:controller.signal.aborted?'Scan cancelled or timed out':e instanceof LibraryError?e.message:'Source scan failed'})+'\n');res.end()}
+     }finally{clearTimeout(timer)}return;
     }
     if(url.pathname==='/api/linguistic-pack'){
      const controller=new AbortController();let timer;

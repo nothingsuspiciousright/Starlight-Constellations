@@ -27,6 +27,11 @@ test('migration manifest is read-only, deterministic and content-aware',async t=
  assert.equal(a.validation.counts.chats.invalid,1);
  assert.equal(a.validation.counts.chats.deferred,1);
  assert.equal(a.validation.duplicateContent,1);
+ assert.equal(a.validation.candidateMessages,2);
+ assert.ok(a.validation.candidateBytes>=chat.length*2);
+ assert.equal(a.validation.snapshotSizeAllowed,true);
+ assert.equal(a.validation.validationByteLimit,8*1024**3);
+ const progress=[];await scanMigration(root,{validate:true,manifestLimits:{progress:x=>progress.push(x)}});assert.ok(progress.length);assert.equal(progress.at(-1).files,a.validation.files);
  assert.equal(a.validation.counts.characters.candidate,1);
  assert.equal(a.validation.counts.lorebooks.invalid,1);
  assert.equal(a.validation.counts.backgrounds.deferred,1);

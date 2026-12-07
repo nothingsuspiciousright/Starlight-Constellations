@@ -127,3 +127,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Migration CI 47751680179: core/browser passed, Windows failed on canonical destination comparison in the temp directory. Normalize the existing parent path before building the new data root and compare platform-aware relative paths while retaining symlink rejection. Windows recheck pending.
 
 - Legacy evidence adapter: review-only exact quotation reconstruction (including braille whitespace), checkpoint prefix/source checks, conservative holder scopes, no replay of mutated IDs, narrowly source-attested bilingual candidates. Original exports retained. Complex states, disclosures, aliases and unverified evidence remain deferred. Core and Windows on 5e07ab5 passed; browser was still running when checked. New tests added; CI pending.
+
+- Real PC inventory: approximately 4.88 GB and 3188 chats. Added streaming content preflight up to 8 GiB, progress/cancel, candidate byte/message counts and conservative free-space estimate. Snapshot remains capped at 512 MiB until resumable large imports; no real multi-GB test yet. Added regression assertions; CI pending.
