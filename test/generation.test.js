@@ -275,3 +275,25 @@ test('neutral imported preset preserves exact compiled OpenAI wire payload',asyn
  await generate({story:story.id,revision:story.revision,connection:{...config,promptPostProcessing:'none'},draft:'The librarian opened a book.'},signal(),()=>{});
  assert.equal(calls,1);
 });
+
+test('provider refusal metadata is distinct from ordinary response text; no automatic retry',async()=>{
+ for(const stream of [false,true]){
+  const c=connection({...config,stream});
+  const fixtures=[
+   [{content:null,refusal:'Request declined'},'stop',/structured refusal/],
+   [{content:null},'content_filter',/content_filter/],
+   [{content:'A partial answer',refusal:'Request declined'},'stop',/structured refusal/]
+  ];
+  for(const [message,finish,pattern] of fixtures){
+   let calls=0;
+   await assert.rejects(requestCompletion(c,[{role:'user',content:'Library fixture'}],100,signal(),()=>{},async()=>{
+    calls++;
+    return stream?streamResponse([event({choices:[{delta:message,finish_reason:finish}]}),'data: [DONE]\r\n\r\n']):Response.json({choices:[{message,finish_reason:finish}]});
+   }),pattern);
+   assert.equal(calls,1);
+  }
+  const reply='I cannot find that book.';
+  const result=await requestCompletion(c,[{role:'user',content:'Library fixture'}],100,signal(),()=>{},async()=>stream?streamResponse([event({choices:[{delta:{content:reply},finish_reason:'stop'}]}),'data: [DONE]\r\n\r\n']):Response.json({choices:[{message:{content:reply},finish_reason:'stop'}]}));
+  assert.equal(result.text,reply);assert.equal(result.finish,'stop');
+ }
+});
