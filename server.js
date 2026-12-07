@@ -26,6 +26,7 @@ import {createSceneFinder} from './lib/scene-finder.js';
 import {Readable} from 'node:stream';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
+import {browserLaunch} from './lib/browser-launch.js';
 import {readFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
@@ -469,4 +470,4 @@ const server=createServer(async(req,res)=>{
     catch{res.writeHead(500);res.end('Read error')}
     }finally{activeRequests--}
 });
-server.listen(port,'127.0.0.1',()=>{const url='http://127.0.0.1:'+port;console.log('First Light: '+url);if(process.argv.includes('--open')&&process.platform==='win32'){const child=spawn('explorer.exe',[url+(process.argv.includes('--mobile')?'/mobile':'')],{detached:true,stdio:'ignore'});child.on('error',()=>console.log('Open the URL manually.'));child.unref()}});
+server.listen(port,'127.0.0.1',()=>{const url='http://127.0.0.1:'+port;console.log('First Light: '+url);const opener=browserLaunch({platform:process.platform,env:process.env,args:process.argv.slice(2),url});if(opener){try{const child=spawn(opener.command,opener.args,{detached:true,stdio:'ignore'});child.on('error',()=>console.log('Open the URL manually: '+url));child.unref()}catch{console.log('Open the URL manually: '+url)}}});

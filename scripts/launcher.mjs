@@ -9,7 +9,7 @@ const stop=signal=>{stopping=true;try{child?.kill(signal)}catch{}};
 process.on('SIGINT',()=>stop('SIGINT'));process.on('SIGTERM',()=>stop('SIGTERM'));
 try{
  while(!stopping){
-  const args=first?process.argv.slice(2):process.argv.slice(2).filter(x=>x!=='--open'&&x!=='--mobile');first=false;
+  const args=first?process.argv.slice(2):[...process.argv.slice(2).filter(x=>x!=='--open'&&x!=='--mobile'&&x!=='--no-open'),'--no-open'];first=false;
   const env={...process.env,STARLIGHT_SUPERVISOR_PID:String(process.pid),STARLIGHT_SUPERVISOR_SESSION:session?.id??''};
   const result=await new Promise(resolve=>{
    child=spawn(process.execPath,['server.js',...args],{cwd,env,stdio:'inherit'});
