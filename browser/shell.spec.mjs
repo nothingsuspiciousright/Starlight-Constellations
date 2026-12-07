@@ -139,3 +139,9 @@ test('header prioritizes prompts and models; Observatory and Appearance remain i
  await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu button.arcana-action[data-panel="observatory"]').click();await expect(page.locator('#panel-title')).toHaveText('Observatory');await page.locator('#panel-close').click();
  await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();await expect(page.locator('#panel-title')).toHaveText('Appearance Studio');
 });
+
+for(const width of [320,360,390,430,1280])test('masthead glyphs stay within their own buttons '+width,async({page})=>{
+ await page.setViewportSize({width,height:720});await page.goto('/');
+ const check=()=>page.locator('.masthead .header-actions > button:visible').evaluateAll(nodes=>nodes.every(b=>{const icon=b.querySelector('svg');if(!icon)return true;const a=b.getBoundingClientRect(),r=icon.getBoundingClientRect();return r.width>0&&r.height>0&&r.width<=19.5&&r.height<=19.5&&r.left>=a.left-1&&r.right<=a.right+1&&r.top>=a.top-1&&r.bottom<=a.bottom+1&&Math.abs((r.left+r.right-a.left-a.right)/2)<=1&&Math.abs((r.top+r.bottom-a.top-a.bottom)/2)<=1}));
+ expect(await check()).toBe(true);await page.evaluate(()=>{for(const id of ['cancel','character-chats','character-defs'])document.getElementById(id).hidden=false});expect(await check()).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
