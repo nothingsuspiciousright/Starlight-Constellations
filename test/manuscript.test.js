@@ -38,3 +38,9 @@ test('recap transition chips preserve ordinary brackets and original quotes',asy
  const t=recapInlineTokens('<q>"Hello"</q> [LOCATION CHANGE - Pier] [ordinary]');
  assert.deepEqual(t.map(x=>x.kind),['text','bracket','text']);assert.equal(t.map(x=>x.text).join(''),'"Hello" [LOCATION CHANGE - Pier] [ordinary]');
 });
+
+test('core item markers are display-only recap chips',async()=>{
+ const {recapInlineTokens}=await import('../public/manuscript-core.js');
+ const t=recapInlineTokens("A (CORE ITEM: Noah's quartz-lensed folding caliper) B");
+ assert.equal(t[1].kind,'bracket');assert.equal(t[1].text,"(CORE ITEM: Noah's quartz-lensed folding caliper)");
+});

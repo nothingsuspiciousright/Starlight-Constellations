@@ -5,7 +5,7 @@ import {createDisplayPipeline} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
-const ESTIMATE=520,KEY='starlight-position-v1';
+const EPIGRAPH=72,ESTIMATE=520,KEY='starlight-position-v1';
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
 const folds=new Set();
 const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;if(!liveRow(row.id)&&value!==row.text)replaceRow(row.id,row);schedule()},message=>{status.classList.remove('quiet-status');status.textContent=message});
@@ -22,7 +22,14 @@ function save(){
 }
 function replaceRow(id,row){const old=nodes.get(id);if(!old)return;const next=makeRow(row);next.style.top=old.style.top;const a=old.querySelector(':scope > .live-content');if(a&&old.dataset.temporary==='true'){const parts=[...next.children].filter(x=>!x.matches('.heading,.tarot-rail,.swipes'));const temp=textEl('div','live-content','');temp.append(...parts);reconcileStream(a,temp);for(const x of [...a.children])next.insertBefore(x,next.querySelector('.swipes'));}observer.unobserve(old);pendingSizes.delete(id);old.replaceWith(next);nodes.set(id,next);observer.observe(next)}
 function remove(id){const n=nodes.get(id);if(n){observer.unobserve(n);n.remove();nodes.delete(id)}pendingSizes.delete(id)}
-function positionNodes(){for(const [id,n] of nodes)n.style.top=(prefix[id]-origin)+'px'}
+const rowTop=id=>prefix[id]-origin+(id===0?EPIGRAPH:0);
+let epigraph=null;
+function positionNodes(){for(const [id,n] of nodes)n.style.top=rowTop(id)+'px';if(epigraph)epigraph.style.top=-origin+'px'}
+function showEpigraph(show){
+ if(!show){epigraph?.remove();epigraph=null;return}
+ if(!epigraph){epigraph=textEl('div','story-epigraph','');epigraph.setAttribute('role','note');epigraph.append(textEl('span','epigraph-stars','✧ · ✦ · ✧'),textEl('span','epigraph-quote','Omnis fabula a scintilla incipit.'));canvas.append(epigraph)}
+ epigraph.style.top=-origin+'px';
+}
 function place(top){
  if(!count)return;
  segment=scrollSegment(prefix,view.clientHeight,top,origin);
@@ -40,7 +47,7 @@ function restoreAnchor(a){
 }
 const observer=new ResizeObserver(entries=>{
  const gap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;
- for(const e of entries){const id=Number(e.target.dataset.id);if(nodes.get(id)!==e.target)continue;pendingSizes.set(id,Math.max(56,Math.ceil(e.target.getBoundingClientRect().height)+gap))}
+ for(const e of entries){const id=Number(e.target.dataset.id);if(nodes.get(id)!==e.target)continue;pendingSizes.set(id,Math.max(56,Math.ceil(e.target.getBoundingClientRect().height)+gap+(id===0?EPIGRAPH:0)))}
  if(!sizeFrame)sizeFrame=requestAnimationFrame(applySizes);
 });
 function applySizes(){
@@ -163,13 +170,14 @@ function render(){
  place(logicalTop());
  const top=logicalTop();view.dataset.fadeTop=top>2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix[count]-2?'on':'off';const [a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
  for(const id of nodes.keys())if(id<a||id>=b)remove(id);
+ showEpigraph(a===0);
  const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[];
  for(const id of ids){
   const temporary=liveRow(id),row=temporary??cache.get(id);if(row&&!temporary&&!working?.assistant&&mode.value!=='raw')display.enqueue(row);if(id<sourceCount&&!cache.has(id)&&(!temporary||live?.kind==='continue'&&!live.base))needed.push({id,variant:selected.get(id)});
-  if(row&&!nodes.has(id)){const node=makeRow(row);node.style.top=(prefix[id]-origin)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node)}
+  if(row&&!nodes.has(id)){const node=makeRow(row);node.style.top=rowTop(id)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node)}
  }
  // Keep the DOM in logical reading order, including after reverse scrolling.
- let nextNode=canvas.firstElementChild;
+ let nextNode=canvas.firstElementChild;if(nextNode===epigraph)nextNode=epigraph.nextElementSibling;
  for(const id of ids){const n=nodes.get(id);if(!n)continue;if(n!==nextNode)canvas.insertBefore(n,nextNode);nextNode=n.nextElementSibling}
  const next=JSON.stringify([live?.kind??null,ids.map(id=>[id,selected.get(id)])]);
  if(next!==signature){
@@ -191,7 +199,7 @@ function reset(){
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();display.reset();
  for(const node of nodes.values())observer.unobserve(node);
  nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
- view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new Float64Array(1);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
+ epigraph=null;view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new Float64Array(1);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
  for(const id of ['first','last','number','jump'])$(id).disabled=true;
  $('position').textContent='0 / 0';$('diagnostic').textContent='Reader idle';
 }
@@ -207,7 +215,7 @@ export function openHistory(f,options=null){
   if(m.epoch!==epoch)return;
   if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
   if(m.type==='opened'){
-   sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);prefix=prefixHeights(heights);width=view.clientWidth;metrics.indexMs=Math.round(performance.now()-started);
+   sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);if(count)heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);width=view.clientWidth;metrics.indexMs=Math.round(performance.now()-started);
    status.classList.add('quiet-status');status.textContent=m.name+' · '+count+' сообщений · '+(working?'рабочая история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
    for(const id of ['first','last','number','jump'])$(id).disabled=false;
    let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')[identity]}catch{}
@@ -225,7 +233,7 @@ for(const event of ['wheel','touchstart','pointerdown','keydown'])view.addEventL
 function reflow(){
  if(!count)return;const a=restore??captureAnchor(prefix,logicalTop());
  for(const id of nodes.keys())remove(id);
- pendingSizes.clear();heights.fill(ESTIMATE);prefix=prefixHeights(heights);restoreAnchor(a);
+ pendingSizes.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);restoreAnchor(a);
 }
 window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(!count)return;if(view.clientWidth!==width){width=view.clientWidth;reflow()}else{place(logicalTop());schedule()}})});
 $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);
