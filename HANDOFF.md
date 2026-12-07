@@ -155,3 +155,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Audit pass 1: independent copied-source SHA-256 manifest, full issue file, explicit cancellable archive audit, reuse verification, backup refusal for damaged manifest-backed originals, lazy header-only indexing. Test same-size corruption. Old snapshots lack full manifest. Outstanding: real large archive/device acceptance, stale-tab library isolation, search pause/resume UI, background bridge caps and unsupported source recovery. CI pending.
 
 - Audit pass 2: background bridge cap raised to 512, story mappings to 20k with linear counting; sparse background mappings inherit current global preferences, removed silent theme eviction at 100; Scene Finder stop preserves accumulated results and cursor and shows errors. Browser quota and actual archive acceptance remain unverified. CI pending.
+
+- Home preview prologue replaced with a winter scene of V reading the user-provided eight lines of Yeats, upper scene header, lower state and pose blocks and English recap. No library data changes. Browser regression added; CI pending.

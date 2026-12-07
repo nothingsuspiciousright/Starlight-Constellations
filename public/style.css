@@ -870,3 +870,8 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 
 /* No empty button slot on home or unstarted character page. */
 .header-actions > :is(#cancel,#character-defs)[hidden]{display:none!important}
+
+/* Home prologue: poetry retains line structure without horizontal overflow. */
+.demo-poem{margin:16px 0;padding:5px 0 5px 12px;border-inline-start:1px solid var(--line);font:italic var(--prose-size)/var(--leading) var(--prose-font);color:var(--ink);overflow-wrap:anywhere;letter-spacing:var(--letter)}
+.demo-poem>span{display:block;margin:0 0 .2em}
+.demo-text .manuscript-stat{margin:8px 0}
