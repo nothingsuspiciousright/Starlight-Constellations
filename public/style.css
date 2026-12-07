@@ -1240,7 +1240,7 @@ body[data-incognito="on"][data-incognito-chat="on"] .tarot-card{overflow:hidden}
 
 .backup-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.backup-list{display:grid;gap:8px}.backup-entry{display:grid;gap:4px;padding:9px;border:1px solid var(--line);border-radius:var(--round)}.backup-entry>strong{font-weight:500}.backup-manager .backup-controls button{font-size:.9em}
 
-.workspace-privacy-compact{margin:9px 0 7px;border-block:1px solid var(--line);padding:3px 0}.workspace-privacy-row{display:flex;align-items:center;gap:6px;min-height:34px}.workspace-incognito-label{display:flex!important;flex:1;align-items:center!important;justify-content:space-between;gap:8px;min-width:0;margin:0!important;font-size:.94em}.workspace-incognito-label input{flex:none;margin:0!important}.workspace-incognito-more{width:28px!important;min-width:28px!important;height:28px!important;min-height:28px!important;padding:0!important}.workspace-incognito-advanced{padding:5px 0 0}.workspace-incognito-advanced .panel-note{font-size:.8em;margin:4px 0}
+.workspace-privacy-compact{margin:9px 0 7px;border-block:1px solid var(--line);padding:3px 0}.workspace-privacy-row{display:flex;align-items:center;gap:6px;min-height:34px}.workspace-incognito-label{display:flex!important;flex:1;align-items:center!important;justify-content:space-between;gap:8px;min-width:0;margin:0!important;font-size:.94em}.workspace-incognito-label input{flex:none;margin:0!important}
 .panel-reorder-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:0;padding:3px 0;font-size:10px;color:var(--muted);grid-column:1/-1}.panel-reorder-toolbar span{flex:1}.panel-reorder-toolbar button{min-height:26px!important;padding:3px 7px!important;font-size:11px!important}.panel-reordering>button:is([data-section-key],[data-shortcut],[data-panel]){touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;outline:1px dashed var(--line);outline-offset:-2px}.panel-reordering>button.panel-dragging{opacity:.45;cursor:grabbing}.panel-reordering>button.panel-drop-before{outline:1px solid var(--accent)!important;box-shadow:inset 0 2px 0 var(--accent)}.panel-reordering>button.panel-drop-after{outline:1px solid var(--accent)!important;box-shadow:inset 0 -2px 0 var(--accent)}.horizon-nav.panel-reordering .panel-reorder-toolbar span{display:none}.horizon-nav .panel-reorder-toolbar{flex:0 0 auto}
 
 .variable-studio>summary,.variable-reference>summary{cursor:pointer}.variable-reference{margin:8px 0}.variable-help{display:grid;gap:2px;padding:5px 0;border-bottom:1px solid var(--line)}.variable-help code{font-size:.84em;overflow-wrap:anywhere}.variable-scope{padding:8px 0;border-top:1px solid var(--line)}.variable-list{display:grid;gap:5px}.variable-row{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:4px}.variable-row textarea{grid-column:1/-1;min-width:0;resize:vertical}.variable-row input{min-width:0;width:100%}.variable-row button{padding:0!important;min-height:28px!important}
@@ -1349,4 +1349,35 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 @media(pointer:coarse){
  #panel .panel-content :is(.library-bar,.panel-toolbar,.obs-bar)>button:not(.icon-button){min-height:36px}
  #panel .panel-content :is(.memory-view,.obs-view) details.panel-card>summary{min-height:36px}
+}
+
+/* Celestial Polish III · identity and lore editing. */
+#panel .workspace-privacy-compact .workspace-incognito-label{min-height:34px;padding:0;box-sizing:border-box}
+#panel .workspace-privacy-compact .workspace-incognito-label input{margin-inline-end:0!important}
+#panel .identity-view .library-field{min-width:0;gap:4px;margin-block:7px}
+#panel .identity-view :is(textarea,select,input:not([type=checkbox],[type=radio],[type=range],[type=color])){min-width:0;max-width:100%;box-sizing:border-box}
+#panel .identity-view .identity-editor-name{margin:8px 0 10px;line-height:1.35;overflow-wrap:anywhere}
+#panel .identity-view details.panel-card>summary{cursor:pointer;min-height:34px;padding-block:6px;overflow-wrap:anywhere}
+#panel .identity-view .panel-card .panel-card{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;padding:8px 2px;margin:5px 0}
+#panel .identity-view .library-bar>button:not(.arcana-primary){margin:0;min-width:0}
+#panel .lore-tools{gap:5px;margin-bottom:5px}
+#panel .lore-tools>.library-field:first-child{flex-basis:100%}
+#panel .lore-tools>.library-field{margin:0}
+#panel .lore-rows{gap:0}
+#panel .lore-entry{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+#panel .lore-row{gap:3px;padding:4px 0}
+#panel .lore-row button.lore-title,#panel .lore-row button:not(.lore-title){background:transparent!important;border:0!important;box-shadow:none!important;margin:0}
+#panel .lore-row button:not(.lore-title){font-size:16px;padding:2px;min-height:36px;flex-basis:32px}
+#panel .lore-row button:active{filter:drop-shadow(0 0 4px currentColor)}
+#panel .lore-row button:focus-visible{outline:1px solid var(--accent);outline-offset:-2px}
+#panel .lore-detail{padding:6px 2px;border-top:1px solid var(--line)}
+#panel .lore-section{border:0;border-top:1px solid var(--line);border-radius:0;margin:5px 0;padding:7px 2px}
+#panel .lore-section summary{min-height:32px;padding:5px 0;overflow-wrap:anywhere}
+#panel .lore-title small{white-space:normal;overflow-wrap:anywhere}
+#panel .lore-nav button{min-width:36px;min-height:36px;margin:0}
+@media(max-width:430px){
+ #panel .identity-view .panel-card{padding-inline:8px}
+ #panel .identity-view .panel-card .panel-card{padding-inline:2px}
+ #panel .lore-row{gap:2px}
+ #panel .lore-row button:not(.lore-title){flex-basis:29px;min-height:36px}
 }

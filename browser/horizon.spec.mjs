@@ -110,7 +110,7 @@ test('V welcomes readers on home without fictitious message metadata',async({pag
 
 test('workspace privacy is compact and panel rearrangement requires a long press',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'Меню',exact:true}).click();
- const panel=page.locator('#panel');const master=panel.getByRole('checkbox',{name:'Включить Incognito',exact:true});await master.check();await expect(page.locator('body')).toHaveAttribute('data-incognito','on');await panel.getByRole('button',{name:'Настройки Incognito'}).click();await panel.getByRole('checkbox',{name:'Маскировать в чате'}).check();await expect(page.locator('body')).toHaveAttribute('data-incognito-chat','on');await expect(panel.locator('.workspace-order')).toHaveCount(0);
+ const panel=page.locator('#panel');const master=panel.getByRole('checkbox',{name:'Включить Incognito',exact:true});await master.check();await expect(page.locator('body')).toHaveAttribute('data-incognito','on');await expect(panel.getByRole('button',{name:'Настройки Incognito'})).toHaveCount(0);await expect(panel.getByRole('checkbox',{name:'Маскировать в чате'})).toHaveCount(0);await expect(panel.locator('.workspace-incognito-advanced')).toHaveCount(0);await expect(page.locator('body')).toHaveAttribute('data-incognito-chat','off');await expect(panel.locator('.workspace-order')).toHaveCount(0);
  await close(page);await page.locator('#orbit-toggle').click();const orbit=page.locator('#orbit-menu .arcana-inner'),first=orbit.locator('button[data-panel="gallery"]'),next=orbit.locator('button[data-panel="arcana"]');await first.scrollIntoViewIfNeeded();const a=await first.boundingBox();await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();await page.waitForTimeout(900);await page.mouse.up();await expect(orbit).toHaveClass(/panel-reordering/);await next.scrollIntoViewIfNeeded();const b=await next.boundingBox(),c=await first.boundingBox();await page.mouse.move(c.x+c.width/2,c.y+c.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height*.85,{steps:6});await page.mouse.up();await orbit.getByRole('button',{name:'Готово',exact:true}).click();await expect(orbit).not.toHaveClass(/panel-reordering/);expect(await orbit.locator(':scope > button[data-panel]').evaluateAll(nodes=>nodes.map(n=>n.dataset.panel).slice(0,2))).toEqual(['arcana','gallery']);
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-incognito','on');await page.locator('#orbit-toggle').click();expect(await orbit.locator(':scope > button[data-panel]').evaluateAll(nodes=>nodes.map(n=>n.dataset.panel).slice(0,2))).toEqual(['arcana','gallery']);await first.click();await expect(page.locator('#panel-title')).toHaveText('Celestial Gallery');
 });
@@ -120,3 +120,13 @@ test('Quick Replies preference removes composer shortcut and persists',async({pa
 });
 
 test('book mode remains an icon without changing masthead width',async({page})=>{await page.setViewportSize({width:360,height:800});await page.goto('/');const b=page.locator('#book-toggle');await expect(b.locator('svg')).toHaveCount(1);await expect(b).toHaveText('');const width=(await b.boundingBox()).width;await b.click();await expect(b).toHaveAttribute('aria-pressed','true');await expect(b).toHaveAttribute('aria-label','Выйти из книжного режима');await expect(b.locator('svg')).toHaveCount(1);expect((await b.boundingBox()).width).toBe(width);await b.click();await expect(b).toHaveAttribute('aria-pressed','false');await expect(b.locator('svg')).toHaveCount(1)});
+
+test('Incognito single toggle preserves saved chat masking and aligns with Quick Replies',async({page})=>{
+ await page.goto('/');await page.evaluate(()=>localStorage.setItem('starlight-workspace-v1',JSON.stringify({incognito:false,chat:true,orders:{}})));await page.reload();
+ await page.getByRole('button',{name:'Меню',exact:true}).click();
+ const i=page.getByRole('checkbox',{name:'Включить Incognito'}),q=page.getByRole('checkbox',{name:'Включить Quick Replies'});
+ await i.check();await expect(page.locator('body')).toHaveAttribute('data-incognito','on');await expect(page.locator('body')).toHaveAttribute('data-incognito-chat','on');
+ const a=await i.boundingBox(),b=await q.boundingBox();expect(Math.abs(a.x+a.width-b.x-b.width)).toBeLessThanOrEqual(2);
+ await i.uncheck();await expect(page.locator('body')).toHaveAttribute('data-incognito','off');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-workspace-v1')).chat)).toBe(true);
+});
