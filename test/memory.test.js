@@ -104,3 +104,24 @@ test('Chronicle reserve is independent of Summary and blocks rather than silentl
  const q=compile({rows,memory:{...memory,mode:'off'},settings:{context:2048,output:1000},preset:defaultPreset()});
  assert.equal(q.budget.chronicleReserve,null);
 });
+
+// Real disk-backed revisions: the same story feeds Chronicle, Summary and Genesis.
+test('source mutation quarantines stale draft, Summary and hidden fact; undo restores them and redo quarantines again',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-cross-memory-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const identity=createIdentity(root),n=createNarrative(root,createLibrary(root),identity),s=createSpectrum(root,n,identity);
+ let v=await n.create({title:'Branch integrity',text:'<ru>Ada knows the silver key.</ru><en>Silver key discovered.</en>'});const id=v.id;
+ for(const text of ['Second scene','Protected tail'])v=await n.mutate(id,{revision:v.revision,op:'append',text});
+ const act=async action=>{v=await n.mutate(id,{revision:v.revision,op:'memory',action});return (await n.memory(id)).memory};
+ const preview=()=>s.preview({story:id,revision:v.revision});
+ await act({type:'settings',mode:'chronicle',recent:1,budget:16000});
+ let m=await act({type:'candidate',message:1,quote:'Ada knows the silver key.',text:'HIDDEN_SENTINEL',kind:'genesis',hidden:true,knows:['Ada']});await act({type:'approve',id:m.candidates[0].id});
+ m=await act({type:'summary-draft',from:1,to:1,title:'Summary',text:'SUMMARY_SENTINEL'});await act({type:'summary-apply',id:m.summaryDraft.id});await act({type:'summary-toggle',enabled:true});
+ m=await act({type:'volume-draft',from:1,to:2,title:'Draft'});const draft=m.draft.id,first=(await n.snapshot(id)).rowIds[0];
+ const good=await preview();assert(!good.blocked);assert(good.messages.some(x=>x.content.includes('HIDDEN · KNOWS: Ada')&&x.content.includes('HIDDEN_SENTINEL')));assert(good.messages.some(x=>x.content.includes('SUMMARY_SENTINEL')));
+ v=await n.mutate(id,{revision:v.revision,op:'alternate',message:first,text:'Different timeline'});m=(await n.memory(id)).memory;assert.equal(m.chronicleStatus.state,'stale-draft');assert.equal(m.draft.id,draft);
+ let bad=await preview();assert(bad.blocked);assert(!bad.messages.some(x=>x.content.includes('HIDDEN_SENTINEL')||x.content.includes('SUMMARY_SENTINEL')));await assert.rejects(act({type:'volume-apply',id:draft}),e=>e.status===409);
+ v=await n.mutate(id,{revision:v.revision,op:'undo'});assert.equal((await n.memory(id)).memory.chronicleStatus.state,'draft');assert(!(await preview()).blocked);
+ v=await n.mutate(id,{revision:v.revision,op:'redo'});assert((await preview()).blocked);assert.equal((await n.memory(id)).memory.chronicleStatus.state,'stale-draft');
+ v=await n.mutate(id,{revision:v.revision,op:'undo'});v=await n.mutate(id,{revision:v.revision,op:'delete',message:first});assert((await preview()).blocked);assert.equal((await n.memory(id)).memory.chronicleStatus.state,'stale-draft');
+ v=await n.mutate(id,{revision:v.revision,op:'undo'});m=await act({type:'volume-apply',id:draft});assert.equal(m.volumes.length,1);assert(!(await preview()).blocked);
+});
