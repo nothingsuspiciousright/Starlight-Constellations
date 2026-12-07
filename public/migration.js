@@ -2,13 +2,35 @@ import {beginLoading} from './loading.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const labels={chats:'Чаты',characters:'Карточки персонажей',personaPortraits:'Аватарки персон',attachments:'Изображения в чатах',files:'Прочие вложения · инвентарь',backgrounds:'Фоны',lorebooks:'Лорбуки',presets:'Пресеты',systemPrompts:'Системные промпты',instruct:'Instruct',contextTemplates:'Шаблоны контекста',reasoning:'Reasoning templates',chronicleExports:'Экспорты Sola Chronicle',unsupportedGroupChats:'Групповые чаты · не импортируются',personas:'Персоны',personaDescriptions:'Описания персон',globalRegex:'Глобальные регексы',connectionProfiles:'Профили подключения',proxyProfiles:'Прокси-профили'};
 export function mountMigration(host){
- const card=el('section','panel-card migration-card'),note=el('p','panel-note','Выбери папку SillyTavern, data или отдельного пользователя. Проверка только читает исходник. Перенос создаёт отдельную библиотеку, не меняя ни SillyTavern, ни текущую Starlight.'),path=el('input'),profile=el('select'),button=el('button','','Проверить библиотеку'),validate=el('button','','Проверить содержимое и хеши'),snapshot=el('button','','Создать отдельную библиотеку'),bridge=el('button','','Подключить перенесённые фоны и профили'),results=el('div','navigator-results');
- path.placeholder='Путь к папке SillyTavern';path.setAttribute('aria-label','Путь к SillyTavern');profile.hidden=true;profile.setAttribute('aria-label','Профиль SillyTavern');button.type=validate.type=snapshot.type=bridge.type='button';snapshot.disabled=true;card.append(note,path,profile,button,validate,snapshot,bridge,results);host.append(card);
+ const card=el('section','panel-card migration-card'),note=el('p','panel-note','Выбери папку SillyTavern, data или отдельного пользователя. Проверка только читает исходник. Перенос создаёт отдельную библиотеку, не меняя ни SillyTavern, ни текущую Starlight.'),path=el('input'),browse=el('button','','⌕ Выбрать папку'),picker=el('section','migration-picker'),profile=el('select'),button=el('button','','Проверить библиотеку'),validate=el('button','','Проверить содержимое и хеши'),snapshot=el('button','','Создать отдельную библиотеку'),bridge=el('button','','Подключить перенесённые фоны и профили'),results=el('div','navigator-results');
+ path.placeholder='Путь к папке SillyTavern';path.setAttribute('aria-label','Путь к SillyTavern');profile.hidden=true;profile.setAttribute('aria-label','Профиль SillyTavern');button.type=validate.type=snapshot.type=bridge.type='button';snapshot.disabled=true;browse.type='button';picker.hidden=true;card.append(note,browse,path,picker,profile,button,validate,snapshot,bridge,results);host.append(card);
  let busy=false,approved=null;
  const invalidate=()=>{approved=null;snapshot.disabled=true};
  path.addEventListener('input',()=>{invalidate();profile.hidden=true;profile.replaceChildren();results.replaceChildren()});profile.onchange=invalidate;
+ let navigation=0;
+ const pickButton=(label,fn)=>{const b=el('button','migration-folder-button',label);b.type='button';b.onclick=fn;return b};
+ const closePicker=()=>{navigation++;picker.hidden=true;picker.replaceChildren();browse.setAttribute('aria-expanded','false')};
+ function selectFolder(value){if(busy)return;path.value=value;path.dispatchEvent(new Event('input'));closePicker()}
+ async function navigate(value=''){
+  if(busy)return;const ticket=++navigation;picker.hidden=false;browse.setAttribute('aria-expanded','true');
+  picker.replaceChildren(el('p','panel-note','Открываю папку…'),pickButton('Закрыть',closePicker));
+  try{
+   const r=await fetch('/api/migration/folders',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({path:value,consent:true})}),v=await r.json();
+   if(ticket!==navigation||!card.isConnected)return;if(!r.ok)throw Error(v.error||'Папка недоступна');
+   const toolbar=el('div','migration-folder-toolbar');toolbar.append(pickButton('↑ Назад',()=>navigate(v.parent)),pickButton('Закрыть',closePicker));toolbar.firstChild.disabled=!v.parent;
+   picker.replaceChildren(toolbar);
+   const roots=el('div','migration-folder-roots');for(const root of v.roots)roots.append(pickButton(root.label,()=>navigate(root.path)));picker.append(roots);
+   if(v.shortcuts.length){picker.append(el('p','panel-note','Найдена SillyTavern'));for(const s of v.shortcuts)picker.append(pickButton('✧ '+s.name+' · '+s.kind,()=>navigate(s.path)))}
+   picker.append(el('p','migration-current-path',v.current));
+   picker.append(pickButton('✓ Выбрать эту папку'+(v.kind?' · '+v.kind:''),()=>selectFolder(v.current)));
+   const list=el('div','migration-folder-list');for(const e of v.entries)list.append(pickButton('▱ '+e.name,()=>navigate(e.path)));picker.append(list);
+   if(!v.entries.length)picker.append(el('p','panel-note','Нет доступных вложенных папок'));
+   if(v.limited)picker.append(el('p','panel-note','Список ограничен. При необходимости введи точный путь вручную.'));
+  }catch(e){if(ticket===navigation&&card.isConnected)picker.replaceChildren(el('p','panel-note',e.message),pickButton('Домой',()=>navigate()),pickButton('Закрыть',closePicker))}
+ }
+ browse.setAttribute('aria-expanded','false');browse.onclick=()=>picker.hidden?navigate():closePicker();
  const run=async(deep)=>{
-  if(busy||!path.value.trim())return;invalidate();busy=true;button.disabled=validate.disabled=path.disabled=profile.disabled=true;results.replaceChildren();
+  if(busy||!path.value.trim())return;invalidate();closePicker();busy=true;browse.disabled=true;button.disabled=validate.disabled=path.disabled=profile.disabled=true;results.replaceChildren();
   const loader=beginLoading('✧ Migration Studio',{detail:deep?'Validating formats and SHA-256…':'Scanning source folders…'});
   const controller=new AbortController(),cancel=el('button','','Отменить проверку');cancel.type='button';cancel.onclick=()=>controller.abort();document.getElementById('starlight-loading')?.append(cancel);
   try{
@@ -29,12 +51,12 @@ export function mountMigration(host){
    results.append(el('p','panel-note','Ещё не подсчитаны: '+v.notYetCounted.join('; ')));
    for(const i of v.issues)results.append(el('p','panel-note',i.path+' · '+i.reason));
    results.append(el('p','panel-note','Темы, CSS, настройки оформления и прочие расширения исключены. Фоны включены. Импорт ещё не выполнен.'));
-  }catch(e){if(card.isConnected)results.append(el('p','panel-note',controller.signal.aborted?'Проверка отменена':e.message))}finally{cancel.remove();loader.end();busy=false;button.disabled=validate.disabled=path.disabled=profile.disabled=false}
+  }catch(e){if(card.isConnected)results.append(el('p','panel-note',controller.signal.aborted?'Проверка отменена':e.message))}finally{cancel.remove();loader.end();busy=false;browse.disabled=false;button.disabled=validate.disabled=path.disabled=profile.disabled=false}
  };
  button.onclick=()=>run(false);validate.onclick=()=>run(true);
  snapshot.onclick=async()=>{
   if(busy||!approved)return;if(!confirm('Создать отдельную библиотеку из проверенного снимка? Нынешняя библиотека и SillyTavern не изменятся. Повреждённые или неподдерживаемые файлы будут перечислены в отчёте.'))return;
-  busy=true;button.disabled=validate.disabled=snapshot.disabled=bridge.disabled=path.disabled=profile.disabled=true;
+  closePicker();busy=true;browse.disabled=true;button.disabled=validate.disabled=snapshot.disabled=bridge.disabled=path.disabled=profile.disabled=true;
   const controller=new AbortController(),loader=beginLoading('✧ Migration Studio',{detail:'Preparing verified snapshot…'}),cancel=el('button','','Отменить перенос');cancel.type='button';cancel.onclick=()=>controller.abort();document.getElementById('starlight-loading')?.append(cancel);
   const status=el('p','panel-note','Повторная проверка источников…');results.append(status);
   try{
@@ -49,7 +71,7 @@ export function mountMigration(host){
    while(true){const {value,done:eof}=await reader.read();if(eof)break;tail+=decoder.decode(value,{stream:true});let i;while((i=tail.indexOf('\n'))>=0){const line=tail.slice(0,i);tail=tail.slice(i+1);if(line.trim())event(JSON.parse(line))}}
    tail+=decoder.decode();if(tail.trim())event(JSON.parse(tail));if(!done)throw Error('Сервер не подтвердил публикацию снимка');
   }catch(e){status.textContent=controller.signal.aborted?'Перенос отменён. Если публикация уже произошла, повторная проверка покажет существующий снимок.':e.message}
-  finally{cancel.remove();loader.end();busy=false;button.disabled=validate.disabled=bridge.disabled=path.disabled=profile.disabled=false;snapshot.disabled=!approved}
+  finally{cancel.remove();loader.end();busy=false;browse.disabled=false;button.disabled=validate.disabled=bridge.disabled=path.disabled=profile.disabled=false;snapshot.disabled=!approved}
  };
  bridge.onclick=async()=>{
   if(busy)return;try{

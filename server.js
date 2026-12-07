@@ -1,4 +1,5 @@
 import {scanMigration} from './lib/migration-scan.js';
+import {migrationFolders} from './lib/migration-folders.js';
 import {inspectUpdate,applyUpdate} from './lib/updater.js';
 import {randomUUID} from 'node:crypto';
 import {createMigrationSnapshot} from './lib/migration-copy.js';
@@ -76,6 +77,15 @@ const server=createServer(async(req,res)=>{
     if(updating){json(res,503,{error:'Starlight is updating; retry after restart'});return}
     activeRequests++;
     try{
+    if(url.pathname==='/api/migration/folders'){
+     try{
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8192)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(b?.consent!==true)throw new LibraryError('Explicit folder browsing consent required',403);
+      json(res,200,await migrationFolders({path:b.path??'',project}));
+     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Folder unavailable'})}return;
+    }
     if(url.pathname==='/api/migration/browser'){
      try{
       if(req.method!=='GET'||req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);

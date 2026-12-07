@@ -815,3 +815,12 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 #panel[data-section="settings"] .updater-card>.library-bar>button{flex:1 1 0}
 #panel[data-section="settings"] .linguistic-pack-card>.library-bar[hidden]{display:none!important}
 #panel[data-section="settings"] .linguistic-pack-card>input:not([hidden]){min-height:32px;padding:5px 7px;font-size:11px}
+
+/* ✧ Migration Studio · compact local directory picker */
+#panel .migration-picker{display:grid;gap:4px;padding:7px;border:1px solid var(--line);border-radius:6px;min-width:0;background:color-mix(in srgb,var(--ink) 2%,transparent)}
+#panel .migration-picker[hidden]{display:none}
+#panel .migration-picker .panel-note{margin:2px 0;font-size:10px;line-height:1.35}
+#panel .migration-folder-toolbar,#panel .migration-folder-roots{display:flex;flex-wrap:wrap;gap:4px}
+#panel .migration-picker button{margin:0;min-height:32px;padding:4px 7px;font-size:11px;text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:0}
+#panel .migration-current-path{font-size:10px;line-height:1.4;margin:2px 0;overflow-wrap:anywhere}
+#panel .migration-folder-list{display:grid;gap:3px;max-height:34dvh;overflow:auto;min-width:0}

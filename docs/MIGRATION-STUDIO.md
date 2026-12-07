@@ -32,3 +32,7 @@ The old Chronicle stores state in localStorage/IndexedDB, not only in ST files. 
 ## Evidence review adapter
 
 Verified main-branch legacy checkpoints and strictly source-attested ledger claims can now produce native review candidates, without enabling Evidence. Original holder lists are retained; all converted checkpoint facts are conservatively narrator-only and marked as historical observations with unverified current state. Changed IDs, unsupported transitions, complex temporal/scope metadata, unresolved/private/proposed aliases, and stale or ambiguous quotations are deferred. Public dual-name candidates require both names in the same cited raw source. No automatic approval or identity merging. Original exports remain authoritative for unsupported fields. Counts are included in the migration report. This is intentionally a partial adapter, not full semantic replay.
+
+## Local folder picker
+
+Choose **Выбрать папку** to browse the server's home directory, the Starlight checkout's parent, and Android shared storage if accessible. Standard SillyTavern sibling folders are suggested without recursive scanning. The picker lists directories only, does not upload files, and does not follow directory symlinks. Manual absolute paths remain available for other locations. For Termux sources, run Starlight in the same Termux environment; a Windows-hosted server cannot directly see Android private storage.
