@@ -1,7 +1,7 @@
 // Optional display projections. No rule ever edits stored messages.
 import {scriptList,nativeSettings} from './regex-core.js';
 const KEY='starlight-display-rules-v1',MAX_TEXT=256000;
-const validate=rules=>{if(!Array.isArray(rules)||rules.length>30)throw Error('До 30 правил');return rules.map(r=>{if(!r||typeof r.pattern!=='string'||r.pattern.length>2000||typeof r.replacement!=='string'||r.replacement.length>4000||typeof r.flags!=='string'||!/^[gimsuy]*$/.test(r.flags))throw Error('Некорректное правило');new RegExp(r.pattern,r.flags);return {name:String(r.name||'').slice(0,100),pattern:r.pattern,flags:r.flags,replacement:r.replacement,enabled:r.enabled!==false}})};
+const validate=rules=>{if(!Array.isArray(rules))throw Error('Некорректный список правил');return rules.map(r=>{if(!r||typeof r.pattern!=='string'||r.pattern.length>2000||typeof r.replacement!=='string'||r.replacement.length>4000||typeof r.flags!=='string'||!/^[gimsuy]*$/.test(r.flags))throw Error('Некорректное правило');new RegExp(r.pattern,r.flags);return {name:String(r.name||'').slice(0,100),pattern:r.pattern,flags:r.flags,replacement:r.replacement,enabled:r.enabled!==false}})};
 function load(){try{return validate(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch{return []}}
 export function createDisplayPipeline(onResult,onError){
  let rules=load(),native=[],scopeEpoch=0,features=nativeSettings(),reported=new Set(),worker=null,active=null,timer=0,queue=[],seen=new WeakSet(),suspended=false;

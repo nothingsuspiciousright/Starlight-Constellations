@@ -37,3 +37,19 @@ test('global storage persists complete rules and rejects stale revision',async t
 test('native display guard skips HTML-producing rule only, preserving safe rules and original tags',()=>{const rules=[rule('/<en>([^]*?)<\\/en>/g','<div class="sv3"><details><summary>recap</summary>$1</details></div>',{markdownOnly:true}),rule('/moon/g','star',{markdownOnly:true})];const original='<ru>moon</ru><en>moon recap</en>';const v=projectScripts(original,rules,{mode:'display',trace:true});assert.equal(v.text,'<ru>star</ru><en>star recap</en>');assert.equal(v.guarded.length,1);assert.equal(v.steps[0].reason,'native HTML compatibility guard');assert.equal(projectScripts(original,rules,{mode:'prompt'}).text,original);});
 
 test('preset catalog merges distinct canonical and legacy scripts, preserving order and preventing duplicate execution',()=>{const a={...rule('/a/','b'),id:'a'},b={...rule('/b/','c'),id:'b'},c={...rule('/c/','d'),id:'c'};const p={extensions:{regex_scripts:[a],regex:[c],other:1},regex_scripts:[a,b]};assert.deepEqual(scriptList(p),[a,b,c]);assert.deepEqual(importedRules(p),[a,b,c]);setScriptList(p,[b,c]);assert.deepEqual(scriptList(p),[b,c]);assert.equal(p.extensions.other,1);assert.equal(p.regex_scripts,undefined);assert.equal(p.extensions.regex,undefined);assert.equal(effectivePresetId({spectrum:{preset:'local'}},{preset:'shared'}),'shared');assert.equal(effectivePresetId({spectrum:{preset:'local'}},{preset:null}),null);assert.equal(effectivePresetId({assistant:true},{preset:'shared'}),null)});
+
+test('large regex catalogs import, persist and compile without count limits',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-regex-large-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const make=(prefix)=>Array.from({length:450},(_,i)=>rule('/unused-fixture-'+i+'/g','unused',{id:prefix+i,promptOnly:true}));
+ const global=make('global-'),local=make('preset-');
+ global.push(rule('/A/g','B',{id:'global-last',promptOnly:true}));
+ local.push(rule('/B/g','C',{id:'preset-last',promptOnly:true}));
+ assert.equal(importedRules(global).length,451);
+ const store=createRegexStore(root);await store.save({revision:0,enabled:true,rules:global});
+ assert.deepEqual((await createRegexStore(root).get()).rules,global);
+ const preset=defaultPreset();setScriptList(preset,local);
+ const compiled=compile({rows:[{mes:'A'}],preset,globalRegex:await store.get()});
+ assert.equal(compiled.messages.at(-1).content,'C');
+ assert.equal(projectScripts('A',[...global,...local],{mode:'prompt',placement:2,trace:true}).text,'C');
+ assert.throws(()=>importedRules([...local,local[0]]),/Duplicate/);
+});
