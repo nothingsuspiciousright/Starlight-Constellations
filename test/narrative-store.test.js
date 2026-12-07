@@ -96,3 +96,10 @@ test('revision cache never aliases caller state or masks changed files',async t=
  await assert.rejects(story.snapshot(id,0),SyntaxError);
  assert.equal((await story.snapshot(id)).messages,2);
 });
+
+test('last chat preview uses selected final revision and not earlier rows',async t=>{
+ const {story}=await setup(t);let v=await story.create({title:'Preview',text:'First'});v=await story.mutate(v.id,{revision:v.revision,op:'append',text:'Second'});
+ const final=(await story.snapshot(v.id)).rowIds.at(-1);assert.equal((await story.lastChatRow(v)).mes,'Second');
+ v=await story.mutate(v.id,{revision:v.revision,op:'alternate',message:final,text:'Selected alternative'});assert.equal((await story.lastChatRow(v)).mes,'Selected alternative');
+ v=await story.mutate(v.id,{revision:v.revision,op:'undo'});assert.equal((await story.lastChatRow(v)).mes,'Second');
+});

@@ -335,19 +335,23 @@ export async function createCharacterStory(character,title,text,guard=()=>true){
 export async function createAssistantStory(title,guard=()=>true){
  const v=await(await api('',{title,assistant:true})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null;
 }
-export async function characterStoriesPage(characterId,offset=0,limit=24){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit)}))).json()}
+export async function characterStoriesPage(characterId,offset=0,limit=24,preview=false){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit),...(preview?{preview:'1'}:{})}))).json()}
 export function mountCharacterChats(parent,characterId,close){
  const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar');root.append(status,list,nav);parent.append(root);let sequence=0;
  const guard=()=>root.isConnected&&(!root.closest('dialog')||root.closest('dialog').open);
  async function load(offset=0){
   const ticket=++sequence;status.textContent='Загрузка…';nav.replaceChildren();
   try{
-   const data=await characterStoriesPage(characterId,offset);
+   const data=await characterStoriesPage(characterId,offset,24,true);
    if(!guard()||ticket!==sequence)return;
    list.replaceChildren();status.textContent=data.total?data.total+' · чаты':'Пока нет чатов';
    for(const s of data.stories){
     const current=currentStory()?.id===s.id,b=button('',async()=>{if(current){close();return}b.disabled=true;try{if(await openStory(s.id,null,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{b.disabled=false}});
-    b.className='character-chat-row';b.append(el('span','character-chat-title',s.title),el('small','muted',s.messages+' сообщ.'));if(current){b.setAttribute('aria-current','true');b.prepend(el('span','character-chat-mark','✧'))}list.append(b);
+    b.className='character-chat-row';
+    const heading=el('span','character-chat-heading'),title=el('span','character-chat-title',s.title),count=el('small','muted',s.messages+' сообщ.');
+    if(current){b.setAttribute('aria-current','true');heading.append(el('span','character-chat-mark','✧'))}heading.append(title,count);b.append(heading);
+    const excerpt=s.preview?.text||(!s.messages?'Пустой чат':s.preview?'Нет повествовательного текста':'Предпросмотр недоступен');
+    b.append(el('span','character-chat-preview'+(!s.preview?.text?' is-empty':''),excerpt));list.append(b);
    }
    if(offset>0)nav.append(button('‹ Назад',()=>load(Math.max(0,offset-24))));if(data.next!==null)nav.append(button('Дальше ›',()=>load(data.next)));
   }catch(e){if(guard()&&ticket===sequence)status.textContent=e.message}

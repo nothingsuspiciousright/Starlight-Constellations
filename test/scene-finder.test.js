@@ -15,3 +15,8 @@ test('page and cursor traverse all matches without materialization',async()=>{
  const story={id:'a',title:'Moon',revision:0,messages:1,updatedAt:'2026-01-01'},n={list:async()=>({stories:[story],warnings:0}),async *searchRows(){yield {index:0,row:{mes:'<ru>Лунный⠀Свет [A+B]</ru><en>Secret Lantern</en>'}}}};
  const finder=createSceneFinder(n);const p=await finder.search({query:'лунный свет',field:'prose'});assert.equal(p.hits.length,1);const h=p.hits[0];assert.equal(h.snippet.slice(h.highlight.start,h.highlight.start+h.highlight.length),'Лунный Свет');assert.equal((await finder.search({query:'[A+B]',field:'prose'})).hits.length,1);assert.equal((await finder.search({query:'secret',field:'prose'})).hits.length,0);assert.equal((await finder.search({query:'secret',field:'recap'})).hits.length,1);
  });
+test('chat previews opt in, bounded to visible page and omit technical blocks',async()=>{
+ const stories=Array.from({length:5},(_,i)=>({id:String(i),title:'Story '+i,messages:1,revision:0,updatedAt:'2026-01-0'+(i+1)}));let calls=0;
+ const f=createSceneFinder({list:async()=>({stories:[...stories],warnings:0}),lastChatRow:async(s)=>{calls++;if(s.id==='3')throw Error('missing');return {mes:'<mobile_header location="HUD" /><ru>**Последняя**⠀сцена.</ru><en>RECAP</en><statblock>STATE</statblock><think>THOUGHT</think>'}}});
+ await f.page({limit:2});assert.equal(calls,0);const p=await f.page({limit:2,preview:'1'});assert.equal(calls,2);assert.equal(p.stories[0].preview.text,'Последняя сцена.');assert.equal(p.stories[1].preview,null);assert.equal(p.next,2);
+});
