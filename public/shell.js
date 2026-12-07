@@ -1,3 +1,4 @@
+import {mountVariables} from './variables.js';
 import {mountBackups} from './backup.js';
 import {initWorkspace,mountWorkspace,bindPanelReorder,finishPanelReorder} from './workspace.js';
 // Native UI preview. Planned capabilities are deliberately not wired to fake backends.
@@ -36,7 +37,7 @@ const catalog={
  arcana:['Arcana & Diverse Origin','Колода судьбы и творческие варианты первого ответа.',[['Arcana Fate Deck','Одна карта','Две карты','Три карты','Auto-Fate'],['Diverse Origin','Opening lenses','Environment angles','Цикл / сброс']]],
  orbits:['Narrative Orbits','Визуальное дерево сюжетных веток и закладки.',[['История','Начало','Ветки','Тома и эпохи','Закладки']]],
  prompt:['Prompt Engine','Управление блоками и проверяемая компиляция запроса.',[['Prompt Manager','System','Persona / Facets','Lore','Memory','History','Author’s Note'],['Контроль','Бюджет контекста','Порядок и глубина','Payload preview','Импорт пресета']]],
- regex:['Regex & Macros','Независимые конвейеры отображения и контекста.',[['Macros & Commands','Макросы','Переменные','Quick Replies','Slash-команды']]],
+ regex:['Regex & Macros','Независимые конвейеры отображения и контекста.',[['Commands','Quick Replies','Slash-команды']]],
  providers:['Connection Profiles','OpenAI-compatible API · локальные профили · запрос только по действию пользователя.',[['Провайдеры','OpenAI-compatible','Gemini','Anthropic','Custom proxy'],['Генерация','Модель','Context / Output','Sampling','Reasoning','Streaming / Inline media']]],
  observatory:['Observatory','Контекст, usage, кеш и фактические запросы.',[['Контекст','Token Counter','Recap Savings','Last request','Gemini Cache / Prefix Guardian']]],
  atmosphere:['Celestial Atmosphere','Общий визуальный и аудиодвижок будущих сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
@@ -131,7 +132,7 @@ function show(id,remember=true,diagnostic=null){
  const data=catalog[id];note(data[1]);
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id,id==='character'?{...(diagnostic??{}),selectedCharacterId:currentStory()?.identity?.character??selectedCharacter?.id??null}:{});
- if(id==='regex')mountRegexStudio(content,diagnostic);
+ if(id==='regex'){mountRegexStudio(content,diagnostic);mountVariables(content)}
  if(id==='prompt')mountSpectrum(content);
  if(id==='memory'||id==='palimpest')mountMemory(content,id);
  if(id==='summary')mountSummary(content,()=>show('providers',false),()=>show('palimpest',false));
@@ -142,7 +143,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='luminance')mountStoryLuminance(content,()=>panel.close());
  if(id==='atmosphere')mountAtmosphere(content);
  if(id==='arcana')mountMagic(content,currentStory(),()=>panel.close());
- if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));else if(key==='regex')b.append(el('small','','Макросы · в разработке'));grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]');mountBackups(content,()=>show('migration',false))}
+ if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));else if(key==='regex')b.append(el('small','','Команды · в разработке'));grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]');mountBackups(content,()=>show('migration',false))}
  for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary','search','luminance','atmosphere','arcana'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t));if(id==='settings'&&t==='Резервные копии'){card.append(el('span','tag','BAT / CLI'),el('p','panel-note','Локальное копирование и восстановление через Backup-Starlight.bat и Restore-Starlight.bat. Встроенная панель ещё в разработке.'))}else card.append(el('span','tag','В разработке'));grid.append(card)}content.append(grid)}
  if(id==='settings'){mountWorkspace(content);mountUpdater(content);mountLinguisticInstall(content)}
  }
