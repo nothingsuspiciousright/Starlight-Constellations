@@ -535,3 +535,7 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 .composer-line #narrative-draft{flex:1 1 0;min-width:0;width:0}
 #quick-persona{flex-shrink:0;min-width:36px;margin:0}
 @media(pointer:coarse){:root{--minor-action-height:36px}}
+
+/* Single header navigation. No bottom tab bar, keep the mobile home-indicator safe area. */
+.composer{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+#panel-close{flex-shrink:0}
