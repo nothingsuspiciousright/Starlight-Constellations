@@ -58,7 +58,7 @@ export function mountSpectrum(parent){
   }
   if(story){
    settings.append(el('p','panel-note',story.title+(story.assistant?' · настройки Assistant':' · только сценарий, Summary и Author’s Note. Остальные параметры сохраняй кнопкой для всех RP-историй.')),button('Сохранить настройки истории',safe(async()=>{const v=collect();const local=story.assistant?v:{...(story.spectrum??{}),scenario:v.scenario,summary:v.summary,note:v.note};story=await saveSpectrum(story,local);say('Настройки истории сохранены'+(story.assistant?'':' · общий RP-пресет не изменён'))})));
-   inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
+   inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',webSearch:selectedConnection(before.id)?.webSearch===true,localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
   }else settings.append(el('p','panel-note','Открой рабочую историю для привязки и предпросмотра.'));
   inspect.append(result);
   let editorEpoch=0;
@@ -127,9 +127,30 @@ export function mountSpectrum(parent){
   }
   choose.onchange=safe(()=>loadEditor());await safe(()=>loadEditor(false))();if(editor.isConnected)finish();
  }
+ function mountNativeInjections(v,host){
+  const panel=el('details','panel-card native-injections');
+  const trace=Array.isArray(v.trace)?v.trace:[],messages=Array.isArray(v.messages)?v.messages:[];
+  const entries=trace.flatMap((t,index)=>{
+   const source=t.source??'',native=source.startsWith('magic:')||source.startsWith('utility:')||source.startsWith('memory:')||(source==='draft'&&v.utilityMode)||(source==='preset:main'&&v.versions?.preset===null);
+   if(!native)return [];
+   const label=source==='draft'?'utility:'+v.utilityMode:source==='preset:main'?'preset:main · built-in preset / character override':source;
+   return [{t,label,message:messages[index]}];
+  });
+  panel.append(el('summary','','Native Injections · '+entries.length),el('p','panel-note','Локальный снимок до преобразования ролей. Здесь только активные блоки встроенных механизмов и памяти; их текст может включать пользовательские данные. Отдельные запросы Chronicle, Summary, Genesis и Anima сюда не входят.'));
+  if(!entries.length)panel.append(el('p','panel-note','В этом снимке нет блоков перечисленных встроенных механизмов.'));
+  for(const {t,label,message} of entries){
+   const item=el('details','panel-card');item.append(el('summary','',label+' · '+t.role+' · ≈'+t.estimatedTokens));
+   const content=el('div');item.append(content);
+   item.addEventListener('toggle',()=>{if(!item.open||content.childElementCount)return;const pre=el('pre','panel-note',typeof message?.content==='string'?message.content:'Текст недоступен в этом снимке.');pre.style.whiteSpace='pre-wrap';pre.style.overflowWrap='anywhere';content.append(pre)});
+   panel.append(item);
+  }
+  panel.append(el('p','panel-note','Порядок всех блоков — ниже. Предпросмотр не отправляет запрос и не воспроизводит автоматически режимы открытия, свайпа или продолжения. Фактическое тело последнего отправленного запроса доступно в Observatory → Показать последний payload; параметры и результат провайдера — в журнале Observatory.'));
+  host.append(panel);
+ }
  function showResult(v,host){
   host.replaceChildren();const b=v.budget;host.append(el('h3','',v.blocked?'⚠ Требуется проверка':'✧ Снимок собран'),el('p','panel-note','≈ '+b.estimated+' / '+b.available+' токенов · резерв '+b.output+' · история '+b.kept+' · исключено '+b.dropped),el('p','panel-note',(b.method??'Оценка')+' · Отправлено провайдеру: нет.'));
   for(const w of v.warnings)host.append(el('p','library-error',w));
+  mountNativeInjections(v,host);
   const trace=el('details','panel-card');trace.append(el('summary','','Порядок и роли · '+v.trace.length));for(const t of v.trace)trace.append(el('p','panel-note',t.role+' · '+t.source+' · ≈'+t.estimatedTokens+(t.depth===null?'':' · depth '+t.depth)));host.append(trace);
   const lore=el('details','panel-card');lore.append(el('summary','','Активация лора · '+v.lore.length));for(const t of v.lore)lore.append(el('p','panel-note',(t.active?'✓ ':'— ')+t.label+' · '+(t.scope?t.scope+' · ':'')+t.reason));host.append(lore);
   if(v.postProcessing)host.append(el('p','panel-note','Prompt Post-Processing · '+v.postProcessing.mode+' · '+v.postProcessing.before+' → '+v.postProcessing.after+' блоков · ≈ '+v.postProcessing.estimated+' токенов после преобразования; выше — бюджет исходной компиляции. Native API и inline media могут дополнительно изменить формат.'));
