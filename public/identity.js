@@ -4,6 +4,9 @@ import {currentStory,bindStory,renameUserHistory,createCharacterStory,createAssi
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 const uid=()=>crypto.randomUUID().replaceAll('-','');
+const estimateTokens=s=>s?.trim()?Math.ceil(new TextEncoder().encode(s).length/3)+6:0;
+const tokenLabel=n=>'≈ '+n+'t';
+function tokenCounter(input){const n=el('small','persona-token-count',tokenLabel(estimateTokens(input.value)));n.title='Оценка UTF-8 / 3 + 6; не точный токенизатор модели';input.parentElement.append(n);input.addEventListener('input',()=>n.textContent=tokenLabel(estimateTokens(input.value)));return n}
 async function api(path='',body,bin=false){
  const r=await fetch('/api/identity'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':bin?'application/octet-stream':'application/json','X-Starlight-Import':'1'},body:bin?body:JSON.stringify(body)});
  if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r.json();
@@ -71,8 +74,9 @@ export function mountIdentity(parent,mode,options={}){
   if(['character','persona'].includes(mode)){
    const toggle=button(selecting?'Отменить выбор':'Выбрать несколько',()=>{selecting=!selecting;selected.clear();renderList()});toggle.setAttribute('aria-pressed',String(selecting));selectionTools.append(toggle,button(trash?'‹ Обычный список':'Корзина',guard(async()=>{trash=!trash;selecting=trash;selected.clear();await refresh()})));
    if(selecting||trash){selectionTools.append(button('Выбрать видимые',()=>{const ids=[...body.querySelectorAll('[data-bulk-id]')].map(x=>x.dataset.bulkId);selected=new Set(ids.slice(0,500));paintSelection()}));const del=button('',guard(async()=>{const records=catalog.filter(x=>selected.has(x.id)&&x.kind===mode);if(!records.length)return;if(!confirm((trash?'Восстановить ':'Переместить в корзину ')+records.length+' записей? Истории и изображения сохранятся.'))return;del.disabled=true;const result=await api('/bulk',{op:trash?'restore':'delete',items:records.map(x=>({id:x.id,revision:x.revision}))});const failed=result.results.filter(x=>!x.ok);selected=new Set(failed.map(x=>x.id));await refresh();tell('Готово: '+(records.length-failed.length)+' из '+records.length+(failed.length?' · '+failed[0].error:''))}));del.className='identity-bulk-apply';selectionTools.append(del)}
-   body.append(selectionTools);if(trash)body.append(el('p','panel-note','Корзина · карточки скрыты из обычных списков. Существующие истории и портреты сохранены.'));
+   selectionTools.classList.toggle('is-selecting',selecting||trash);body.append(selectionTools);if(trash)body.append(el('p','panel-note','Корзина · карточки скрыты из обычных списков. Существующие истории и портреты сохранены.'));
   }
+  if(mode==='persona'&&!trash){const d=el('details','persona-title-import');d.append(el('summary','','Восстановить подписи из SillyTavern'));fileInput(d,'Исходный settings.json','.json,application/json',guard(async([f])=>{if(f.size>32*1024*1024)throw Error('Файл настроек слишком большой');const data=JSON.parse(await f.text()),descs=data?.power_user?.persona_descriptions;if(!descs||typeof descs!=='object'||Array.isArray(descs))throw Error('Нет persona_descriptions');const titles=Object.entries(descs).filter(([,v])=>typeof v?.title==='string'&&v.title.trim()&&v.title.length<=1000).map(([avatar,v])=>({avatar,title:v.title}));if(!titles.length){tell('В файле нет коротких подписей');return}const result=await api('/persona-titles',{titles});await refresh();tell('Подписей восстановлено: '+result.restored+' · пропущено: '+result.skipped)}));d.append(el('p','panel-note','Только подписи из файла; ключи и прочие настройки не передаются серверу. Существующие подписи не перезаписываются.'));body.append(d)}
   function characterTile(name,avatar,open,active=false){const tile=button('',open);tile.className='identity-card character-tarot-tile';tile.setAttribute('aria-label','Открыть '+name);tile.title=name;tile.append(avatar,el('span','character-tarot-name',name));if(active)tile.setAttribute('aria-current','true');return tile}
   const list=el('div','identity-list'+(mode==='character'?' identity-character-grid':''));body.append(list);
   function paintCharacters(){
@@ -103,7 +107,7 @@ export function mountIdentity(parent,mode,options={}){
     const ticket=++token,dialog=parent.closest('dialog'),valid=()=>ticket===token&&root.isConnected&&dialog?.open;
     tile.disabled=true;try{if(!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory({id:item.id,name:item.name});if(valid())dialog.close()}finally{tile.disabled=false}
    }),currentStory()?.identity?.character===item.id);tile.dataset.characterId=item.id;list.append(tile);continue}
-   if(mode==='persona'){const tile=button('',guard(async()=>editor(await api('/'+item.id))));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);info.append(el('span','persona-profile-name',item.name),el('span','muted persona-profile-meta',item.facets.length+' Facets · '+((item.portrait?1:0)+(item.portraitVariants?.length??0))+' портр.'));if(currentStory()?.identity?.persona===item.id){info.append(el('span','identity-active-label','✦ Привязана к истории'));tile.setAttribute('aria-current','true')}tile.append(avatar,info);selectable(tile,item);list.append(tile);continue}
+   if(mode==='persona'){const tile=button('',guard(async()=>editor(await api('/'+item.id))));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);const heading=el('div','persona-profile-heading'),counter=el('small','persona-token-count',tokenLabel(item.estimatedTokens??0));counter.title='Приблизительное число токенов Original';heading.append(el('span','persona-profile-name',item.name),counter);info.append(heading);if(item.shortTitle)info.append(el('span','persona-short-title',item.shortTitle));info.append(el('span','muted persona-profile-meta',item.facets.length+' Facets · '+((item.portrait?1:0)+(item.portraitVariants?.length??0))+' портр.'));if(currentStory()?.identity?.persona===item.id){info.append(el('span','identity-active-label','✦ Привязана к истории'));tile.setAttribute('aria-current','true')}tile.append(avatar,info);selectable(tile,item);list.append(tile);continue}
    card.append(avatar);
    info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':item.global?'Global World Info':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));if(mode==='persona'&&currentStory()?.identity?.persona===item.id)info.append(el('p','identity-active-label','✦ Привязана к истории'));card.append(info);list.append(card);
   }
@@ -169,7 +173,7 @@ export function mountIdentity(parent,mode,options={}){
    }else collect=()=>({payload});
   }else if(item.kind==='persona'){
    if(!galleryOnly){
-    const n=field(body,'Имя персоны',draft.name),desc=field(body,'Original · описание',draft.description,true),fs=el('div','identity-options'),editors=[];body.append(el('h3','panel-section','Facets · воплощения'),fs);
+    const n=field(body,'Имя персоны',draft.name),shortTitle=field(body,'Короткое описание · подпись',draft.shortTitle??''),desc=field(body,'Original · описание',draft.description,true),fs=el('div','identity-options'),editors=[];shortTitle.maxLength=1000;tokenCounter(desc);body.append(el('h3','panel-section','Facets · воплощения'),fs);
     function facet(f={id:uid(),name:'Новый вариант',description:''}){
      const card=el('div','panel-card'),look=el('div','facet-wardrobe'),grid=el('div','persona-wardrobe-grid');
      const state={id:f.id,portrait:f.portrait??null,portraitVariants:[...(f.portraitVariants??[])]};
@@ -180,10 +184,10 @@ export function mountIdentity(parent,mode,options={}){
      look.append(el('h3','panel-section','✧ Facet Wardrobe'),grid);paintFacet();
      fileInput(look,'Загрузить портрет Facet','image/png,image/jpeg,image/webp',guard(async([file])=>select((await api('/asset',file,true)).hash)));
      fileInput(look,'Добавить образы Facet','image/png,image/jpeg,image/webp',guard(async files=>{for(const file of files){if(state.portraitVariants.length>=40)break;const h=(await api('/asset',file,true)).hash;if(h!==state.portrait&&!state.portraitVariants.includes(h))state.portraitVariants.push(h)}paintFacet()}),true);
-     card.append(look);const name=field(card,'Название Facet',f.name),description=field(card,'Описание Facet',f.description,true);editors.push({state,name,description});fs.append(card)
+     card.append(look);const name=field(card,'Название Facet',f.name),description=field(card,'Описание Facet',f.description,true);tokenCounter(description);editors.push({state,name,description});fs.append(card)
     }
     for(const f of draft.facets||[])facet(f);body.append(button('＋ Facet',()=>facet()));
-    collect=()=>({name:n.value,description:desc.value,facets:editors.map(f=>({...f.state,name:f.name.value,description:f.description.value}))});
+    collect=()=>({name:n.value,shortTitle:shortTitle.value,description:desc.value,facets:editors.map(f=>({...f.state,name:f.name.value,description:f.description.value}))});
    }else collect=()=>({name:draft.name,description:draft.description,facets:draft.facets});
   }else{
    const n=field(body,'Название лорбука',draft.name),global=checkbox(body,'Global World Info · все RP-чаты',draft.global),editor=mountLoreEditor(body,draft.payload);

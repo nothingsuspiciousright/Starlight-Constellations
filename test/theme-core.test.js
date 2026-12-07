@@ -12,3 +12,5 @@ test('theme import only uses known data properties, bounds and enum values',()=>
 test('legacy fade migrates independently and explicit zero survives',()=>{const d={edgeFade:18,edgeFadeTop:18,edgeFadeBottom:18};assert.deepEqual(normalizeTheme({edgeFade:27},d),{edgeFade:27,edgeFadeTop:27,edgeFadeBottom:27});assert.deepEqual(normalizeTheme({edgeFade:27,edgeFadeTop:0,edgeFadeBottom:100},d),{edgeFade:27,edgeFadeTop:0,edgeFadeBottom:80});});
 
 test('old default panel tint migrates; customized tint and blur remain',()=>{const d={alpha:38,panelBlur:12};assert.deepEqual(normalizeTheme({alpha:86,panelBlur:0},d),d);assert.deepEqual(normalizeTheme({alpha:72,panelBlur:3},d),{alpha:72,panelBlur:3});assert.deepEqual(normalizeTheme({alpha:15,panelBlur:0},d),{alpha:15,panelBlur:0});});
+
+test('mobile portrait and transparent theme values are preserved',()=>{const d={avatarSize:72,chatAlpha:65,alpha:38};assert.deepEqual(normalizeTheme({avatarSize:96,chatAlpha:0,alpha:0},d),{avatarSize:96,chatAlpha:0,alpha:0});assert.equal(normalizeTheme({avatarSize:200},d).avatarSize,96)});

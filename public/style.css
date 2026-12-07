@@ -1084,3 +1084,21 @@ body[data-weather-effects="off"] .scene-header.header-weather-starfall::before,b
 .identity-select-indicator{position:absolute;top:5px;right:5px;z-index:2;display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--muted);font-size:14px}
 .identity-card.identity-bulk-selected{outline:1px solid var(--accent);outline-offset:-1px}
 .identity-bulk-selected .identity-select-indicator{color:var(--ink);background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
+
+/* Portrait scale follows the chosen theme on mobile; keep the prose usable. */
+@media(max-width:760px){
+ .message.has-portrait{--tarot-w:min(var(--avatar-size),30vw);padding-left:calc(var(--pad) + var(--tarot-w) + 7px);min-height:calc(var(--tarot-h) + 2*var(--pad) + 17px)}
+ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .message.has-portrait{padding-left:var(--pad);min-height:0}
+}
+.glass-presets,.theme-scope,.theme-profile-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}
+.theme-save-form{display:flex;gap:5px;align-items:center;margin:7px 0}
+.theme-save-form input{flex:1;min-width:0}
+#panel .panel-content :is(.glass-presets,.theme-scope,.theme-profile-actions,.theme-save-form) button{min-height:34px;font-size:11px;white-space:normal;padding:5px 7px}
+#panel .panel-content :is(.glass-presets,.theme-scope) button[aria-pressed=true]{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#panel .panel-content .identity-bulk-tools.is-selecting{position:sticky;top:0;z-index:5;margin-top:0;padding:5px;background:var(--surface);border-bottom:1px solid var(--line)}
+.persona-profile-heading{display:flex;gap:5px;align-items:baseline;flex-wrap:wrap}
+.persona-profile-heading .persona-profile-name{flex:1;min-width:0}
+.persona-token-count{font:400 10px/1.4 var(--ui-font);color:var(--muted);white-space:nowrap}
+.persona-short-title{font:italic 11px/1.4 Georgia,serif;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.persona-profile-tile[data-bulk-id] .identity-detail{padding-right:22px}
+.persona-title-import{font-size:11px;color:var(--muted);margin:4px 0 8px}
