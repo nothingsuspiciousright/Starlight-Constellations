@@ -1,3 +1,4 @@
+import {mountBackups} from './backup.js';
 import {initWorkspace,mountWorkspace,orderedPanels,panelShortcutVisible} from './workspace.js';
 // Native UI preview. Planned capabilities are deliberately not wired to fake backends.
 import {mountMagic} from './narrative-magic.js';
@@ -41,7 +42,7 @@ const catalog={
  atmosphere:['Celestial Atmosphere','Общий визуальный и аудиодвижок будущих сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
  luminance:['Luminance','Маленькие удобства для больших историй.',[['Коллекции','Lunar Bookmarks','Quote Garden','Margin Notes','Reading Ribbon'],['Инструменты','Draft Keeper','Clean Copy']]],
  migration:['Migration Studio','Перенос библиотеки SillyTavern, проверка целостности и переключение хранилищ.',[]],
- settings:['Silver Control Atlas','Встроенные подсистемы и настройки Starlight.',[['Рабочее пространство','Резервные копии']]]};
+ settings:['Silver Control Atlas','Встроенные подсистемы и настройки Starlight.',[]]};
 const defaults={edgeFade:18,edgeFadeTop:18,edgeFadeBottom:18,layout:'horizon',avatars:true,mobilePortraitLayout:'header',avatarSize:matchMedia('(max-width:760px)').matches?72:44,gap:12,customColors:false,textColor:'#e0dedd',accentColor:'#dedbd8',surfaceColor:'#222223',fontWeight:300,uiSize:13,composerHeight:42,backgroundPosition:'center',backgroundScale:'cover',dropFont:'Georgia,serif',theme:'dark',background:'moonlight',chatAlpha:65,font:'system-ui,sans-serif',ui:'system-ui,sans-serif',size:15,leading:1.22,letter:0,width:820,pad:16,alpha:38,blur:0,panelBlur:12,dim:22,radius:9,drop:true,dropSize:3.3,dropColor:'#dedbd8',ornaments:true,motion:true};
 const key='starlight-appearance-v1',localKey='starlight-story-appearance-v1',profileKey='starlight-theme-profiles-v1';
 function readJSON(k,fallback){try{return JSON.parse(localStorage.getItem(k)||'null')??fallback}catch{return fallback}}
@@ -140,7 +141,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='luminance')mountStoryLuminance(content,()=>panel.close());
  if(id==='atmosphere')mountAtmosphere(content);
  if(id==='arcana')mountMagic(content,currentStory(),()=>panel.close());
- if(id==='settings'){mountWorkspace(content);section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));else if(key==='regex')b.append(el('small','','Макросы · в разработке'));grid.append(b)}content.append(grid)}
+ if(id==='settings'){mountWorkspace(content);mountBackups(content,()=>show('migration',false));section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));else if(key==='regex')b.append(el('small','','Макросы · в разработке'));grid.append(b)}content.append(grid)}
  for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary','search','luminance','atmosphere','arcana'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t));if(id==='settings'&&t==='Резервные копии'){card.append(el('span','tag','BAT / CLI'),el('p','panel-note','Локальное копирование и восстановление через Backup-Starlight.bat и Restore-Starlight.bat. Встроенная панель ещё в разработке.'))}else card.append(el('span','tag','В разработке'));grid.append(card)}content.append(grid)}
  if(id==='settings'){mountUpdater(content);mountLinguisticInstall(content)}
  }

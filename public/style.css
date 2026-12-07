@@ -1237,3 +1237,5 @@ body[data-incognito="on"][data-incognito-chat="on"] :is(.post-name,#story-title,
 body[data-incognito="on"][data-incognito-chat="on"] :is(.message-portrait,#portrait-full,#quick-persona img){filter:grayscale(100%) blur(22px) brightness(.45) contrast(1.15)!important}
 body[data-incognito="on"][data-incognito-chat="on"] .tarot-card{overflow:hidden}
 .workspace-order-list{display:grid;gap:3px;margin:8px 0}.workspace-order-row{display:grid;grid-template-columns:minmax(0,1fr) 26px 32px 32px;align-items:center;gap:4px;min-height:36px;border-bottom:1px solid var(--line)}.workspace-order-name{overflow-wrap:anywhere;font-size:.92em}.workspace-order-row button{min-height:30px!important;padding:0!important}.workspace-order-row input{margin:auto}.incognito-toggle[aria-pressed=true]{color:var(--ink);background:#8883}.incognito-toggle svg{display:block;margin:auto}
+
+.backup-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.backup-list{display:grid;gap:8px}.backup-entry{display:grid;gap:4px;padding:9px;border:1px solid var(--line);border-radius:var(--round)}.backup-entry>strong{font-weight:500}.backup-manager .backup-controls button{font-size:.9em}

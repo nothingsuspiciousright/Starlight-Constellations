@@ -12,3 +12,5 @@ test-results/
 /.linguistic-previous/
 
 .starlight-data.migrations/
+
+.starlight-data.backups/
