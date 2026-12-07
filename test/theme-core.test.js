@@ -14,3 +14,5 @@ test('legacy fade migrates independently and explicit zero survives',()=>{const 
 test('old default panel tint migrates; customized tint and blur remain',()=>{const d={alpha:38,panelBlur:12};assert.deepEqual(normalizeTheme({alpha:86,panelBlur:0},d),d);assert.deepEqual(normalizeTheme({alpha:72,panelBlur:3},d),{alpha:72,panelBlur:3});assert.deepEqual(normalizeTheme({alpha:15,panelBlur:0},d),{alpha:15,panelBlur:0});});
 
 test('mobile portrait and transparent theme values are preserved',()=>{const d={avatarSize:72,chatAlpha:65,alpha:38};assert.deepEqual(normalizeTheme({avatarSize:96,chatAlpha:0,alpha:0},d),{avatarSize:96,chatAlpha:0,alpha:0});assert.equal(normalizeTheme({avatarSize:200},d).avatarSize,96)});
+
+test('mobile portrait layout accepts three named compositions only',()=>{const d={mobilePortraitLayout:'header'};for(const k of ['header','center','side'])assert.equal(normalizeTheme({mobilePortraitLayout:k},d).mobilePortraitLayout,k);assert.equal(normalizeTheme({mobilePortraitLayout:'invalid'},d).mobilePortraitLayout,'header')});

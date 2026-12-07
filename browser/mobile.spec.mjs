@@ -8,3 +8,12 @@ test('mobile preview embeds actual app at selected CSS width and rotates',async(
  await page.locator('#rotate').click();await page.locator('#keyboard').click();
  await frame.getByRole('button',{name:'Оформление',exact:true}).click();await expect(frame.locator('#panel-title')).toHaveText('Appearance Studio');
 });
+
+test('mobile header portrait preserves full prose width and optional centered composition',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ const sizes=await page.evaluate(()=>{document.body.dataset.avatars='on';document.body.dataset.reading='reader';document.body.dataset.mobilePortrait='header';document.documentElement.style.setProperty('--avatar-size','96px');
+ const m=document.createElement('article');m.className='message has-portrait assistant';m.style.cssText='position:fixed;top:100px;left:0;right:0;z-index:100';m.innerHTML='<div class="tarot-rail"><div class="tarot-stick"><button class="tarot-card"></button><div class="cartographer-meta">#1</div></div></div><div class="heading">Story title</div><div class="scene-header manuscript-header">Scene location</div><div class="body">Full width prose</div>';document.body.append(m);
+ const width=()=>({message:m.clientWidth,body:m.querySelector('.body').clientWidth,rail:m.querySelector('.tarot-rail').getBoundingClientRect().toJSON(),article:m.getBoundingClientRect().toJSON()});
+ const header=width();document.body.dataset.mobilePortrait='center';const center=width();document.body.dataset.mobilePortrait='side';const side=width();m.remove();return {header,center,side}});
+ expect(sizes.header.body).toBeGreaterThan(sizes.side.body+65);expect(sizes.center.body).toBe(sizes.header.body);expect(Math.abs(sizes.center.rail.left+sizes.center.rail.width/2-sizes.center.article.left-sizes.center.article.width/2)).toBeLessThan(2);
+});

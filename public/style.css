@@ -1102,3 +1102,48 @@ body[data-weather-effects="off"] .scene-header.header-weather-starfall::before,b
 .persona-short-title{font:italic 11px/1.4 Georgia,serif;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .persona-profile-tile[data-bulk-id] .identity-detail{padding-right:22px}
 .persona-title-import{font-size:11px;color:var(--muted);margin:4px 0 8px}
+
+/* Mobile portrait composition: only the opening metadata shares the portrait column.
+   Subsequent prose uses the complete message width. No DOM changes or reordering. */
+@media(max-width:760px){
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait,
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="center"] .message.has-portrait{
+  padding-left:var(--pad);min-height:0
+ }
+ body[data-avatars="on"]:not([data-reading="book"]):is([data-mobile-portrait="header"],[data-mobile-portrait="center"]) .message.has-portrait>.tarot-rail{
+  position:relative;inset:auto;width:var(--tarot-w);height:auto;align-self:center;justify-self:center;text-align:center
+ }
+ body[data-avatars="on"]:not([data-reading="book"]):is([data-mobile-portrait="header"],[data-mobile-portrait="center"]) .tarot-stick{
+  position:relative;top:auto;display:flex;flex-direction:column;align-items:center;min-height:0;height:auto
+ }
+ body[data-avatars="on"]:not([data-reading="book"]):is([data-mobile-portrait="header"],[data-mobile-portrait="center"]) .tarot-stick .tarot-constellation{
+  position:relative;inset:auto;width:100%;height:clamp(42px,14vw,68px);max-height:none;margin-top:4px;flex:none
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait>.tarot-rail{
+  float:left;margin:8px 10px 10px 0
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait>.heading{
+  display:flow-root
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait :is(.scene-header,.manuscript-stat,.native-plain,details.reasoning){
+  display:flow-root
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait :is(.body,.swipes,.inline-editor,.recap){
+  clear:both
+ }
+ /* A normal opening header and title use a centered two-column composition,
+    then each following element spans the entire card. */
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header){
+  display:grid;grid-template-columns:var(--tarot-w) minmax(0,1fr);column-gap:10px;align-items:start
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header)>*{grid-column:1/-1;min-width:0}
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header)>.tarot-rail{
+  float:none;grid-column:1;grid-row:1/3;align-self:center;margin:8px 0
+ }
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header)>.heading{grid-column:2;grid-row:1}
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header)>.heading+.scene-header{grid-column:2;grid-row:2}
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header)>.lunar-bookmark{grid-column:auto;grid-row:auto}
+ /* Alternative: centered portrait, followed by full-width heading and prose. */
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="center"] .message.has-portrait>.tarot-rail{float:none;margin:7px auto 12px}
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="center"] .tarot-stick .tarot-constellation{height:35px}
+}

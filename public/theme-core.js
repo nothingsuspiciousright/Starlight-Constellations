@@ -1,7 +1,7 @@
 // Strict data-only theme import. Never accepts executable CSS, URLs or arbitrary properties.
 const ranges={edgeFade:[0,36],edgeFadeTop:[0,80],edgeFadeBottom:[0,80],avatarSize:[28,96],gap:[4,24],fontWeight:[300,600],uiSize:[11,16],composerHeight:[36,80],chatAlpha:[0,100],size:[13,24],leading:[1.2,2.2],letter:[0,2],width:[420,1200],pad:[8,30],alpha:[0,100],blur:[0,24],panelBlur:[0,16],dim:[0,65],radius:[0,20],dropSize:[2,4.5]};
 const fonts=['Georgia,serif','Times New Roman,serif','system-ui,sans-serif','monospace'];
-const enums={layout:['horizon','workspace'],theme:['dark','light'],font:fonts,ui:fonts,dropFont:fonts,backgroundPosition:['center','top','bottom','left','right'],backgroundScale:['cover','contain']};
+const enums={mobilePortraitLayout:['header','center','side'],layout:['horizon','workspace'],theme:['dark','light'],font:fonts,ui:fonts,dropFont:fonts,backgroundPosition:['center','top','bottom','left','right'],backgroundScale:['cover','contain']};
 export function normalizeTheme(input,defaults){
  const out={...defaults};if(!input||typeof input!=='object'||Array.isArray(input))return out;
  for(const [k,d] of Object.entries(defaults)){
