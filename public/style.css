@@ -784,3 +784,6 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .regex-compat-notice{display:block;flex-shrink:0;text-align:left;width:100%;padding:5px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:10px;overflow-wrap:anywhere;white-space:normal;cursor:pointer}
 .regex-compat-notice[hidden]{display:none!important}.regex-compat-notice:hover,.regex-compat-notice:focus-visible{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 #panel .regex-diagnostic-target{border:1px solid color-mix(in srgb,var(--ink) 70%,transparent);box-shadow:inset 2px 0 0 var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent);scroll-margin:12px}
+
+/* ✧ Semantic Navigator · local author-facing search */
+#panel .navigator-results{display:grid;gap:6px;min-width:0;margin-top:8px}#panel .navigator-hit{padding:9px 10px;margin:0;border-color:var(--line);background:color-mix(in srgb,var(--ink) 3%,transparent)}#panel .navigator-hit-label{font-size:10px;letter-spacing:.045em;color:var(--muted);overflow-wrap:anywhere}#panel .navigator-hit-text{font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400;margin:6px 0}#panel .navigator-hit strong{font-size:12px;font-weight:500}#panel .navigator-hit button{min-height:32px;font-size:11px}

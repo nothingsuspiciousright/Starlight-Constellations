@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {conceptHits,cognitionTags,cognitionRelation,expandConcepts} from '../lib/navigator-concepts.js';
+import {searchNavigator,verifiedNavigatorFacts} from '../lib/semantic-navigator.js';
+import {emptyMemory,inspectNavigator,projectMemory} from '../lib/memory-core.js';
+import {volumeSignature} from '../lib/stable-memory.js';
+const ref=i=>({id:'r'+i,hash:'h'+i}),row=(i,mes)=>({mes,_memoryRef:ref(i)}),vol=(i,text)=>({id:'v'+i,title:'Archive '+i,text,source:[ref(i)],from:i+1,to:i+1});
+const entities=[{id:'ada',en:'Ada',ru:'Ада',aliases_en:[],aliases_ru:[]},{id:'noah',en:'Noah',ru:'Ноа',aliases_en:[],aliases_ru:[]}];
+test('original cognition rivals distinguish physical key from water spring; contrast never expands',()=>{
+ const q=cognitionTags('ключ от замка двери'),wrong=cognitionTags('лесной ключ с водой');assert(q.has('physical key'));assert(wrong.has('water spring'));assert(cognitionRelation(q,wrong).rivals.includes('water spring'));
+ assert(conceptHits('яркие вещи остаются в прошлом').has('fleeting_beauty'));assert(expandConcepts(new Set(['fleeting_beauty'])).has('nostalgia'));assert(!expandConcepts(new Set(['trust'])).has('betrayal'));
+});
+test('navigator returns literal passage and source range with competing sense lower',()=>{
+ const volumes=[vol(0,'The guard locked the oak door with a brass key.'),vol(1,'A freshwater spring fed the forest stream.')],accepted=volumes.map((v,i)=>({v,start:i,end:i+1}));
+ const n=searchNavigator({accepted,query:'Ключ от замка двери'});assert.equal(n.hits[0].volume,'v0');assert.equal(n.hits[0].text,volumes[0].text);assert.deepEqual(n.hits[0].offset,[0,volumes[0].text.length]);assert.equal(n.hits[0].scope,'unknown');assert.equal(n.hits[0].from,1);
+});
+test('manual graph association is retrieval only, not an automatic candidate',()=>{
+ const accepted=[{v:vol(0,'She kept a photograph.'),start:0,end:1}];
+ const manual=searchNavigator({accepted,query:'мимолетная красота'});assert(manual.hits.some(h=>h.reasons.some(r=>r.startsWith('association only:'))));
+ assert.equal(searchNavigator({accepted,query:'мимолетная красота',manual:false}).hits.length,0);
+});
+test('explicit direction requires unique approved aliases, matching direction and exact evidence',()=>{
+ const rows=[row(0,'Ada gave her trust.'),row(1,'Noah trusted Ada.'),row(2,'Future record')];
+ const facts=[{id:'a',kind:'genesis',category:'relationship',scope:'current',text:'Ada → Noah: trust',quote:'Ada gave her trust.',source:ref(0),hidden:true,knows:['Ada']},{id:'b',kind:'genesis',category:'relationship',scope:'current',text:'Noah → Ada: trust',quote:'Noah trusted Ada.',source:ref(1)},{id:'stale',kind:'genesis',category:'relationship',text:'Ada → Noah: trust',quote:'Not present',source:ref(2)}];
+ const verified=verifiedNavigatorFacts(facts,rows);assert.equal(verified.length,2);
+ const n=searchNavigator({facts:verified,entities,query:'Ада → Ноа: доверие'});assert.deepEqual(n.hits.map(h=>h.id),['fact:a']);assert.equal(n.hits[0].hidden,true);assert.deepEqual(n.hits[0].knows,['Ada']);assert.equal(n.hits[0].quote,rows[0].mes);
+ const ambiguous=searchNavigator({facts:verified,entities:[...entities,{...entities[0],id:'other'}],query:'Ада → Ноа: доверие'});assert.equal(ambiguous.hits.length,0);assert.match(ambiguous.direction,/ambiguous/);
+});
+test('manual scope excludes unknown passages and preserves dream label and stale-source omission',()=>{
+ const rows=[row(0,'An old key'),row(1,'A dream of a key'),row(2,'Tail')],v=vol(0,'An old key');
+ const facts=[{id:'dream',kind:'genesis',scope:'dream',text:'A dream of a key',quote:'A dream of a key',source:ref(1)}];
+ const state={...emptyMemory(),mode:'chronicle',recent:1,volumes:[v],facts};
+ const n=inspectNavigator(state,rows,'key',null,'dream');assert.deepEqual(n.hits.map(h=>h.id),['fact:dream']);assert.equal(n.hits[0].scope,'dream');
+ const stale=inspectNavigator(state,[row(0,'changed'),{...rows[1],_memoryRef:{...ref(1),hash:'new'}},rows[2]].map((x,i)=>i===0?{...x,_memoryRef:{...ref(0),hash:'new'}}:x),'key');assert.equal(stale.hits.length,0);assert.equal(stale.archiveIssues[0].reason,'changed-source');
+});
+test('automatic navigator only changes optional volume ranking; original text and hidden mandatory facts remain',()=>{
+ const text='The guard locked the oak door with a brass key. '+('Ordinary history. '.repeat(100)),v=vol(0,text),rows=[row(0,text),row(1,'Ключ от замка двери')];
+ const state={...emptyMemory(),mode:'chronicle',recent:1,budget:16000,volumes:[v],capsules:[{volume:v.id,signature:volumeSignature(v),text:'An encounter.',pins:[]}],stableConfig:{enabled:true,recallBudget:4000,maxRecall:3},facts:[{id:'h',kind:'genesis',hidden:true,knows:[],text:'Narrator-only evidence',quote:'The guard',source:ref(0)}]};
+ const before=JSON.stringify(state),p=projectMemory(state,rows,'','Ключ от замка двери');assert.equal(JSON.stringify(state),before);assert(p.blocks.some(x=>x.content.includes('HIDDEN · KNOWS: NOBODY')));assert(p.optional.some(x=>x.content.includes(text)));assert(!p.optional.some(x=>x.content.includes('cognition:')));assert.equal(p.stable.navigator.matches>=1,true);
+});

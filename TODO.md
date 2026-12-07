@@ -446,3 +446,6 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [ ] Real resource and original benchmark validation; full Cognition/Resonance/Navigator evidence-level retrieval, explicit relationship direction, quality calibration and performance tests.
 
 - [x] Chronicle auxiliary profile: Use current settings follows active story connection at start/resume, including story overrides, no media; regression added. CI pending.
+
+- [x] Linguistic Intelligence III native first increment: original Cognition/Resonance/Semantic Bridge, verified passage/fact Navigator, manual search and source jump, scope/explicit relationship direction/validated graph, bounded optional recall reranking, tests. CI pending.
+- [ ] Structured event metadata/fingerprints and original Navigator hierarchy integration; real full-pack and independent recall quality/performance benchmark. Review partial-search limits and Android timings before enabling broader retrieval.
