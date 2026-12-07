@@ -26,13 +26,34 @@ function download(name,data){const url=URL.createObjectURL(new Blob([JSON.string
 function fileInput(root,label,accept,fn,multiple=false){const wrap=el('label','library-field',label),i=el('input');i.type='file';i.accept=accept;i.multiple=multiple;i.setAttribute('aria-label',label);i.onchange=async()=>{const files=Array.from(i.files||[]);i.value='';if(!files.length)return;i.disabled=true;try{await fn(files)}finally{i.disabled=false}};wrap.append(i);root.append(wrap);return i}
 export function mountIdentity(parent,mode,options={}){
  const root=el('section','identity-view'),status=el('p','library-status','Загрузка…'),body=el('div','identity-body');root.append(status,body);parent.append(root);
- let token=0,catalog=[],initial=options.characterId??null,requestedAction=options.action??null,selecting=false,trash=false,selected=new Set(),inEditor=false,listScroll=0,catalogReady=false,returning=false,motion=null;
+ let token=0,catalog=[],initial=options.characterId??null,requestedAction=options.action??null,selecting=false,trash=false,selected=new Set(),inEditor=false,listScroll=0,catalogReady=false,returning=false,motion=null,savedCharacterNodes=null;
  const scroller=()=>root.closest('#panel-content');
  const alive=()=>root.isConnected&&(!root.closest('dialog')||root.closest('dialog').open);
- function settle(){motion?.cancel();motion=null;if(!alive()||document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof body.animate!=='function')return;const a=body.animate([{opacity:.82},{opacity:1}],{duration:145,easing:'cubic-bezier(.18,.78,.28,1)'});motion=a;a.onfinish=()=>{if(motion===a)motion=null}}
- function leaveEditor(){if(!inEditor)return false;if(returning)return true;returning=true;++token;const done=()=>{if(alive()&&scroller())scroller().scrollTop=listScroll;returning=false};if(catalogReady){inEditor=false;renderList();settle();done()}else void guard(async()=>{try{await refresh()}finally{done()}})();return true}
+ const canAnimate=()=>alive()&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof body.animate==='function';
+ function settle(from=.82,duration=145){motion?.cancel();motion=null;if(!canAnimate())return;const a=body.animate([{opacity:from},{opacity:1}],{duration,easing:'cubic-bezier(.18,.78,.28,1)'});motion=a;a.onfinish=()=>{if(motion===a)motion=null}}
+ // Keep the editor visible while data is pending. Fade only the content, not
+ // the glass panel; swap and restore scroll synchronously before the reveal.
+ async function revealCatalog(ticket,{back=false,reuse=false}={}){
+  if(!alive()||ticket!==token)return false;
+  let outgoing=null;
+  if(back&&canAnimate()){
+   motion?.cancel();outgoing=body.animate([{opacity:1},{opacity:.08}],{duration:95,easing:'ease-in',fill:'forwards'});motion=outgoing;
+   try{await outgoing.finished}catch{}
+   if(!alive()||ticket!==token){if(motion===outgoing){outgoing.cancel();motion=null}return false}
+  }
+  if(back)root.closest('dialog')?.querySelector('#panel-title')?.focus({preventScroll:true});
+  inEditor=false;
+  if(reuse&&savedCharacterNodes)body.replaceChildren(...savedCharacterNodes);else renderList();
+  savedCharacterNodes=null;
+  if(back&&scroller())scroller().scrollTop=listScroll;
+  settle(back?.08:.82,back?210:145);
+  return true;
+ }
+ function leaveEditor(){if(!inEditor)return false;if(returning)return true;returning=true;const ticket=++token;
+  void guard(async()=>{try{if(catalogReady)await revealCatalog(ticket,{back:true,reuse:mode==='character'});else await refresh(true)}finally{returning=false}})();return true
+ }
  root.starlightBack=leaveEditor;
- function enterEditor(){if(!inEditor)listScroll=scroller()?.scrollTop??0;inEditor=true;if(scroller())scroller().scrollTop=0}
+ function enterEditor(){if(!inEditor){listScroll=scroller()?.scrollTop??0;savedCharacterNodes=mode==='character'&&catalogReady?[...body.childNodes]:null}inEditor=true;if(scroller())scroller().scrollTop=0}
  const sortOptions=[['recent','Последняя правка карточки'],['activity','Последнее изменение чата'],['count','Больше всего чатов'],['countAsc','Меньше всего чатов'],['name','По имени А–Я'],['nameDesc','По имени Я–А']];
  let characterSort='name',characterFilter='all',characterQuery='',filtersOpen=false;
  try{const saved=JSON.parse(localStorage.getItem('starlight-character-catalog-v1')||'{}');if(sortOptions.some(([k])=>k===saved.sort))characterSort=saved.sort;if(['all','favorite','empty'].includes(saved.filter))characterFilter=saved.filter}catch{}
@@ -45,7 +66,7 @@ export function mountIdentity(parent,mode,options={}){
  }
  const tell=s=>{status.textContent=s};
  const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){tell(e.message)}};
- async function refresh(){
+ async function refresh(back=false){
   const t=++token,params=new URLSearchParams(),direct=mode==='character'?initial:null;
   // Direct defs do not need chat counts. Read the card and lightweight catalogue
   // concurrently; never paint the catalogue before showing the requested editor.
@@ -55,7 +76,7 @@ export function mountIdentity(parent,mode,options={}){
   catalog=result.items;catalogReady=mode!=='character'||!direct;selected=new Set([...selected].filter(id=>catalog.some(x=>x.id===id)));
   tell(result.warnings||result.storyWarnings?'Недоступные записи: '+(result.warnings||0)+' · истории: '+(result.storyWarnings||0)+' (счётчики могут быть неполными)':'Локальные данные · без отправки модели');
   if(direct){initial=null;if(record?.kind==='character'){editor(record);return}}
-  inEditor=false;renderList();settle();
+  savedCharacterNodes=null;await revealCatalog(t,{back:back===true});
  }
  async function openRecord(recordId,galleryOnly=false){const ticket=++token;const record=await api('/'+recordId);if(alive()&&ticket===token)editor(record,galleryOnly)}
  function renderList(){

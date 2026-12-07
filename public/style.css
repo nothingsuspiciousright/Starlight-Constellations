@@ -1502,3 +1502,7 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 @media(pointer:coarse){#panel[open]{opacity:1;transition:none;animation:none}#panel[open]::backdrop{opacity:1;transition:none;animation:none}}
 #panel .identity-view>.library-status{min-height:1.65em}
 #panel .identity-hero-frame>.identity-portrait{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px)}
+
+/* The catalogue/editor own their scroll restoration. Avoid browser anchor
+   corrections when the old screen is replaced with a differently sized one. */
+#panel[data-section="character"] #panel-content{overflow-anchor:none}

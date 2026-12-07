@@ -169,6 +169,9 @@ test('direct character defs never mount the character grid and defer chat statis
  let release,requested=false;const gate=new Promise(r=>release=r);await page.route('**/api/identity/'+card.id,async route=>{if(route.request().method()!=='GET')return route.continue();requested=true;await gate;await route.continue()});
  await page.locator('#character-defs').click();try{await expect.poll(()=>requested).toBe(true);await expect(page.locator('#panel .identity-character-grid')).toHaveCount(0);expect(stats).toBe(0)}finally{release()}
  await expect(page.getByLabel('Имя персонажа',{exact:true})).toHaveValue(name);await expect(page.locator('#panel .identity-character-grid')).toHaveCount(0);expect(stats).toBe(0);
- await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть '+name,exact:true})).toBeVisible();expect(stats).toBe(1);
- await page.getByRole('button',{name:'Дефы текущего персонажа',exact:true}).click();await expect(page.getByLabel('Имя персонажа',{exact:true})).toHaveValue(name);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть '+name,exact:true})).toBeVisible();expect(stats).toBe(1);
+ let releaseStats,statsPending=false;const statsGate=new Promise(r=>releaseStats=r);
+ await page.route('**/api/identity?characterStats=1',async route=>{statsPending=true;await statsGate;await route.continue()});
+ await page.getByRole('button',{name:'‹ Назад',exact:true}).click();try{await expect.poll(()=>statsPending).toBe(true);await expect(page.getByLabel('Имя персонажа',{exact:true})).toBeVisible();await expect(page.locator('#panel .identity-character-grid')).toHaveCount(0)}finally{releaseStats()}
+ const tile=page.getByRole('button',{name:'Открыть '+name,exact:true});await expect(tile).toBeVisible();expect(stats).toBe(1);await tile.evaluate(n=>n.dataset.returnProbe='retained');
+ await page.getByRole('button',{name:'Дефы текущего персонажа',exact:true}).click();await expect(page.getByLabel('Имя персонажа',{exact:true})).toHaveValue(name);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(tile).toBeVisible();await expect(tile).toHaveAttribute('data-return-probe','retained');expect(stats).toBe(1);
 });
