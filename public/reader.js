@@ -1,3 +1,4 @@
+import {syncOriginalWeather} from './original-weather.js';
 import {prefixHeights,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
@@ -301,7 +302,7 @@ function syncHeaderWeather(){
  const next=visible&&[...visible.classList].some(c=>c.startsWith('header-weather-'))?visible:null;
  if(activeWeather===next)return;
  activeWeather?.removeAttribute('data-weather-active');activeWeather=next;
- activeWeather?.setAttribute('data-weather-active','true');
+ activeWeather?.setAttribute('data-weather-active','true');syncOriginalWeather(activeWeather);
 }
 function render(){
  if(!count){syncHeaderWeather();return}
@@ -350,7 +351,7 @@ function render(){
 }
 function reset(){
  clearErase();closeMargin();
- activeWeather?.removeAttribute('data-weather-active');activeWeather=null;activeHeader?.removeAttribute('data-header-current');activeHeader=null;
+ activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);activeHeader?.removeAttribute('data-header-current');activeHeader=null;
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.reset();
  for(const node of nodes.values())observer.unobserve(node);

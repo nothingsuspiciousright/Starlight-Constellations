@@ -1,0 +1,246 @@
+/* Стили для сакуры */
+.original-weather-layer .petal {
+    width: 18px !important;
+    height: 18px !important;
+    position: absolute !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ffc0cb'/%3E%3Cstop offset='100%25' stop-color='%23ff8da1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M15,0 C8,8 2,16 8,25 C11,29 15,30 15,26 C15,30 19,29 22,25 C28,16 22,8 15,0 Z'/%3E%3C/svg%3E") !important;
+    background-size: contain !important;
+    background-repeat: no-repeat !important;
+    background-color: transparent !important;
+    filter: drop-shadow(0 0 2px rgba(255, 182, 193, 0.4));
+}
+
+/* Стили для осенних листьев Момидзи */
+.original-weather-layer .leaf {
+    width: 28px !important;
+    height: 28px !important;
+    position: absolute !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='mg' cx='50%25' cy='55%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23ff1e1e'/%3E%3Cstop offset='65%25' stop-color='%23cc0011'/%3E%3Cstop offset='100%25' stop-color='%237a0008'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath fill='url(%23mg)' d='M32,2 L36,15 L39,13 L36,24 L52,10 L47,22 L51,22 L41,31 L61,27 L49,36 L52,39 L39,40 L52,50 L39,46 L35,44 L33,46 C33,53 35,58 37,62 L34,62 C32,57 31,52 31,46 L29,44 L25,46 L12,50 L25,40 L12,39 L15,36 L3,27 L23,31 L13,22 L17,22 L12,10 L28,24 L25,13 L28,15 Z'/%3E%3Cpath stroke='%23520005' stroke-width='0.9' stroke-linecap='round' fill='none' opacity='0.65' d='M32,44 L32,10 M32,37 L49,14 M32,37 L15,14 M32,40 L56,29 M32,40 L8,29 M32,42 L48,48 M32,42 L16,48'/%3E%3C/svg%3E") !important;
+    background-size: contain !important;
+    background-repeat: no-repeat !important;
+    background-color: transparent !important;
+    filter: drop-shadow(0 0 4px rgba(220, 20, 30, 0.45));
+}
+
+@keyframes st-weather-fall {
+    0% {
+        transform: translateY(0) translateX(0) rotate(0deg);
+        opacity: 0;
+    }
+    10% {
+        opacity: 0.9;
+    }
+    50% {
+        transform: translateY(calc(var(--weather-travel) * .48)) translateX(25px) rotate(360deg);
+        opacity: 0.9;
+    }
+    90% {
+        opacity: 0.9;
+    }
+    100% {
+        transform: translateY(var(--weather-travel)) translateX(-25px) rotate(720deg);
+        opacity: 0;
+    }
+}
+
+/* Отдельный ледяной кристалл */
+.original-weather-layer .st-frost-glint {
+    position: absolute;
+    display: block;
+    width: var(--glint-size);
+    height: var(--glint-size);
+    border-radius: 50%;
+    background: #faffff;
+
+    box-shadow:
+        0 0 4px 1px rgba(255,255,255,0.95),
+        0 0 9px 3px rgba(185,225,255,0.55),
+        0 0 18px 5px rgba(170,215,255,0.18);
+
+    opacity: 0;
+
+    animation:
+        st-frost-crystal-twinkle
+        var(--glint-duration)
+        ease-in-out
+        var(--glint-delay)
+        infinite;
+}
+
+/* Горизонтальный луч */
+.original-weather-layer .st-frost-glint::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 14px;
+    height: 1px;
+
+    transform: translate(-50%, -50%);
+
+    background: linear-gradient(
+        to right,
+        transparent,
+        rgba(235,250,255,0.95),
+        transparent
+    );
+}
+
+/* Вертикальный луч */
+.original-weather-layer .st-frost-glint::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1px;
+    height: 14px;
+
+    transform: translate(-50%, -50%);
+
+    background: linear-gradient(
+        to bottom,
+        transparent,
+        rgba(235,250,255,0.95),
+        transparent
+    );
+}
+
+/* Асинхронные вспышки */
+@keyframes st-frost-crystal-twinkle {
+    0%, 15%, 65%, 100% {
+        opacity: 0;
+        transform: scale(0.45);
+    }
+
+    22% {
+        opacity: 0.35;
+        transform: scale(0.7);
+    }
+
+    30% {
+        opacity: 1;
+        transform: scale(var(--glint-scale));
+    }
+
+    37% {
+        opacity: 0.8;
+        transform: scale(1.1);
+    }
+
+    48% {
+        opacity: 0;
+        transform: scale(0.55);
+    }
+}
+
+/* Падающая частица */
+.original-weather-layer .st-starfall-particle {
+    position: absolute;
+    display: block;
+
+    left: var(--star-x);
+    top: -12px;
+
+    width: var(--star-size);
+    height: var(--star-size);
+
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform;
+
+    animation:
+        st-starfall-descend
+        var(--star-duration)
+        linear
+        var(--star-delay)
+        infinite;
+}
+
+/* Светящаяся серебряная звёздочка */
+.original-weather-layer .st-starfall-particle::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+
+    background: radial-gradient(
+        circle,
+        #ffffff 0%,
+        #e4f2ff 33%,
+        rgba(185,216,247,0) 76%
+    );
+
+    box-shadow:
+        0 0 6px 1px rgba(234,244,255,0.55);
+
+    animation:
+        st-starfall-twinkle
+        var(--star-twinkle)
+        ease-in-out
+        infinite alternate;
+}
+
+/* Тонкий серебряный шлейф */
+.original-weather-layer .st-starfall-particle::after {
+    content: '';
+    position: absolute;
+
+    left: 50%;
+    bottom: 55%;
+
+    width: 1px;
+    height: var(--star-trail);
+
+    transform-origin: bottom center;
+    transform: translateX(-50%) rotate(-14deg);
+
+    background: linear-gradient(
+        to top,
+        rgba(230,244,255,0.72),
+        rgba(199,226,255,0.22) 55%,
+        transparent
+    );
+
+    filter: drop-shadow(
+        0 0 2px rgba(220,239,255,0.28)
+    );
+}
+
+/* Плавное падение и исчезновение */
+@keyframes st-starfall-descend {
+    0% {
+        transform: translate3d(0, 0, 0);
+        opacity: 0;
+    }
+
+    9% {
+        opacity: var(--star-alpha);
+    }
+
+    82% {
+        opacity: var(--star-alpha);
+    }
+
+    100% {
+        transform: translate3d(
+            var(--star-drift), var(--weather-travel), 0
+        );
+        opacity: 0;
+    }
+}
+
+/* Нежное мерцание */
+@keyframes st-starfall-twinkle {
+    from {
+        opacity: 0.52;
+        transform: scale(0.72);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1.32);
+    }
+}
+
+
+.original-weather-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;contain:layout paint style;border-radius:inherit}.original-weather-layer canvas{display:block;width:100%;height:100%}.original-weather-layer :is(.petal,.leaf){top:-18px;animation:st-weather-fall linear infinite}.original-weather-layer .petal{width:13px!important;height:13px!important}.original-weather-layer .leaf{width:22px!important;height:22px!important}.original-weather-layer .snowflake{position:absolute;top:-10px;width:var(--snow-size);height:var(--snow-size);background:white;border-radius:50%;animation:original-header-snow linear infinite}@keyframes original-header-snow{to{transform:translate(var(--snow-drift),var(--weather-travel))}}.scene-header:has(>.original-weather-layer)::before{display:none!important}.scene-header:not(.header-glitch):has(>.original-weather-layer)::after{display:none!important}body[data-weather-effects="off"] .original-weather-layer,body[data-motion="off"] .original-weather-layer,body[data-reading="book"] .original-weather-layer{display:none!important}@media(prefers-reduced-motion:reduce){.original-weather-layer{display:none!important}}
