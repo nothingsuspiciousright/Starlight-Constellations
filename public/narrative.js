@@ -12,6 +12,11 @@ export const currentStory=()=>active?{id:active.id,title:active.title,revision:a
 export async function adoptMemoryRevision(expected,revision){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась; обнови её');const a=active,ticket=serial;busy=true;sync();try{const adopted=await adoptRevision(a,revision,ticket);if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('История изменилась')}else if(!adopted)throw Error('История изменилась');return currentStory()}finally{busy=false;sync()}}
 export async function saveMemory(expected,action){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась');if(!await operation({op:'memory',action},Math.max(0,Number($('number').value)-1)))throw Error($('status').textContent||'Не удалось сохранить память');return currentStory()}
 export async function saveSpectrum(expected,settings){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');if(!await operation({op:'spectrum',settings},Math.max(0,Number($('number').value)-1)))throw Error('Could not save settings');return currentStory()}
+export async function renameUserHistory(expected,from,to,first,last){
+ if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');
+ if(!await operation({op:'rename-user-history',from,to,first,last},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось переименовать сообщения. Проверьте статус истории.');
+ return currentStory()
+}
 export async function bindStory(expected,binding){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');return currentStory()}
 
 const draft=$('narrative-draft'),tools=$('narrative-tools'),send=$('narrative-send'),dialog=$('narrative-dialog');
@@ -21,7 +26,7 @@ let personaEpoch=0;
 function closePersonas(){personaEpoch++;personaPopup.hidden=true;personaButton.setAttribute('aria-expanded','false')}
 document.addEventListener('starlight:identity-saved',e=>{
  const item=e.detail;if(!active||!item?.id)return;
- if(active.identity?.persona===item.id){activePersona={name:item.name,portrait:item.portrait};refreshIdentityPortrait(active.id,'user',item.portrait);paintPersonaButton()}
+ if(active.identity?.persona===item.id){activePersona={name:item.facets?.find(f=>f.id===active.identity?.facet)?.name||item.name,portrait:item.portrait};refreshIdentityPortrait(active.id,'user',item.portrait);paintPersonaButton()}
  if(active.identity?.character===item.id)refreshIdentityPortrait(active.id,'assistant',item.portrait);
 });
 let paintedPersona='';
@@ -111,7 +116,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  const ticket=++serial;
  const v=await(await api('/'+id)).json();
  const links=v.identity||{};
- const [blob,identities]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,{portrait:data.portrait,name:data.name}]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
+ const [blob,identities]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,{portrait:data.portrait,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft();const saved=readDraft(id);draft.value=typeof saved.text==='string'?saved.text:'';$('narrative-role').value=saved.role==='assistant'?'assistant':'user'}
@@ -122,7 +127,7 @@ async function adoptRevision(a,revision,ticket,identityChanged=false){
  if(ticket!==serial||active?.id!==a.id)return false;
  if(delta.reload)return null;
  let options={};if(identityChanged){
-  const links=delta.story.identity||{},entries=await Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{const res=await fetch('/api/identity/'+id);if(!res.ok)throw Error('Не удалось загрузить портрет');return [role,await res.json()]}));
+  const links=delta.story.identity||{},entries=await Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{const res=await fetch('/api/identity/'+id);if(!res.ok)throw Error('Не удалось загрузить портрет');const data=await res.json();return [role,{...data,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}));
   if(ticket!==serial||active?.id!==a.id)return false;
   const identities=Object.fromEntries(entries);activePersona=identities.user??null;options={portraits:Object.fromEntries(entries.map(([k,v])=>[k,v.portrait])),names:Object.fromEntries(entries.map(([k,v])=>[k,v.name]))};
  }

@@ -33,3 +33,5 @@ test('global storage persists complete rules and rejects stale revision',async t
  const rules=[rule('/x/g','y',{id:'one',metadata:{x:1}})];const v=await store.save({revision:0,enabled:true,rules});assert.equal(v.revision,1);assert.deepEqual((await createRegexStore(root).get()).rules,rules);
  await assert.rejects(store.save({revision:0,rules:[]}),e=>e.status===409);assert.deepEqual((await store.get()).rules,rules);
 });
+
+test('native display guard skips HTML-producing rule only, preserving safe rules and original tags',()=>{const rules=[rule('/<en>([^]*?)<\\/en>/g','<div class="sv3"><details><summary>recap</summary>$1</details></div>',{markdownOnly:true}),rule('/moon/g','star',{markdownOnly:true})];const original='<ru>moon</ru><en>moon recap</en>';const v=projectScripts(original,rules,{mode:'display',trace:true});assert.equal(v.text,'<ru>star</ru><en>star recap</en>');assert.equal(v.guarded.length,1);assert.equal(v.steps[0].reason,'native HTML compatibility guard');assert.equal(projectScripts(original,rules,{mode:'prompt'}).text,original);});

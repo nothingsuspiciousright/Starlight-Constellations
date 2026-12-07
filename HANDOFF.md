@@ -69,3 +69,9 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - P09.8a CI 47735806555 passed. P09.8b first World Info increment adds detailed paginated editor and basic stateless scan/recursion/placement support, preserves untouched raw fields; unsupported state remains explicit. Owner requested two-line regex names, neat icon buttons, separate current preset area, and universally thin silver scrollbars; included. CI pending; full WI parity and device tests remain open.
 
 - Owner catalogue polish: character cards use existing tarot frame and name only, click opens profile/Assistant, two compact creation/import buttons. Personas open via card itself, compact creation, circled-star placeholder and navigation icon; existing portraits untouched. P09.8b CI 47736928911 passed. Catalogue hotfix CI pending.
+
+- Facet names now resolve as active gameplay names for {{user}} and newly stored user messages; Original uses parent persona name. Parent identity and existing message metadata remain unchanged. CI pending.
+
+- Explicit current-story user label rename: exact old name, new name, optional range, user rows only; immutable revision and undo. No automatic rewriting of narrative text or memory sources. Archive/evidence may need revalidation. CI pending.
+
+- Native Scripts section above Global/Preset with independent renderer toggles. Display compatibility guard skips rules generating foreign HTML, leaves safe rules and original storage intact. No arbitrary HTML execution or complete ST display parity. CI pending.

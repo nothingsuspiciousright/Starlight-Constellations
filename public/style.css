@@ -721,3 +721,5 @@ body[data-reader="open"] #viewport{overscroll-behavior-y:none}
 #panel .persona-profile-tile .identity-detail{display:grid;gap:4px}
 #panel .persona-profile-name{font:400 14px/1.3 Georgia,serif;overflow-wrap:anywhere}
 #panel .persona-profile-meta,#panel .persona-profile-tile .identity-active-label{font-size:10px;font-weight:400}
+
+.native-plain{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:6px 0;color:var(--ink)}

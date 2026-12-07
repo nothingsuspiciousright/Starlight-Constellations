@@ -408,3 +408,9 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [ ] Full WI01–WI06 parity remains open: timed effects, inclusion groups, vector retrieval, automation, character filters, decorators, global/character/chat scope parity, exact ST insertion order/budget/tokenizer/recursive selection and fixture round-trips. Current advanced fields are preserved but unsupported modes explicitly block generation; no 1:1 claim yet.
 
 - [x] Character catalogue refinement: only framed tarot portraits and names, entire tile opens profile, compact one-row create/import. Persona cards open on click, small create button, consistent circled-star fallback. Regression coverage updated; CI pending. P09.8b CI 47736928911 passed.
+
+- [x] Facet name is the active {{user}} name; Original retains parent name. New user rows use the selected facet name; previous rows remain unchanged. CI pending.
+
+- [x] Explicit exact-name user history rename in persona binding, optional message range, revision/undo protection. Text/swipes untouched. Changed hashes intentionally trigger normal archive/evidence continuity checks. CI pending.
+
+- [x] Native renderer controls separated above imported regex scopes, persisted server-side, safe readable fallback; per-rule display guard rejects newly generated foreign HTML while retaining original scripts and raw source. Prompt rules unchanged. CI pending.

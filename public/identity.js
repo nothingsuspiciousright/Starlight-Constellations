@@ -1,5 +1,5 @@
 import {mountLoreEditor} from './lore-editor.js';
-import {currentStory,bindStory,createCharacterStory,createAssistantStory,listAssistantStories,openStory} from './narrative.js';
+import {currentStory,bindStory,renameUserHistory,createCharacterStory,createAssistantStory,listAssistantStories,openStory} from './narrative.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 const uid=()=>crypto.randomUUID().replaceAll('-','');
@@ -88,6 +88,14 @@ export function mountIdentity(parent,mode){
   }
   const save=button('Сохранить привязку',guard(async()=>{save.disabled=true;try{await bindStory(story,collect());if(personaItem){host.replaceChildren();renderBinding(host,personaItem)}else await refresh();tell('Привязка сохранена для этой истории')}finally{save.disabled=false}}));
   card.append(save);
+  if(mode==='persona'&&personaItem&&b.persona===personaItem.id){
+   const d=el('details','panel-card');d.append(el('summary','','✧ Переименовать в истории'));card.append(d);
+   const target=personaItem.facets?.find(f=>f.id===b.facet)?.name||personaItem.name;
+   const old=field(d,'Старое имя',personaItem.name),next=field(d,'Новое имя',target),first=field(d,'С сообщения (необязательно)',''),last=field(d,'По сообщение (необязательно)','');
+   first.type=last.type='number';first.min=last.min='1';
+   d.append(el('p','panel-note','Только подписи сообщений пользователя с точным старым именем в этой истории. Текст, свайпы и другие персонажи не меняются. Можно отменить через Undo. Проверенные тома и Evidence с изменёнными источниками могут потребовать повторной проверки.'));
+   d.append(button('Переименовать сообщения',guard(async()=>{if(!confirm('Переименовать сообщения пользователя «'+old.value+'» в «'+next.value+'»? Источники памяти могут потребовать повторной проверки.'))return;await renameUserHistory(story,old.value,next.value,first.value?Number(first.value):undefined,last.value?Number(last.value):undefined);host.replaceChildren();renderBinding(host,personaItem);tell('Подписи сообщений изменены')})));
+  }
  }
  function editor(item,galleryOnly=false){
   ++token;body.replaceChildren();const draft=structuredClone(item),bar=el('div','library-bar');bar.append(button('‹ Назад',guard(refresh)));body.append(bar,el('h3','panel-section',item.name||item.payload?.data?.name||'Новая запись'));

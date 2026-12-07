@@ -1,19 +1,19 @@
 // Optional display projections. No rule ever edits stored messages.
-import {scriptList} from './regex-core.js';
+import {scriptList,nativeSettings} from './regex-core.js';
 const KEY='starlight-display-rules-v1',MAX_TEXT=256000;
 const validate=rules=>{if(!Array.isArray(rules)||rules.length>30)throw Error('До 30 правил');return rules.map(r=>{if(!r||typeof r.pattern!=='string'||r.pattern.length>2000||typeof r.replacement!=='string'||r.replacement.length>4000||typeof r.flags!=='string'||!/^[gimsuy]*$/.test(r.flags))throw Error('Некорректное правило');new RegExp(r.pattern,r.flags);return {name:String(r.name||'').slice(0,100),pattern:r.pattern,flags:r.flags,replacement:r.replacement,enabled:r.enabled!==false}})};
 function load(){try{return validate(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch{return []}}
 export function createDisplayPipeline(onResult,onError){
- let rules=load(),native=[],scopeEpoch=0,worker=null,active=null,timer=0,queue=[],seen=new WeakSet(),suspended=false;
+ let rules=load(),native=[],scopeEpoch=0,features=nativeSettings(),reported=new Set(),worker=null,active=null,timer=0,queue=[],seen=new WeakSet(),suspended=false;
  function reset(){clearTimeout(timer);worker?.terminate();worker=null;active=null;queue=[];seen=new WeakSet();suspended=false}
  function stop(reason){reset();suspended=true;onError(reason+' · исходный текст сохранён')}
  function pump(){
   if(active||!queue.length||suspended)return;
-  if(!worker){worker=new Worker('/display-regex-worker.js',{type:'module'});worker.onmessage=e=>{const row=active;clearTimeout(timer);active=null;if(!row)return;if(e.data.error){stop(e.data.error);return}onResult(row,e.data.text);pump()};worker.onerror=()=>stop('Ошибка display-регексов')}
+  if(!worker){worker=new Worker('/display-regex-worker.js',{type:'module'});worker.onmessage=e=>{const row=active;clearTimeout(timer);active=null;if(!row)return;if(e.data.error){stop(e.data.error);return}onResult(row,e.data.text);const fresh=(e.data.guarded??[]).filter(n=>!reported.has(n));if(fresh.length){for(const n of fresh)reported.add(n);onError('Native compatibility · HTML display skipped: '+fresh.join(', '))}pump()};worker.onerror=()=>stop('Ошибка display-регексов')}
   active=queue.shift();timer=setTimeout(()=>stop('Display-регекс превысил лимит времени'),750);
   worker.postMessage({text:active.text,legacy:rules.filter(r=>r.enabled),rules:native,options:{placement:active.role==='user'?1:2,depth:active.displayDepth??0,mode:'display',env:active.displayEnv??{}}});
  }
- return {depthSensitive:()=>native.some(r=>!r.disabled&&(r.minDepth!=null||r.maxDepth!=null)),reset,reload(){reset();rules=load()},async configure(preset){const ticket=++scopeEpoch;reset();rules=load();native=[];try{const [g,p]=await Promise.all([fetch('/api/regex/global').then(r=>{if(!r.ok)throw Error('Global regex unavailable');return r.json()}),preset?fetch('/api/spectrum/'+preset).then(r=>{if(!r.ok)throw Error('Preset regex unavailable');return r.json()}):null]);if(ticket!==scopeEpoch)return false;native=[...(g.enabled!==false?g.rules:[]),...(p&&p.preset.extensions?.starlight_regex_enabled!==false?scriptList(p.preset):[])];reset();return true}catch(e){if(ticket===scopeEpoch)onError(e.message);return false}},enqueue(row){if(suspended||!rules.some(r=>r.enabled)&&!native.some(r=>!r.disabled)||row.text.length>MAX_TEXT||seen.has(row)||queue.length>=40)return;seen.add(row);queue.push(row);pump()}};
+ return {features:()=>features,depthSensitive:()=>native.some(r=>!r.disabled&&(r.minDepth!=null||r.maxDepth!=null)),reset,reload(){reset();rules=load()},async configure(preset){const ticket=++scopeEpoch;reset();rules=load();native=[];reported.clear();try{const [g,p]=await Promise.all([fetch('/api/regex/global').then(r=>{if(!r.ok)throw Error('Global regex unavailable');return r.json()}),preset?fetch('/api/spectrum/'+preset).then(r=>{if(!r.ok)throw Error('Preset regex unavailable');return r.json()}):null]);if(ticket!==scopeEpoch)return false;features=nativeSettings(g.native);native=[...(g.enabled!==false?g.rules:[]),...(p&&p.preset.extensions?.starlight_regex_enabled!==false?scriptList(p.preset):[])];reset();return true}catch(e){if(ticket===scopeEpoch)onError(e.message);return false}},enqueue(row){if(suspended||!rules.some(r=>r.enabled)&&!native.some(r=>!r.disabled)||row.text.length>MAX_TEXT||seen.has(row)||queue.length>=40)return;seen.add(row);queue.push(row);pump()}};
 }
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};

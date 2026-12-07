@@ -98,10 +98,10 @@ function makeRow(row){
   el.classList.add('live-message');el.dataset.temporary='true';
   const content=textEl('div','live-content',''),state=textEl('div','live-error','');state.hidden=true;
   const message=textEl('span','',''),dismiss=textEl('button','','Закрыть');dismiss.type='button';dismiss.onclick=()=>discardLive();state.setAttribute('role','status');state.append(message,dismiss);el.append(content,state);
-  el.updateLive=next=>{const nextContent=textEl('div','live-content','');const projected=mode.value==='raw'||next.role==='user'?next.text:streamProjection(next.text);renderManuscript(nextContent,{...next,assistant:working?.assistant,text:working?.assistant?next.text:projected},mode.value,live?.folds??new Set());reconcileStream(content,nextContent);state.hidden=!next.failure;message.textContent=next.failure??'';el.classList.toggle('live-failed',!!next.failure);el.setAttribute('aria-busy',String(next.role==='assistant'&&!next.failure));tokens.textContent=next.text?'≈'+Math.ceil(next.text.length/3.5)+'t':''};
+  el.updateLive=next=>{const nextContent=textEl('div','live-content','');const projected=mode.value==='raw'||next.role==='user'?next.text:streamProjection(next.text);renderManuscript(nextContent,{...next,assistant:working?.assistant,text:working?.assistant?next.text:projected},mode.value,live?.folds??new Set(),display.features());reconcileStream(content,nextContent);state.hidden=!next.failure;message.textContent=next.failure??'';el.classList.toggle('live-failed',!!next.failure);el.setAttribute('aria-busy',String(next.role==='assistant'&&!next.failure));tokens.textContent=next.text?'≈'+Math.ceil(next.text.length/3.5)+'t':''};
   el.updateLive(row);return el;
  }
- renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds);
+ renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds,display.features());
  const terminal=!!working&&!row.assistantWelcome&&!row.error&&row.role==='assistant'&&row.id===count-1;
  if(row.swipeCount>1||terminal){
   const controls=document.createElement('div');controls.className='swipes';

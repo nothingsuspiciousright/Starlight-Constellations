@@ -1,5 +1,5 @@
 import {currentStory} from './narrative.js';
-import {scriptList,setScriptList,importedRules,validateRules} from './regex-core.js';
+import {scriptList,setScriptList,importedRules,validateRules,nativeFeatures,nativeSettings} from './regex-core.js';
 import {mountDisplayRules} from './display-regex.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn,label=t)=>{const b=el('button','',t);b.type='button';b.onclick=fn;b.setAttribute('aria-label',label);return b};
@@ -86,6 +86,9 @@ export function mountRegexStudio(parent){
     changed();await paint();status.textContent=move?'Moved':'Copied';
    }finally{busy=false}
   }
+  const built=el('details','panel-card regex-list');built.open=true;built.append(el('summary','','✧ Native Scripts · Constellations'),el('p','panel-note','Built-in rendering only · independent of imported scripts. Off = plain readable content. HTML compatibility guard always protects display.'));root.append(built);
+  const flags=nativeSettings(g.native),controls=nativeFeatures.map(([k,title])=>[k,field(built,title,flags[k],'checkbox')]);
+  built.append(button('Save native scripts',safe(async()=>{if(gs&&JSON.stringify(gs.get())!==JSON.stringify(g.rules)||ps&&JSON.stringify(ps.get())!==JSON.stringify(scriptList(p.preset)))throw Error('Save edited scripts first');await api('/api/regex/global',{revision:g.revision,rules:g.rules,enabled:g.enabled,native:Object.fromEntries(controls.map(([k,n])=>[k,n.checked]))});changed();await paint();status.textContent='Native formatting saved'})));
   gs=mountScriptList(root,{title:'Global Scripts',rules:g.rules,enabled:g.enabled!==false,test,transfer:p?{copyLabel:'Copy to current preset',moveLabel:'Move to current preset',run:(...args)=>doTransfer(true,...args)}:null});
   root.append(button('Save global scripts',safe(async()=>{await saveGlobal(gs.get(),gs.enabled());changed();await paint();status.textContent='Global scripts saved'})));
   if(p){ps=mountScriptList(root,{title:'Preset Scripts · '+p.name,rules:scriptList(p.preset),enabled:p.preset.extensions?.starlight_regex_enabled!==false,test,transfer:{copyLabel:'Copy to global',moveLabel:'Move to global',run:(...args)=>doTransfer(false,...args)}});root.append(button('Save preset scripts',safe(async()=>{await savePreset(ps.get(),ps.enabled());changed();await paint();status.textContent='Preset scripts saved'})))}else{const empty=el('details','panel-card regex-list');empty.open=true;empty.append(el('summary','','Preset Scripts · '+(story?'Built-in preset':'No active story')+' · 0 scripts'),el('p','panel-note','Select a saved preset in Prompt Engine and save the story settings to show its rules here.'));root.append(empty)}

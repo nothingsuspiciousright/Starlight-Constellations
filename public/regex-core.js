@@ -6,8 +6,14 @@ export function validateRules(rules){if(!Array.isArray(rules)||rules.length>200)
 export function importedRules(value){const a=Array.isArray(value)?value:Array.isArray(value?.extension_settings?.regex)?value.extension_settings.regex:Array.isArray(value?.regex)?value.regex:value?.findRegex!==undefined?[value]:null;return validateRules(a)}
 export const escapePattern=s=>String(s).replace(/[.*+?^${}()|[\]\\/]/g,'\\$&').replace(/\n/g,'\\n').replace(/\r/g,'\\r');
 function substitute(s,env,escaped=false){return s.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(m,k)=>{k=k.toLowerCase();if(!Object.hasOwn(env,k))return m;return escaped?escapePattern(env[k]):String(env[k])})}
-export function runScripts(input,rules,{placement=2,depth=0,mode='prompt',edit=false,env={},trace=false}={}){
- let text=input;if(typeof text!=='string'||text.length>512000)throw Error('Regex input exceeds limit');const steps=[];
+// Built-in render features are separate from imported scripts.
+export const nativeFeatures=[['header','Scene Header'],['stat','Statblocks · Easel & Contact'],['recap','Recap'],['transition','Scene Transitions'],['paper','Letters · Notes · Documents'],['dialogue','Celestial Whisper · Dialogue'],['recapAccents','Recap highlights · Core Items'],['reasoning','Oracle’s Reverie']];
+export function nativeSettings(value){return Object.fromEntries(nativeFeatures.map(([k])=>[k,value?.[k]!==false]))}
+const nativeTags=new Set(['ru','en','mobile_header','statblock','sola_easel','letter','diary','note','reasoning','think']);
+function foreignTags(s){const counts=new Map();for(const m of s.matchAll(/<!--[^]*?-->|<\/?([a-z][\w:-]*)(?=[\s/>])(?:"[^"]*"|'[^']*'|[^'">])*?>/gi)){if(m[1]&&nativeTags.has(m[1].toLowerCase()))continue;counts.set(m[0],(counts.get(m[0])??0)+1)}return counts}
+export function addsForeignMarkup(before,after){if(before===after||!after.includes('<'))return false;const prior=foreignTags(before);for(const [tag,n] of foreignTags(after))if(n>(prior.get(tag)??0))return true;return false}
+export function runScripts(input,rules,{placement=2,depth=0,mode='prompt',edit=false,env={},trace=false,protectMarkup=mode==='display'}={}){
+ let text=input;if(typeof text!=='string'||text.length>512000)throw Error('Regex input exceeds limit');const steps=[],guarded=[];
  for(const r of rules){
   const name=String(r.scriptName??'Unnamed script'),record={name,id:r.id??null,status:'skipped',count:0};
   let reason=r.disabled?'disabled':!r.findRegex?'empty pattern':!r.placement?.includes(placement)?'placement':edit&&!r.runOnEdit?'runOnEdit':r.minDepth!=null&&Number(r.minDepth)>=-1&&depth<Number(r.minDepth)||r.maxDepth!=null&&Number(r.maxDepth)>=0&&depth>Number(r.maxDepth)?'depth':r.markdownOnly||r.promptOnly?!(r.markdownOnly&&mode==='display'||r.promptOnly&&mode==='prompt')?'mode':null:null;
@@ -23,9 +29,10 @@ export function runScripts(input,rules,{placement=2,depth=0,mode='prompt',edit=f
     const value=substitute(result,env);replacementSize+=value.length;if(replacementSize>1000000)throw Error('Replacement output limit');return value;
    });
    if(text.length>1000000)throw Error('Output limit');
+   if(protectMarkup&&addsForeignMarkup(before,text)){text=before;guarded.push(name);if(trace)steps.push({...record,reason:'native HTML compatibility guard',captures});continue}
    if(trace)steps.push({...record,status:'applied',captures,changed:before!==text});
   }catch(e){throw Error(name+': '+e.message)}
  }
- return {text,steps};
+ return {text,steps,guarded};
 }
-export function projectScripts(input,rules,options={}){if(options.mode==='ordinary')return runScripts(input,rules,options);const first=runScripts(input,rules.filter(r=>!r.markdownOnly&&!r.promptOnly),{...options,mode:'ordinary'}),second=runScripts(first.text,rules.filter(r=>r.markdownOnly||r.promptOnly),options);return {text:second.text,steps:[...first.steps,...second.steps]}}
+export function projectScripts(input,rules,options={}){if(options.mode==='ordinary')return runScripts(input,rules,options);const first=runScripts(input,rules.filter(r=>!r.markdownOnly&&!r.promptOnly),{...options,mode:'ordinary',protectMarkup:options.mode==='display'}),second=runScripts(first.text,rules.filter(r=>r.markdownOnly||r.promptOnly),options);return {text:second.text,steps:[...first.steps,...second.steps],guarded:[...first.guarded,...second.guarded]}}

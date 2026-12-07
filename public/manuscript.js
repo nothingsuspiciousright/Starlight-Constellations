@@ -1,3 +1,4 @@
+import {nativeSettings} from './regex-core.js';
 import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function inline(host,text,drop,recap=false){
@@ -30,29 +31,34 @@ function markdown(host,text,drop,dialogue=false,recap=false){
  }
 }
 const labels={location:'',date:'',time:'',time_of_day:'',weather:'',temperature:'',temp:'',temperature_c:'',temperature_f:'',sensory_palette:'',senses:''};
-function details(kind,text,label,rowId,index,folds){
+function details(kind,text,label,rowId,index,folds,accents=true){
  const d=el('details','recap manuscript-'+kind),key=rowId+':'+index+':'+kind;
  d.append(el('summary','',label));const content=el('div','fold-content');d.append(content);let rendered=false;
- const fill=()=>{if(!rendered){markdown(content,text,null,false,kind==='recap');rendered=true}};d.open=folds.has(key);if(d.open)fill();d.addEventListener('toggle',()=>{if(d.open){folds.add(key);if(folds.size>2000)folds.delete(folds.values().next().value);fill()}else folds.delete(key)});return d;
+ const fill=()=>{if(!rendered){markdown(content,text,null,false,kind==='recap'&&accents);rendered=true}};d.open=folds.has(key);if(d.open)fill();d.addEventListener('toggle',()=>{if(d.open){folds.add(key);if(folds.size>2000)folds.delete(folds.values().next().value);fill()}else folds.delete(key)});return d;
 }
-export function renderManuscript(article,row,mode,folds){
+export function renderManuscript(article,row,mode,folds,config){
+ const native=nativeSettings(config);
  const body=el('div','body');if(mode==='raw'){body.textContent=row.text;article.append(body);return}
  if(row.assistant){markdown(body,row.text,null,false);article.append(body);return}
  const {parts,large}=splitMessage(row.text),drop={pending:row.id===0&&row.role!=='system'&&document.body.dataset.drop!=='off'};
  // Keep .body restricted to narrative for legacy tests/selection. Put metadata beside it,
  // preserving ordering for transitions and in-story paper elements.
  let prose=body,added=false;function attach(){if(!prose.isConnected&&!article.contains(prose)){article.append(prose);added=true}}
- if(row.reasoning&&mode!=='book')article.append(details('reasoning',row.reasoning,"ORACLE'S REVERIE",row.id+':'+row.chosen,'extra',folds));
+ if(row.reasoning&&mode!=='book'){if(native.reasoning)article.append(details('reasoning',row.reasoning,"ORACLE'S REVERIE",row.id+':'+row.chosen,'extra',folds));else article.append(el('div','native-plain',row.reasoning))}
  for(const [i,p] of parts.entries()){
-  if(p.kind==='prose'){attach();markdown(prose,p.text,drop,row.role==='assistant');continue}
+  if(p.kind==='prose'){attach();markdown(prose,p.text,drop,native.dialogue&&row.role==='assistant');continue}
+  if(p.kind==='transition'&&!native.transition){attach();prose.append(el('p','native-plain','['+p.text+']'));continue}
   if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),at=p.text.indexOf(' · ');if(at>=0){label.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else label.textContent=p.text;divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
+  if(p.kind==='paper'&&!native.paper){attach();prose.append(el('p','native-plain',p.label));markdown(prose,p.text);continue}
   if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper');paper.append(el('div','paper-title','✧ '+p.label));markdown(paper,p.text);prose.append(paper);continue}
   if(mode==='book')continue;
+  const feature=p.kind==='stat'?'stat':p.kind;
+  if(native[feature]===false){article.append(el('div','native-plain',p.kind==='header'?p.fields.map(([k,v])=>k+': '+v).join('\n'):(p.label?p.label+'\n':'')+p.text));if(added)prose=el('div','body manuscript-continuation');continue}
   if(p.kind==='header'){
    const h=el('div','scene-header manuscript-header');h.append(el('span','','✦'));
    for(const [k,v] of p.fields){const line=el(k==='location'?'strong':'small','header-field');line.textContent=(Object.hasOwn(labels,k)?'':k+' · ')+v;h.append(line)}article.append(h);
   }else if(p.kind==='stat'){const box=el('section','mini-stat manuscript-stat');box.append(el('div','stat-label','✧ '+p.label));markdown(box,p.text);article.append(box)}
-  else if(p.kind==='recap'||p.kind==='reasoning')article.append(details(p.kind,p.text,p.kind==='recap'?'RECAP':"ORACLE'S REVERIE",row.id+':'+row.chosen,i,folds));
+  else if(p.kind==='recap'||p.kind==='reasoning')article.append(details(p.kind,p.text,p.kind==='recap'?'RECAP':"ORACLE'S REVERIE",row.id+':'+row.chosen,i,folds,native.recapAccents));
   if(added)prose=el('div','body manuscript-continuation');
  }
  if(!added){article.append(body)}

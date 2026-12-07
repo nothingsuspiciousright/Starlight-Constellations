@@ -52,3 +52,12 @@ test('incomplete manifest and bad object do not silently become history',async t
  assert.equal((await story.snapshot(v.id)).revision,0);const [object]=await readdir(join(data,'objects'));await writeFile(join(data,'objects',object),'corrupt');
  await assert.rejects(exported(story,v.id,0),/Object checksum mismatch/);
 });
+
+test('explicit user history rename is exact, role and range limited, and undoable',async t=>{
+ const {story}=await setup(t);let v=await story.create({title:'Facet rename',text:'Mell spoke.',role:'user',name:'Mell'});const id=v.id;
+ for(const [role,name,text] of [['assistant','Mell','Narrator with same name'],['user','Mell','Another Mell line'],['user','Other','Different persona'],['user','Mell','Outside selected range']])v=await story.mutate(id,{revision:v.revision,op:'append',role,name,text});
+ const ids=(await story.snapshot(id)).rowIds,prior=await exported(story,id,v.revision);
+ v=await story.mutate(id,{revision:v.revision,op:'rename-user-history',from:'Mell',to:'Gretel',first:1,last:4});
+ const a=rows(await exported(story,id,v.revision));assert.deepEqual(a.map(x=>x.name),['Gretel','Mell','Gretel','Other','Mell']);assert.deepEqual(a.map(x=>x.mes),rows(prior).map(x=>x.mes));assert.deepEqual((await story.snapshot(id)).rowIds,ids);
+ v=await story.mutate(id,{revision:v.revision,op:'undo'});assert.equal(await exported(story,id,v.revision),prior);
+});
