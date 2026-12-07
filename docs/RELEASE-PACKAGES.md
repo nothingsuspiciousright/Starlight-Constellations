@@ -51,3 +51,5 @@ P09.5 v0.5.0-dev.5: independent Genesis/Anima, isolated evidence extraction, ASK
 P09.6 v0.5.0-dev.6 first increment: reviewed Stable Memory and Deep Archive, local bilingual retrieval, source-bound relation review and opt-in branch inheritance; CI pending. Automatic capsule generation/audit and richer semantic/epoch architecture remain open.
 
 P09.7 v0.5.0-dev.7: first stabilization increment, archive fallback continuity gate, protected-tail budgeting, diagnostics and synthetic context matrix. CI pending; full semantic quality and real-device gates remain open.
+
+P09.8a v0.5.0-dev.8: first native Regex Studio and shared prompt/display projection. CI pending; full ST and Sola fixture parity not yet established. World Info next increment.

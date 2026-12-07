@@ -18,7 +18,7 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/regex-core.js',['regex-core.js','text/javascript']],['/regex-studio.js',['regex-studio.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
 const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
@@ -124,6 +124,16 @@ createServer(async(req,res)=>{
       await generate({...body,connection:await credentials.resolve(body.connection)},controller.signal,emit);res.end();
      }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped or timed out':'Generation failed';if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message})+'\n');res.end()}}
      finally{clearTimeout(timer)}return;
+    }
+    if(url.pathname==='/api/regex/global'){
+     try{
+      if(req.method==='GET'){json(res,200,await spectrum.regexStore.get());return}
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8*1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid body');
+      json(res,200,await spectrum.regexStore.save(body));
+     }catch(e){json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Regex store unavailable'})}return;
     }
     if(url.pathname.startsWith('/api/spectrum')){
      try{

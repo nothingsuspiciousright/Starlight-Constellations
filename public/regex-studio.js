@@ -1,0 +1,92 @@
+import {currentStory} from './narrative.js';
+import {scriptList,setScriptList,importedRules,validateRules} from './regex-core.js';
+import {mountDisplayRules} from './display-regex.js';
+const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
+const button=(t,fn,label=t)=>{const b=el('button','',t);b.type='button';b.onclick=fn;b.setAttribute('aria-label',label);return b};
+const field=(host,label,value='',type='text')=>{const l=el('label',type==='checkbox'?'setting-toggle':'library-field',label),i=el(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type;if(type==='checkbox')i.checked=!!value;else if(type!=='file')i.value=value??'';i.setAttribute('aria-label',label);l.append(i);host.append(l);return i};
+function select(host,label,options,value){const l=el('label','library-field',label),s=el('select');s.setAttribute('aria-label',label);for(const [v,t] of options){const o=el('option','',t);o.value=v;s.append(o)}s.value=value;l.append(s);host.append(l);return s}
+const download=(name,v)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(v,null,2)],{type:'application/json'})),a=el('a');a.href=u;a.download=name.replace(/[\\/:*?"<>|]/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+const newId=()=>globalThis.crypto?.randomUUID?.()??'rx-'+Date.now().toString(36)+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2)),x=>x.toString(36)).join('-');
+const sampleRule=()=>({id:newId(),scriptName:'New script',findRegex:'',replaceString:'',trimStrings:[],placement:[2],disabled:false,markdownOnly:false,promptOnly:true,runOnEdit:true,substituteRegex:0,minDepth:null,maxDepth:null});
+const clone=x=>structuredClone(x);
+const headers={'Content-Type':'application/json','X-Starlight-Import':'1'};
+async function api(url,body){const r=await fetch(url,body===undefined?{}:{method:'POST',headers,body:JSON.stringify(body)}),v=await r.json();if(!r.ok)throw Error(v.error||'HTTP '+r.status);return v}
+function changed(){document.dispatchEvent(new Event('starlight:display-rules'))}
+function workerTest(text,rules,options){return new Promise((resolve,reject)=>{const w=new Worker('/display-regex-worker.js',{type:'module'}),timer=setTimeout(()=>{w.terminate();reject(Error('Regex timeout · input unchanged'))},750);const finish=()=>{clearTimeout(timer);w.terminate()};w.onmessage=e=>{finish();e.data.error?reject(Error(e.data.error)):resolve(e.data)};w.onerror=()=>{finish();reject(Error('Regex worker failed'))};w.postMessage({text,rules,options:{...options,trace:true}})})}
+function tester(parent,getRules){
+ const d=el('details','panel-card regex-tester');d.append(el('summary','','✧ Regex Tester'));parent.append(d);
+ const text=field(d,'Test input','','textarea'),mode=select(d,'Test mode',[['prompt','Prompt'],['display','Display'],['ordinary','Ordinary / edit']],'prompt'),placement=select(d,'Placement',[['1','User input'],['2','AI output'],['3','Slash command'],['5','World Info'],['6','Reasoning']],'2'),depth=field(d,'Depth',0,'number'),edit=field(d,'Run as edit',false,'checkbox'),char=field(d,'Sample {{char}}','Narrator'),user=field(d,'Sample {{user}}','You');
+ const out=field(d,'Result','','textarea');out.readOnly=true;const trace=el('div','regex-trace'),status=el('p','panel-note');d.append(status,trace);
+ const run=button('Test regex chain',async()=>{run.disabled=true;trace.replaceChildren();out.value='';try{const rules=getRules();if(!Array.isArray(rules)||rules.length>400)throw Error('Too many scripts in chain');if(text.value.length>100000)throw Error('Tester limit 100000 characters');const v=await workerTest(text.value,rules,{placement:Number(placement.value),depth:Number(depth.value),mode:mode.value,edit:edit.checked,env:{char:char.value,user:user.value}});out.value=v.text;status.textContent=v.steps.reduce((n,r)=>n+r.count,0)+' matches · '+v.steps.length+' steps · no changes to chat';for(const r of v.steps){const s=el('details','panel-card');s.append(el('summary','',r.name+' · '+r.status+' · '+(r.reason??r.count+' matches')));if(r.captures?.length){const t=el('pre','regex-captures',JSON.stringify(r.captures,null,2));s.append(t)}trace.append(s)}}catch(e){status.textContent=e.message}finally{run.disabled=false}});d.insertBefore(run,out.parentElement);
+ return {open(rule){d.open=true;if(rule){getRules=()=>[rule];status.textContent='Testing '+(rule.scriptName??'script')};d.scrollIntoView({block:'nearest'})},all(fn){getRules=fn;d.open=true;status.textContent='Testing current chain'}};
+}
+export function mountInlineRegexTester(parent,getRules){return tester(parent,getRules)}
+export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{},transfer=null,test=null}){
+ let list=clone(rules),on=enabled,expanded=-1,menu=-1,drag=null;
+ const root=el('details','panel-card regex-list');root.open=true;const heading=el('summary',''),body=el('div','regex-list-body'),tools=el('div','regex-tools'),status=el('p','panel-note'),rows=el('div','regex-rows');root.append(heading,body);body.append(tools,status,rows);parent.append(root);
+ const toggle=field(tools,'Enable scope',on,'checkbox'),search=field(tools,'Find scripts','','search');toggle.onchange=()=>{on=toggle.checked;notify();paint()};search.oninput=()=>paint();
+ function notify(){onChange(clone(list),on)}
+ function safe(fn){return async()=>{try{await fn();status.textContent=''}catch(e){status.textContent=e.message}}}
+ function move(i,j){if(i===j||j<0||j>=list.length)return;const [r]=list.splice(i,1);list.splice(j,0,r);expanded=menu=-1;notify();paint()}
+ function editor(host,r,i){
+  const name=field(host,'Script name',r.scriptName),find=field(host,'Find Regex',r.findRegex,'textarea'),replace=field(host,'Replace With',r.replaceString,'textarea'),trim=field(host,'Trim strings (one per line)',(r.trimStrings??[]).join('\n'),'textarea');
+  const placements=el('div','regex-placements');host.append(placements);const known=[1,2,3,5,6],picks=known.map((v,j)=>[v,field(placements,['User input','AI output','Slash command','World Info','Reasoning'][j],r.placement?.includes(v),'checkbox')]);
+  const md=field(host,'Display Only',r.markdownOnly,'checkbox'),pr=field(host,'Prompt Only',r.promptOnly,'checkbox'),edit=field(host,'Run On Edit',r.runOnEdit,'checkbox'),sub=select(host,'Substitute Regex',[['0','None'],['1','Raw'],['2','Escaped']],String(r.substituteRegex??0)),min=field(host,'Min depth',r.minDepth??'','number'),max=field(host,'Max depth',r.maxDepth??'','number');
+  const collect=()=>({...r,scriptName:name.value,findRegex:find.value,replaceString:replace.value,trimStrings:trim.value?trim.value.split('\n'):[],placement:[...(r.placement??[]).filter(v=>!known.includes(v)),...picks.filter(([,c])=>c.checked).map(([v])=>v)],markdownOnly:md.checked,promptOnly:pr.checked,runOnEdit:edit.checked,substituteRegex:Number(sub.value),minDepth:min.value===''?null:Number(min.value),maxDepth:max.value===''?null:Number(max.value)});
+  host.append(button('Apply script edits',safe(()=>{const v=collect();validateRules([v]);list[i]=v;expanded=-1;notify();paint()})),button('Test this script',()=>test?.(collect())));
+ }
+ function paint(){
+  heading.textContent=title+' · '+list.length+' scripts';rows.replaceChildren();const q=search.value.toLowerCase();
+  for(const [i,r] of list.entries()){
+   if(q&&!String(r.scriptName??'').toLowerCase().includes(q))continue;
+   const box=el('div','regex-script'+(r.disabled?' regex-disabled':'')),row=el('div','regex-row');box.dataset.index=i;rows.append(box);box.append(row);
+   const grip=button('⠿',()=>{},'Reorder '+(r.scriptName??i));grip.className='prompt-grip';grip.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();move(i,i+(e.key==='ArrowUp'?-1:1))}};
+   grip.onpointerdown=e=>{if(e.button!==0||!e.isPrimary)return;drag={i,y:e.clientY};grip.setPointerCapture(e.pointerId)};
+   grip.onpointerup=e=>{const d=drag;drag=null;if(!d||Math.abs(e.clientY-d.y)<6)return;const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.regex-script');if(hit&&rows.contains(hit))move(i,Number(hit.dataset.index))};grip.onpointercancel=()=>drag=null;
+   const label=el('span','regex-name',r.scriptName??'Unnamed script');label.title=label.textContent;
+   const active=el('input');active.type='checkbox';active.checked=!r.disabled;active.setAttribute('aria-label','Enable '+label.textContent);active.onchange=()=>{r.disabled=!active.checked;notify();paint()};
+   row.append(grip,label,active,button('…',()=>{menu=menu===i?-1:i;expanded=-1;paint()},'Actions '+label.textContent),button('✎',()=>{expanded=expanded===i?-1:i;menu=-1;paint()},'Edit '+label.textContent),button('⌫',()=>{if(confirm('Delete '+label.textContent+'?')){list.splice(i,1);expanded=menu=-1;notify();paint()}},'Delete '+label.textContent));
+   if(menu===i){const m=el('div','regex-menu');box.append(m);m.append(button('↑',()=>move(i,i-1),'Move up'),button('↓',()=>move(i,i+1),'Move down'),button('Duplicate',()=>{list.splice(i+1,0,{...clone(r),id:newId()});menu=-1;notify();paint()}),button('Test',()=>test?.(clone(r))),button('Export JSON',()=>download(r.scriptName??'regex',r)));
+    if(transfer){m.append(button(transfer.copyLabel,safe(()=>transfer.run(i,false,clone(list),on))),button(transfer.moveLabel,safe(()=>transfer.run(i,true,clone(list),on))))}
+   }
+   if(expanded===i){const d=el('div','regex-editor');box.append(d);editor(d,r,i)}
+  }
+ }
+ const input=field(tools,'Import scripts','','file');input.multiple=true;input.accept='.json,application/json';input.onchange=safe(async()=>{let incoming=[];for(const f of input.files){if(f.size>8*1024*1024)throw Error('File exceeds 8 MiB');incoming.push(...importedRules(JSON.parse(await f.text())))}if(!incoming.length)return;const replace=confirm('Replace existing scripts? Cancel = merge, preserving existing order.');const next=replace?incoming:[...list,...incoming];validateRules(next);if(!confirm('Import '+incoming.length+' scripts ('+(replace?'replace':'merge')+')?'))return;list=clone(next);expanded=menu=-1;notify();paint();input.value=''});
+ tools.append(button('＋ Script',()=>{if(list.length>=200)return;list.push(sampleRule());expanded=list.length-1;search.value='';notify();paint()}),button('Export all JSON',()=>download(title,list)));
+ paint();return {get:()=>clone(list),enabled:()=>on};
+}
+export function mountRegexStudio(parent){
+ const root=el('section','regex-studio'),status=el('p','library-status');parent.append(root);root.append(status);let busy=false,epoch=0;
+ const safe=fn=>async()=>{if(busy)return;busy=true;try{await fn()}catch(e){status.textContent=e.message}finally{busy=false}};
+ async function paint(){
+  const ticket=++epoch,story=currentStory(),presetId=story?.spectrum?.preset??null;
+  const [g,p]=await Promise.all([api('/api/regex/global'),presetId?api('/api/spectrum/'+presetId):null]);if(!root.isConnected||ticket!==epoch)return;
+  root.replaceChildren(status);root.append(el('p','panel-note','Saved Global Scripts + current active preset. Edits are staged until saved. Original messages are never modified.'));
+  let gs,ps;const all=()=>[...(gs?.enabled()?gs.get():[]),...(ps?.enabled()?ps.get():[])];
+  const testing=el('div'),testerView=tester(testing,all),test=r=>testerView.open(r);
+  const saveGlobal=(rules,enabled)=>api('/api/regex/global',{revision:g.revision,rules,enabled});
+  const savePreset=(rules,enabled)=>{if(!p)throw Error('Select a saved preset in Prompt Engine first');const preset=setScriptList(clone(p.preset),rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled};return api('/api/spectrum/'+p.id,{name:p.name,revision:p.revision,preset})};
+  async function doTransfer(fromGlobal,index,move,rules,enabled){
+   if(busy)throw Error('Another save is running');busy=true;
+   try{
+    if(!p)throw Error('Select a saved preset first');const source=fromGlobal?gs:ps,dest=fromGlobal?ps:gs,sourceSaved=fromGlobal?g.rules:scriptList(p.preset),destSaved=fromGlobal?scriptList(p.preset):g.rules;
+    if(JSON.stringify(rules)!==JSON.stringify(sourceSaved)||JSON.stringify(dest.get())!==JSON.stringify(destSaved)||enabled!==(fromGlobal?g.enabled!==false:p.preset.extensions?.starlight_regex_enabled!==false)||dest.enabled()!==(fromGlobal?p.preset.extensions?.starlight_regex_enabled!==false:g.enabled!==false))throw Error('Save both sections before copying or moving.');
+    const item=clone(rules[index]),target=dest.get();if(!item)throw Error('Rule no longer exists');
+    if(!move)item.id=newId();else if(item.id!=null&&target.some(x=>x.id===item.id))throw Error('Destination ID collision; resolve before moving');
+    if(!confirm((move?'Move':'Copy')+' '+item.scriptName+'? '+(!move?'Both enabled copies may execute.':'Destination is saved before removing source.')))return;
+    validateRules([...target,item]);const writeDest=fromGlobal?savePreset:saveGlobal,writeSource=fromGlobal?saveGlobal:savePreset;
+    await writeDest([...target,item],dest.enabled());
+    if(move){try{await writeSource(rules.filter((_,i)=>i!==index),enabled)}catch(e){changed();await paint();status.textContent='Destination saved, source retained. Move incomplete: '+e.message;return}}
+    changed();await paint();status.textContent=move?'Moved':'Copied';
+   }finally{busy=false}
+  }
+  gs=mountScriptList(root,{title:'Global Scripts',rules:g.rules,enabled:g.enabled!==false,test,transfer:p?{copyLabel:'Copy to current preset',moveLabel:'Move to current preset',run:(...args)=>doTransfer(true,...args)}:null});
+  root.append(button('Save global scripts',safe(async()=>{await saveGlobal(gs.get(),gs.enabled());changed();await paint();status.textContent='Global scripts saved'})));
+  if(p){ps=mountScriptList(root,{title:'Preset Scripts · '+p.name,rules:scriptList(p.preset),enabled:p.preset.extensions?.starlight_regex_enabled!==false,test,transfer:{copyLabel:'Copy to global',moveLabel:'Move to global',run:(...args)=>doTransfer(false,...args)}});root.append(button('Save preset scripts',safe(async()=>{await savePreset(ps.get(),ps.enabled());changed();await paint();status.textContent='Preset scripts saved'})))}else root.append(el('p','panel-note','Preset Scripts · select and save a preset in Prompt Engine first.'));
+  root.append(button('Test active chain',()=>testerView.all(all)),testing);
+  const legacy=el('details','panel-card');legacy.append(el('summary','','Legacy local display rules'));root.append(legacy);mountDisplayRules(legacy);
+  legacy.append(button('Import legacy into globals',safe(async()=>{let old;try{old=JSON.parse(localStorage.getItem('starlight-display-rules-v1')||'[]')}catch{throw Error('Invalid legacy rules')};if(!old.length)throw Error('No legacy rules');if(JSON.stringify(gs.get())!==JSON.stringify(g.rules)||gs.enabled()!==(g.enabled!==false))throw Error('Save global edits first');if(!confirm('Copy legacy rules to server globals? Local originals will be retained as a disabled migration backup.'))return;const mapped=old.map(r=>({...sampleRule(),scriptName:r.name,findRegex:'/'+r.pattern+'/'+r.flags,replaceString:r.replacement,disabled:r.enabled===false,markdownOnly:true,promptOnly:false,placement:[1,2]}));await saveGlobal([...g.rules,...mapped],gs.enabled());localStorage.setItem('starlight-display-rules-v1-backup',JSON.stringify(old));localStorage.removeItem('starlight-display-rules-v1');changed();await paint();status.textContent='Legacy rules migrated; local backup retained'})));
+ }
+ safe(paint)();
+}

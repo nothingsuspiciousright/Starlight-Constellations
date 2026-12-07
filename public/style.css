@@ -632,3 +632,22 @@ body[data-reader="open"] #viewport{overscroll-behavior-y:none}
 #starlight-loading .star-11{--x:70%;--y:10%;--duration:6.0s;--delay:-9.13s}
 @keyframes silver-fall{0%,100%{opacity:0;transform:translate3d(0,-24px,0)}12%{opacity:.15}45%{opacity:.58}75%{opacity:0;transform:translate3d(-18px,82px,0)}76%{opacity:0;transform:translate3d(0,-24px,0)}}
 @media(prefers-reduced-motion:reduce){#starlight-loading .loading-star{animation:none;opacity:.22;transform:none}#starlight-loading .loading-star::before{display:none}}
+
+/* Compact native Regex Studio */
+#panel .regex-list{padding:7px;min-width:0}
+#panel .regex-list summary{font-size:13px;font-weight:600;cursor:pointer}
+#panel .regex-tools{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0}
+#panel .regex-tools>.library-field{flex:1 1 100%;min-width:0}
+#panel .regex-tools input{max-width:100%;min-width:0}
+#panel .regex-rows{display:grid;gap:3px;max-height:420px;overflow:auto;overscroll-behavior:contain}
+#panel .regex-script{border:1px solid var(--line);border-radius:6px;min-width:0;background:color-mix(in srgb,var(--ink) 2%,transparent)}
+#panel .regex-row{display:flex;align-items:center;gap:3px;padding:3px;min-width:0}
+#panel .regex-row button{flex:0 0 29px;min-width:0;height:30px;padding:2px;font-size:13px}
+#panel .regex-row .prompt-grip{flex-basis:22px;touch-action:none}
+#panel .regex-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#panel .regex-row input{flex-shrink:0}
+#panel .regex-disabled .regex-name{text-decoration:line-through;opacity:.55}
+#panel .regex-menu,#panel .regex-editor{padding:6px;border-top:1px solid var(--line)}
+#panel .regex-menu{display:flex;flex-wrap:wrap;gap:4px}
+#panel .regex-placements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#panel .regex-captures{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:11px}

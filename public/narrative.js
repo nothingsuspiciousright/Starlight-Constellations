@@ -115,7 +115,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft();const saved=readDraft(id);draft.value=typeof saved.text==='string'?saved.text:'';$('narrative-role').value=saved.role==='assistant'?'assistant':'user'}
- active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState,assistant:v.assistant===true})}finally{opening=false}sync();return true;
+ active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();return true;
 }
 async function adoptRevision(a,revision,ticket,identityChanged=false){
  let delta;try{delta=await(await api('/'+a.id+'/delta?base='+a.revision+'&revision='+revision)).json()}catch{return null}
@@ -126,7 +126,7 @@ async function adoptRevision(a,revision,ticket,identityChanged=false){
   if(ticket!==serial||active?.id!==a.id)return false;
   const identities=Object.fromEntries(entries);activePersona=identities.user??null;options={portraits:Object.fromEntries(entries.map(([k,v])=>[k,v.portrait])),names:Object.fromEntries(entries.map(([k,v])=>[k,v.name]))};
  }
- if(!patchHistory(delta,options))return null;
+ if(!patchHistory(delta,{...options,preset:delta.story.spectrum?.preset??null}))return null;
  active=delta.story;$('story-title').textContent=active.title;sync();return true;
 }
 async function operation(payload,anchor){

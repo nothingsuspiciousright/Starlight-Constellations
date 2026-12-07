@@ -1,5 +1,7 @@
 import {currentStory,saveSpectrum} from './narrative.js';
 import {observePreview} from './observatory.js';
+import {mountScriptList,mountInlineRegexTester} from './regex-studio.js';
+import {scriptList,setScriptList} from './regex-core.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path='',body){const r=await fetch('/api/spectrum'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r.json()}
@@ -90,8 +92,9 @@ export function mountSpectrum(parent){
    const commitOrder=()=>{const rows=entries.map(e=>({identifier:e.p.identifier,enabled:e.enabled}));const o=orders.find(x=>String(x.character_id)===editingOrder);if(o)o.order=rows;else {orders.push({character_id:editingOrder,order:rows});preset.prompt_order=orders};};
    order.onchange=()=>{commitOrder();prepare()};prepare();
    editor.append(button('＋ Блок',()=>{const p={identifier:crypto.randomUUID(),name:'Новый блок',role:'system',content:'',injection_position:0,injection_depth:0,injection_order:100};preset.prompts.push(p);entries.push({p,enabled:true});expanded=p.identifier;search.value='';paint()}));
-   const rules=preset.extensions?.regex_scripts??preset.regex_scripts??[];const rr=el('details','panel-card');rr.append(el('summary','','Prompt Regex · '+rules.length+' правил'),el('p','panel-note','Редактор JSON сохраняет исходные поля ST. Display-only правила не применяются к промпту.'));const raw=field(rr,'Regex scripts JSON',JSON.stringify(rules,null,2),'textarea');editor.append(rr);
-   editor.append(button('Сохранить пресет',safe(async()=>{commitOrder();const rr=JSON.parse(raw.value);if(!Array.isArray(rr))throw Error('Regex scripts must be an array');preset.extensions={...preset.extensions,regex_scripts:rr};const saved=await api('/'+v.id,{name:name.value,revision:v.revision,preset});await refresh(saved.id);say('Ревизия пресета сохранена')})),button('Экспорт пресета',()=>download(v.name,v.preset)));
+   const testHost=el('div'),tester=mountInlineRegexTester(testHost,()=>scriptList(preset));
+   const rules=mountScriptList(editor,{test:r=>tester.open(r),title:'Preset Scripts',rules:scriptList(preset),enabled:preset.extensions?.starlight_regex_enabled!==false,onChange:(rules,enabled)=>{setScriptList(preset,rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled}}});
+   editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost,button('Сохранить пресет',safe(async()=>{commitOrder();const saved=await api('/'+v.id,{name:name.value,revision:v.revision,preset});document.dispatchEvent(new Event('starlight:display-rules'));await refresh(saved.id);say('Ревизия пресета сохранена')})),button('Экспорт пресета',()=>download(name.value,preset)));
   }
   choose.onchange=safe(loadEditor);safe(loadEditor)();
  }

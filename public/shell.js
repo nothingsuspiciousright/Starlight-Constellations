@@ -9,7 +9,7 @@ import {openStory,currentStory} from './narrative.js';
 import {mountConnections} from './connections.js';
 import {normalizeTheme,themeDocument} from './theme-core.js';
 import {mountIdentity} from './identity.js';
-import {mountDisplayRules} from './display-regex.js';
+import {mountRegexStudio} from './regex-studio.js';
 const $=id=>document.getElementById(id);
 const groups=[
  ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['character','♙','Персонажи'],['persona','♧','Персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
@@ -105,7 +105,7 @@ function show(id,remember=true){
  const data=catalog[id];note(data[1]);
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id);
- if(id==='regex')mountDisplayRules(content);
+ if(id==='regex')mountRegexStudio(content);
  if(id==='prompt')mountSpectrum(content);
  if(id==='memory'||id==='palimpest')mountMemory(content,id);
  if(id==='summary')mountSummary(content,()=>show('providers',false),()=>show('palimpest',false));

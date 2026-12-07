@@ -151,7 +151,7 @@ export function updateLive(text,model,failure=''){
 export function patchHistory(delta,options={}){
  if(!working||!worker||delta.reload||working.id!==delta.story.id||!Array.isArray(delta.rows))return false;
  const added=delta.rows.reduce((s,x)=>s+x.raw.length*2,0);if(patchBytes+added>16*1024*1024)return false;patchBytes+=added;const anchor=captureAnchor(prefix,logicalTop()),follow=nearTail(),old=heights,wasLive=live;const parsed=delta.rows.map(x=>[x.index,readerRow(x.raw,x.index)]);
- live=null;tailHold=follow;sourceCount=count=delta.story.messages;working={...working,...options};request++;pending.clear();signature='';worker.postMessage({type:'patch',epoch,request,rows:delta.rows});
+ live=null;tailHold=follow;sourceCount=count=delta.story.messages;const previousPreset=working.preset;working={...working,...options};if(previousPreset!==working.preset)configureDisplay();else if(old.length!==count&&display.depthSensitive()){display.reset();for(const row of cache.values())delete row.displayText;}request++;pending.clear();signature='';worker.postMessage({type:'patch',epoch,request,rows:delta.rows});
  heights=new Float64Array(count).fill(ESTIMATE);heights.set(old.subarray(0,Math.min(old.length,count)));prefix=prefixHeights(heights);restore=null;$('number').max=count;
  for(const [id,row] of parsed){selected.delete(id);cache.set(id,row);replaceRow(id,row)}
  for(const [id,node] of nodes){if(id>=count){remove(id);continue}if(node.dataset.temporary==='true'&&cache.has(id))replaceRow(id,cache.get(id));if(options.portraits){const row=cache.get(id);if(row&&node.dataset.temporary!=='true')updatePortrait(nodes.get(id),row)}}
@@ -176,7 +176,7 @@ function render(){
  showEpigraph(a===0);
  const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[];
  for(const id of ids){
-  const temporary=liveRow(id),row=temporary??cache.get(id);if(row&&!temporary&&!working?.assistant&&mode.value!=='raw')display.enqueue(row);if(id<sourceCount&&!cache.has(id)&&(!temporary||live?.kind==='continue'&&!live.base))needed.push({id,variant:selected.get(id)});
+  const temporary=liveRow(id),row=temporary??cache.get(id);if(row&&!temporary&&!working?.assistant&&mode.value!=='raw'){row.displayDepth=count-id-1;row.displayEnv={char:working?.names?.assistant??row.name,user:working?.names?.user??'You'};display.enqueue(row);}if(id<sourceCount&&!cache.has(id)&&(!temporary||live?.kind==='continue'&&!live.base))needed.push({id,variant:selected.get(id)});
   if(row&&!nodes.has(id)){const node=makeRow(row);node.style.top=rowTop(id)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node)}
  }
  // Keep the DOM in logical reading order, including after reverse scrolling.
@@ -212,7 +212,7 @@ function jump(id){
 }
 export function openHistory(f,options=null){
  if(!(f instanceof File))return;
- save();epoch++;worker?.terminate();reset();working=options;initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
+ save();epoch++;worker?.terminate();reset();working=options;configureDisplay();initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
  worker.onerror=e=>{status.classList.remove('quiet-status');status.textContent='Ошибка чтения: '+e.message;pending.clear()};
  worker.onmessage=({data:m})=>{
@@ -246,7 +246,8 @@ $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()}
 function setMode(){document.body.dataset.reading=mode.value==='book'?'book':'normal';$('book-toggle').setAttribute('aria-pressed',String(mode.value==='book'));$('book-toggle').textContent=mode.value==='book'?'Выйти из книги':'Книга';try{localStorage.setItem('starlight-reading-mode',mode.value)}catch{}reflow()}
 mode.addEventListener('change',setMode);$('book-toggle').onclick=()=>{mode.value=mode.value==='book'?'story':'book';setMode()};
 try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw','book'].includes(saved))mode.value=saved}catch{}setMode();
-document.addEventListener('starlight:display-rules',()=>{display.reload();for(const row of cache.values())delete row.displayText;reflow()});
+function configureDisplay(){const target=epoch;display.configure(working?.preset??null).then(ok=>{if(ok&&target===epoch){for(const row of cache.values())delete row.displayText;reflow()}})}
+document.addEventListener('starlight:display-rules',configureDisplay);
 $('cancel').onclick=()=>{save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent='История закрыта. Исходный файл не изменён.';document.dispatchEvent(new Event('starlight:closed'))};
 window.addEventListener('pagehide',save);
 function diagnosticReport(){return {version:'0.4.0-dev.4',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}

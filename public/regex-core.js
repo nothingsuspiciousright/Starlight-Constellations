@@ -1,0 +1,31 @@
+// Non-destructive ST-style projection. Execute untrusted patterns only inside bounded workers.
+export const scriptList=p=>p?.extensions?.regex_scripts??p?.regex_scripts??[];
+export function setScriptList(p,rules){if(p.extensions&&Object.hasOwn(p.extensions,'regex_scripts')||!Object.hasOwn(p,'regex_scripts'))p.extensions={...p.extensions,regex_scripts:rules};else p.regex_scripts=rules;return p}
+export function parsePattern(value){if(typeof value!=='string'||!value||value.length>4000)throw Error('Invalid regex pattern');const end=value.lastIndexOf('/');return value.startsWith('/')&&end>0?[value.slice(1,end),value.slice(end+1)]:[value,'']}
+export function validateRules(rules){if(!Array.isArray(rules)||rules.length>200)throw Error('Up to 200 scripts');const ids=new Set();for(const r of rules){if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.findRegex!=='string'||r.findRegex.length>4000||typeof r.replaceString!=='string'||r.replaceString.length>100000||!Array.isArray(r.placement)||!r.placement.every(Number.isInteger))throw Error('Invalid regex script');if(r.id!=null){if(typeof r.id!=='string'||ids.has(r.id))throw Error('Duplicate or invalid script ID');ids.add(r.id)}}return rules}
+export function importedRules(value){const a=Array.isArray(value)?value:Array.isArray(value?.extension_settings?.regex)?value.extension_settings.regex:Array.isArray(value?.regex)?value.regex:value?.findRegex!==undefined?[value]:null;return validateRules(a)}
+export const escapePattern=s=>String(s).replace(/[.*+?^${}()|[\]\\/]/g,'\\$&').replace(/\n/g,'\\n').replace(/\r/g,'\\r');
+function substitute(s,env,escaped=false){return s.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(m,k)=>{k=k.toLowerCase();if(!Object.hasOwn(env,k))return m;return escaped?escapePattern(env[k]):String(env[k])})}
+export function runScripts(input,rules,{placement=2,depth=0,mode='prompt',edit=false,env={},trace=false}={}){
+ let text=input;if(typeof text!=='string'||text.length>512000)throw Error('Regex input exceeds limit');const steps=[];
+ for(const r of rules){
+  const name=String(r.scriptName??'Unnamed script'),record={name,id:r.id??null,status:'skipped',count:0};
+  let reason=r.disabled?'disabled':!r.findRegex?'empty pattern':!r.placement?.includes(placement)?'placement':edit&&!r.runOnEdit?'runOnEdit':r.minDepth!=null&&Number(r.minDepth)>=-1&&depth<Number(r.minDepth)||r.maxDepth!=null&&Number(r.maxDepth)>=0&&depth>Number(r.maxDepth)?'depth':r.markdownOnly||r.promptOnly?!(r.markdownOnly&&mode==='display'||r.promptOnly&&mode==='prompt')?'mode':null:null;
+  if(mode==='ordinary'&&(r.markdownOnly||r.promptOnly))reason='mode';
+  if(reason){if(trace)steps.push({...record,reason});continue}
+  try{
+   const sub=Number(r.substituteRegex??0);const [p,f]=parsePattern(sub===1||sub===2?substitute(r.findRegex,env,sub===2):r.findRegex);const regex=new RegExp(p,f);
+   let replacementSize=0;const before=text,trim=Array.isArray(r.trimStrings)?r.trimStrings.filter(x=>typeof x==='string'):[];const captures=[];
+   text=text.replace(regex,(...args)=>{
+    const groups=typeof args.at(-1)==='object'?args.at(-1):null,offset=args[args.length-(groups?3:2)],parts=args.slice(0,args.length-(groups?3:2));record.count++;
+    if(trace&&captures.length<20)captures.push({match:parts[0]?.slice(0,2000),groups:parts.slice(1,21).map(v=>v?.slice(0,2000)),named:groups?Object.fromEntries(Object.entries(groups).slice(0,20).map(([k,v])=>[k,v?.slice(0,2000)])):null,offset});
+    const result=r.replaceString.replace(/\{\{match\}\}/gi,'$0').replace(/\$(\d+)|\$<([^>]+)>/g,(_,n,k)=>{let v=n!==undefined?parts[Number(n)]:groups?.[k];if(!v)return '';for(const x of trim)v=v.replaceAll(substitute(x,env),'');return v});
+    const value=substitute(result,env);replacementSize+=value.length;if(replacementSize>1000000)throw Error('Replacement output limit');return value;
+   });
+   if(text.length>1000000)throw Error('Output limit');
+   if(trace)steps.push({...record,status:'applied',captures,changed:before!==text});
+  }catch(e){throw Error(name+': '+e.message)}
+ }
+ return {text,steps};
+}
+export function projectScripts(input,rules,options={}){if(options.mode==='ordinary')return runScripts(input,rules,options);const first=runScripts(input,rules.filter(r=>!r.markdownOnly&&!r.promptOnly),{...options,mode:'ordinary'}),second=runScripts(first.text,rules.filter(r=>r.markdownOnly||r.promptOnly),options);return {text:second.text,steps:[...first.steps,...second.steps]}}

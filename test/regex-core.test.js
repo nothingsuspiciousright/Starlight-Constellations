@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {projectScripts,importedRules,scriptList,setScriptList} from '../public/regex-core.js';
+import {createRegexStore} from '../lib/regex-store.js';
+import {compile,defaultPreset} from '../lib/spectrum-core.js';
+const rule=(findRegex,replaceString,extra={})=>({scriptName:'fixture',findRegex,replaceString,placement:[2],disabled:false,trimStrings:[],...extra});
+test('ST JSON single, arrays and settings extraction preserve unknown metadata',()=>{
+ const r=rule('/x/g','y',{id:'one',futureField:{hello:true},promptOnly:true});
+ assert.deepEqual(importedRules(r),[r]);assert.deepEqual(importedRules([r]),[r]);assert.deepEqual(importedRules({extension_settings:{regex:[r]}}),[r]);assert.throws(()=>importedRules([r,r]),/Duplicate/);
+ const p={regex_scripts:[r],extensions:{other:1}};setScriptList(p,[r]);assert.deepEqual(scriptList(p),[r]);assert.equal(p.extensions.other,1);
+});
+test('capture groups, trim strings, depth, escaped macros, modes and trace',()=>{
+ const group=rule('/(?<word>a-b)/g','$0 | $<word> | $1 | {{match}}',{trimStrings:['-'],promptOnly:true});
+ const a=projectScripts('a-b',[group],{mode:'prompt',placement:2,depth:4,trace:true});
+ assert.equal(a.text,'ab | ab | ab | ab');assert.equal(a.steps[0].count,1);assert.equal(a.steps[0].captures[0].named.word,'a-b');
+ assert.equal(projectScripts('a-b',[group],{mode:'display'}).text,'a-b');
+ const depth=rule('/a/g','X',{promptOnly:true,minDepth:3,maxDepth:5});assert.equal(projectScripts('a',[depth],{mode:'prompt',depth:2}).text,'a');assert.equal(projectScripts('a',[depth],{mode:'prompt',depth:4}).text,'X');
+ const macro=rule('/{{char}}/g','{{user}}',{substituteRegex:2,markdownOnly:true});assert.equal(projectScripts('A.B A0B',[macro],{mode:'display',env:{char:'A.B',user:'Mell'}}).text,'Mell A0B');
+ assert.equal(projectScripts('a',[rule('/a/g','b',{runOnEdit:false})],{mode:'ordinary',edit:true}).text,'a');
+});
+test('global rules run before preset in prompt and display only remains isolated',()=>{
+ const preset=defaultPreset();preset.extensions.regex_scripts=[rule('/B/g','C',{promptOnly:true}),rule('/C/g','BAD',{markdownOnly:true})];
+ const rows=[{mes:'A'}],g={enabled:true,rules:[rule('/A/g','B',{promptOnly:true})]};
+ const p=compile({rows,preset,globalRegex:g});assert.equal(p.messages.at(-1).content,'C');assert.equal(rows[0].mes,'A');
+ preset.extensions.starlight_regex_enabled=false;assert.equal(compile({rows,preset,globalRegex:g}).messages.at(-1).content,'B');
+ assert.equal(compile({rows,preset,globalRegex:{...g,enabled:false}}).messages.at(-1).content,'A');
+});
+test('global storage persists complete rules and rejects stale revision',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-regex-'));t.after(()=>rm(root,{recursive:true,force:true}));const store=createRegexStore(root);
+ const rules=[rule('/x/g','y',{id:'one',metadata:{x:1}})];const v=await store.save({revision:0,enabled:true,rules});assert.equal(v.revision,1);assert.deepEqual((await createRegexStore(root).get()).rules,rules);
+ await assert.rejects(store.save({revision:0,rules:[]}),e=>e.status===409);assert.deepEqual((await store.get()).rules,rules);
+});

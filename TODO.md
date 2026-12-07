@@ -390,10 +390,14 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 
 - [x] Reader tail hotfix: remove artificial last-row alignment scroll range; preserve terminal navigation, measured tail-follow, and disable vertical elastic overscroll. Unit and mobile/desktop browser regressions added; CI 47734080308 all jobs passed.
 
-- [x] Silver starlight loader restored from owner video: charcoal backdrop, central constellation, falling silver stars, original motto; delayed display for startup catalog request and real bulk JSONL import file counts. Reduced-motion support. Browser regression added; CI pending.
+- [x] Silver starlight loader restored from owner video: charcoal backdrop, central constellation, falling silver stars, original motto; delayed display for startup catalog request and real bulk JSONL import file counts. Reduced-motion support. Browser regression added; CI 47734414997 passed.
 - [ ] P09.9 Migration Studio: reuse operation-bound loader with actual scan/copy/verify stages, progress, failure report and safe cancellation where supported. No artificial waits.
 
 ### P09.7 stabilization increment
 - [x] Detect invalid and overlapping archive source coverage, duplicate volume/source IDs, recover surviving originals or block generation if they cannot fit. Protected history enforced even with reserve disabled; faster indexed archive validation and reverse allocation. Diagnostics distinguish missing/excluded source records from surviving fallback.
-- [x] Deterministic synthetic regression matrix at 300, 1000, 3000, 10000 rows × 48k, 64k, 100k context; verify coverage, chronology, hidden records, Summary coexistence, budget accounting, source mutation and recall. Tests added, CI pending.
+- [x] Deterministic synthetic regression matrix at 300, 1000, 3000, 10000 rows × 48k, 64k, 100k context; verify coverage, chronology, hidden records, Summary coexistence, budget accounting, source mutation and recall. Tests added, CI 47734848203 passed all jobs.
 - [ ] Real long-story/provider/device test, full semantic completeness and epoch compaction, full recovery/migration acceptance. No claim of production readiness from synthetic fixtures alone.
+
+### P09.8a — Regex Studio first implementation
+- [x] Compact preset script rows in Prompt Engine and central Global/active Preset sections, independent switches, script editor, reorder, ST JSON import/export, destination-first individual copy/move with revision checks, bounded shared-engine tester and local legacy conversion. Server global rules included in backups and prompt compiler, display projections use the same engine.
+- [ ] P09.8a CI; verify actual Sola exports, full native ST semantics, character scope, bulk transfer, edit/stream/depth replay, arbitrary macro parity, HTML visual compatibility and migration. Two-store move can retain both copies on conflict, explicitly reported; no data deletion before destination save. World Info follows P09.8b.

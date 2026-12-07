@@ -33,3 +33,22 @@ test('prompt rows reorder using pointer drag and keyboard, then persist',async({
  await page.getByRole('button',{name:'Переместить Alpha',exact:true}).press('ArrowUp');await expect.poll(()=>list.evaluateAll(nodes=>nodes.map(n=>n.dataset.promptId))).toEqual(['Beta','Alpha','Gamma']);
  await page.getByRole('button',{name:'Сохранить пресет',exact:true}).click();await expect(page.locator('.spectrum-view .library-status')).toContainText('Ревизия пресета сохранена');await expect.poll(()=>list.evaluateAll(nodes=>nodes.map(n=>n.dataset.promptId))).toEqual(['Beta','Alpha','Gamma']);
 });
+
+test('native preset scripts editor and scratch tester preserve imported metadata',async({page})=>{
+ await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();
+ const rule={id:'fixture-script',scriptName:'Fixture Regex',findRegex:'/moon/g',replaceString:'star',placement:[2],promptOnly:true,markdownOnly:false,disabled:false,trimStrings:[],futureField:{preserve:true}};
+ const preset={prompts:[{identifier:'main',name:'Main',role:'system',content:'Main',enabled:true}],extensions:{regex_scripts:[rule]}};
+ await page.getByLabel('Импорт пресета SillyTavern').setInputFiles({name:'Regex-'+randomUUID()+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(preset))});
+ await expect(page.locator('.regex-name')).toHaveText('Fixture Regex');
+ await page.getByRole('button',{name:'Edit Fixture Regex',exact:true}).click();
+ await page.getByLabel('Replace With',{exact:true}).fill('silver star');
+ await page.getByRole('button',{name:'Apply script edits'}).click();
+ await page.getByRole('button',{name:'Test preset chain'}).click();
+ await page.getByLabel('Test input',{exact:true}).fill('moon moon');
+ await page.getByRole('button',{name:'Test regex chain'}).click();
+ await expect(page.getByLabel('Result',{exact:true})).toHaveValue('silver star silver star');
+ await page.getByRole('button',{name:'Сохранить пресет',exact:true}).click();
+ await expect(page.locator('.spectrum-view .library-status')).toContainText('Ревизия пресета сохранена');
+ const id=await page.getByLabel('Пресет',{exact:true}).inputValue();const res=await page.request.get('/api/spectrum/'+id);const v=await res.json();
+ expect(v.preset.extensions.regex_scripts[0].futureField).toEqual({preserve:true});expect(v.preset.extensions.regex_scripts[0].replaceString).toBe('silver star');
+});
