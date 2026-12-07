@@ -1,3 +1,4 @@
+import {createLinguisticInstaller} from './lib/linguistic-installer.js';
 import {createCredentials} from './lib/credentials.js';
 import {discoverModels} from './lib/model-catalog.js';
 import {createObservatory} from './lib/observatory.js';
@@ -18,12 +19,13 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/lore-core.js',['lore-core.js','text/javascript']],['/lore-editor.js',['lore-editor.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/regex-core.js',['regex-core.js','text/javascript']],['/regex-studio.js',['regex-studio.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/linguistic-install.js',['linguistic-install.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/lore-core.js',['lore-core.js','text/javascript']],['/lore-editor.js',['lore-editor.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/regex-core.js',['regex-core.js','text/javascript']],['/regex-studio.js',['regex-studio.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
 const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
+const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
 const observatory=createObservatory(root);
 const generate=createGeneration(narrative,spectrum,identity,fetch,observatory);
 const generateMemory=createMemoryAuxiliary(narrative,observatory);
@@ -35,6 +37,24 @@ const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'applicatio
 createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname==='/api/linguistic-pack'){
+     const controller=new AbortController();let timer;
+     try{
+      if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      if(req.method==='GET'){json(res,200,await linguisticInstaller.status());return}
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8192)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!b||b.consent!==true||!['download','local'].includes(b.mode))throw new LibraryError('Explicit dictionary installation consent required');
+      if((await linguisticInstaller.status()).running)throw new LibraryError('Dictionary installation already running',409);
+      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),900000);
+      res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
+      const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
+      await linguisticInstaller.install({mode:b.mode,source:b.source,signal:controller.signal,progress:emit});
+      if(!res.destroyed)res.end();
+     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Dictionary installation unavailable'});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({phase:'error',detail:controller.signal.aborted?'Download cancelled or timed out':String(e.message).slice(0,240)})+'\n');res.end()}}
+     finally{clearTimeout(timer)}return;
+    }
     if(url.pathname==='/api/observatory'||url.pathname==='/api/observatory/payload'){
      try{
       if(req.method!=='GET'||req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);

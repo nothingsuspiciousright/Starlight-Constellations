@@ -455,3 +455,5 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 
 - [x] Eternal Memory V first increment: reviewed multi-source evidence and source-safe branch/projection checks, epoch/volume/event Navigator hierarchy and individual exact-source links. CI pending.
 - [ ] Actual local dictionary installation/benchmark and original structured ledger migration, Android RSS/latency, extractive hierarchy compaction proof if needed; prepare Migration Studio only after explicit compatibility review.
+
+- [x] Native dictionary installation UI + verified staged local/download path; Git authentication required for private remote; cancellation and old-pack preservation. CI and real Git install pending.

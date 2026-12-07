@@ -7,3 +7,6 @@ test-results/
 
 /linguistic-local/
 /.linguistic-stage-*/
+
+/.linguistic-git/
+/.linguistic-previous/

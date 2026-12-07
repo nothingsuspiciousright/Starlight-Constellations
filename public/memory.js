@@ -1,4 +1,5 @@
 import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
+import {mountLinguisticInstall} from './linguistic-install.js';
 import {observePreview} from './observatory.js';
 import {auxiliaryProfiles,auxiliaryConnection,chronicleConnection,CURRENT_AUX_PROFILE,selectedConnection} from './connections.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -150,6 +151,7 @@ export function mountMemory(parent,mode){
    note(eternal,'Recall limits are saved with Save for all chats or Save for this chat only. Activation remains per story.');
    note(eternal,'Local bilingual word/concept and unique name matching. Optional private Linguistica pack adds morphology and sense-aware search; absent/unavailable pack falls back to baseline. No embeddings or paid requests. Optional recall never displaces allocated history. Marked secret volumes remain full. Turning this on also enables source-bound branch inheritance.');
    button(eternal,'Inspect current recall',run(async()=>{const r=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision})});const v=await r.json();if(!r.ok)throw Error(v.error||'Preview failed');const d=v.memory?.stable;status.textContent=d?'Stable: '+d.stable+' · full: '+d.full+' · protected: '+d.protectedFull+' · recalled: '+(d.included??0)+' · Linguistica: '+(d.linguistic?.state??'not requested')+' · '+d.recall.map(x=>x.volume.slice(0,8)+': '+x.status+' ('+x.score+')').join(' · '):'No Stable Memory projection'}));
+   mountLinguisticInstall(eternal);
    const nav=details(eternal,'✧ Semantic Navigator'),navQuery=field(nav,'Search memory by meaning','','textarea'),navScope=select(nav,'Narrative scope',[['all','All scopes'],['current','Current timeline'],['flashback','Flashback'],['dream','Dream'],['meanwhile','Meanwhile'],['interlude','Interlude'],['alternate','Alternate'],['unknown','Unclassified volume excerpts']],'all');
    navQuery.rows=2;navQuery.maxLength=4000;navQuery.placeholder='A familiar gesture, a lost object, a promise…';
    note(nav,'Local read-only search of approved facts and source-validated volumes. A → B: trust searches explicitly reviewed relationship direction or matching reviewed emotional search hints, with unique confirmed names. Unclassified excerpts are not assumed to be current events. HIDDEN results are author-only; no NPC knowledge is granted.');
