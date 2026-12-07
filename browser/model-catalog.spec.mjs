@@ -64,3 +64,9 @@ test('compact model rows show distinct IDs only and expand health details inline
  await expect(page.locator('.model-row .model-id')).toHaveText('carbon');
  const dot=row.getByRole('button',{name:'Статус neon'});await dot.click();await expect(row.locator('.model-health-detail')).toContainText('HTTP 200');await expect(dot).toHaveAttribute('aria-expanded','true');await dot.click();await expect(row.locator('.model-health-detail')).toBeHidden();
 });
+
+test('Prompt Post-Processing is saved per connection and survives reload',async({page})=>{
+ await page.goto('/');await page.locator('.header-actions > [data-panel="providers"]').click();
+ await page.getByLabel('Название подключения').fill('Role formatting fixture');await page.getByLabel('API Base URL').fill('https://example.invalid/v1');await page.getByLabel('ID модели').fill('fixture');await page.getByLabel('Сервер без API-ключа').check();
+ const mode=page.getByLabel('Prompt Post-Processing',{exact:true});await mode.selectOption('strict');await page.getByRole('button',{name:'Сохранить подключение',exact:true}).click();await expect(page.locator('.connection-save-status')).toContainText('сохранён');await page.reload();await page.locator('.header-actions > [data-panel="providers"]').click();await expect(mode).toHaveValue('strict');
+});

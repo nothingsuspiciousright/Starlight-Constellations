@@ -60,7 +60,7 @@ export async function refreshOrbitContext(){
  if($('narrative-draft')?.disabled){orbitState='Расчёт после завершения операции';paintCounter();return}
  orbitState='Локальный расчёт…';paintCounter();
  try{
-  const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??'',localTokenizer:true,tokenizerModel:model})});
+  const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??'',localTokenizer:true,tokenizerModel:model,promptPostProcessing:selectedConnection(story.id)?.promptPostProcessing??'none'})});
   const v=await response.json();if(n!==epoch||ticket!==orbitRequest||model!==(selectedConnection(story.id)?.model??null))return;
   if(!response.ok||v.versions?.story!==story.id||v.versions?.revision!==story.revision)throw Error(v.error||'Снимок недоступен');
   observePreview(v);
@@ -92,7 +92,7 @@ function tokenizerAudit(host,t,last){
 }
 function rowCard(row,host){
  const d=el('details','panel-card obs-request');d.append(el('summary','',row.model+' · '+row.cache+' · '+row.status+' · '+new Date(row.startedAt).toLocaleString()));
- line(d,'Протокол / режим',row.protocol+' / '+row.mode);line(d,'Размер payload',fmt(row.payloadBytes)+' B');line(d,'Время',fmt(row.durationMs)+' ms');line(d,'Изображения',fmt(row.mediaCount));
+ line(d,'Протокол / режим',row.protocol+' / '+row.mode);if(row.promptPostProcessing)line(d,'Prompt Post-Processing',row.promptPostProcessing);line(d,'Размер payload',fmt(row.payloadBytes)+' B');line(d,'Время',fmt(row.durationMs)+' ms');line(d,'Изображения',fmt(row.mediaCount));
  for(const [k,v] of Object.entries(fields))line(d,row.protocol==='anthropic'&&k==='prompt_tokens'?'Вход без кеша (API)':v,fmt(row.usage?.[k]));
  if(row.protocol==='anthropic'){const parts=[row.usage?.prompt_tokens,row.usage?.cached_tokens,row.usage?.cache_creation_tokens];const sum=parts.every(n=>Number.isSafeInteger(n)&&n>=0)?parts.reduce((a,b)=>a+b,0):null;line(d,'Полный вход (расчёт)',fmt(Number.isSafeInteger(sum)?sum:null));}
  if(row.protocol==='gemini'&&Number.isSafeInteger(row.usage?.completion_tokens))line(d,'Видимый ответ (candidates)',fmt(row.usage.completion_tokens));
@@ -113,13 +113,13 @@ function compareValues(a,b,host){
  host.prepend(el('p','panel-note','Различий: '+differences+' · «не записано» не означает ноль.'));
 }
 function requestValues(row){
- const shape=row.shape,result={Модель:row.model,Протокол:row.protocol,Режим:row.mode,Результат:row.status,'Контекст (лимит)':row.budget?.context??'не записано','Вход (оценка)':row.budget?.estimated??'не записано','Резерв ответа':row.budget?.output??'не записано','Байты запроса':row.payloadBytes,'Изображения':row.mediaCount};
+ const shape=row.shape,result={Модель:row.model,Протокол:row.protocol,Режим:row.mode,Результат:row.status,'Контекст (лимит)':row.budget?.context??'не записано','Вход (оценка)':row.budget?.estimated??'не записано','Резерв ответа':row.budget?.output??'не записано','Байты запроса':row.payloadBytes,'Изображения':row.mediaCount};if(row.promptPostProcessing)result['Prompt Post-Processing']=row.promptPostProcessing;
  if(shape){Object.assign(result,shape.parameters,{'Первая роль':shape.first??'нет','Последняя роль':shape.last??'нет','Пустые сообщения':shape.empty,'Соседние одинаковые роли':shape.adjacentSameRole,'Отдельный system':shape.systemInstruction});for(const [k,v] of Object.entries(shape.roles))result['Роль '+k]=v}
  return result;
 }
 function currentValues(s,common){
  const p=selectedConnection(s.id),settings={...(s.spectrum??{}),...(!s.assistant?common??{}:{})};
- const v={Модель:p?.model??'ручной режим',Профиль:p?.name??'нет',Протокол:p?.selection?.protocol??'авто / ручной',Пресет:s.assistant?'Assistant':settings.preset??'встроенный',Контекст:settings.context??100000,'Резерв ответа':settings.output??4096,Сообщений:s.messages,Streaming:p?.stream!==false,Usage:p?.usage===true,Media:p?.media===true};
+ const v={Модель:p?.model??'ручной режим',Профиль:p?.name??'нет',Протокол:p?.selection?.protocol??'авто / ручной',Пресет:s.assistant?'Assistant':settings.preset??'встроенный',Контекст:settings.context??100000,'Резерв ответа':settings.output??4096,Сообщений:s.messages,Streaming:p?.stream!==false,Usage:p?.usage===true,Media:p?.media===true,'Prompt Post-Processing':p?.promptPostProcessing??'none'};
  for(const k of ['temperature','top_p','frequency_penalty','presence_penalty','reasoning'])v[k]=p?.[k]|| (p?.[k]===0?0:k==='reasoning'?'Auto · Provider Default':'не отправляется');
  return v;
 }
@@ -159,6 +159,6 @@ export function mountObservatory(parent,story){
  body.append(button('Экспорт числового журнала',()=>download(data)));mountComparison(body,story);body.append(el('h3','','История запросов'));for(const row of data.rows)rowCard(row,body);finish();
  }catch(e){if(n===seq)status.textContent=e.message}};
  bar.append(button('↻ Обновить',refresh),button('Все запросы / эта история',()=>{all=!all;refresh()}));
- if(story)bar.append(button('Рассчитать контекст',async()=>{try{const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??'',localTokenizer:true,tokenizerModel:selectedConnection(story.id)?.model??null})});const v=await response.json();if(!response.ok)throw Error(v.error||'Ошибка компиляции');observePreview(v);refresh()}catch(e){status.textContent=e.message}}));
+ if(story)bar.append(button('Рассчитать контекст',async()=>{try{const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??'',localTokenizer:true,tokenizerModel:selectedConnection(story.id)?.model??null,promptPostProcessing:selectedConnection(story.id)?.promptPostProcessing??'none'})});const v=await response.json();if(!response.ok)throw Error(v.error||'Ошибка компиляции');observePreview(v);refresh()}catch(e){status.textContent=e.message}}));
  refresh();
 }

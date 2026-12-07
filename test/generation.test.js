@@ -176,3 +176,22 @@ test('already aborted and malformed provider requests fail safely',async()=>{
  await assert.rejects(requestCompletion(c,[],100,signal(),()=>{},async()=>Response.json(null)),/Invalid provider response object/);
  await assert.rejects(requestCompletion(c,[],100,signal(),()=>{},async()=>Response.json({choices:[{message:{content:'Partial answer'},finish_reason:'error'}]})),/Provider ended with error/);
 });
+
+test('prompt post-processing preserves all source text and order, including system injections and inline media',async()=>{
+ const {postProcessMessages}=await import('../lib/prompt-postprocessing.js');const messages=[{role:'system',content:'S1'},{role:'system',content:'S2'},{role:'assistant',content:'Greeting'},{role:'system',content:'HIDDEN: NOBODY'},{role:'user',content:'U1'},{role:'user',content:[{type:'text',text:'U2'},{type:'image_url',image_url:{url:'data:image/png;base64,AA=='}}]},{role:'assistant',content:'A'}];const original=structuredClone(messages);
+ assert.equal(postProcessMessages(messages,'none'),messages);
+ for(const [mode,roles] of [['merge',['system','assistant','system','user','assistant']],['semi',['system','assistant','user','assistant']],['strict',['system','user','assistant','user','assistant']],['single',['user']]]){
+  const processed=postProcessMessages(messages,mode);assert.deepEqual(processed.map(m=>m.role),roles);assert.deepEqual(messages,original);
+  const serialized=JSON.stringify(processed);let last=-1;for(const s of ['S1','S2','Greeting','HIDDEN: NOBODY','U1','U2','data:image/png;base64,AA==']){const index=serialized.indexOf(s);assert.ok(index>last,s);last=index}
+  assert.equal(serialized.split('HIDDEN: NOBODY').length,2);
+ }
+ assert.throws(()=>connection({...config,promptPostProcessing:'unknown'}),/Invalid Prompt/);
+ assert.throws(()=>postProcessMessages([{role:'tool',content:'data'}],'strict'),/tool-call history/);
+});
+test('strict mode shapes actual OpenAI and native requests; default does not modify role sequence',async()=>{
+ const input=[{role:'system',content:'Instructions'},{role:'assistant',content:'Greeting'},{role:'system',content:'Memory'},{role:'user',content:'Go'}];
+ for(const protocol of ['openai','gemini','anthropic']){const c={...connection({...config,promptPostProcessing:'strict',stream:false}),protocol,params:{}};let actual;
+  await requestCompletion(c,input,100,signal(),()=>{},async(url,o)=>{actual=JSON.parse(o.body);return Response.json(protocol==='gemini'?{candidates:[{content:{parts:[{text:'OK'}]},finishReason:'STOP'}]}:protocol==='anthropic'?{content:[{type:'text',text:'OK'}],stop_reason:'end_turn'}:{choices:[{message:{content:'OK'},finish_reason:'stop'}]})});
+  const turns=actual.messages??actual.contents;assert.deepEqual(turns.map(t=>t.role),protocol==='openai'?['system','user','assistant','user']:protocol==='gemini'?['user','model','user']:['user','assistant','user']);assert.ok(JSON.stringify(actual).includes('Memory'));assert.ok(JSON.stringify(actual).includes('[Start a new chat]'));
+ }
+});
