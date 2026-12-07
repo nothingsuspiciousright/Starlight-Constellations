@@ -159,3 +159,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Home preview prologue replaced with a winter scene of V reading the user-provided eight lines of Yeats, upper scene header, lower state and pose blocks and English recap. No library data changes. Browser regression added; CI pending.
 
 - Audit pass 3: document-pinned server instance for browser API requests, reject stale/missing browser pins except read-only restart probes, explicit reload notice preserving drafts, browser regression. Trusted non-browser clients remain compatible; browser localStorage remains shared, static asset GETs not pinned. CI pending.
+
+- Audit pass 4: unique cross-process owner markers, dead-PID fingerprint-scoped stage cleanup, known partial file cleanup, verified checkpoint reuse. Added real subprocess SIGKILL tests during copying and conversion; no published snapshot before commit; original library/source unchanged. CI pending. Physical Termux kill, low-space and power-loss acceptance not established.

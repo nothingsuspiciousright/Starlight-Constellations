@@ -66,3 +66,7 @@ Browser bridge capacity: up to 512 saved backgrounds and 20,000 sparse story bac
 ## Stale browser tabs
 
 The main HTML pins its server instance and sends it with same-origin API fetches. Browser fetches with stale or missing pins are rejected after restart, except read-only restart probes. A stale tab can retain its unsaved text and request a manual reload; no automatic reload is performed. Direct trusted local API clients without browser fetch metadata remain compatible; clients that supply a pin must match it. Static assets and browser localStorage remain shared by origin. This is a stale-document guard, not an authentication boundary or full multi-process locking mechanism.
+
+## Hard process termination recovery
+
+New migration attempts create unique process-owner markers and fingerprint-scoped staging directories. A concurrent live owner blocks another attempt for the same fingerprint. A retry removes only recognized staging directories belonging to dead PIDs and abandoned regular per-file partial copies for the same manifest. Verified complete checkpoints survive and native conversion restarts. PID reuse may conservatively leave abandoned stages or block a retry; old unnamed stages are not automatically removed. The guard assumes a single local host, not shared network storage. Tests spawn a separate Node process and forcibly kill it at copy and conversion boundaries. This does not simulate power loss, disk failure, or Android OS behavior directly.
