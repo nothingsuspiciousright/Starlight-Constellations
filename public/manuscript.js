@@ -13,7 +13,8 @@ function markdownInline(host,text,drop,recap=false){
   if(node!==host)host.append(node);
  }
 }
-function inline(host,text,drop,recap=false){
+function inline(host,text,drop,recap=false,secretPass=false){
+ if(!recap&&!secretPass&&text.includes('<<')){let at=0;for(const m of text.matchAll(/<<([^<>\n]+)>>/g)){inline(host,text.slice(at,m.index),drop,false,true);const secret=el('span','corvus-secret',m[1]);secret.tabIndex=0;secret.title='Поднеси свечу, чтобы прочитать';secret.onclick=()=>secret.classList.toggle('revealed');secret.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();secret.classList.toggle('revealed')}};host.append(secret);at=m.index+m[0].length}if(at){inline(host,text.slice(at),drop,false,true);return}}
  const stack=[host];
  // Recap tokens use their own existing quote normalization and chips.
  if(recap){markdownInline(host,text,drop,true);return}
@@ -35,7 +36,7 @@ function markdown(host,text,drop,dialogue=false,recap=false){
   if(b.kind==='codeblock'){const pre=el('pre','manuscript-code');pre.append(el('code','',b.text));host.append(pre);continue}
   const n=el(b.kind==='heading'?'h'+b.level:b.kind==='quote'?'blockquote':'p',b.kind==='list'?'manuscript-list':'');
   if(b.kind==='list')n.append(el('span','list-marker',b.marker==='-'||b.marker==='*'?'• ':b.marker+' '));
-  if(dialogue&&b.kind==='paragraph'&&!/<\/?(?:span|br|b|strong|i|em|u|s|del|sub|sup|small|mark|q)\b/i.test(b.text)){
+  if(dialogue&&b.kind==='paragraph'&&!b.text.includes('<<')&&!/<\/?(?:span|br|b|strong|i|em|u|s|del|sub|sup|small|mark|q)\b/i.test(b.text)){
    const parts=speechParts(b.text);
    if(parts.some(p=>p.kind==='speech')){
     for(const part of parts){if(!part.text.trim())continue;const line=el(part.kind==='speech'?'div':'p',part.kind==='speech'?'celestial-whisper':'');inline(line,part.text.trim(),drop);host.append(line)}

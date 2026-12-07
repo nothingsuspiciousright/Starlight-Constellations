@@ -1,6 +1,7 @@
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait} from './reader.js';
 import {streamCut} from './reader-core.js';
 import {armChime,playChime} from './atmosphere.js';
+import {switchMagic,prepareMagic,finishMagic} from './narrative-magic.js';
 import {luminanceRequest,mountLuminance} from './luminance.js';
 import {beginLoading} from './loading.js';
 import {selectedConnection} from './connections.js';
@@ -162,7 +163,7 @@ function sync(){
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
  for(const id of ['narrative-clone','narrative-rename','narrative-refresh','narrative-role'])$(id).disabled=busy||!enabled;
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
- paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
+ switchMagic(active);paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
 }
 function clear(){generation?.controller.abort();saveDraft(true);active=null;activePersona=null;marks=new Map();marksSerial++;serial++;draftState=emptyDraft();draft.value='';draft.title='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
@@ -246,13 +247,13 @@ async function generate(mode){
  const count=a.identity?.media?.length??0;
  if(config.media&&count>0&&!window.confirm('Отправить '+count+' выбранных изображений вместе с контекстом на '+new URL(config.endpoint).host+'?'))return;
  if(!beginLive(mode,value,config.model))return;
- armChime();
+ armChime();const magic=prepareMagic(a,mode);
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
  let saved=null,partial='',shown=0,model=config.model,pendingFrame=0;
  const paint=()=>{pendingFrame=0;if(!valid())return;shown=streamCut(partial,shown,document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches);updateLive(partial.slice(0,shown),model);if(shown<partial.length)pendingFrame=setTimeout(paint,42)};
  const valid=()=>active?.id===a.id&&serial===ticket;
  try{
-  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,draft:mode==='send'?value:'',connection:config,allowMedia:config.media&&count>0})});
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,draft:mode==='send'?value:'',connection:config,magic,allowMedia:config.media&&count>0})});
   if(!response.ok||!response.body)throw Error('Локальный HTTP '+response.status);
   const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
   const event=line=>{
@@ -265,6 +266,7 @@ async function generate(mode){
   };
   try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved)throw Error('Ответ не сохранён. Проверь историю перед повтором.');
+  finishMagic(a,mode,value,partial,magic);
   if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
   if(valid()){
    if(mode==='send'&&draft.value===value){draft.value='';saveDraft(true)}

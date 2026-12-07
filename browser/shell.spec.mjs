@@ -70,11 +70,11 @@ test('browser session pin blocks stale API writes and reads but permits restart 
 test('control atlas does not label functional panels as mockups',async({page})=>{
  await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
  const panel=page.locator('#panel-content');
- for(const key of ['library','search','character','persona','gallery','lore','memory','summary','prompt','providers','observatory','appearance','migration','luminance','atmosphere']){
+ for(const key of ['library','search','character','persona','gallery','lore','memory','summary','prompt','providers','observatory','appearance','migration','luminance','atmosphere','arcana']){
   const tile=panel.locator('[data-section-key="'+key+'"]');await expect(tile).toBeVisible();await expect(tile.locator('small')).toHaveCount(0);
  }
  await expect(panel.locator('[data-section-key="orbits"]')).toHaveCount(0);
- for(const key of ['arcana'])await expect(panel.locator('[data-section-key="'+key+'"] small')).toHaveText('В разработке');
+
  await expect(panel.locator('[data-section-key="regex"] small')).toHaveText('Макросы · в разработке');
  const persona=panel.locator('[data-section-key="persona"] .atlas-section-label');await expect(persona).toHaveCSS('flex-direction','row');await expect(persona).toHaveText('Персоны');
  await expect(panel.getByText('BAT / CLI',{exact:true})).toBeVisible();
@@ -84,3 +84,4 @@ test('control atlas does not label functional panels as mockups',async({page})=>
  test('Atmosphere settings persist, chime starts opt-in',async({page})=>{
  await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('[data-section-key="atmosphere"]').click();await expect(page.getByLabel('Звук завершения генерации')).not.toBeChecked();await page.getByLabel('Погодные эффекты в заголовках').uncheck();await expect(page.locator('body')).toHaveAttribute('data-weather-effects','off');await page.getByLabel('Звук завершения генерации').check();await page.getByLabel('Громкость звона').fill('37');await page.reload();await expect(page.locator('body')).toHaveAttribute('data-weather-effects','off');await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('[data-section-key="atmosphere"]').click();await expect(page.getByLabel('Звук завершения генерации')).toBeChecked();await expect(page.getByLabel('Громкость звона')).toHaveValue('37');
  });
+ test('native Arcana spreads and independent Corvus HUD controls',async({page})=>{await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('[data-section-key="arcana"]').click();await expect(page.locator('.native-arcana .st-tarot-card-slot')).toHaveCount(1);await page.getByRole('button',{name:'🔮 Триплет (3)',exact:true}).click();await expect(page.locator('.native-arcana .st-tarot-card-slot')).toHaveCount(3);await page.getByRole('button',{name:'Перевернуть карту'}).first().click();await expect(page.locator('.native-arcana .st-tarot-card-slot.flipped')).toHaveCount(1);await expect(page.getByLabel('Показывать HUD Mens Sana')).toBeChecked();await page.getByLabel('Показывать HUD Mens Sana').uncheck();await page.getByLabel('Corvus включён').check();await expect(page.getByLabel('Corvus включён')).toBeChecked();await expect(page.getByLabel('Показывать HUD Mens Sana')).not.toBeChecked()});
