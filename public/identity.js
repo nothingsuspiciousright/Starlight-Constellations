@@ -1,5 +1,5 @@
 import {mountLoreEditor} from './lore-editor.js';
-import {currentStory,bindStory,renameUserHistory,createCharacterStory,createAssistantStory,listAssistantStories,openStory,openLatestCharacterStory,listCharacterStories,emptyCharacterStory} from './narrative.js';
+import {currentStory,bindStory,renameUserHistory,createCharacterStory,createAssistantStory,listAssistantStories,openStory,openLatestCharacterStory,characterStoriesPage,emptyCharacterStory} from './narrative.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 const uid=()=>crypto.randomUUID().replaceAll('-','');
@@ -157,7 +157,7 @@ export function mountIdentity(parent,mode){
    const intro=field(start,'Вступление истории','',true);intro.parentElement.hidden=true;choose.onchange=()=>{intro.parentElement.hidden=choose.value==='';intro.value=choose.value===''||choose.value==='manual'?'':greets[Number(choose.value)]};
    const make=button('Начать историю',guard(async()=>{make.disabled=true;try{const v=await createCharacterStory(item,title.value,choose.value===''?'':intro.value,()=>root.isConnected&&parent.closest('dialog')?.open);if(v)parent.closest('dialog')?.close()}finally{make.disabled=false}}));make.className='arcana-primary';start.append(make);body.append(start);
    const old=el('details','panel-card character-old-stories');old.id='character-old-stories';old.hidden=true;old.append(el('summary','','✧ Выбрать старый чат'));body.insertBefore(old,start);
-   listCharacterStories(item.id).then(stories=>{if(!old.isConnected||!stories.length)return;old.hidden=false;if(requested==='old'){old.open=true;old.scrollIntoView({block:'start'})}for(const s of stories){const b=button(s.title,guard(async()=>{if(await openStory(s.id,null,()=>old.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()}));b.className='character-story-link';old.append(b)}}).catch(e=>{if(old.isConnected)tell(e.message)});
+   async function oldPage(offset=0){try{const data=await characterStoriesPage(item.id,offset);if(!old.isConnected||!data.total)return;old.hidden=false;while(old.children.length>1)old.lastElementChild.remove();if(requested==='old'&&!offset){old.open=true;old.scrollIntoView({block:'start'})}for(const s of data.stories){const b=button(s.title,guard(async()=>{if(await openStory(s.id,null,()=>old.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()}));b.className='character-story-link';old.append(b)}if(offset>0)old.append(button('‹ Назад',()=>oldPage(Math.max(0,offset-24))));if(data.next!==null)old.append(button('Дальше ›',()=>oldPage(data.next)))}catch(e){if(old.isConnected)tell(e.message)}}oldPage();
    const requested=parent.dataset.characterAction;if(requested){delete parent.dataset.characterAction;requestAnimationFrame(()=>{if(!start.isConnected)return;if(requested==='old'&&!old.hidden){old.open=true;old.scrollIntoView({block:'start'})}else start.scrollIntoView({block:'start'})})}
   }
  }

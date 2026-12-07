@@ -17,6 +17,7 @@ import {createSpectrum} from './lib/spectrum-store.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
 import {createIdentity,pngCard} from './lib/identity-store.js';
 import {createNarrative} from './lib/narrative-store.js';
+import {createSceneFinder} from './lib/scene-finder.js';
 import {Readable} from 'node:stream';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
@@ -29,6 +30,7 @@ const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css
 const port=Number(process.env.PORT||8787);
 const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
+const sceneFinder=createSceneFinder(narrative);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
 const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
@@ -288,6 +290,17 @@ const server=createServer(async(req,res)=>{
     if(url.pathname.startsWith('/api/stories')){
       try{
        const p=url.pathname.split('/'),id=p[3],valid=/^[a-f0-9]{32}$/.test(id||'');
+       if(req.method==='GET'&&url.pathname==='/api/stories/page'){
+        json(res,200,await sceneFinder.page(Object.fromEntries(url.searchParams)));return;
+       }
+       if(req.method==='POST'&&url.pathname==='/api/stories/search'){
+        if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+        let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8192)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+        if(!body||typeof body.query!=='string'||['cursor','character','persona','story','role'].some(k=>body[k]!=null&&typeof body[k]!=='string'))throw new LibraryError('Invalid search');
+        const controller=new AbortController();res.once('close',()=>controller.abort());const timer=setTimeout(()=>controller.abort(),30000);
+        try{const value=await sceneFinder.search(body,controller.signal);if(!res.destroyed)json(res,200,value)}finally{clearTimeout(timer)}return;
+       }
        if(req.method==='GET'&&url.pathname==='/api/stories'){json(res,200,await narrative.list());return}
        if(req.method==='POST'&&valid&&p.length===5&&p[4]==='materialize'){
         if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);

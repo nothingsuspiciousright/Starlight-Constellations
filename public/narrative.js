@@ -240,11 +240,12 @@ export async function createFromImport(entry,guard,close){const existing=(await(
 export function mountStories(parent,close,{query='',sort='recent'}={}){
  const root=el('section','working-list'),status=el('p','library-status','Загрузка рабочих историй…'),list=el('div','working-list');
  const create=button('＋ Новая история',async()=>{const v=await ask('Новая история',{name:'Новая история',value:'',note:'Введи первое сообщение рассказчика. Генерация пока не подключена.'});if(!v||!root.isConnected)return;try{const created=await(await api('',{...v,role:'assistant'})).json();if(root.isConnected&&await openStory(created.id,0,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}});create.className='arcana-primary';root.append(el('h3','panel-section','✧ Истории'),create,status,list);
- parent.append(root);
- (async()=>{try{const data=await(await api('')).json();if(!root.isConnected)return;const q=query.trim().toLocaleLowerCase();const stories=data.stories.filter(s=>s.title.toLocaleLowerCase().includes(q));if(sort==='title')stories.sort((a,b)=>a.title.localeCompare(b.title,'ru'));if(sort==='size')stories.sort((a,b)=>b.messages-a.messages);status.textContent=stories.length+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');
- list.classList.add('grimoire-grid');const cards=await fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}));const byId=new Map(cards.items.map(x=>[x.id,x]));if(!root.isConnected)return;
+ parent.append(root);const pager=el('div','library-bar');root.append(pager);let pageSeq=0;
+ async function loadPage(offset=0){const seq=++pageSeq;try{const data=await(await api('/page?'+new URLSearchParams({query,sort,offset:String(offset),limit:'24'}))).json();if(!root.isConnected||seq!==pageSeq)return;const stories=data.stories;list.replaceChildren();pager.replaceChildren();status.textContent=data.total+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');
+ list.classList.add('grimoire-grid');const cards=await fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}));const byId=new Map(cards.items.map(x=>[x.id,x]));if(!root.isConnected||seq!==pageSeq)return;
  for(const story of stories){const card=el('article','panel-card grimoire-story');card.append(el('div','grimoire-cover','✧'),el('h3','',story.title),el('p','',story.messages+' сообщений · '+(story.lazy?'архив · откроется по запросу':'ревизия '+story.revision)+(story.parent?' · ветка/копия':'')),button('Открыть рабочую историю',async()=>{try{if(await openStory(story.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}}));const portrait=byId.get(story.identity?.character)?.portrait;if(portrait){const image=el('img','grimoire-cover-image');image.src='/api/identity/asset/'+portrait;image.alt='';image.loading='lazy';image.decoding='async';card.querySelector('.grimoire-cover').prepend(image)}if(story.source){const source=el('details','grimoire-source');source.append(el('summary','','Исходник JSONL'));const download=el('a','','Экспорт оригинала');download.href='/api/library/'+story.source+'/original';download.download=story.title+'.jsonl';source.append(download,button('Читать оригинал',async()=>{try{const res=await fetch('/api/library/'+story.source+'/original');if(!res.ok)throw Error('Исходник недоступен');const blob=await res.blob();if(!root.isConnected)return;openHistory(new File([blob],story.title+'.jsonl',{type:'application/json'}));close()}catch(e){status.textContent=e.message}}));card.append(source)}list.append(card)}
- }catch(e){status.textContent=e.message}})();
+ if(offset>0)pager.append(button('‹ Назад',()=>loadPage(Math.max(0,offset-24))));if(data.next!==null)pager.append(button('Дальше ›',()=>loadPage(data.next)));
+ }catch(e){if(root.isConnected&&seq===pageSeq)status.textContent=e.message}}loadPage();
 }
 sync();
 
@@ -253,12 +254,41 @@ export async function createCharacterStory(character,title,text,guard=()=>true){
 export async function createAssistantStory(title,guard=()=>true){
  const v=await(await api('',{title,assistant:true})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null;
 }
-export async function listCharacterStories(characterId){const {stories}=await(await api('')).json();return stories.filter(s=>!s.assistant&&s.identity?.character===characterId).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))||a.id.localeCompare(b.id))}
+export async function characterStoriesPage(characterId,offset=0,limit=24){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit)}))).json()}
+export async function listCharacterStories(characterId){return (await characterStoriesPage(characterId)).stories}
 export function emptyCharacterStory(character){closeHistory({id:character.id,name:character.name})}
 export async function openLatestCharacterStory(characterId,guard=()=>true){
- const latest=(await listCharacterStories(characterId))[0];
+ const latest=(await characterStoriesPage(characterId,0,1)).stories[0];
  if(!latest||!guard())return false;
  if(active?.id===latest.id)return true;
  return openStory(latest.id,null,guard);
 }
 export async function listAssistantStories(){return (await(await api('')).json()).stories.filter(s=>s.assistant)}
+
+export function mountSceneFinder(parent,close){
+ const root=el('section','scene-finder'),query=el('input','library-search'),filters=el('div','library-bar'),status=el('p','library-status'),list=el('div','scene-results'),nav=el('div','library-bar');
+ query.type='search';query.placeholder='Фраза из истории…';query.setAttribute('aria-label','Фраза Scene Finder');
+ function select(label,values){const s=el('select','library-select');s.setAttribute('aria-label',label);for(const [v,t] of values){const o=el('option','',t);o.value=v;s.append(o)}return s}
+ const scope=select('Область поиска',[['all','Вся библиотека'],['current','Текущий чат'],['character','Чаты персонажа']]),character=select('Персонаж поиска',[['','Все персонажи']]),persona=select('Персона поиска',[['','Все персоны']]),role=select('Автор сообщения',[['','Все сообщения'],['user','Пользователь'],['assistant','Рассказчик'],['system','Системные']]);
+ const current=currentStory();if(!current){scope.options[1].disabled=true;scope.options[2].disabled=true}else if(!current.identity?.character)scope.options[2].disabled=true;
+ filters.append(scope,character,persona,role);
+ fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).then(v=>{if(!root.isConnected)return;for(const x of v.items.filter(x=>['character','persona'].includes(x.kind))){const o=el('option','',x.name);o.value=x.id;(x.kind==='character'?character:persona).append(o)}}).catch(()=>{});
+ let controller=null,cursor=null,request=null,seq=0,pages=[],page=0,total=0,visited=0,errors=0,complete=false;
+ const search=button('Найти',()=>start()),stop=button('Остановить',()=>{seq++;controller?.abort();controller=null;stop.disabled=true;more.disabled=complete||!request;status.textContent='Поиск остановлен · найдено '+total}),more=button('Показать ещё',()=>advance()),prev=button('‹ Предыдущие',()=>{if(page>0){page--;paint()}}),next=button('Следующие ›',()=>{if(page+1<pages.length){page++;paint()}});
+ stop.disabled=more.disabled=true;nav.append(prev,next,more);
+ root.append(query,filters,el('div','library-bar'),status,list,nav);root.children[2].append(search,stop);parent.append(root);
+ const dialog=parent.closest('dialog'),cleanup=()=>{seq++;controller?.abort();observer.disconnect();dialog?.removeEventListener('close',cleanup)};
+ const observer=new MutationObserver(()=>{if(!root.isConnected)cleanup()});observer.observe(parent,{childList:true,subtree:true});dialog?.addEventListener('close',cleanup,{once:true});
+ function paint(){list.replaceChildren();for(const hit of pages[page]??[]){const card=el('article','panel-card scene-hit');card.append(el('h3','',hit.title),el('p','panel-note',(hit.name||hit.role)+' · #'+(hit.index+1)+(hit.lazy?' · архив':'')),el('p','scene-snippet',hit.snippet),button('К сообщению',async()=>{try{const v=await(await api('/'+hit.story)).json();if(v.revision!==hit.revision&&!(hit.lazy&&v.lazy))throw Error('История изменилась. Повтори поиск.');if(await openStory(hit.story,hit.index,()=>root.isConnected&&(!dialog||dialog.open)))close()}catch(e){status.textContent=e.message}}));list.append(card)}
+ prev.disabled=page<=0;next.disabled=page+1>=pages.length;more.disabled=!!controller||complete||!request;
+ status.textContent='Найдено '+total+' сообщений · проверено '+visited+(errors?' · пропущено повреждённых историй: '+errors:'')+(complete?' · поиск завершён':' · поиск можно продолжить')+(pages.length?' · порция '+(page+1)+'/'+pages.length:'');
+ }
+ async function advance(){if(controller||complete||!request)return;const ticket=++seq,c=new AbortController();controller=c;stop.disabled=false;more.disabled=true;status.textContent='Ищу по историям…';let accumulated=[];
+  try{do{const r=await fetch('/api/stories/search',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({...request,cursor,limit:40-accumulated.length}),signal:c.signal});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка поиска');if(ticket!==seq||!root.isConnected)return;cursor=v.next;complete=!cursor;visited+=v.visited;errors+=v.errors.length;accumulated.push(...v.hits);total+=v.hits.length;status.textContent='Проверено '+visited+' сообщений · найдено '+total;
+  }while(!complete&&accumulated.length<40);
+  }catch(e){if(ticket===seq&&!c.signal.aborted)status.textContent=e.message}
+  finally{if(ticket===seq&&root.isConnected){if(accumulated.length){pages.push(accumulated);page=pages.length-1}controller=null;stop.disabled=true;paint()}}
+ }
+ function start(){seq++;controller?.abort();controller=null;const q=query.value.trim();if(!q){status.textContent='Введи фразу для поиска';return}request={query:q,role:role.value,character:scope.value==='character'?current?.identity?.character??'':character.value,persona:persona.value,story:scope.value==='current'?current?.id??'':''};cursor=null;pages=[];page=total=visited=errors=0;complete=false;list.replaceChildren();advance()}
+ query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}};paint();
+}
