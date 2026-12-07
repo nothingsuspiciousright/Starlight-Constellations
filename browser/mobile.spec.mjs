@@ -49,3 +49,13 @@ test('expanded mobile message actions stay in one row even with a large portrait
   for(const state of [result.normal,result.selected]){expect(state.spread).toBeLessThan(1);expect(state.overflow).toBeLessThan(1);expect(state.minWidth).toBeGreaterThan(10)}
  }
 });
+
+test('shared mobile panel header stays compact across section titles',async({page})=>{
+ await page.setViewportSize({width:320,height:640});await page.goto('/');
+ await page.getByRole('button',{name:'Меню',exact:true}).click();
+ const geometry=await page.locator('#panel .panel-top').evaluate(n=>{
+  const measure=()=>({height:n.getBoundingClientRect().height,icon:n.querySelector('svg').getBoundingClientRect().width,kicker:getComputedStyle(n.querySelector('#panel-kicker')).display});
+  const initial=measure();n.querySelector('h2').textContent='A very long title that should never make the header taller on narrow phones';return {initial,long:measure()}
+ });
+ for(const g of [geometry.initial,geometry.long]){expect(g.height).toBeLessThanOrEqual(46);expect(g.icon).toBeLessThanOrEqual(24);expect(g.kicker).toBe('none')}
+});

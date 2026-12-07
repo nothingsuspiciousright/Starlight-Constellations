@@ -225,3 +225,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Mobile width polish: reduce paired portrait gutters from 10px cap to 6px cap; classic side text right padding capped at 8px. Header composition retains matching 6px horizontal padding. Avatar width, fonts, desktop and book layouts unchanged. Extended geometry regression checks gutter, right padding and portrait size; real phone acceptance pending.
 
 - Expanded mobile message actions: replaced forced five-column grid with a single shrinkable flex line under the title; compact 23px controls, 14px icons, no wrapping including temporary quote action. Added 320/360/390px geometry regression with large portrait and bookmark. Actual device and CI verification pending.
+
+- Shared panel/editor headers compacted to approximately 40px mobile / 44px desktop, smaller sigil and single-line title, decorative brand kicker hidden, close/back behavior unchanged. Prompt Engine add-block action is a 30px plus-only button with accessible label and tooltip. Browser regression added; device acceptance and CI pending.
