@@ -875,3 +875,10 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .demo-poem{margin:16px 0;padding:5px 0 5px 12px;border-inline-start:1px solid var(--line);font:italic var(--prose-size)/var(--leading) var(--prose-font);color:var(--ink);overflow-wrap:anywhere;letter-spacing:var(--letter)}
 .demo-poem>span{display:block;margin:0 0 .2em}
 .demo-text .manuscript-stat{margin:8px 0}
+
+/* Home statblock follows the compact mobile_header content order. */
+.demo-winter-header{padding:10px 0 0;overflow:hidden}
+.demo-winter-header>strong{display:block;padding:0 8px}
+.demo-winter-header>small{padding:0 8px;margin-top:5px;font-size:11px;line-height:1.4}
+.demo-winter-header .demo-header-temperature{display:flex;justify-content:center;gap:12px}
+.demo-winter-header .demo-header-atmosphere{margin-top:8px;padding:8px 10px;border-top:1px solid var(--line);font:italic 13px/1.45 var(--prose-font);color:var(--ink)}
