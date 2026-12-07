@@ -10,19 +10,19 @@ function choice(host,label,options,value){const l=el('label','library-field',lab
 function download(name,data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 export function mountSpectrum(parent){
  const root=el('section','spectrum-view'),status=el('p','library-status'),body=el('div','spectrum-body');root.append(status,body);parent.append(root);
- let story=currentStory(),catalog=[],record=null,loading=0;
+ let story=currentStory(),catalog=[],record=null,loading=0,common=null;
  const say=t=>status.textContent=t;
  const safe=fn=>async(...args)=>{try{await fn(...args)}catch(e){say(e.message)}};
  const live=()=>root.isConnected&&parent.closest('dialog')?.open;
  async function refresh(selected){
-  const n=++loading,data=await api();if(!live()||n!==loading)return;catalog=data.items;render(selected);
+  const n=++loading,[data,shared]=await Promise.all([api(),api('/shared')]);if(!live()||n!==loading)return;catalog=data.items;common=shared.settings;render(selected);
  }
  function render(selected){
-  body.replaceChildren();const state=story?.spectrum??{};
+  body.replaceChildren();const state={...(story?.spectrum??{}),...(!story?.assistant?common??{}:{})};
   body.append(el('h3','panel-section','✧ Spectrum · Prompt Manager'),el('p','panel-note','Локальная компиляция. Никаких запросов к модели. Импортированные пресеты сохраняются отдельными ревизиями. Инспектор использует последнюю сохранённую ревизию пресета.'));
   const choose=choice(body,'Пресет',[['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])],selected??state.preset??'');
   const file=field(body,'Импорт пресета SillyTavern','','file');file.accept='.json,application/json';
-  file.onchange=safe(async()=>{const f=file.files?.[0];if(!f)return;if(f.size>8*1024*1024)throw Error('Лимит 8 MiB');const preset=JSON.parse(await f.text());const v=await api('',{name:f.name.replace(/\.json$/i,''),preset});await refresh(v.id);say('Пресет импортирован. Выбери и сохрани настройки истории.')});
+  file.onchange=safe(async()=>{const f=file.files?.[0];if(!f)return;if(f.size>8*1024*1024)throw Error('Лимит 8 MiB');const preset=JSON.parse(await f.text());const v=await api('',{name:f.name.replace(/\.json$/i,''),preset});await refresh(v.id);say('Пресет импортирован. Выбери и сохрани общие настройки RP.')});
   const editor=el('div','spectrum-editor');body.append(editor);
   const settings=el('section','panel-card');body.append(settings);
   const order=choice(settings,'Порядок пресета',[['100001','100001 · стандартный']],state.orderKey??'100001');
@@ -37,8 +37,11 @@ export function mountSpectrum(parent){
   const collect=()=>({loreGroupScoring:groupScoring.checked,loreCase:loreCase.checked,loreWhole:loreWhole.checked,loreNames:loreNames.checked,loreRecursive:loreRecursive.checked,loreRecursionSteps:Number(loreRecursionSteps.value),preset:choose.value||null,orderKey:order.value,context:Number(context.value),output:Number(output.value),scenario:scenario.value,summary:summary.value,note:{text:note.value,enabled:enabled.checked,depth:Number(depth.value),role:noteRole.value,frequency:Number(freq.value)},scanDepth:Number(scan.value),loreBudget:Number(loreBudget.value),regex:regex.checked,recapOnly:recap.checked,recapDepth:Number(recapDepth.value)});
   const inspect=el('section','panel-card spectrum-inspector');body.append(inspect);inspect.append(el('h3','','Prompt Inspector'));
   const result=el('div','spectrum-result');
+  if(!story?.assistant){
+   settings.append(el('p','panel-note',common?'Общий RP-пресет активен во всех историях.':'Общие настройки ещё не выбраны. Сохрани их один раз, чтобы заменить прежние индивидуальные настройки.'),button('Сохранить для всех RP-историй',safe(async()=>{const v=await api('/shared',{settings:collect()});common=v.settings;document.dispatchEvent(new Event('starlight:display-rules'));say('Общие настройки RP сохранены')})));
+  }
   if(story){
-   settings.append(el('p','panel-note',story.title),button('Сохранить настройки истории',safe(async()=>{story=await saveSpectrum(story,collect());say('Настройки истории сохранены')})));
+   settings.append(el('p','panel-note',story.title+' · сценарий, Summary и Author’s Note сохраняются отдельно'),button('Сохранить настройки истории',safe(async()=>{const v=collect();story=await saveSpectrum(story,v);if(!story.assistant){common=(await api('/shared',{settings:v})).settings;document.dispatchEvent(new Event('starlight:display-rules'))}say('Настройки истории сохранены'+(story.assistant?'':' · общие настройки RP обновлены'))})));
    inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??''});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
   }else settings.append(el('p','panel-note','Открой рабочую историю для привязки и предпросмотра.'));
   inspect.append(result);

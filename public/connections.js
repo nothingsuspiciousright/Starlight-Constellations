@@ -10,7 +10,7 @@ function catalogScope(value,mode){try{const u=new URL(value);let p=u.pathname.re
 function persist(next=state){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{throw Error('Не удалось записать профиль в хранилище браузера. Настройки не сохранены.')}state=next;document.dispatchEvent(new Event('starlight:connections'))}
 export function auxiliaryProfiles(){return state.profiles.map(({id,name,model})=>({id,name,model}))}
 export function auxiliaryConnection(id){const p=state.profiles.find(x=>x.id===id);return p?{...p,profileId:p.id,key:'',media:false}:null}
-export function selectedConnection(story){const id=story&&Object.hasOwn(state.stories,story)?state.stories[story]:state.selected;const p=state.profiles.find(x=>x.id===id);return p?{...p,profileId:p.id,key:''}:null}
+export function selectedConnection(story){const id=state.selected;const p=state.profiles.find(x=>x.id===id);return p?{...p,profileId:p.id,key:''}:null}
 // Resolve on every auxiliary request, never copy or freeze the current RP profile.
 export const CURRENT_AUX_PROFILE='@current';
 export function chronicleConnection(choice,story){if(choice!==CURRENT_AUX_PROFILE)return auxiliaryConnection(choice);const p=selectedConnection(story);return p?{...p,key:'',media:false}:null}
@@ -25,13 +25,11 @@ export function mountConnections(parent,story){
  function render(id){
   body.replaceChildren();body.append(el('h3','panel-section','✧ First Generation · OpenAI-compatible'),el('p','panel-note','Адрес, модель, маршрут и параметры сохраняются локально. Первый профиль активируется автоматически, остальные можно активировать кнопкой «Сохранить и использовать». API-ключ сохраняется на локальном сервере и используется после перезапуска. В браузер и экспорт ключ не возвращается. Генерация только по твоему действию. Sync запрашивает лишь списки моделей, без отправки истории.'));
   const selected=selectedConnection(story?.id);
-  const scope=select(body,'Подключение для истории',[['inherit','Общий профиль'],['manual','Ручной режим'],...state.profiles.map(p=>[p.id,p.name])],story&&Object.hasOwn(state.stories,story.id)?state.stories[story.id]??'manual':'inherit');
-  if(!story)scope.disabled=true;
+  body.append(el('p','panel-note','Один активный профиль для всех историй. Старые индивидуальные привязки сохранены, но больше не используются.'));
   const global=select(body,'Общий профиль',[['','Ручной режим'],...state.profiles.map(p=>[p.id,p.name])],state.selected??'');
   const activeLabel=el('p','panel-note');
   function updateActive(){const a=selectedConnection(story?.id);activeLabel.textContent='Активный профиль: '+(a?.name??'ручной режим')+(a&&!a.keyless?' · ключ из профиля':'');}
   global.onchange=()=>{try{persist({...state,selected:global.value||null});updateActive()}catch(e){global.value=state.selected??'';say(e.message)}};
-  scope.onchange=()=>{if(!story)return;const stories={...state.stories};if(scope.value==='inherit')delete stories[story.id];else stories[story.id]=scope.value==='manual'?null:scope.value;try{persist({...state,stories});updateActive()}catch(e){scope.value=Object.hasOwn(state.stories,story.id)?state.stories[story.id]??'manual':'inherit';say(e.message)}};
   updateActive();body.append(activeLabel);
   const pick=select(body,'Редактировать профиль',[['','＋ Новый профиль'],...state.profiles.map(p=>[p.id,p.name])],id??(state.profiles.some(p=>p.id===state.lastEdited)?state.lastEdited:selected?.id??state.profiles[0]?.id??''));
   pick.onchange=()=>render(pick.value||'');
@@ -62,8 +60,8 @@ export function mountConnections(parent,story){
     const profiles=[...state.profiles],existing=profiles.findIndex(p=>p.id===v.id);if(existing<0)profiles.push(v);else profiles[existing]=v;
     const stories={...state.stories};let selected=state.selected;
     // First profile is useful immediately; explicit "save and use" can select a different profile.
-    if(!state.profiles.length&&!selected&&!Object.hasOwn(stories,story?.id??''))selected=v.id;
-    if(activate){if(story)stories[story.id]=v.id;else selected=v.id}
+    if(!state.profiles.length&&!selected)selected=v.id;
+    if(activate)selected=v.id;
     if(key.value)await credential('set',v.id,v.endpoint,key.value);
     else if(profile.id&&!sameOrigin(v.endpoint,profile.endpoint)&&!v.keyless)throw Error('При смене сервера введи новый ключ.');
     persist({...state,profiles,selected,stories,lastEdited:v.id});

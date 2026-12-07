@@ -290,13 +290,14 @@ const server=createServer(async(req,res)=>{
      try{
       const path=url.pathname.split('/'),id=path[3],valid=/^[a-f0-9]{32}$/.test(id||'');
       if(req.method==='GET'&&url.pathname==='/api/spectrum'){json(res,200,await spectrum.list());return}
+      if(req.method==='GET'&&url.pathname==='/api/spectrum/shared'){json(res,200,{settings:await spectrum.shared()});return}
       if(req.method==='GET'&&valid&&path.length===4){json(res,200,await spectrum.get(id));return}
-      if(req.method==='POST'&&(url.pathname==='/api/spectrum'||url.pathname==='/api/spectrum/preview'||valid&&path.length===4)){
+      if(req.method==='POST'&&(url.pathname==='/api/spectrum'||url.pathname==='/api/spectrum/preview'||url.pathname==='/api/spectrum/shared'||valid&&path.length===4)){
        if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
        let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8*1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
        if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid body');
-       json(res,200,id==='preview'?await spectrum.preview(body):await spectrum.save(body,valid?id:null));return;
+       json(res,200,id==='preview'?await spectrum.preview(body):id==='shared'?{settings:await spectrum.saveShared(body)}:await spectrum.save(body,valid?id:null));return;
       }
       json(res,404,{error:'Not found'});
      }catch(e){if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Spectrum failed',e.code||e.name);json(res,500,{error:'Local compiler error'})}}return;
