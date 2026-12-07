@@ -66,7 +66,11 @@ export function mountConnections(parent,story){
   const requestReasoning=field(card,'Request model reasoning',profile.requestReasoning===true,'checkbox');
   const verbosity=select(card,'Verbosity',[['','Auto · Provider Default'],['low','Low'],['medium','Medium'],['high','High']],profile.verbosity??'');
   const webSearch=field(card,'Web Search · Auto',profile.webSearch===true,'checkbox'),optionNote=el('p','panel-note');card.append(optionNote);
+  const geminiGeneration=el('details','connection-help');geminiGeneration.append(el('summary','','Gemini · Generation Parameters'),el('p','panel-note','Дополнительные параметры native Gemini. Пустые поля используют настройки провайдера; не все модели поддерживают Top K.'));card.append(geminiGeneration);
+  const topK=field(geminiGeneration,'Top K',profile.top_k??'','number'),seed=field(geminiGeneration,'Seed',profile.seed??'','number');topK.min='1';topK.max='2147483647';topK.step='1';seed.min='0';seed.max='2147483647';seed.step='1';
+  const stopsLabel=el('label','library-field','Stop Sequences · по одной на строку (до 5)'),stops=el('textarea');stops.rows=3;stops.value=Array.isArray(profile.stopSequences)?profile.stopSequences.join('\n'):'';stops.setAttribute('aria-label','Stop Sequences');stopsLabel.append(stops);geminiGeneration.append(stopsLabel);
   function updateOptions(protocol){
+   geminiGeneration.hidden=protocol!=='gemini';topK.disabled=protocol!=='gemini'||officialGemini4(model.value,selection?.base??endpoint.value)||/gemini-3\.[678]-flash|gemini-3\.5-flash-lite/i.test(model.value);seed.disabled=stops.disabled=protocol!=='gemini';
    const caps=providerOptions(model.value,protocol),old=imageQuality.value;
    imageQuality.replaceChildren();for(const [v,t] of [['','Auto · Provider Default'],...caps.imageQuality.map(x=>[x,x[0].toUpperCase()+x.slice(1)])]){const o=el('option','',t);o.value=v;imageQuality.append(o)}imageQuality.value=caps.imageQuality.includes(old)?old:'';
    imageQuality.disabled=!caps.imageQuality.length;requestReasoning.disabled=!caps.thoughtSummary;if(requestReasoning.disabled)requestReasoning.checked=false;
@@ -92,6 +96,7 @@ export function mountConnections(parent,story){
     if(!name.value.trim()||!model.value.trim())throw Error('Укажи название и ID модели');if(!profile.id&&state.profiles.length>=30)throw Error('До 30 профилей');
     const v={id:profile.id??crypto.randomUUID(),name:name.value.trim().slice(0,160),endpoint:u.toString(),model:model.value.trim().slice(0,200),stream:stream.checked,consoleTrace:consoleTrace.checked,usage:usage.checked,keyless:keyless.checked,media:media.checked,reasoning:reasoning.value,imageQuality:imageQuality.value,requestReasoning:requestReasoning.checked,verbosity:verbosity.value,webSearch:webSearch.checked,discoveryMode:discovery.value,adaptSystem:adapt.checked,promptPostProcessing:post.value};
     if(selection&&selection.id===v.model)v.selection={id:selection.id,name:selection.name,route:selection.route,label:selection.label,protocol:selection.protocol,base:selection.base,key:selection.key};
+    if(selection?.protocol==='gemini'){for(const [k,i,min] of [['top_k',topK,1],['seed',seed,0]]){if(i.disabled||i.value==='')continue;const n=Number(i.value);if(!Number.isSafeInteger(n)||n<min||n>2147483647)throw Error('Некорректное значение '+k);v[k]=n}const seq=stops.value.split(/\r?\n/).filter(s=>s.length);if(seq.length>5||seq.some(s=>s.length>256))throw Error('До 5 Stop Sequences по 256 символов');if(seq.length)v.stopSequences=seq;}
     for(const [k,i] of Object.entries(numbers)){if(i.value==='')continue;const n=Number(i.value),bounds=k==='temperature'?[0,2]:k==='top_p'?[0,1]:[-2,2];if(!Number.isFinite(n)||n<bounds[0]||n>bounds[1])throw Error('Некорректное значение '+k);v[k]=n}
     const profiles=[...state.profiles],existing=profiles.findIndex(p=>p.id===v.id);if(existing<0)profiles.push(v);else profiles[existing]=v;
     const stories={...state.stories};let selected=state.selected;

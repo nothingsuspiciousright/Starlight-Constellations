@@ -224,3 +224,15 @@ test('profile Gemini safety thresholds are serialized on native JSON, SSE and au
  const c=connection({...body,selection:undefined,stream:false});
  await requestCompletion(c,[],100,signal(),()=>{},async(url,o)=>{assert.equal(JSON.parse(o.body).safetySettings,undefined);return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}]})});
 });
+
+test('native Gemini optional generation parameters are typed and route-scoped',async()=>{
+ const body={...config,endpoint:'https://example.invalid/v1beta',model:'gemini-test',selection:{id:'gemini-test',base:'https://example.invalid/v1beta',protocol:'gemini'},stream:false,top_k:32,seed:42,stopSequences:['END']};
+ const {requestShape}=await import('../lib/observatory.js');
+ await requestCompletion(connection(body),[{role:'user',content:'Describe a garden.'}],100,signal(),()=>{},async(url,o)=>{
+  const p=JSON.parse(o.body);assert.equal(p.generationConfig.topK,32);assert.equal(p.generationConfig.seed,42);assert.deepEqual(p.generationConfig.stopSequences,['END']);assert.equal(requestShape(p,'gemini').parameters.stopSequenceCount,1);return Response.json({candidates:[{content:{parts:[{text:'A garden.'}]},finishReason:'STOP'}]});
+ });
+ assert.throws(()=>connection({...body,top_k:1.5}),/Top K/);assert.throws(()=>connection({...body,seed:-1}),/Seed/);assert.throws(()=>connection({...body,stopSequences:Array(6).fill('x')}),/Stop Sequences/);
+ assert.deepEqual(connection({...body,selection:undefined}).geminiOptions,{});
+ const newer={...body,model:'gemini-3.6-flash',selection:{...body.selection,id:'gemini-3.6-flash'},temperature:.5,top_p:.8};
+ const c=connection(newer);assert.equal(c.geminiOptions.topK,undefined);assert.equal(c.params.temperature,undefined);assert.equal(c.params.top_p,undefined);
+});
