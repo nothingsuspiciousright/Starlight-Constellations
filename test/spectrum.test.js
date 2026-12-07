@@ -119,6 +119,7 @@ test('Macros 2 syntax: nested names, scoped arguments, shorthand and lazy fallba
  assert.equal(run('{{if .score > 5}}yes{{else}}{{unknown}}{{/if}}'),'yes');
  assert.equal(run('{{ reverse }}\n  Moon\n{{ /reverse }}{{space::2}}{{newline:1}}'),'nooM  \n');
  assert.equal(run('\\{\\{literal\\}\\} <USER>'),'{{literal}} Mira');
+ assert.equal(run('{{setvar::gone::yes}}{{deletevar gone}}{{hasvar gone}}|{{.gone ?? absent}}'),'false|absent');
  assert.equal(warnings.size,0);
  assert.equal(run('{{$setting = day}}'),'{{$setting = day}}');assert.equal(persistent.global.get('setting'),'night');assert.ok([...warnings].some(w=>w.includes('transaction')));
 });
