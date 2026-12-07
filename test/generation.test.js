@@ -69,3 +69,15 @@ test('provider HTTP rejection exposes bounded local diagnostics without key and 
  }
  const c=connection(config);await assert.rejects(requestCompletion(c,[{role:'user',content:'hi'}],100,signal(),()=>{},async()=>new Response('<html>gateway</html>',{status:400})),/Provider HTTP 400.*readable JSON error/);
 });
+
+test('first-message swipe sends an opening instruction and preserves the original greeting',async t=>{
+ const {id,n,s}=await setup(t);const card=await id.save({kind:'character',payload:{name:'First Star',description:'A traveler',first_mes:'Original greeting'}});
+ const story=await n.create({title:'One message',text:'Original greeting',binding:{character:card.id}});
+ assert.equal(story.messages,1);
+ const preview=await s.preview({story:story.id,revision:story.revision,generationMode:'regenerate'});
+ assert.equal(preview.blocked,false);assert.ok(preview.messages.some(m=>m.role==='user'&&m.content.includes('alternative opening scene')));
+ let requests=0;
+ const generate=createGeneration(n,s,id,async(url,o)=>{requests++;const payload=JSON.parse(o.body);assert.ok(payload.messages.some(m=>m.role==='user'&&m.content.includes('alternative opening scene')));assert.ok(!payload.messages.some(m=>m.content==='Original greeting'));return success()});
+ const v=await generate({story:story.id,revision:story.revision,connection:config,mode:'regenerate'},signal(),()=>{});
+ assert.equal(requests,1);assert.equal(v.messages,1);const rows=await history(n,v);assert.equal(rows.length,1);assert.equal(rows[0].is_user,false);assert.equal(rows[0].swipes.length,2);assert.equal(rows[0].swipes[0],'Original greeting');
+});
