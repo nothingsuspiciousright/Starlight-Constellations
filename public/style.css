@@ -1227,3 +1227,13 @@ body[data-weather-effects="off"] .scene-header.header-weather-starfall::before,b
  .message > .reading-ribbon{left:var(--portrait-gutter,min(var(--pad),6px));height:22px}
  body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header)>.reading-ribbon{grid-column:auto;grid-row:auto}
 }
+
+/* Workspace: owner ST-incognito-mode visual treatment, presentation only. */
+body[data-incognito="on"] #sky{background:#000!important;filter:none!important}body[data-incognito="on"] #sky::after{display:none!important}body[data-incognito="on"]{--bg:#000}
+body[data-incognito="on"] :is(.identity-avatar-wrap,.identity-hero-frame,.identity-ref,.persona-tarot-art,.persona-outfit,.grimoire-cover){overflow:hidden}
+body[data-incognito="on"] :is(.identity-portrait,.persona-tarot-art img,.grimoire-cover-image,.identity-hero-frame img,.identity-ref img){filter:grayscale(100%) blur(22px) brightness(.45) contrast(1.15)!important;clip-path:inset(0);transform:scale(1.07)}
+body[data-incognito="on"] :is(.character-tarot-name,.persona-profile-name,.persona-short-title,.persona-tarot-name,.identity-editor-name,.identity-detail h3,.library-story .library-detail h3,.library-story .library-detail>p,.grimoire-story h3,.home-story-title){color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}
+body[data-incognito="on"][data-incognito-chat="on"] :is(.post-name,#story-title,#portrait-title,.mast-story-title){color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}
+body[data-incognito="on"][data-incognito-chat="on"] :is(.message-portrait,#portrait-full,#quick-persona img){filter:grayscale(100%) blur(22px) brightness(.45) contrast(1.15)!important}
+body[data-incognito="on"][data-incognito-chat="on"] .tarot-card{overflow:hidden}
+.workspace-order-list{display:grid;gap:3px;margin:8px 0}.workspace-order-row{display:grid;grid-template-columns:minmax(0,1fr) 26px 32px 32px;align-items:center;gap:4px;min-height:36px;border-bottom:1px solid var(--line)}.workspace-order-name{overflow-wrap:anywhere;font-size:.92em}.workspace-order-row button{min-height:30px!important;padding:0!important}.workspace-order-row input{margin:auto}.incognito-toggle[aria-pressed=true]{color:var(--ink);background:#8883}.incognito-toggle svg{display:block;margin:auto}
