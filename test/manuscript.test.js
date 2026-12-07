@@ -77,3 +77,20 @@ test('quoted words in Markdown thoughts do not become dialogue blocks',async()=>
  const parts=speechParts(s);assert.equal(parts.map(p=>p.text).join(''),s);
  assert.deepEqual(parts.filter(p=>p.kind==='speech').map(p=>p.text),['«Да, *конечно*».','«Нет»!']);
 });
+
+test('braced documents preserve quoted inscriptions and following narrative',()=>{
+ const raw='<ru>До.\n[NOTE]\n{note Конверт «Мисс Гретель», штемпель «31 ноября 1922 года». {Внутри печать.}}\nПосле.</ru>';
+ const parts=splitMessage(raw).parts;
+ assert.deepEqual(parts.map(p=>p.kind),['prose','paper','prose']);
+ assert.equal(parts[1].label,'NOTE');assert.equal(parts[1].text,'Конверт «Мисс Гретель», штемпель «31 ноября 1922 года». {Внутри печать.}');assert.equal(parts[2].text,'После.');
+ const partial='<ru>[NOTE]\n{note «Мисс Гретель»</ru>';
+ assert.equal(splitMessage(partial).parts[0].kind,'prose');
+ assert.equal(splitMessage(partial,0,true).parts[0].kind,'paper');
+ assert.equal(splitMessage(partial,0,true).parts[0].text,'«Мисс Гретель»');
+ assert.equal(splitMessage('[LETTER]\n{letter A}\n[LETTER - END]\nB').parts.length,2);
+ for(const type of ['note','letter','diary','display']){
+  assert.deepEqual(splitMessage('{'+type+' Text}').parts,[{kind:'paper',text:'Text',label:type.toUpperCase()}]);
+ }
+ assert.equal(splitMessage('{note Unclosed').parts[0].kind,'prose');
+ assert.equal(splitMessage('{other Text}').parts[0].kind,'prose');
+});

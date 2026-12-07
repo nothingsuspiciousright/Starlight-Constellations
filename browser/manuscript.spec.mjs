@@ -71,3 +71,16 @@ test('Celestial Whisper formats persona speech as well as narrator speech withou
  await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');
  await expect(first.locator('.body')).toHaveText(user);await expect(first.locator('.celestial-whisper')).toHaveCount(0);
 });
+
+test('braced note is a document and nested strike remains inside italic thought',async({page})=>{
+ await page.goto('/');
+ const mes='<ru>*Нет, им бы только в кости резать. ~~А потом мне слушать «кружево тянет».~~*\n\n[NOTE]\n{note Конверт «Мисс Гретель», штемпель «31 ноября 1922 года».}\n\nОн сказал: «Добрый вечер».</ru>';
+ await page.locator('#file').setInputFiles({name:'note-and-strike.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});
+ const row=page.locator('.message[data-id="0"]');
+ await expect(row.locator('.body em del')).toHaveText('А потом мне слушать «кружево тянет».');
+ await expect(row.locator('.manuscript-note')).toContainText('«Мисс Гретель», штемпель «31 ноября 1922 года».');
+ await expect(row.locator('.manuscript-note .celestial-whisper')).toHaveCount(0);
+ await expect(row.locator('.celestial-whisper')).toHaveCount(1);
+ await expect(row.locator('.celestial-whisper')).toHaveText('«Добрый вечер».');
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
+});

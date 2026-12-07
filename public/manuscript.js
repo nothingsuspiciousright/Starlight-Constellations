@@ -2,9 +2,12 @@ import {safeReferences} from './provider-options.js';
 import {nativeSettings} from './regex-core.js';
 import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerEffect,headerDisplayField,headerGlitch,legacyInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
-function markdownInline(host,text,drop,recap=false){
+function markdownInline(host,text,drop,recap=false,depth=0){
  for(const token of (recap?recapInlineTokens(text):inlineTokens(text))){
   const node=token.kind==='text'?host:token.kind==='bracket'?el('span','st-recap-bracket'):el(token.kind);
+  if(!recap&&depth<8&&!['text','code'].includes(token.kind)){
+   markdownInline(node,token.text,drop,false,depth+1);host.append(node);continue;
+  }
   if(drop?.pending&&token.kind!=='code'){
    const m=/\p{L}/u.exec(token.text);
    if(m){node.append(document.createTextNode(token.text.slice(0,m.index)),el('span','drop-cap',m[0]),document.createTextNode(token.text.slice(m.index+m[0].length)));drop.pending=false}
@@ -60,7 +63,7 @@ export function renderManuscript(article,row,mode,folds,config){
  const native=nativeSettings(config);
  const body=el('div','body');if(mode==='raw'){body.textContent=row.text;article.append(body);return}
  if(row.assistant){markdown(body,row.text,null,false);article.append(body);return}
- const {parts,large}=splitMessage(row.text),drop={pending:row.id===0&&row.role!=='system'&&document.body.dataset.drop!=='off'};
+ const {parts,large}=splitMessage(row.text,0,row.temporary===true&&!row.failure),drop={pending:row.id===0&&row.role!=='system'&&document.body.dataset.drop!=='off'};
  // Keep .body restricted to narrative for legacy tests/selection. Put metadata beside it,
  // preserving ordering for transitions and in-story paper elements.
  let prose=body,added=false;function attach(){if(!prose.isConnected&&!article.contains(prose)){article.append(prose);added=true}}
@@ -70,7 +73,7 @@ export function renderManuscript(article,row,mode,folds,config){
   if(p.kind==='transition'&&!native.transition){attach();prose.append(el('p','native-plain','['+p.text+']'));continue}
   if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),at=p.text.indexOf(' · ');if(at>=0){label.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else label.textContent=p.text;divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
   if(p.kind==='paper'&&!native.paper){attach();prose.append(el('p','native-plain',p.label));markdown(prose,p.text);continue}
-  if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper');paper.append(el('div','paper-title','✧ '+p.label));markdown(paper,p.text);prose.append(paper);continue}
+  if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper'+(/^NOTE(?: · |$)/i.test(p.label)?' manuscript-note':''));paper.append(el('div','paper-title','✧ '+p.label));markdown(paper,p.text);prose.append(paper);continue}
   if(mode==='book')continue;
   const feature=p.kind==='stat'?'stat':p.kind;
   if(native[feature]===false){article.append(el('div','native-plain',p.kind==='header'?p.fields.map(([k,v])=>k+': '+v).join('\n'):(p.label?p.label+'\n':'')+p.text));if(added)prose=el('div','body manuscript-continuation');continue}

@@ -1385,3 +1385,9 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 /* Gesture feedback without translating or reflowing a virtualized message. */
 .message[data-swipe-intent="horizontal"]{--swipe-feedback:color-mix(in srgb,var(--accent) 15%,transparent)}
 .message[data-swipe-intent="horizontal"] .swipes{filter:drop-shadow(0 0 4px var(--swipe-feedback))}
+
+/* Documents are not speech. Notes share the silver manuscript palette. */
+.message .manuscript-note{padding:8px 10px;margin:10px 0;border:0;border-inline-start:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 5%,transparent),transparent);box-shadow:none}
+.message .manuscript-note .paper-title{text-align:left;margin:0 0 6px;font-size:.72em;letter-spacing:.14em}
+.message .manuscript-note p{margin:4px 0;line-height:inherit}
+.message .body del{text-decoration-line:line-through;text-decoration-thickness:from-font;text-decoration-color:currentColor}
