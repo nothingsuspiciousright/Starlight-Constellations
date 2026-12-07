@@ -548,3 +548,14 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 .identity-hero-placeholder{font:36px Georgia,serif;color:var(--muted)}
 .message .manuscript-recap q::before,.message .manuscript-recap q::after{content:none!important;display:none!important}
 .message .manuscript-recap .st-recap-bracket{color:color-mix(in srgb,var(--ink) 92%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);border-radius:4px;padding:0 5px;margin:0 1px;font-size:.92em;letter-spacing:.02em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+
+/* Consistent Tarot portrait geometry across character/persona catalogues. */
+:root{--portrait-ratio:124/190;--catalog-portrait-w:52px;--catalog-portrait-h:80px}
+#panel .identity-card{grid-template-columns:var(--catalog-portrait-w) minmax(0,1fr)}
+#panel .identity-avatar-wrap{width:var(--catalog-portrait-w);height:var(--catalog-portrait-h)}
+#panel .identity-avatar-wrap>:is(.identity-portrait,.library-cover){display:block;box-sizing:border-box;width:100%;height:100%;object-fit:cover;object-position:center}
+#panel .identity-avatar-wrap>.library-cover{display:grid;place-items:center}
+#panel .identity-hero-frame{width:min(144px,48vw);aspect-ratio:var(--portrait-ratio);box-sizing:border-box;overflow:hidden}
+#panel .identity-hero-frame>.identity-portrait{width:100%;height:100%;min-height:0;object-fit:cover;object-position:center}
+.persona-tarot-art{aspect-ratio:var(--portrait-ratio)}
+.message.has-portrait{--tarot-h:calc(var(--tarot-w)*190/124)}
