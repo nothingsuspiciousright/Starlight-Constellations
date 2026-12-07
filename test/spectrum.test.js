@@ -88,3 +88,15 @@ test('compiler row projection preserves RP, memory, lore names and assistant sem
  for(const mode of ['opening','send','regenerate','continue']){assert.equal(eligibleOrigin(projected,mode),eligibleOrigin(source,mode));assert.equal(eligibleOrigin([projected[4]],mode),eligibleOrigin([source[4]],mode))}
  const assistant=[...source,{mes:'Welcome only',extra:{assistant_welcome:true}}];assert.deepEqual(compileAssistant(assistant.map(compilerRow),'Draft',input.settings),compileAssistant(assistant,'Draft',input.settings));
 });
+
+test('ST comment and conditional macros preserve selected content and lazy branches',()=>{
+ const preset={prompts:[p('a','{{// fixture {{unknown}}}}{{setvar::flag::yes}}{{if {{persona}}}}Persona: {{persona}}{{else}}{{unknown}}{{/if}}'),p('b','{{if {{description}}}}unexpected{{else}}{{if .flag}}Selected{{else}}wrong{{/if}}{{/if}}'),p('c','{{ // }}{{setvar::flag::no}}{{unknown}}{{ /// }}{{if !personality}}No personality{{/if}}'),p('d','{{if {{getvar::flag}}}}Still selected{{/if}}'),p('chatHistory','',{marker:true})]};
+ const result=compile({preset,rows,persona:{name:'Mira',description:'Cartographer'}});
+ assert.equal(result.blocked,false);assert.deepEqual(result.warnings,[]);
+ assert.deepEqual(result.messages.slice(0,4).map(m=>m.content),['Persona: Cartographer','Selected','No personality','Still selected']);
+});
+test('ST condition truthiness and nested branch selection do not evaluate inactive writes',()=>{
+ const preset={prompts:[p('a','{{setvar::v::original}}{{if off}}{{setvar::v::changed}}{{else}}{{if 0}}wrong{{else}}right{{/if}}{{/if}}'),p('b','{{getvar::v}}'),p('chatHistory','',{marker:true})]};
+ const result=compile({preset,rows});assert.equal(result.blocked,false);assert.deepEqual(result.messages.slice(0,2).map(m=>m.content),['right','original']);
+ const bad=compile({preset:{prompts:[p('a','{{if true}}unclosed'),p('chatHistory','',{marker:true})]},rows});assert.equal(bad.blocked,true);assert(bad.warnings.some(w=>w.includes('Malformed conditional')));
+});
