@@ -21,8 +21,19 @@ function paintCounter(){
   heading.append(el('span','','Контекст'),usage);
   const track=el('span','orbit-context-track'),fill=el('span','orbit-context-fill');fill.style.width=Math.max(0,Math.min(100,ratio))+'%';track.append(fill);
   const savings=el('span','orbit-context-line');savings.append(el('span','','Экономия'),el('span','orbit-context-saved',saved===null?'—':saved<0?'−'+fmt(-saved)+' t':'≈ '+fmt(saved)+' t'));
+  const tok=local?.tokenization,extra=[];
+  if(tok?.status==='local-text'){
+   heading.firstChild.textContent='Бюджет компилятора';
+   for(const [name,n] of [['Токенизатор · текст',tok.textTokens],['Пресет / лор',tok.layers.instructions],['История',tok.layers.history],['Память',tok.layers.memory],['Черновик',tok.layers.draft]]){
+    const row=el('span','orbit-context-line');row.append(el('span','',name),el('span','orbit-context-value',(tok.approximate?'≈ ':'')+fmt(n)+' t'));extra.push(row)
+   }
+   extra.push(el('span','orbit-context-state',tok.engine+' · без служебной упаковки'));
+  }else{
+   if(b?.layers){for(const [name,n] of [['Пресет / лор',b.layers.other],['История',b.layers.history+b.layers.fallback],['Память',b.layers.archive+b.layers.verified+b.layers.summary+b.layers.recall]]){const row=el('span','orbit-context-line');row.append(el('span','',name),el('span','orbit-context-value','≈ '+fmt(n)+' t'));extra.push(row)}}
+   if(tok)extra.push(el('span','orbit-context-state',tok.status==='unsupported'?'Модель не поддерживается локальным пакетом':'Токенизатор недоступен · npm run tokenizer:install'));
+  }
   const state=el('span','orbit-context-state',orbitState||label);
-  caption.replaceChildren(heading,track,savings,state);
+  caption.replaceChildren(heading,track,savings,...extra,state);
   caption.title=label+' · вход без резерва ответа · экономия рекапов, prompt regex и подтверждённого архива; не provider cache. Нажми для деталей.';
  }
  if(!current||!b){rail.textContent='— / —';meter.style.width='0%';desc.textContent=current?'Нет снимка · нажми ◉':'История не открыта';return}
@@ -36,18 +47,18 @@ export async function observeStory(story,force=false){
 }
 export function observePreview(v){
  if(!current||v.versions?.story!==current.id||v.versions?.revision!==current.revision)return;
- local={budget:v.budget,savings:v.savings,blocked:v.blocked===true,revision:current.revision};orbitState='';paintCounter();
+ local={budget:v.budget,savings:v.savings,tokenization:v.tokenization??null,blocked:v.blocked===true,revision:current.revision};orbitState='';paintCounter();
 }
 // Calculate only on opening Orbit, not on every keystroke or scroll.
  // Compiler preview is local and never sends a provider request.
 export async function refreshOrbitContext(){
  if(!current)return;
- const story=current,n=epoch,ticket=++orbitRequest;
+ const story=current,n=epoch,ticket=++orbitRequest,model=selectedConnection(story.id)?.model??null;
  if($('narrative-draft')?.disabled){orbitState='Расчёт после завершения операции';paintCounter();return}
  orbitState='Локальный расчёт…';paintCounter();
  try{
-  const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??''})});
-  const v=await response.json();if(n!==epoch||ticket!==orbitRequest)return;
+  const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??'',localTokenizer:true,tokenizerModel:model})});
+  const v=await response.json();if(n!==epoch||ticket!==orbitRequest||model!==(selectedConnection(story.id)?.model??null))return;
   if(!response.ok||v.versions?.story!==story.id||v.versions?.revision!==story.revision)throw Error(v.error||'Снимок недоступен');
   observePreview(v);
  }catch{if(n===epoch&&ticket===orbitRequest){local=null;orbitState=last?'Последний запрос · расчёт недоступен':'Расчёт недоступен';paintCounter()}}
