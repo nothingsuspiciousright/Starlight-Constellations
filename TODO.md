@@ -437,3 +437,7 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 
 - [x] P09.8c follow-up: embedded card extension alias projection and dialect-preserving edit fixture; clickable dismissible HTML guard opens Regex Studio and highlights affected exact scope/ID (index fallback for ID-less rules), legacy support. No script disable or history edit. Regression added; CI pending.
 - [ ] Recheck desktop library import/read failure from CI 47742710168; clear pending search debounce on read/work click, cause not independently reproduced. Do not mark full ST parity or device gates complete.
+
+- [x] P09.8c follow-up CI 47743846808 all three jobs green; prior desktop library failure not reproduced after fix. Full ST parity still open.
+- [x] Linguistic Intelligence phase I implementation: pinned local pack installer, bounded worker-only shard loading, verified Az module, sense-aware RU/EN query expansion into optional Deep Archive recall, status/fallback and fixtures. CI pending. No third-party resource redistribution.
+- [ ] Linguistic Intelligence: test actual 145 MB source pack, quantify cold/warm latency, heap/RSS on Android/Windows; port remaining original precision, semantic bridge, cognition windows, document morphology, multiword and WikDict; integrate safe evidence search and validate recall on original benchmark fixtures. Do not treat phase I as complete migration.

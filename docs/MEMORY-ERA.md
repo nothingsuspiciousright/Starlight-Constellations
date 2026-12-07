@@ -41,3 +41,5 @@ Opt-in per story; recall budget/count inherit shared Chronicle settings unless a
 ## P09.7 — continuity stabilization
 
 An invalid volume no longer silently loses surviving source rows to allocation: they return to history without recap-only shortening (configured prompt regex still applies), and compilation blocks if any are omitted. Deleted/excluded rows are reported separately, not silently resurrected. Duplicate source/volume IDs block archive verification. Protected tail budget is enforced even with zero reserve. Coverage lookup indexed by source ID and history allocation uses reverse traversal instead of repeated front insertion. Synthetic matrix verifies deterministic compiler invariants, not model comprehension or actual Android latency. No extra API calls.
+
+- [Linguistic Intelligence](LINGUISTIC-INTELLIGENCE.md): optional verified local resource installation and first native Deep Archive query expansion; full parity and real-device validation remain open.

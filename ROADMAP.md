@@ -26,7 +26,7 @@ Owner-confirmed continuation after the previous development chat. The canonical 
 | Package | Current status | Remaining delivery scope |
 | --- | --- | --- |
 | P09.8c — Silver Lorebooks II | First stateful increment implemented; validation and parity open | Sticky/Cooldown/Delay, weighted inclusion groups, character filters, global/character/chat/embedded scope; validate exact ST round-trip and activation behavior in both directions. |
-| Chronicle · Linguistic Intelligence | Planned next after P09.8c | Audit existing Chronicle linguistic resources, morphology, semantic relations and retrieval; port licensed resources with lazy local loading, bounded memory, multilingual tests and explicit fallbacks. |
+| Chronicle · Linguistic Intelligence | Phase I implemented; validation pending | Audit existing Chronicle linguistic resources, morphology, semantic relations and retrieval; port licensed resources with lazy local loading, bounded memory, multilingual tests and explicit fallbacks. |
 | P09.9 — Migration Studio | Planned | Copy-based bulk import of chats, characters, personas, portraits, presets, regex, lorebooks and Chronicle memory; preflight, duplicate protection, provenance, reversible transactions, recovery and real staged progress via the existing falling-star loader. |
 | P10 — Narrative Magic | Planned | Arcana Fate Deck, Diverse Origin, Corvus, Mens Sana and remaining approved native narrative mechanics; preserve all earlier requirements. |
 | P11 — Luminance & Atmosphere | Planned | Scene Finder, Narrative Orbits, Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, reply-to, reactions, sounds, weather and all previously approved native quality-of-life features. |

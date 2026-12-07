@@ -4,3 +4,6 @@ playwright-report/
 test-results/
 .starlight-data/
 .starlight-backups/
+
+/linguistic-local/
+/.linguistic-stage-*/
