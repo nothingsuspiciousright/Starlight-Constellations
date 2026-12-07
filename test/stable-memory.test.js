@@ -63,3 +63,9 @@ test('backbone approval and relation temporal guard persist via narrative revisi
  const branch=await n.mutate(id,{revision:a.revision,op:'branch',message:(await n.snapshot(id)).rowIds[1]});
  const b=(await n.memory(branch.id)).memory;assert.equal(b.facts.length,2);assert.equal(b.memoryLinks.length,1);assert.equal(b.capsules.length,1);
 });
+
+test('full clone preserves disabled or stale reviewed memory without inheriting auxiliary jobs',()=>{
+ const s={...base,mode:'off',stableConfig:{enabled:false},summary:{manual:true,text:'MANUAL SUMMARY'},summaryEnabled:true,summaryVersions:[{id:'prior',manual:true,text:'Prior'}],draft:{id:'pending'},candidates:[{id:'pending-evidence'}],questions:[{id:'pending-ask'}],evidenceChecks:[{id:'old-check'}]};
+ const clone=inheritStableMemory(s,rows.map(r=>r._memoryRef),{clone:true});
+ assert.deepEqual(clone.volumes,s.volumes);assert.deepEqual(clone.facts,s.facts);assert.deepEqual(clone.summary,s.summary);assert.deepEqual(clone.summaryVersions,s.summaryVersions);assert.equal(clone.mode,'off');assert.equal(clone.draft,null);assert.equal(clone.candidates.length,0);assert.equal(clone.questions.length,0);assert.equal(clone.evidenceChecks.length,0);clone.facts[0].text='Independent';assert.notEqual(clone.facts[0].text,s.facts[0].text);
+});

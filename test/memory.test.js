@@ -125,3 +125,18 @@ test('source mutation quarantines stale draft, Summary and hidden fact; undo res
  v=await n.mutate(id,{revision:v.revision,op:'undo'});v=await n.mutate(id,{revision:v.revision,op:'delete',message:first});assert((await preview()).blocked);assert.equal((await n.memory(id)).memory.chronicleStatus.state,'stale-draft');
  v=await n.mutate(id,{revision:v.revision,op:'undo'});m=await act({type:'volume-apply',id:draft});assert.equal(m.volumes.length,1);assert(!(await preview()).blocked);
 });
+
+test('full clone retains reviewed Summary and Genesis with Stable Memory disabled; branch drops unverified legacy overview',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-clone-memory-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const identity=createIdentity(root),n=createNarrative(root,createLibrary(root),identity),s=createSpectrum(root,n,identity);
+ let v=await n.create({title:'Original',text:'Ada knows the silver key.'});const id=v.id;
+ v=await n.mutate(id,{revision:v.revision,op:'append',text:'Later scene'});
+ const act=async action=>{v=await n.mutate(id,{revision:v.revision,op:'memory',action});return (await n.memory(id)).memory};
+ await act({type:'settings',mode:'chronicle',recent:1,budget:16000});let m=await act({type:'candidate',message:1,quote:'silver key',text:'HIDDEN_CLONE_SENTINEL',kind:'genesis',hidden:true,knows:['Ada']});await act({type:'approve',id:m.candidates[0].id});
+ await act({type:'summary-current-edit',text:'SUMMARY_CLONE_SENTINEL'});await act({type:'summary-toggle',enabled:true});
+ const clone=await n.mutate(id,{revision:v.revision,op:'clone'});let cm=(await n.memory(clone.id)).memory;assert.equal(cm.mode,'chronicle');assert.equal(cm.stableConfig.enabled,false);assert.equal(cm.facts.length,1);assert.equal(cm.summary.text,'SUMMARY_CLONE_SENTINEL');
+ const p=await s.preview({story:clone.id,revision:clone.revision});assert(!p.blocked,p.warnings.join('; '));assert(p.messages.some(x=>x.content.includes('HIDDEN_CLONE_SENTINEL')));assert(p.messages.some(x=>x.content.includes('SUMMARY_CLONE_SENTINEL')));
+ const first=(await n.snapshot(id)).rowIds[0];v=await n.mutate(id,{revision:v.revision,op:'edit',message:first,text:'A different past'});
+ const stale=await n.mutate(id,{revision:v.revision,op:'clone'});assert.equal((await n.memory(stale.id)).memory.facts.length,1);assert((await s.preview({story:stale.id,revision:stale.revision})).blocked);
+ v=await n.mutate(id,{revision:v.revision,op:'spectrum',settings:{summary:'UNVERIFIED_FUTURE_SENTINEL'}});const branch=await n.mutate(id,{revision:v.revision,op:'branch',message:first});assert.equal((await n.snapshot(branch.id)).spectrum.summary,'');assert.equal((await n.snapshot(id)).spectrum.summary,'UNVERIFIED_FUTURE_SENTINEL');
+});
