@@ -399,7 +399,7 @@ window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestA
 $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);
 $('jump').onclick=()=>{const n=Number($('number').value);if(Number.isFinite(n))jump(Math.trunc(n)-1)};
 $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()});
-function setMode(){document.body.dataset.reading=mode.value==='book'?'book':'normal';$('book-toggle').setAttribute('aria-pressed',String(mode.value==='book'));$('book-toggle').textContent=mode.value==='book'?'Выйти из книги':'Книга';try{localStorage.setItem('starlight-reading-mode',mode.value)}catch{}reflow()}
+function setMode(){document.body.dataset.reading=mode.value==='book'?'book':'normal';$('book-toggle').setAttribute('aria-pressed',String(mode.value==='book'));$('book-toggle').title=mode.value==='book'?'Выйти из книжного режима':'Книжный режим';$('book-toggle').setAttribute('aria-label',$('book-toggle').title);try{localStorage.setItem('starlight-reading-mode',mode.value)}catch{}reflow()}
 mode.addEventListener('change',setMode);$('book-toggle').onclick=()=>{mode.value=mode.value==='book'?'story':'book';setMode()};
 try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw','book'].includes(saved))mode.value=saved}catch{}setMode();
 function configureDisplay(){clearRegexNotice();const target=epoch;display.configure(working?.preset??null,!!working?.id&&!working?.assistant).then(ok=>{if(ok&&target===epoch){for(const row of cache.values())delete row.displayText;for(const [id,node] of nodes){const row=liveRow(id)||cache.get(id);if(row&&node.dataset.temporary!=='true')replaceRow(id,row)}schedule()}})}
