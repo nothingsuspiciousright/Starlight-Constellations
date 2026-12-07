@@ -1421,3 +1421,17 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
  #panel .prompt-row .prompt-amount{max-width:49px;font-size:9px}
  #panel .regex-list{padding:6px}
 }
+
+/* Celestial Polish V — quiet panel navigation and explicit feedback states. */
+#panel-title:focus{outline:none}
+#panel .library-status:empty{display:none}
+#panel .library-status[data-state="loading"]{opacity:.85}
+#panel .library-status[data-state="error"]{color:#d9aaa5!important;border-inline-start:1px solid #d9aaa57a;padding-inline-start:7px}
+#panel .library-status[data-state="warning"]{color:#d8b475!important;border-inline-start:1px solid #d8b4757a;padding-inline-start:7px}
+#panel .library-status[data-state="success"]{color:var(--ink)}
+#panel .panel-empty{grid-column:1/-1;margin:8px 0 12px;padding:15px 8px;text-align:center;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#panel .panel-empty:before{content:"✧";display:block;margin-bottom:5px;font:16px Georgia,serif;opacity:.65;color:var(--accent)}
+#panel .panel-content :is(.scene-results,.luminance-list,.library-results):empty{min-height:0}
+@supports (transition-behavior:allow-discrete){
+ @starting-style{#panel[open]{opacity:.88}}
+}

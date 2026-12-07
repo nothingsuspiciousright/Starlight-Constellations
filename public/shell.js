@@ -120,15 +120,15 @@ function appearance(){
 }
 function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
 let selectedCharacter=null;
-const panelTrail=[];let panelDescriptor=null,returningPanel=false;
+const panelTrail=[];let panelDescriptor=null,returningPanel=false,panelEpoch=0;
 function backPanel(){
  const nested=content.querySelector('.identity-view');if(nested?.starlightBack?.())return;
  const prior=panelTrail.pop();if(!prior){panel.close();return}
- returningPanel=true;try{show(prior.id,false,prior.diagnostic);requestAnimationFrame(()=>{content.scrollTop=prior.scroll})}finally{returningPanel=false}
+ returningPanel=true;try{show(prior.id,false,prior.diagnostic);const ticket=panelEpoch;requestAnimationFrame(()=>{if(panel.open&&ticket===panelEpoch)content.scrollTop=prior.scroll})}finally{returningPanel=false}
 }
 function show(id,remember=true,diagnostic=null){
  finishPanelReorder();
- if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id;
+ if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id,opening=!panel.open,previousScroll=!opening&&!switching?content.scrollTop:0;panelEpoch++;panelMotion?.cancel();panelMotion=null;
  if(!panel.open)panelTrail.length=0;else if(switching&&!returningPanel&&panelDescriptor){panelTrail.push({...panelDescriptor,scroll:content.scrollTop});if(panelTrail.length>12)panelTrail.shift()}panelDescriptor={id,diagnostic};
  content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id];$('panel-title').title=$('panel-title').textContent;
  if(id==='appearance')appearance();else{
@@ -151,13 +151,13 @@ function show(id,remember=true,diagnostic=null){
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]')}
  if(id==='settings'){mountWorkspace(content);mountQuickReplyToggle(content);mountUpdater(content);mountLinguisticInstall(content)}
  }
- if(!panel.open)panel.showModal();content.scrollTop=0;
- if(switching&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){panelMotion?.cancel();panelMotion=content.animate([{opacity:.55},{opacity:1}],{duration:175,easing:'cubic-bezier(.18,.78,.28,1)'})}
+ if(opening)panel.showModal();content.scrollTop=previousScroll;
+ if(switching){$('panel-title').focus({preventScroll:true});if(document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof content.animate==='function'){const a=content.animate([{opacity:.88},{opacity:1}],{duration:140,easing:'cubic-bezier(.18,.78,.28,1)'});panelMotion=a;a.onfinish=()=>{if(panelMotion===a)panelMotion=null}}}
 }
 const nav=$('desktop-nav');function paintDesktopNav(){nav.replaceChildren();for(const [name,items] of groups){const visible=items;if(!visible.length)continue;nav.append(el('div','nav-group',name));for(const [key,glyph,label] of visible){const b=button('',()=>show(key),'nav-item');b.dataset.shortcut=key;b.dataset.shortcutGroup=name;b.append(key==='persona'?el('span','persona-star-glyph'):el('span','',glyph),el('span','',label),el('small','','›'));nav.append(b)}}}paintDesktopNav();initWorkspace();
 document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));
 document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.detail?.refs??[]));
-document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelMotion?.cancel();lastTrigger?.focus?.()});
+document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelEpoch++;panelMotion?.cancel();panelMotion=null;if(lastTrigger?.isConnected)lastTrigger.focus({preventScroll:true})});
 function showHome(initial=false){if(document.body.dataset.reader==='open')return;selectedCharacter=null;$('character-defs').hidden=true;$('cancel').hidden=true;const loading=initial?beginLoading('Initializing…'):null;$('canvas').style.height='auto';$('canvas').replaceChildren($('demo').content.cloneNode(true));$('story-title').textContent='Silver Grimoire';$('story-subtitle').textContent='Зимний сад';$('story-state').textContent='ГЛАВНАЯ';for(const b of $('canvas').querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);const recent=$('canvas').querySelector('.home-recent');if(recent)mountLinguisticInstall(recent,{compact:true});fetch('/api/stories/page?limit=3').then(r=>r.ok?r.json():{stories:[]}).then(data=>{if(!recent?.isConnected)return;for(const story of data.stories.slice(0,3)){const b=button('✧  '+story.title,async()=>{b.disabled=true;try{await openStory(story.id,null,()=>recent.isConnected)}catch(e){b.textContent=e.message}finally{b.disabled=false}});b.classList.add('home-story-title');recent.append(b)}}).catch(()=>{}).finally(()=>loading?.end())}
 document.addEventListener('starlight:opening',e=>{selectedCharacter=null;$('character-defs').hidden=true;switchStory(e.detail?.id);$('story-title').textContent='Локальная история';$('story-state').textContent='ЗАГРУЗКА';$('story-subtitle').textContent='First Light · только чтение'});
 document.addEventListener('starlight:opened',e=>{const character=currentStory()?.identity?.character;selectedCharacter=character?{id:character}:null;$('character-defs').hidden=!character;$('story-title').textContent=e.detail.name;$('story-state').textContent=e.detail.working?'РАБОЧАЯ ИСТОРИЯ':'ЧТЕНИЕ';$('story-subtitle').textContent=e.detail.working?'Локальная рабочая история':'Исходный JSONL · без изменений'});

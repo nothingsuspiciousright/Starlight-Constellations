@@ -4,21 +4,22 @@ export async function luminanceRequest(query={},body){const r=await fetch('/api/
 const names={moon:'Lunar Bookmarks',quote:'Quote Garden',note:'Margin Notes',ribbon:'Reading Ribbon'};
 const icons={moon:'☾',quote:'❦',note:'❦',ribbon:'⌑'};
 export function mountLuminance(parent,{current,locate,changed}){
- const root=el('section','luminance-view'),tabs=el('div','library-bar'),filters=el('div','library-bar'),search=el('input','library-search'),scope=el('select','library-select'),status=el('p','panel-note'),list=el('div','luminance-list'),pager=el('div','library-bar');let kind='moon',seq=0,offset=0,timer;
+ const root=el('section','luminance-view'),tabs=el('div','library-bar'),filters=el('div','library-bar'),search=el('input','library-search'),scope=el('select','library-select'),status=el('p','library-status'),list=el('div','luminance-list'),pager=el('div','library-bar');let kind='moon',seq=0,offset=0,timer;
+ status.setAttribute('role','status');status.setAttribute('aria-atomic','true');const tell=(text,state='ready')=>{status.textContent=text;status.dataset.state=state};
  search.type='search';search.placeholder='Поиск по коллекции…';search.setAttribute('aria-label','Поиск в Luminance');
  const story=current();for(const [v,t] of [['','Вся библиотека'],...(story?[[story.id,'Текущий чат']]:[])]){const o=el('option','',t);o.value=v;scope.append(o)}scope.setAttribute('aria-label','Область коллекции');if(story)scope.value=story.id;
  const buttons=new Map();for(const k of Object.keys(names)){const b=button(icons[k]+' '+names[k],()=>{kind=k;load(0)});buttons.set(k,b);tabs.append(b)}
  filters.append(scope,search);root.append(tabs,filters,status,list,pager);parent.append(root);
- async function load(at=0){const ticket=++seq;offset=at;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===kind));status.textContent='Загрузка…';
-  try{const data=await luminanceRequest({kind,story:scope.value,query:search.value,offset:at});if(ticket!==seq||!root.isConnected)return;list.replaceChildren();pager.replaceChildren();status.textContent=data.total+' записей';
+ async function load(at=0){const ticket=++seq;offset=at;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===kind));tell('Загрузка…','loading');
+  try{const data=await luminanceRequest({kind,story:scope.value,query:search.value,offset:at});if(ticket!==seq||!root.isConnected)return;list.replaceChildren();pager.replaceChildren();tell(data.total+' записей');
    for(const item of data.items){const card=el('article','panel-card luminance-card'),title=el('h3','',icons[item.kind]+' '+item.title),text=el('p','luminance-text',item.text||item.excerpt),meta=el('p','panel-note',item.kind==='gold'?'Вариант '+(item.variant+1):item.kind==='quote'&&item.quoteType==='display'?'Цитата из отображённого текста':'Сохранённый фрагмент'),actions=el('div','library-bar');
-    const go=button(item.kind==='gold'?'Открыть вариант':'К сообщению',async()=>{go.disabled=true;try{const target=await luminanceRequest({locate:item.id});await locate(target,()=>root.isConnected)}catch(e){status.textContent=e.message}finally{go.disabled=false}});
-    const del=button('Убрать',async()=>{del.disabled=true;try{await luminanceRequest({}, {op:'remove',id:item.id});changed(item.story);await load(offset)}catch(e){status.textContent=e.message}finally{del.disabled=false}});actions.append(go,del);
-    if(item.kind==='note'){actions.append(button('Править заметку',()=>{if(card.querySelector('textarea'))return;const area=el('textarea','');area.value=item.text;area.maxLength=4000;area.setAttribute('aria-label','Заметка на полях');const save=button('Сохранить заметку',async()=>{save.disabled=true;try{await luminanceRequest({}, {op:'update',id:item.id,text:area.value});changed(item.story);await load(offset)}catch(e){status.textContent=e.message;save.disabled=false}});card.append(area,save)}))}
+    const go=button(item.kind==='gold'?'Открыть вариант':'К сообщению',async()=>{go.disabled=true;try{const target=await luminanceRequest({locate:item.id});await locate(target,()=>root.isConnected)}catch(e){tell(e.message,'error')}finally{go.disabled=false}});
+    const del=button('Убрать',async()=>{del.disabled=true;try{await luminanceRequest({}, {op:'remove',id:item.id});changed(item.story);await load(offset)}catch(e){tell(e.message,'error')}finally{del.disabled=false}});actions.append(go,del);
+    if(item.kind==='note'){actions.append(button('Править заметку',()=>{if(card.querySelector('textarea'))return;const area=el('textarea','');area.value=item.text;area.maxLength=4000;area.setAttribute('aria-label','Заметка на полях');const save=button('Сохранить заметку',async()=>{save.disabled=true;try{await luminanceRequest({}, {op:'update',id:item.id,text:area.value});changed(item.story);await load(offset)}catch(e){tell(e.message,'error');save.disabled=false}});card.append(area,save)}))}
     card.append(title,meta);if(item.anchor)card.append(el('p','luminance-anchor','«'+item.anchor.quote+'»'));card.append(text,actions);list.append(card)}
-   if(!data.total)list.append(el('p','panel-note','Пока ничего не сохранено.'));
+   if(!data.total){const empty={moon:'Отмечай любимые моменты закладками в истории.',quote:'Выдели фразу в истории, чтобы сохранить её в Quote Garden.',note:'Здесь будут твои заметки на полях.',ribbon:'Здесь будут сохранённые места чтения.'};list.append(el('p','panel-empty',search.value.trim()?'Ничего не найдено.':empty[kind]??'Пока ничего не сохранено.'))}
    if(at>0)pager.append(button('‹ Назад',()=>load(Math.max(0,at-40))));if(data.next!==null)pager.append(button('Дальше ›',()=>load(data.next)));
-  }catch(e){if(ticket===seq&&root.isConnected)status.textContent=e.message}
+  }catch(e){if(ticket===seq&&root.isConnected)tell(e.message,'error')}
  }
  scope.onchange=()=>load(0);search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>load(0),180)};load();
 }

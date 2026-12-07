@@ -98,3 +98,12 @@ test('Celestial Polish: compact settings at 320px with keyboard focus and no sid
  await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');
  expect(await page.locator('#panel-content').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
 });
+
+test('Scene Finder initial state and panel switches remain quiet and accessible',async({page})=>{
+ await page.setViewportSize({width:360,height:720});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/');
+ await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('[data-section-key="search"]').click();
+ await expect(page.locator('#panel-title')).toHaveText('Scene Finder');await expect(page.locator('#panel-title')).toBeFocused();
+ await expect(page.locator('.scene-finder .panel-empty')).toContainText('Введи фразу');await expect(page.locator('.scene-finder .library-status')).toHaveText('');
+ expect(await page.locator('#panel-content').evaluate(e=>e.getAnimations().length)).toBe(0);
+ await page.locator('#panel-close').click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');
+});
