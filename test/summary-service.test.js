@@ -47,3 +47,10 @@ test('Summary-only injection and macro duplication guard',()=>{
  p=compile({...input,preset});assert.equal(p.blocked,true);
  p=compile({...input,preset,memory:{...memory,summaryConfig:{...memory.summaryConfig,position:'none'}}});assert.equal(p.blocked,false);assert(p.messages.some(m=>m.content==='Book: A'));
 });
+
+test('summary batching uses injected token measure, not UTF-8 bytes',()=>{
+ const entries=['Я'.repeat(1500),'Б'.repeat(1500)],make=x=>[{role:'user',content:x.join('\n')}];
+ const estimate=messages=>messages.reduce((n,m)=>n+Math.ceil(m.content.length/3)+6,0);
+ assert.equal(fitSummaryBatch(entries,make,4096,1000,estimate).count,2);
+ assert.throws(()=>fitSummaryBatch(entries,make,4096,1000),/one complete message/);
+});

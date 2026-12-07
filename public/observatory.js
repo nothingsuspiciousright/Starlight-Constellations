@@ -27,7 +27,9 @@ function paintCounter(){
    for(const [name,n] of [['Пресет / лор',tok.layers.instructions],['История',tok.layers.history],['Память',tok.layers.memory],['Черновик',tok.layers.draft]]){
     const row=el('span','orbit-context-line');row.append(el('span','',name),el('span','orbit-context-value',(tok.approximate?'≈ ':'')+fmt(n)+' t'));extra.push(row)
    }
-   if(b?.safety){const row=el('span','orbit-context-line');row.append(el('span','','Резерв ответа + запас'),el('span','orbit-context-value',fmt(b.output+b.safety)+' t'));extra.push(row)}extra.push(el('span','orbit-context-state',tok.engine+' · вход + 6 на блок'));
+   const overhead=b?.tokenizerStatus==='local'?b.estimated-tok.textTokens:null;
+   if(Number.isFinite(overhead)&&overhead>=0){const row=el('span','orbit-context-line');row.append(el('span','','Служебная оценка'),el('span','orbit-context-value',fmt(overhead)+' t'));extra.push(row)}
+   if(b?.safety){for(const [name,n] of [['Резерв ответа',b.output],['Запас',b.safety],['Свободно',Math.max(0,b.available-b.estimated)]]){const row=el('span','orbit-context-line');row.append(el('span','',name),el('span','orbit-context-value',fmt(n)+' t'));extra.push(row)}}extra.push(el('span','orbit-context-state',tok.engine+' · локальная оценка'));
   }else{
    if(b?.layers){for(const [name,n] of [['Пресет / лор',b.layers.other],['История',b.layers.history+b.layers.fallback],['Память',b.layers.archive+b.layers.verified+b.layers.summary+b.layers.recall]]){const row=el('span','orbit-context-line');row.append(el('span','',name),el('span','orbit-context-value','≈ '+fmt(n)+' t'));extra.push(row)}}
    if(tok)extra.push(el('span','orbit-context-state',tok.status==='unsupported'?'Модель не поддерживается локальным пакетом':'Токенизатор недоступен · npm run tokenizer:install'));
