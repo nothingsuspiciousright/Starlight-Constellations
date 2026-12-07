@@ -1444,3 +1444,29 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 #panel .character-tile-shell button.character-favorite:is(:hover,:active,:focus-visible){background:transparent!important;border:0!important;box-shadow:none!important;opacity:1;scale:1}
 #panel .character-tile-shell button.character-favorite:focus:not(:focus-visible){outline:none!important}
 #panel .character-tile-shell button.character-favorite:focus-visible{outline:1px solid var(--accent)!important;outline-offset:-3px}
+
+/* Character catalog: one portrait geometry and one card height, including Assistant.
+   Portraits have no intrinsic sizing influence. Keep the full name in title/aria-label. */
+#panel .identity-character-grid{align-items:start}
+#panel .identity-character-grid>.character-tile-shell{width:100%;min-width:0;--character-card-inset:6px;--character-portrait-max:148px;--character-name-size:12px}
+#panel .identity-character-grid .character-tile-shell>button.character-tarot-tile{
+ display:flex;box-sizing:border-box;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;
+ width:100%;min-width:0;min-height:0!important;margin:0!important;padding:var(--character-card-inset)!important;
+ border:1px solid var(--line)!important;border-radius:6px!important;background:transparent!important;box-shadow:none!important;
+}
+#panel .identity-character-grid .character-tarot-tile .identity-avatar-wrap{
+ box-sizing:border-box;position:relative;flex:none;align-self:center;width:100%;max-width:var(--character-portrait-max);
+ aspect-ratio:var(--portrait-ratio,124/190);height:auto;min-height:0;min-width:0;padding:0;overflow:hidden;
+}
+#panel .identity-character-grid .character-tarot-tile .identity-avatar-wrap>:is(.identity-portrait,.library-cover){
+ position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);
+ max-width:none;max-height:none;min-width:0;min-height:0;box-sizing:border-box;object-fit:cover;object-position:center;border:0;margin:0;
+}
+#panel .identity-character-grid .character-tarot-name{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;
+ width:100%;min-width:0;height:3.9em;flex:none;font-size:var(--character-name-size);line-height:1.3;text-align:center;overflow-wrap:anywhere;
+}
+#panel .identity-character-grid .character-chat-count{display:block;height:1.3em;min-height:1.3em;line-height:1.3;text-align:center}
+#panel .identity-character-grid .character-tile-shell button.character-favorite{
+ top:calc(var(--character-card-inset) + 1px);left:max(var(--character-card-inset),calc((100% - var(--character-portrait-max))/2));
+}

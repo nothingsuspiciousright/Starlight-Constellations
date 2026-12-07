@@ -85,7 +85,7 @@ export function mountIdentity(parent,mode,options={}){
     const title=field(body,'Название чата','Assistant');
     body.append(button('＋ Новый чат',guard(async()=>{if(await createAssistantStory(title.value,()=>root.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()})));
     for(const s of await listAssistantStories())if(root.isConnected)body.append(button(s.title,guard(async()=>{if(await openStory(s.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()})));
-   });const tile=characterTile('Assistant',avatar,openAssistant,!!currentStory()?.assistant);tile.classList.add('assistant-card');list.append(tile);
+   });const tile=characterTile('Assistant',avatar,openAssistant,!!currentStory()?.assistant);tile.classList.add('assistant-card');const shell=el('div','character-tile-shell');const count=el('small','character-chat-count');count.setAttribute('aria-hidden','true');shell.append(tile,count);list.append(shell);
    }
    for(const item of characterItems()){
     const avatar=el('div','identity-avatar-wrap');if(item.portrait)avatar.append(image(item.portrait));else avatar.append(el('div','library-cover','✧'));

@@ -144,3 +144,18 @@ test('character chat shortcut lists only bound stories and opens another without
  const list=page.locator('.character-chat-rows');await expect(list.locator('button')).toHaveCount(2);await expect(list.locator('.character-chat-preview')).toHaveCount(2);await expect(list.locator('[aria-current=true] .character-chat-preview')).toHaveText(name+' latest');await expect(list.locator('[aria-current=true]')).toContainText(name+' latest');await list.getByRole('button',{name:new RegExp(name+' old')}).click();await expect(page.locator('#panel')).toBeHidden();await expect(page.locator('#story-title')).toHaveText(name+' old');
  await page.locator('#character-chats').click();await page.locator('.character-chat-rows').getByRole('button',{name:new RegExp(name+' latest')}).click();await expect(page.locator('#narrative-draft')).toHaveValue('Preserve draft');
 });
+
+test('character catalog uses equal portrait and outer frame geometry even for long names',async({page})=>{
+ await page.goto('/');const suffix=randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ for(const name of ['A '+suffix,'An extremely long character name with a subtitle and several additional words '+suffix]){
+  const r=await page.request.post('/api/identity',{headers,data:{kind:'character',payload:{name}}});expect(r.ok()).toBeTruthy();
+ }
+ for(const width of [320,360,390,430]){
+  await page.setViewportSize({width,height:800});await panel(page,'Персонажи');
+  await page.getByRole('button',{name:'Сортировка и фильтры'}).click();await page.getByLabel('Поиск по имени').fill(suffix);
+  const tiles=page.locator('.identity-character-grid .character-tarot-tile');await expect(tiles).toHaveCount(2);
+  const sizes=await tiles.evaluateAll(nodes=>nodes.map(n=>{const t=n.getBoundingClientRect(),a=n.querySelector('.identity-avatar-wrap').getBoundingClientRect(),im=n.querySelector('.identity-avatar-wrap > :is(.identity-portrait,.library-cover)').getBoundingClientRect();return [t.width,t.height,a.width,a.height,im.width,im.height]}));
+  for(let i=0;i<sizes[0].length;i++)expect(Math.abs(sizes[0][i]-sizes[1][i])).toBeLessThanOrEqual(1);
+  await page.getByRole('button',{name:'Закрыть меню'}).click();await page.getByRole('button',{name:'Закрыть меню'}).click();
+ }
+});
