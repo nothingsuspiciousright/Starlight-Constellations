@@ -177,7 +177,8 @@ function render(){
   if(row&&!nodes.has(id)){const node=makeRow(row);node.style.top=rowTop(id)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node)}
  }
  // Keep the DOM in logical reading order, including after reverse scrolling.
- let nextNode=canvas.firstElementChild;if(nextNode===epigraph)nextNode=epigraph.nextElementSibling;
+ if(epigraph&&canvas.firstElementChild!==epigraph)canvas.prepend(epigraph);
+ let nextNode=canvas.firstElementChild;if(epigraph&&nextNode===epigraph)nextNode=epigraph.nextElementSibling;
  for(const id of ids){const n=nodes.get(id);if(!n)continue;if(n!==nextNode)canvas.insertBefore(n,nextNode);nextNode=n.nextElementSibling}
  const next=JSON.stringify([live?.kind??null,ids.map(id=>[id,selected.get(id)])]);
  if(next!==signature){
