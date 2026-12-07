@@ -30,6 +30,7 @@ function budgetCard(host,b,s,title){
  const card=el('section','panel-card');card.append(el('h3','',title));
  if(!b){card.append(el('p','panel-note','Нет снимка запроса.'));host.append(card);return}
  line(card,'Контекст (оценка)','≈ '+fmt(b.estimated)+' / '+fmt(b.context));line(card,'Резерв ответа',fmt(b.output));line(card,'Доступно для входа',fmt(b.available));line(card,'История · вошло / исключено',fmt(b.kept)+' / '+fmt(b.dropped));
+ if(s?.archive){line(card,'Chronicle / Palimpest · замещено',fmt(s.archive.covered));line(card,'Архив · экономия (оценка)',s.archive.estimated==null?'Не подтверждена':'≈ '+fmt(s.archive.estimated));line(card,'Архив · токены памяти','≈ '+fmt(s.archive.tokens));line(card,'Архив · пропущено томов',fmt(s.archive.skipped));for(const note of s.archive.notes??[])card.append(el('p','panel-note',note))}
  if(s){line(card,'Рекапы · вся история','≈ '+fmt(s.whole.recap));line(card,'Рекапы · вошедшие','≈ '+fmt(s.allocated.recap));line(card,'Prompt Regex · вся история','≈ '+fmt(s.whole.regex));line(card,'Prompt Regex · вошедшие','≈ '+fmt(s.allocated.regex));line(card,'Без рекапа · сохранён оригинал',fmt(s.missingRecaps));}
  card.append(el('p','panel-note','Положительное число — экономия, отрицательное — увеличение. Экономия уже учтена в оценке; не вычитается повторно.'));
  host.append(card);

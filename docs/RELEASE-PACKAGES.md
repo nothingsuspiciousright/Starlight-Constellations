@@ -35,3 +35,5 @@ P06 v0.2.0-dev.1: local Spectrum compiler preview, preset import/editor, story s
 P07 v0.3.0-dev.1: First Generation OpenAI-compatible adapter and preview, atomic successful persistence, optional explicit media, volatile keys; CI and owner real provider smoke pending. P08 next after review.
 
 P08 v0.4.0-dev.1: Observatory, numeric audit and payload inspection, passive caching, allocated savings, compact Prompt Manager. CI pending. P09 Memory Era follows verification.
+
+P09.1 v0.5.0-dev.1: local review-first memory foundation, exact source hashes, protected tail, manual archives and evidence, shared budget and archive savings. See MEMORY-ERA.md; full P09 scope remains open, CI pending.
