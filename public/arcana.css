@@ -568,3 +568,17 @@
 
 /* Native panel sizing and reduced motion. */
 .st-tarot-window.native-arcana{max-width:100%;margin:0 auto}.native-arcana .st-tarot-card-slot{padding:0;border:0;background:none;box-shadow:none}.native-arcana .st-tarot-card-slot:focus-visible{outline:2px solid #ddd}.native-arcana .st-tarot-card-slot{max-width:30%}.st-tarot-cinematic-popup:not(.show){pointer-events:none} @media(prefers-reduced-motion:reduce){.st-tarot-card-slot,.st-tarot-cinematic-popup{animation:none!important;transition:none!important}}
+/* Native settings: one scroll container, explicit clickable labels and silver controls. */
+#panel .st-tarot-window.native-arcana{box-sizing:border-box;width:100%!important;max-width:100%!important;max-height:none!important;overflow:visible}
+#panel .magic-toggle{display:flex;flex-wrap:nowrap;gap:8px;min-height:34px;cursor:pointer;font:400 12px/1.4 var(--ui-font)}
+#panel .magic-label{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}
+#panel .magic-toggle input[type=checkbox]{flex:0 0 36px;cursor:pointer;touch-action:manipulation;pointer-events:auto}
+#panel .magic-toggle[data-enabled=true] .magic-label{color:var(--ink)}
+#panel .magic-range{display:grid;grid-template-columns:minmax(0,1fr) minmax(50px,1fr) 38px;gap:6px;font:400 12px/1.4 var(--ui-font);min-height:30px}
+#panel .magic-range input[type=range]{width:100%;min-width:0;accent-color:var(--accent)}
+#panel .magic-range b{text-align:right;font-weight:400;white-space:nowrap}
+#panel .st-tarot-auto-modes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#panel .magic-feedback{margin:6px 0;min-height:2.4em;color:var(--ink);font-size:11px;overflow-wrap:anywhere}
+#panel .magic-hud-preview{max-width:180px;margin:8px auto;padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);text-align:center;font:11px/1.5 Georgia,serif}
+#panel .magic-hud-preview[hidden]{display:none!important}
+#panel .magic-preview-spike{animation:starlight-glitch .65s ease-in-out 1}
