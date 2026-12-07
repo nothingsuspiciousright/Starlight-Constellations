@@ -106,7 +106,7 @@ export function mountMigration(host){
     results.append(el('p','panel-note','Путь новой библиотеки:'),el('code','',v.root));
     for(const [k,n] of Object.entries(v.stats??{})){const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',String(n)));results.append(row)}
     results.append(el('p','panel-note','Замечаний: '+v.issueCount+' · отчёт migration-report.json (до 200 показанных записей). Выбери готовую библиотеку в верхнем блоке Migration Studio. После перезапуска подключи фоны и профили отдельной кнопкой.'));for(const i of v.issues??[])results.append(el('p','panel-note',(i.path??i.kind)+' · '+i.reason));
-   }else if(x.phase==='validate'){status.textContent='Повторная проверка · '+x.files+' файлов · '+(x.bytesRead/1e6).toFixed(1)+' МБ'}else{status.textContent=(x.phase==='copy'?'Копирование':'Конвертация')+' '+x.done+' / '+x.total+(x.phase==='copy'&&x.reused?' · восстановлено '+x.reused:'')}};
+   }else if(x.phase==='validate'){status.textContent='Повторная проверка · '+x.files+' файлов · '+(x.bytesRead/1e6).toFixed(1)+' МБ'}else{status.textContent=(x.phase==='copy'?'Копирование':x.phase==='verify'?'Проверка готового архива':'Конвертация')+' '+x.done+' / '+x.total+(x.phase==='copy'&&x.reused?' · восстановлено '+x.reused:'')}};
    while(true){const {value,done:eof}=await reader.read();if(eof)break;tail+=decoder.decode(value,{stream:true});let i;while((i=tail.indexOf('\n'))>=0){const line=tail.slice(0,i);tail=tail.slice(i+1);if(line.trim())event(JSON.parse(line))}}
    tail+=decoder.decode();if(tail.trim())event(JSON.parse(tail));if(!done)throw Error('Сервер не подтвердил публикацию снимка');
   }catch(e){status.textContent=controller.signal.aborted?'Перенос отменён. Завершённые копии сохранены. Повтори проверку неизменённого источника и запусти перенос снова.':e.message}
@@ -120,10 +120,10 @@ export function mountMigration(host){
    const bKey='starlight-backgrounds-v1',cKey='starlight-connections-v1',sKey='starlight-story-appearance-v1';
    const oldBg=read(bKey,[]),oldCon=read(cKey,{}),oldStories=read(sKey,{});
    if(!Array.isArray(oldBg)||!oldCon||typeof oldCon!=='object'||Array.isArray(oldCon)||!oldStories||typeof oldStories!=='object'||Array.isArray(oldStories))throw Error('Browser settings need review before import');
-   const backgrounds=[...oldBg],profiles=Array.isArray(oldCon.profiles)?[...oldCon.profiles]:[],stories={...oldStories};
-   let skipped=0;for(const x of v.backgrounds??[]){if(backgrounds.some(y=>y.hash===x.hash))continue;if(backgrounds.length>=100){skipped++;continue}backgrounds.push(x)}
+   const backgrounds=[...oldBg],profiles=Array.isArray(oldCon.profiles)?[...oldCon.profiles]:[],stories={...oldStories};let storyCount=Object.keys(stories).length;
+   let skipped=0;for(const x of v.backgrounds??[]){if(backgrounds.some(y=>y.hash===x.hash))continue;if(backgrounds.length>=512){skipped++;continue}backgrounds.push(x)}
    for(const x of v.profiles??[]){if(profiles.some(y=>y.id===x.id||y.endpoint===x.endpoint&&y.model===x.model&&y.name===x.name))continue;if(profiles.length>=30){skipped++;continue}profiles.push(x)}
-   for(const [id,hash] of Object.entries(v.storyBackgrounds??{})){if(Object.hasOwn(stories,id))continue;if(Object.keys(stories).length>=100){skipped++;continue}stories[id]={background:hash}}
+   for(const [id,hash] of Object.entries(v.storyBackgrounds??{})){if(Object.hasOwn(stories,id))continue;if(storyCount>=20000){skipped++;continue}stories[id]={background:hash};storyCount++}
    const previous=[bKey,cKey,sKey].map(k=>[k,localStorage.getItem(k)]);
    try{localStorage.setItem(bKey,JSON.stringify(backgrounds));localStorage.setItem(cKey,JSON.stringify({...oldCon,profiles}));localStorage.setItem(sKey,JSON.stringify(stories))}
    catch(e){for(const [k,value] of previous){try{if(value===null)localStorage.removeItem(k);else localStorage.setItem(k,value)}catch{}}throw Error('Не удалось сохранить данные браузера; проверь свободное место')}

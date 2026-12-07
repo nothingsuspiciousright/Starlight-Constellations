@@ -274,7 +274,7 @@ export function mountSceneFinder(parent,close){
  filters.append(scope,character,persona,role);
  fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).then(v=>{if(!root.isConnected)return;for(const x of v.items.filter(x=>['character','persona'].includes(x.kind))){const o=el('option','',x.name);o.value=x.id;(x.kind==='character'?character:persona).append(o)}}).catch(()=>{});
  let controller=null,cursor=null,request=null,seq=0,pages=[],page=0,total=0,visited=0,errors=0,complete=false;
- const search=button('Найти',()=>start()),stop=button('Остановить',()=>{seq++;controller?.abort();controller=null;stop.disabled=true;more.disabled=complete||!request;status.textContent='Поиск остановлен · найдено '+total}),more=button('Показать ещё',()=>advance()),prev=button('‹ Предыдущие',()=>{if(page>0){page--;paint()}}),next=button('Следующие ›',()=>{if(page+1<pages.length){page++;paint()}});
+ const search=button('Найти',()=>start()),stop=button('Остановить',()=>{controller?.abort();stop.disabled=true;status.textContent='Останавливаю поиск…'}),more=button('Показать ещё',()=>advance()),prev=button('‹ Предыдущие',()=>{if(page>0){page--;paint()}}),next=button('Следующие ›',()=>{if(page+1<pages.length){page++;paint()}});
  stop.disabled=more.disabled=true;nav.append(prev,next,more);
  root.append(query,filters,el('div','library-bar'),status,list,nav);root.children[2].append(search,stop);parent.append(root);
  const dialog=parent.closest('dialog'),cleanup=()=>{seq++;controller?.abort();observer.disconnect();dialog?.removeEventListener('close',cleanup)};
@@ -283,11 +283,11 @@ export function mountSceneFinder(parent,close){
  prev.disabled=page<=0;next.disabled=page+1>=pages.length;more.disabled=!!controller||complete||!request;
  status.textContent='Найдено '+total+' сообщений · проверено '+visited+(errors?' · пропущено повреждённых историй: '+errors:'')+(complete?' · поиск завершён':' · поиск можно продолжить')+(pages.length?' · порция '+(page+1)+'/'+pages.length:'');
  }
- async function advance(){if(controller||complete||!request)return;const ticket=++seq,c=new AbortController();controller=c;stop.disabled=false;more.disabled=true;status.textContent='Ищу по историям…';let accumulated=[];
+ async function advance(){if(controller||complete||!request)return;const ticket=++seq,c=new AbortController();controller=c;stop.disabled=false;more.disabled=true;status.textContent='Ищу по историям…';let accumulated=[],failure='';
   try{do{const r=await fetch('/api/stories/search',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({...request,cursor,limit:40-accumulated.length}),signal:c.signal});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка поиска');if(ticket!==seq||!root.isConnected)return;cursor=v.next;complete=!cursor;visited+=v.visited;errors+=v.errors.length;accumulated.push(...v.hits);total+=v.hits.length;status.textContent='Проверено '+visited+' сообщений · найдено '+total;
-  }while(!complete&&accumulated.length<40);
-  }catch(e){if(ticket===seq&&!c.signal.aborted)status.textContent=e.message}
-  finally{if(ticket===seq&&root.isConnected){if(accumulated.length){pages.push(accumulated);page=pages.length-1}controller=null;stop.disabled=true;paint()}}
+  }while(!complete&&accumulated.length<40&&!c.signal.aborted);
+  }catch(e){if(ticket===seq&&!c.signal.aborted)failure=e.message}
+  finally{if(ticket===seq&&root.isConnected){if(accumulated.length){pages.push(accumulated);page=pages.length-1}controller=null;stop.disabled=true;paint();if(failure)status.textContent=failure+' · ранее найдено '+total;else if(c.signal.aborted)status.textContent='Поиск остановлен · найдено '+total+' · можно продолжить'}}
  }
  function start(){seq++;controller?.abort();controller=null;const q=query.value.trim();if(!q){status.textContent='Введи фразу для поиска';return}request={query:q,role:role.value,character:scope.value==='character'?current?.identity?.character??'':character.value,persona:persona.value,story:scope.value==='current'?current?.id??'':''};cursor=null;pages=[];page=total=visited=errors=0;complete=false;list.replaceChildren();advance()}
  query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}};paint();

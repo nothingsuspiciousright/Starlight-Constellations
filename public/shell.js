@@ -46,16 +46,16 @@ let globalPrefs=normalizeTheme(readJSON(key,{}),defaults),prefs={...globalPrefs}
 let storyThemes=readJSON(localKey,{});if(!storyThemes||typeof storyThemes!=='object'||Array.isArray(storyThemes))storyThemes={};
 let profiles=readJSON(profileKey,[]);if(!Array.isArray(profiles))profiles=[];profiles=profiles.filter(x=>x&&typeof x.name==='string'&&x.theme&&typeof x.theme==='object').slice(0,30);
 function persistPrefs(){
- if(localScope&&storyId){delete storyThemes[storyId];storyThemes[storyId]={...prefs};while(Object.keys(storyThemes).length>100)delete storyThemes[Object.keys(storyThemes)[0]];writeJSON(localKey,storyThemes)}
+ if(localScope&&storyId){delete storyThemes[storyId];storyThemes[storyId]={...prefs};if(!writeJSON(localKey,storyThemes))$('status').textContent='Не удалось сохранить тему истории: хранилище браузера заполнено'}
  else{globalPrefs={...prefs};writeJSON(key,globalPrefs)}
 }
-function switchStory(id){if(id===storyId)return;storyId=/^[a-f0-9]{32}$/.test(id||'')?id:null;localScope=!!(storyId&&Object.hasOwn(storyThemes,storyId));prefs=localScope?normalizeTheme(storyThemes[storyId],defaults):{...globalPrefs};apply(false)}
+function switchStory(id){if(id===storyId)return;storyId=/^[a-f0-9]{32}$/.test(id||'')?id:null;localScope=!!(storyId&&Object.hasOwn(storyThemes,storyId));prefs=localScope?normalizeTheme({...globalPrefs,...storyThemes[storyId]},defaults):{...globalPrefs};apply(false)}
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number(v)||0));
 const fontOptions=['Georgia,serif','Times New Roman,serif','system-ui,sans-serif','monospace'];
 let lastGeometry='';
 const backgroundPresets=[['none','Без фона'],['moonlight','Moonlit Silver'],['forest','Silent Forest'],['paper','Old Manuscript'],['nebula','Silver Nebula']];
-let backgrounds=[];try{const saved=JSON.parse(localStorage.getItem('starlight-backgrounds-v1')||'[]');if(Array.isArray(saved))backgrounds=saved.filter(x=>x&&/^[a-f0-9]{64}$/.test(x.hash)&&typeof x.name==='string').slice(0,100)}catch{}
+let backgrounds=[];try{const saved=JSON.parse(localStorage.getItem('starlight-backgrounds-v1')||'[]');if(Array.isArray(saved))backgrounds=saved.filter(x=>x&&/^[a-f0-9]{64}$/.test(x.hash)&&typeof x.name==='string').slice(0,512)}catch{}
 function saveBackgrounds(){try{localStorage.setItem('starlight-backgrounds-v1',JSON.stringify(backgrounds))}catch{}}
 function apply(persist=true){
  const root=document.documentElement.style,body=document.body;
@@ -79,7 +79,7 @@ function clearBackground(){prefs.background='none';apply()}
 function backgroundPicker(){
  const options=[...backgroundPresets,...backgrounds.map(x=>[x.hash,x.name])];if(/^[a-f0-9]{64}$/.test(prefs.background)&&!options.some(x=>x[0]===prefs.background))options.push([prefs.background,'Фон из профиля']);choice('Фон','background',options);
  const file=el('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';file.setAttribute('aria-label','Загрузить фон');const result=el('p','panel-note','Файлы сохраняются локально. PNG, JPEG, WebP до 12 MiB.');
- file.onchange=async()=>{const f=file.files?.[0];if(!f)return;const scope=storyId;file.disabled=true;try{if(f.size>12*1024*1024)throw Error('Лимит фона 12 MiB');const response=await fetch('/api/identity/asset',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Starlight-Import':'1'},body:f});const data=await response.json();if(!response.ok)throw Error(data.error||'Ошибка загрузки');if(!backgrounds.some(x=>x.hash===data.hash)){if(backgrounds.length>=100)throw Error('До 100 сохранённых фонов');backgrounds.push({hash:data.hash,name:f.name.slice(0,160)});saveBackgrounds()}if(scope!==storyId||!file.isConnected||!panel.open)return;prefs.background=data.hash;apply();if(panel.open&&file.isConnected)show('appearance',false)}catch(e){result.textContent=e.message}finally{file.disabled=false;file.value=''}};
+ file.onchange=async()=>{const f=file.files?.[0];if(!f)return;const scope=storyId;file.disabled=true;try{if(f.size>12*1024*1024)throw Error('Лимит фона 12 MiB');const response=await fetch('/api/identity/asset',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Starlight-Import':'1'},body:f});const data=await response.json();if(!response.ok)throw Error(data.error||'Ошибка загрузки');if(!backgrounds.some(x=>x.hash===data.hash)){if(backgrounds.length>=512)throw Error('До 512 сохранённых фонов');backgrounds.push({hash:data.hash,name:f.name.slice(0,160)});saveBackgrounds()}if(scope!==storyId||!file.isConnected||!panel.open)return;prefs.background=data.hash;apply();if(panel.open&&file.isConnected)show('appearance',false)}catch(e){result.textContent=e.message}finally{file.disabled=false;file.value=''}};
  const label=el('label','setting','Добавить свой фон');label.append(file);content.append(label,result);
  const grid=el('div','background-grid');for(const [id,title] of [...backgroundPresets,...backgrounds.map(x=>[x.hash,x.name])]){const b=button('',()=>{prefs.background=id;apply();show('appearance',false)});b.className='background-choice';b.dataset.preview=/^[a-f0-9]{64}$/.test(id)?'custom':id;b.setAttribute('aria-pressed',String(prefs.background===id));if(b.dataset.preview==='custom'){const img=el('img');img.src='/api/identity/asset/'+id;img.alt='';img.loading='lazy';b.append(img)}b.append(el('span','',title));grid.append(b)}content.append(grid);
  content.append(button('Убрать фон',()=>{clearBackground();show('appearance',false)}));if(/^[a-f0-9]{64}$/.test(prefs.background))content.append(button('Убрать из списка фонов',()=>{backgrounds=backgrounds.filter(x=>x.hash!==prefs.background);saveBackgrounds();clearBackground();show('appearance',false)}));
