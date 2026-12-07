@@ -31,7 +31,7 @@ export function mountInlineRegexTester(parent,getRules){return tester(parent,get
 export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{},transfer=null,test=null,focusRefs=[]}){
  let list=clone(rules),on=enabled,expanded=-1,menu=-1,drag=null;const highlighted=new Set(list.filter((r,i)=>focusRefs.some(ref=>ref.id!=null?r.id===ref.id:ref.index===i&&ref.name===String(r.scriptName??'Unnamed script'))));
  const root=el('details','panel-card regex-list');root.open=true;const heading=el('summary',''),body=el('div','regex-list-body'),tools=el('div','regex-tools'),status=el('p','panel-note'),rows=el('div','regex-rows');root.append(heading,body);body.append(tools,status,rows);parent.append(root);
- const toggle=field(tools,'Enable scope',on,'checkbox'),search=field(tools,'Find scripts','','search');toggle.onchange=()=>{on=toggle.checked;notify();paint()};search.oninput=()=>paint();
+ const toggle=field(tools,'Enable scope',on,'checkbox'),search=field(tools,'Find scripts','','search');toggle.onchange=()=>{on=toggle.checked;notify();paint()};search.oninput=()=>{rows.scrollTop=0;paint()};
  function notify(){onChange(clone(list),on)}
  function safe(fn){return async()=>{try{await fn();status.textContent=''}catch(e){status.textContent=e.message}}}
  function move(i,j){if(i===j||j<0||j>=list.length)return;const [r]=list.splice(i,1);list.splice(j,0,r);expanded=menu=-1;notify();paint()}
@@ -43,13 +43,14 @@ export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{}
   host.append(button('Apply script edits',safe(()=>{const v=collect();validateRules([v]);if(highlighted.delete(r))highlighted.add(v);list[i]=v;expanded=-1;notify();paint()})),button('Test this script',()=>test?.(collect())),exportIcon('Export JSON',()=>download(name.value||'regex',collect())));
  }
  function paint(){
+  const scrollTop=rows.scrollTop,focused=document.activeElement,focusIndex=rows.contains(focused)?focused.closest('.regex-script')?.dataset.index:null,focusLabel=focused?.getAttribute('aria-label');
   heading.textContent=title+' · '+list.length+' scripts';rows.replaceChildren();const q=search.value.toLowerCase();
   for(const [i,r] of list.entries()){
    if(q&&!String(r.scriptName??'').toLowerCase().includes(q))continue;
    const box=el('div','regex-script'+(r.disabled?' regex-disabled':'')),row=el('div','regex-row');box.dataset.index=i;if(highlighted.has(r)){box.classList.add('regex-diagnostic-target');box.setAttribute('aria-description','HTML compatibility warning')}rows.append(box);box.append(row);
    const grip=button('⠿',()=>{},'Reorder '+(r.scriptName??i));grip.className='prompt-grip';grip.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();move(i,i+(e.key==='ArrowUp'?-1:1))}};
    grip.onpointerdown=e=>{if(e.button!==0||!e.isPrimary)return;drag={i,y:e.clientY};grip.setPointerCapture(e.pointerId)};
-   grip.onpointerup=e=>{const d=drag;drag=null;if(!d||Math.abs(e.clientY-d.y)<6)return;const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.regex-script');if(hit&&rows.contains(hit))move(i,Number(hit.dataset.index))};grip.onpointercancel=()=>drag=null;
+   grip.onpointerup=e=>{const d=drag;drag=null;if(!d||Math.abs(e.clientY-d.y)<6)return;const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.regex-script');if(hit&&rows.contains(hit))move(i,Number(hit.dataset.index))};grip.onpointercancel=()=>drag=null;grip.onlostpointercapture=()=>drag=null;
    const label=button(r.scriptName??'Unnamed script',()=>{expanded=expanded===i?-1:i;menu=-1;paint()},'Open '+(r.scriptName??'Unnamed script'));label.className='regex-name regex-open';label.title=label.textContent;label.setAttribute('aria-expanded',String(expanded===i));
    const active=el('input');active.type='checkbox';active.checked=!r.disabled;active.setAttribute('aria-label','Enable '+label.textContent);active.onchange=()=>{r.disabled=!active.checked;notify();paint()};
    row.append(grip,label,active,button('…',()=>{menu=menu===i?-1:i;expanded=-1;paint()},'Actions '+label.textContent),button('✎',()=>{expanded=expanded===i?-1:i;menu=-1;paint()},'Edit '+label.textContent),button('⌫',()=>{if(confirm('Delete '+label.textContent+'?')){list.splice(i,1);expanded=menu=-1;notify();paint()}},'Delete '+label.textContent));
@@ -59,6 +60,7 @@ export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{}
    }
    if(expanded===i){const d=el('div','regex-editor');box.append(d);editor(d,r,i)}
   }
+  rows.scrollTop=scrollTop;if(focusIndex!==null&&focusIndex!==undefined&&focusLabel){const box=rows.querySelector('[data-index="'+CSS.escape(focusIndex)+'"]');const target=[...(box?.querySelectorAll('.regex-row [aria-label]')??[])].find(n=>n.getAttribute('aria-label')===focusLabel);target?.focus({preventScroll:true})}
  }
  const input=field(tools,'Import scripts','','file');input.multiple=true;input.accept='.json,application/json';input.onchange=safe(async()=>{let incoming=[];for(const f of input.files){if(f.size>8*1024*1024)throw Error('File exceeds 8 MiB');incoming.push(...importedRules(JSON.parse(await f.text())))}if(!incoming.length)return;const replace=confirm('Replace existing scripts? Cancel = merge, preserving existing order.');const next=replace?incoming:[...list,...incoming];validateRules(next);if(!confirm('Import '+incoming.length+' scripts ('+(replace?'replace':'merge')+')?'))return;list=clone(next);expanded=menu=-1;notify();paint();input.value=''});
  tools.append(button('＋ Script',()=>{if(list.length>=200)return;list.push(sampleRule());expanded=list.length-1;search.value='';notify();paint()}),exportIcon('Export all JSON',()=>download(title,list)));
