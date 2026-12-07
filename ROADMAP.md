@@ -4,7 +4,7 @@
 
 A local-first, mobile-first workspace for long-form literary AI roleplay. An independent implementation, built for long stories and safe migration rather than feature parity at any cost.
 
-**Current:** First Light v0.0.1, read-only reader prototype. Core window mathematics checked on synthetic histories; Android performance and browser integration are not yet verified.
+**Current functional development:** P09.8c / v0.5.0-dev.9 on `dev/first-light-0.0.2` (2026-12-07). This is not a beta or a full compatibility release. The milestone table below is the original architectural roadmap; the active delivery queue and evidence below take precedence for current progress.
 
 | Milestone | Target series | Goal | Status |
 | --- | --- | --- | --- |
@@ -18,6 +18,35 @@ A local-first, mobile-first workspace for long-form literary AI roleplay. An ind
 | Constellations Beta | 0.5.x | Verified migration, recovery, mobile UX and real-device performance | Planned |
 
 Version ranges are planning targets, not deadlines or guarantees.
+
+## ✧ Current delivery queue — 2026-12-07
+
+Owner-confirmed continuation after the previous development chat. The canonical detailed development-state journal is [HANDOFF.md](HANDOFF.md); [TODO.md](TODO.md) retains the full acceptance criteria and [release packages](docs/RELEASE-PACKAGES.md) the implementation history. Read these together when resuming in a new chat. Update HANDOFF and TODO at each coherent package; update this roadmap when the queue or scope changes. Do not duplicate the state journal in a second file.
+
+| Package | Current status | Remaining delivery scope |
+| --- | --- | --- |
+| P09.8c — Silver Lorebooks II | First stateful increment implemented; validation and parity open | Sticky/Cooldown/Delay, weighted inclusion groups, character filters, global/character/chat/embedded scope; validate exact ST round-trip and activation behavior in both directions. |
+| Chronicle · Linguistic Intelligence | Planned next after P09.8c | Audit existing Chronicle linguistic resources, morphology, semantic relations and retrieval; port licensed resources with lazy local loading, bounded memory, multilingual tests and explicit fallbacks. |
+| P09.9 — Migration Studio | Planned | Copy-based bulk import of chats, characters, personas, portraits, presets, regex, lorebooks and Chronicle memory; preflight, duplicate protection, provenance, reversible transactions, recovery and real staged progress via the existing falling-star loader. |
+| P10 — Narrative Magic | Planned | Arcana Fate Deck, Diverse Origin, Corvus, Mens Sana and remaining approved native narrative mechanics; preserve all earlier requirements. |
+| P11 — Luminance & Atmosphere | Planned | Scene Finder, Narrative Orbits, Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, reply-to, reactions, sounds, weather and all previously approved native quality-of-life features. |
+| P12 — Constellations Beta | Planned | Integrated testing, security, recovery, Android/Termux and Windows performance, migration and compatibility gates, final transition readiness. |
+
+### Resume checkpoint
+
+- Functional base commit [3cdd906](https://github.com/nothingsuspiciousright/Starlight-Constellations/commit/3cdd906354c996050bc460d98496dd4c57ba64e0): cartographer marginalia, per-swipe actual generation timing, empty-chat opening control, latest-story navigation and first stateful World Info runtime present.
+- [CI 47742710168](https://github.com/nothingsuspiciousright/Starlight-Constellations/actions/runs/47742710168): core and Windows smoke passed; 119/120 browser tests passed. Desktop library import/read test timed out waiting for message body; mobile equivalent passed. Investigate/reproduce before claiming a fix or full green CI. Do not weaken the assertion to conceal a failure.
+- P09.8c next actions: verify timer lifecycle (preview, successful commit, retry, undo, swipe and branch), group and filter behavior, exact native/ST export-import fixtures, unknown tag handling, unsupported-field preservation and ordering. Explicitly document intentionally different transactional behavior; do not claim 1:1 compatibility without pinned-version evidence.
+- Original linguistic pack was reported in HANDOFF as 145 MB uncompressed; do not bundle/eagerly load it into the browser. Confirm resource licensing, version, lazy loading, memory bounds and retrieval quality.
+- No real Android performance or complete provider/compatibility/recovery gate has been established by the current CI. No live ST sync, no writes into an active ST data directory, no primary library migration yet. Keep main and existing updater branch stable.
+
+### Permanent standards
+
+- **Starlight Velvet:** soft responsive transitions, no disruptive flashes, reduced-motion support, restrained effects.
+- **Silver Thread:** consistently thin silver scrollbars and cohesive glass/filigree visual language.
+- **Mobile First:** Android/Termux is a first-class target; physical-device gates remain mandatory.
+- **Native First:** cohesive built-in mechanics, independent implementation, no conflicting extension dependency.
+- **Memory Integrity:** never silently discard story events, evidence, hidden-knowledge permissions, branches or variants; protect source originals and report unsupported behavior.
 
 ## Release principles
 
