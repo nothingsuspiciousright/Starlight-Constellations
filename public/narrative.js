@@ -284,8 +284,8 @@ async function generate(mode,clearCommand=false){
  }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;if(saved){
    // The server has committed this turn. Never present it as an unsaved retry.
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
-   let restored=false;try{const adopted=await adoptRevision(a,saved.revision,ticket);restored=adopted===null?await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>valid()):adopted}catch{}
-   if(!restored&&valid())updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');
+   let restored=false,recoveryTicket=ticket;try{const adopted=await adoptRevision(a,saved.revision,ticket);if(adopted===null&&valid()){recoveryTicket=serial+1;restored=await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id)}else restored=adopted}catch{}
+   if(!restored&&active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');
   }else updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
  finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true)}
 }

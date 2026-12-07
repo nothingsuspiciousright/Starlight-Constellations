@@ -60,5 +60,5 @@ test('single injected counter governs prompt, archive, evidence, summary and sav
  const p=compile({...f,settings:{context:48000,output:4096,recapOnly:true,recapDepth:4}},counter);
  assert(!p.blocked,p.warnings.join('; '));assert.equal(p.budget.estimated,p.messages.reduce((n,m)=>n+measure(m.content),0));assert.equal(p.budget.available,48000-4096-2400);assert.equal(p.budget.safety,2400);assert.equal(p.budget.tokenizer,'fixture');
  assert(p.messages.some(m=>m.content.includes('SENTINEL SECRET')));assert(p.messages.some(m=>m.content.includes('OVERVIEW SENTINEL')));assert.equal(p.memory.covered,f.end);
- assert.equal(p.budget.layers.archive,p.trace.filter(m=>m.source.startsWith('memory:v')).reduce((n,m)=>n+m.estimatedTokens,0));assert(p.savings.archive.estimated>0);
+ assert.equal(p.budget.layers.archive,p.trace.filter(m=>/^memory:v\d+$/.test(m.source)).reduce((n,m)=>n+m.estimatedTokens,0));assert(p.savings.archive.estimated>0);
 });
