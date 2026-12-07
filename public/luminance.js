@@ -1,8 +1,8 @@
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,fn)=>{const b=el('button','',text);b.type='button';b.onclick=fn;return b};
 export async function luminanceRequest(query={},body){const r=await fetch('/api/luminance?'+new URLSearchParams(query),{headers:{'X-Starlight-Import':'1',...(body?{'Content-Type':'application/json'}:{})},...(body?{method:'POST',body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка коллекции');return data}
-const names={moon:'Lunar Bookmarks',quote:'Quote Garden',note:'Margin Notes',ribbon:'Reading Ribbon',reaction:'Reactions'};
-const icons={moon:'☾',quote:'❦',note:'✎',ribbon:'⌑',reaction:'♡'};
+const names={moon:'Lunar Bookmarks',quote:'Quote Garden',note:'Margin Notes',ribbon:'Reading Ribbon'};
+const icons={moon:'☾',quote:'❦',note:'❦',ribbon:'⌑'};
 export function mountLuminance(parent,{current,locate,changed}){
  const root=el('section','luminance-view'),tabs=el('div','library-bar'),filters=el('div','library-bar'),search=el('input','library-search'),scope=el('select','library-select'),status=el('p','panel-note'),list=el('div','luminance-list'),pager=el('div','library-bar');let kind='moon',seq=0,offset=0,timer;
  search.type='search';search.placeholder='Поиск по коллекции…';search.setAttribute('aria-label','Поиск в Luminance');
