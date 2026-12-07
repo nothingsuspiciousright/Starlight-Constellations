@@ -1,3 +1,4 @@
+import {syncSoundscapeScene} from './soundscape.js';
 import {syncOriginalWeather} from './original-weather.js';
 import {prefixHeights,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
@@ -305,7 +306,7 @@ function syncHeaderWeather(){
  activeWeather?.setAttribute('data-weather-active','true');syncOriginalWeather(activeWeather);
 }
 function render(){
- if(!count){syncHeaderWeather();return}
+ if(!count){syncHeaderWeather();syncSoundscapeScene([]);return}
  place(logicalTop());
  const top=logicalTop();view.dataset.fadeTop=top>2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix[count]-2?'on':'off';const [a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
  // The navigation indicator may show the last row at the true bottom even
@@ -328,6 +329,7 @@ function render(){
   if(!temporary&&!working?.assistant&&mode.value!=='raw'){row.displayDepth=count-id-1;row.displayEnv={char:working?.names?.assistant??row.name,user:working?.names?.user??'You'};display.enqueue(row)}
  }
  syncHeaderWeather();
+ if(!working?.assistant&&sourceCount){const at=Math.min(sourceCount-1,anchor),row=cache.get(at);if(row)syncSoundscapeScene([cache.get(at-1)?.text,row.text]);}else syncSoundscapeScene([]);
  if(more)schedule();
  // Keep the DOM in logical reading order, including after reverse scrolling.
  if(epigraph&&canvas.firstElementChild!==epigraph)canvas.prepend(epigraph);
@@ -351,7 +353,7 @@ function render(){
 }
 function reset(){
  clearErase();closeMargin();
- activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);activeHeader?.removeAttribute('data-header-current');activeHeader=null;
+ activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);syncSoundscapeScene([]);activeHeader?.removeAttribute('data-header-current');activeHeader=null;
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.reset();
  for(const node of nodes.values())observer.unobserve(node);
