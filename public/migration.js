@@ -10,9 +10,18 @@ export function mountMigration(host){
  const headers={'Content-Type':'application/json','X-Starlight-Import':'1'};
  async function libraryState(){const r=await fetch('/api/migration/libraries',{headers,cache:'no-store',signal:AbortSignal.timeout(2500)}),v=await r.json();if(!r.ok)throw Error(v.error||'Библиотеки недоступны');return v}
  async function refreshLibraries(){try{const v=await libraryState();if(!libraries.isConnected)return;libraryList.replaceChildren();libraryStatus.textContent=v.supervised?'Переключение сохраняется после перезапуска.':'Для переключения нужен npm start / новый BAT.';
-  for(const entry of v.entries){const row=el('div','migration-count'),name=el('span','',entry.label+(entry.stats?' · '+(entry.stats.stories??0)+' историй':'')),b=el('button','',entry.id===v.active?'Активна':'Открыть');b.type='button';b.disabled=!v.supervised||entry.id===v.active;b.onclick=()=>switchLibrary(v,entry);row.append(name,b);libraryList.append(row)}
+  for(const entry of v.entries){const row=el('div','migration-count'),name=el('span','',entry.label+(entry.stats?' · '+(entry.stats.stories??0)+' историй':'')),b=el('button','',entry.id===v.active?'Активна':'Открыть');b.type='button';b.disabled=!v.supervised||entry.id===v.active;b.onclick=()=>switchLibrary(v,entry);row.append(name,b);if(entry.id!=='original'){const audit=el('button','','SHA-256');audit.type='button';audit.title='Проверить оригиналы переноса';audit.onclick=()=>auditLibrary(entry);row.append(audit)}libraryList.append(row)}
   if(v.warnings)libraryStatus.textContent+=' · недоступных снимков: '+v.warnings;
  }catch(e){libraryStatus.textContent=e.message}}
+ async function auditLibrary(entry){
+  if(busy)return;busy=true;const c=new AbortController(),loader=beginLoading('✧ Archive Integrity',{detail:'SHA-256…'}),cancel=el('button','','Отменить проверку');cancel.onclick=()=>c.abort();document.getElementById('starlight-loading')?.append(cancel);
+  try{const r=await fetch('/api/migration/audit',{method:'POST',headers,body:JSON.stringify({id:entry.id,consent:true}),signal:c.signal});if(!r.ok)throw Error('Проверка недоступна');const reader=r.body.getReader(),decoder=new TextDecoder();let tail='',result=null;
+   const event=x=>{if(x.phase==='error')throw Error(x.detail);if(x.phase==='ready')result=x.value;else if(x.phase==='verify')loader.update({done:x.done,total:x.total,detail:x.done+' / '+x.total+' · '+(x.bytes/1e6).toFixed(1)+' МБ'})};
+   while(true){const {value,done}=await reader.read();if(done)break;tail+=decoder.decode(value,{stream:true});let i;while((i=tail.indexOf('\n'))>=0){const line=tail.slice(0,i);tail=tail.slice(i+1);if(line.trim())event(JSON.parse(line))}}tail+=decoder.decode();if(tail.trim())event(JSON.parse(tail));
+   if(!result)throw Error('Проверка не завершена');libraryStatus.textContent=result.state==='verified'?'SHA-256 совпадает · '+result.verified+' файлов':result.state==='unavailable'?'Снимок старого формата: исходный манифест отсутствует.':'Повреждено '+result.failures.length+' файлов · проверено '+result.verified;
+   if(result.failures?.length){const d=el('details');d.append(el('summary','','Повреждённые файлы'));for(const f of result.failures.slice(0,200))d.append(el('p','panel-note',f.path));libraries.append(d)}
+  }catch(e){libraryStatus.textContent=c.signal.aborted?'Проверка отменена':e.message}finally{cancel.remove();loader.end();busy=false}
+ }
  async function switchLibrary(v,entry){
   if(busy)return;if(!confirm('Переключиться на '+entry.label+'? Сохрани редакторы и черновики, заверши генерацию и закрой другие экземпляры. Библиотеки останутся отдельными; ключи API не копируются. Настройки оформления и профили браузера общие.'))return;
   busy=true;for(const b of libraryList.querySelectorAll('button'))b.disabled=true;const loader=beginLoading('✧ Migration Studio',{detail:'Switching local library…'});

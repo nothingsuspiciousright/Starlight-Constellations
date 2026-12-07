@@ -97,6 +97,19 @@ const server=createServer(async(req,res)=>{
     if(updating){json(res,503,{error:'Starlight is updating; retry after restart'});return}
     activeRequests++;
     try{
+    if(url.pathname==='/api/migration/audit'){
+     const controller=new AbortController();let timer;
+     try{
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>4096)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      const b=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(b?.consent!==true)throw new LibraryError('Explicit audit consent required');
+      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),3600000);
+      res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
+      let last=0;const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
+      const value=await selection.audit(b.id,{signal:controller.signal,progress:x=>{if(Date.now()-last>=250||x.done===x.total){last=Date.now();emit(x)}}});emit({phase:'ready',value});if(!res.destroyed)res.end();
+     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:400,{error:'Audit unavailable'});else if(!res.destroyed&&!res.writableEnded)res.end(JSON.stringify({phase:'error',detail:controller.signal.aborted?'Audit cancelled':'Archive integrity check failed'})+'\n')}
+     finally{clearTimeout(timer)}return;
+    }
     if(url.pathname==='/api/migration/folders'){
      try{
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
