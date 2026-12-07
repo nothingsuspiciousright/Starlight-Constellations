@@ -25,7 +25,7 @@ test('swipes survive cache eviction, raw mode and rapid jumps',async({page})=>{
 });
 test('reopen same file restores location; replacing file does not',async({page})=>{
  await page.goto('/');const data=fixture(300);await open(page,data);await jump(page,150);
- await page.locator('#orbit-toggle').click();await page.locator('#cancel').click();await expect(page.locator('#jump')).toBeDisabled();await open(page,data);
+ await page.locator('#cancel').click();await expect(page.locator('#jump')).toBeDisabled();await open(page,data);
  await expect(row(page,150)).toContainText('Scene 150');await expect(page.locator('#position')).toHaveText(/^150 \/ /);
  await open(page,fixture(301));await expect(row(page,1)).toContainText('Scene 1');
 });
@@ -41,7 +41,7 @@ test('resize and segment navigation retain reading row',async({page})=>{
 
 test('replace and cancel while indexing, then reopen',async({page})=>{
  await page.goto('/');const input=page.locator('#file');await input.setInputFiles({name:'big.jsonl',mimeType:'text/plain',buffer:fixture(10000)});
- await page.locator('#orbit-toggle').click();await page.locator('#cancel').click();await expect(page.locator('#jump')).toBeDisabled();
+ await page.locator('#cancel').click();await expect(page.locator('#jump')).toBeDisabled();
  await open(page,fixture(300,{bom:true,crlf:true}),'new.jsonl');await expect(row(page,1)).toContainText('Scene 1');await jump(page,300);
  await expect(page.locator('#position')).toHaveText('300 / 300');
 });

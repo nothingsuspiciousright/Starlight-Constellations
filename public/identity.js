@@ -14,12 +14,12 @@ function select(root,label,values,selected=''){const wrap=el('label','library-fi
 function checkbox(root,label,checked){const wrap=el('label','setting-toggle',label),i=el('input');i.type='checkbox';i.checked=!!checked;wrap.append(i);root.append(wrap);return i}
 function download(name,data){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function fileInput(root,label,accept,fn,multiple=false){const wrap=el('label','library-field',label),i=el('input');i.type='file';i.accept=accept;i.multiple=multiple;i.setAttribute('aria-label',label);i.onchange=async()=>{const files=Array.from(i.files||[]);i.value='';if(!files.length)return;i.disabled=true;try{await fn(files)}finally{i.disabled=false}};wrap.append(i);root.append(wrap);return i}
-export function mountIdentity(parent,mode){
+export function mountIdentity(parent,mode,options={}){
  const root=el('section','identity-view'),status=el('p','library-status'),body=el('div','identity-body');root.append(status,body);parent.append(root);
- let token=0,catalog=[];
+ let token=0,catalog=[],initial=options.characterId??null,requestedAction=options.action??null;
  const tell=s=>{status.textContent=s};
  const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){tell(e.message)}};
- async function refresh(){const t=++token;const result=await api();if(!root.isConnected||t!==token)return;catalog=result.items;renderList();tell(result.warnings?'Повреждённых записей: '+result.warnings:'Локальные данные · без отправки модели')}
+ async function refresh(){const t=++token;const result=await api();if(!root.isConnected||t!==token)return;catalog=result.items;renderList();if(mode==='character'&&initial){const id=initial;initial=null;const record=await api('/'+id);if(!root.isConnected||t!==token)return;if(record.kind==='character')editor(record)}tell(result.warnings?'Повреждённых записей: '+result.warnings:'Локальные данные · без отправки модели')}
  function renderList(){
   body.replaceChildren();
   if(['gallery','lore'].includes(mode))renderBinding(body);
@@ -30,6 +30,7 @@ export function mountIdentity(parent,mode){
   }
   if(mode==='character'){
    createActions.classList.add('character-create-actions');createActions.append(button('＋ Персонаж',()=>editor({kind:'character',payload:{spec:'chara_card_v2',spec_version:'2.0',data:{name:'Новый персонаж',description:'',personality:'',scenario:'',first_mes:'',mes_example:'',alternate_greetings:[]}}})));body.append(createActions);
+   if(options.selectedCharacterId){const defs=button('Дефы текущего персонажа',guard(async()=>{const t=++token,record=await api('/'+options.selectedCharacterId);if(root.isConnected&&t===token&&record.kind==='character')editor(record)}));defs.className='character-current-defs';body.append(defs)}
    const characterImport=fileInput(createActions,'Импорт карточки JSON / PNG','.json,.png,application/json,image/png',guard(async([f])=>{if(f.size>12*1024*1024)throw Error('Файл слишком большой');if(f.name.toLowerCase().endsWith('.png')){const saved=await api('/png',f,true);await api('/'+saved.id,{revision:saved.revision,worldInfoIdentity:{filename:f.name,tagIds:null}})}else await api('',{kind:'character',payload:JSON.parse(await f.text())});await refresh()}));
    const importLabel=characterImport.parentElement;importLabel.firstChild.textContent='';characterImport.tabIndex=-1;characterImport.setAttribute('aria-hidden','true');const importButton=button('⇧ Импорт',()=>characterImport.click());importButton.title='Импорт карточки JSON или PNG';importButton.setAttribute('aria-label','Импорт карточки JSON / PNG');importLabel.before(importButton);importLabel.classList.add('visually-file-only');
   }
@@ -52,7 +53,10 @@ export function mountIdentity(parent,mode){
   for(const item of catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode)){
    const card=el('article','identity-card'),info=el('div','identity-detail'),avatar=el('div','identity-avatar-wrap');if(item.portrait)avatar.append(image(item.portrait));else {const placeholder=el('div','library-cover',item.kind==='persona'?undefined:'✧');if(item.kind==='persona')placeholder.append(personaGlyph());avatar.append(placeholder)}
    if(mode==='character'&&currentStory()?.identity?.character===item.id){const mark=el('span','identity-active-star','✦');mark.title='Текущая история';mark.setAttribute('aria-label','Персонаж текущей истории');avatar.append(mark)}
-   if(mode==='character'){const tile=characterTile(item.name,avatar,guard(async()=>{const ticket=++token,valid=()=>ticket===token&&root.isConnected&&parent.closest('dialog')?.open;const record=await api('/'+item.id);if(!valid())return;try{if(!parent.dataset.characterAction&&!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory(record)}catch(e){if(valid()){editor(record);tell('Профиль открыт, история недоступна: '+e.message)}return}if(valid())editor(record)}),currentStory()?.identity?.character===item.id);tile.dataset.characterId=item.id;list.append(tile);continue}
+   if(mode==='character'){const tile=characterTile(item.name,avatar,guard(async()=>{
+    const ticket=++token,dialog=parent.closest('dialog'),valid=()=>ticket===token&&root.isConnected&&dialog?.open;
+    tile.disabled=true;try{if(!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory({id:item.id,name:item.name});if(valid())dialog.close()}finally{tile.disabled=false}
+   }),currentStory()?.identity?.character===item.id);tile.dataset.characterId=item.id;list.append(tile);continue}
    if(mode==='persona'){const tile=button('',guard(async()=>editor(await api('/'+item.id))));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);info.append(el('span','persona-profile-name',item.name),el('span','muted persona-profile-meta',item.facets.length+' Facets · '+((item.portrait?1:0)+(item.portraitVariants?.length??0))+' портр.'));if(currentStory()?.identity?.persona===item.id){info.append(el('span','identity-active-label','✦ Привязана к истории'));tile.setAttribute('aria-current','true')}tile.append(avatar,info);list.append(tile);continue}
    card.append(avatar);
    info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':item.global?'Global World Info':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));if(mode==='persona'&&currentStory()?.identity?.persona===item.id)info.append(el('p','identity-active-label','✦ Привязана к истории'));card.append(info);list.append(card);
@@ -158,7 +162,7 @@ export function mountIdentity(parent,mode){
    const make=button('Начать историю',guard(async()=>{make.disabled=true;try{const v=await createCharacterStory(item,title.value,choose.value===''?'':intro.value,()=>root.isConnected&&parent.closest('dialog')?.open);if(v)parent.closest('dialog')?.close()}finally{make.disabled=false}}));make.className='arcana-primary';start.append(make);body.append(start);
    const old=el('details','panel-card character-old-stories');old.id='character-old-stories';old.hidden=true;old.append(el('summary','','✧ Выбрать старый чат'));body.insertBefore(old,start);
    async function oldPage(offset=0){try{const data=await characterStoriesPage(item.id,offset);if(!old.isConnected||!data.total)return;old.hidden=false;while(old.children.length>1)old.lastElementChild.remove();if(requested==='old'&&!offset){old.open=true;old.scrollIntoView({block:'start'})}for(const s of data.stories){const b=button(s.title,guard(async()=>{if(await openStory(s.id,null,()=>old.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()}));b.className='character-story-link';old.append(b)}if(offset>0)old.append(button('‹ Назад',()=>oldPage(Math.max(0,offset-24))));if(data.next!==null)old.append(button('Дальше ›',()=>oldPage(data.next)))}catch(e){if(old.isConnected)tell(e.message)}}oldPage();
-   const requested=parent.dataset.characterAction;if(requested){delete parent.dataset.characterAction;requestAnimationFrame(()=>{if(!start.isConnected)return;if(requested==='old'&&!old.hidden){old.open=true;old.scrollIntoView({block:'start'})}else start.scrollIntoView({block:'start'})})}
+   const requested=requestedAction;requestedAction=null;if(requested){requestAnimationFrame(()=>{if(!start.isConnected)return;if(requested==='old'&&!old.hidden){old.open=true;old.scrollIntoView({block:'start'})}else start.scrollIntoView({block:'start'})})}
   }
  }
  guard(refresh)();

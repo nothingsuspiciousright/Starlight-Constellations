@@ -850,3 +850,11 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .scene-hit h3{margin:0;font-size:12px;overflow-wrap:anywhere}
 .scene-hit .panel-note{margin:0;font-size:10px}
 .scene-snippet{font-size:12px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+
+/* Close the open reader directly, not through Astral Orbit. */
+.header-actions .story-close-button{font-weight:300;color:var(--muted);font-size:21px;line-height:1;border:0;background:transparent;box-shadow:none;padding:0}
+.header-actions .story-close-button:disabled{opacity:.3}
+.header-actions .story-close-button:not(:disabled):hover{color:var(--ink)}
+#character-defs[hidden]{display:none!important}
+#panel .character-current-defs{font-size:11px;min-height:32px;margin:4px 0 8px}
+@media(max-width:350px){.header-actions .story-close-button{width:24px;min-width:24px;font-size:19px}}

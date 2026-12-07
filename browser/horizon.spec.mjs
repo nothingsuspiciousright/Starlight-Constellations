@@ -19,7 +19,7 @@ test('Grimoire covers, actual message portraits and independent story appearance
  await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
  await settings(page);await page.getByRole('button',{name:'Отдельная тема для этой истории',exact:true}).click();
  await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');await close(page);
- await page.locator('#orbit-toggle').click();await page.locator('#cancel').click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
+ await page.locator('#cancel').click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
  await page.locator('.mobile-menu').click();await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('body')).toHaveAttribute('data-background','forest');await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
  await settings(page);await page.getByRole('button',{name:'Вернуться к общей теме',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
 });
@@ -96,3 +96,5 @@ test('shared Astral Toggles preserve native checkbox state in appearance and con
   const t=page.getByRole('checkbox',{name:label,exact:true});await expect(t).toHaveCSS('background-image',/data:image\/svg\+xml/);await expect(t).toHaveCSS('height','28px');
  }
 });
+
+test('close chat is the last top header control, including mobile',async({page})=>{await page.setViewportSize({width:320,height:680});await page.goto('/');await expect(page.locator('.header-actions > #cancel')).toBeVisible();await expect(page.locator('#orbit-menu #cancel')).toHaveCount(0);expect(await page.locator('.header-actions').evaluate(e=>[...e.children].filter(x=>x.tagName==='BUTTON').at(-1).id)).toBe('cancel');await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)});
