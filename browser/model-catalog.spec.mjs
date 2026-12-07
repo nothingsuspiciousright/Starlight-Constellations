@@ -6,7 +6,7 @@ test('sync, search and pinned route persist with chosen model',async({page})=>{
  await page.getByLabel('API Base URL').fill('https://proxy.example');await page.getByLabel('API ключ').fill('fixture');await page.getByRole('button',{name:'Sync'}).click();
  await expect(page.locator('.model-row')).toHaveCount(2);await page.getByRole('button',{name:'Закрепить Z model · Google AI'}).click();await expect(page.locator('.model-row').first()).toContainText('Z model');
  await page.getByLabel('Поиск моделей').fill('moonshot');await expect(page.locator('.model-row')).toHaveCount(1);await page.getByLabel('Поиск моделей').fill('');
- await page.getByRole('button',{name:'Выбрать Z model · Google AI'}).click();await expect(page.getByLabel('ID модели')).toHaveValue('same');await page.getByRole('button',{name:'Сохранить подключение'}).click();
+ await page.getByRole('button',{name:'Выбрать Z model · Google AI'}).click();await expect(page.getByLabel('ID модели')).toHaveValue('same');await expect(page.locator('.model-picker + .connection-save-actions')).toHaveCount(1);await expect(page.locator('.connection-save-actions + .connection-save-status + .library-field input[aria-label="ID модели"]')).toHaveCount(1);await page.getByRole('button',{name:'Сохранить подключение'}).click();
  await expect(page.locator('.connection-save-status')).toContainText('сохранён');const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-connections-v1')));expect(saved.profiles[0].selection.protocol).toBe('gemini');expect(JSON.stringify(saved)).not.toContain('fixture');
  await expect(page.locator('.model-row').first()).toContainText('Z model');
 });

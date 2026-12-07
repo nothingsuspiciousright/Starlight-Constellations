@@ -1288,3 +1288,6 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 
 /* Compact Orbit context and signed savings, no extra card. */
 #orbit-menu .orbit-story #context-counter{grid-column:1/-1;grid-row:2;justify-self:stretch;display:grid;gap:4px;min-width:0;min-height:0;padding:5px 0 3px;background:transparent!important;border:0!important;box-shadow:none!important;text-align:left;font:11px/1.35 var(--ui-font);color:var(--muted);border-radius:0}#orbit-menu .orbit-story #context-counter[hidden]{display:none!important}#orbit-menu .orbit-story .file{grid-column:2;justify-self:end}.orbit-context-line{display:flex;align-items:baseline;justify-content:space-between;gap:4px;min-width:0}.orbit-context-value,.orbit-context-saved{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);font-weight:400}.orbit-context-track{display:block;height:3px;border-radius:3px;background:color-mix(in srgb,var(--accent) 14%,transparent);overflow:hidden}.orbit-context-fill{display:block;height:100%;border-radius:3px;background:var(--accent);opacity:.75}.orbit-context-state{font-size:9px;opacity:.7}#context-counter:active .orbit-context-value{filter:drop-shadow(0 0 3px currentColor)}
+
+/* Keep profile save actions close to the model catalog. */
+#panel .model-picker+.connection-save-actions{margin-top:8px;margin-bottom:8px}

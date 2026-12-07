@@ -103,7 +103,7 @@ export function mountConnections(parent,story){
   const picker=el('section','model-picker'),head=el('div','model-picker-head'),title=el('h3','','✧ Models'),count=el('span','model-count','0'),sync=button('↻ Sync',syncCatalog),manual=button('＋ ID',()=>{selection=null;model.value='';showSelection();model.focus()});head.append(title,count,sync,manual);picker.append(head);
   const search=el('input');search.type='search';search.placeholder='Поиск модели…';search.setAttribute('aria-label','Поиск моделей');picker.append(search);
   const filters=el('div','model-filters'),notice=el('p','panel-note'),list=el('div','model-results'),more=button('Показать ещё',()=>{limit+=60;paint()});picker.append(filters,notice,list,more);
-  const badge=el('p','panel-note model-selection');card.insertBefore(picker,model.parentElement);card.insertBefore(badge,model.parentElement.nextSibling);
+  const badge=el('p','panel-note model-selection');card.insertBefore(picker,model.parentElement);card.insertBefore(actions,model.parentElement);card.insertBefore(saveStatus,model.parentElement);card.insertBefore(badge,model.parentElement.nextSibling);
   let group='all',limit=60,syncing=false;
   const entry=()=>catalogs[catalogScope(endpoint.value,discovery.value)]??{models:[],pins:[],errors:[]};
   function showSelection(){updateReasoning();badge.textContent=selection?'Выбрано: '+selection.name+' · '+selection.label+' · '+selection.protocol+' · '+selection.base:'Ручной ID · адрес используется без автоматического маршрута'}
