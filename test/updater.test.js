@@ -36,7 +36,7 @@ test('updater only fast-forwards verified current upstream, rejects dirty tree, 
  await publish('// third');await assert.rejects(applyUpdate(client,args(info)),/Upstream or working tree changed/);
  info=await inspectUpdate(client,{fetchRemote:true});assert.equal(info.behind,2);
  const result=await applyUpdate(client,args(info));assert.equal(result.head,info.target);
- assert.equal(await readFile(join(client,'server.js'),'utf8'),'// third'+startup);
+ assert.equal((await readFile(join(client,'server.js'),'utf8')).replace(/\r\n/g,'\n'),'// third'+startup);
  assert.equal(await readFile(data,'utf8'),'private');assert.equal((await inspectUpdate(client)).available,false);
 });
 test('updater refuses dependency changes before touching checkout',async t=>{

@@ -20,3 +20,11 @@ test('legacy proposed aliases, private nicknames and stale ledger remain deferre
  const r=prepareLegacyEvidence({identityRegistry:registry,volumes:[{start:0,end:0,ledger:[{kind:'HIDDEN',fact:'Mell knows the hidden key.',refs:[0],holders:['Mell']}]}]},rows,options);
  assert.equal(r.items.length,1);assert.equal(r.items[0].kind,'entity');assert.equal(r.deferred.identities,1);assert.equal(r.deferred.ledger,1);
 });
+
+test('bilingual identity requires whole names and public confirmed alias sources',()=>{
+ const record={id:'a',name_en:'Frank',name_ru:'Фрэнк',aliases:[{name:'Frank',origin:'source',refs:[0]},{name:'Фрэнк',origin:'source',refs:[0]}]};
+ const registry=records=>({identityRegistry:{version:1,records}});
+ assert.equal(prepareLegacyEvidence(registry([record]),[{is_user:true,mes:'Franklin / Фрэнклин waited.'}],options).items.length,0);
+ assert.equal(prepareLegacyEvidence(registry([record]),[{is_user:true,mes:'Frank / Фрэнк waited.'}],options).items.length,1);
+ assert.equal(prepareLegacyEvidence(registry([{...record,aliases:[...record.aliases,{name:'Private',origin:'source',privacy:'private'}]}]),[{is_user:true,mes:'Frank / Фрэнк waited.'}],options).items.length,0);
+});

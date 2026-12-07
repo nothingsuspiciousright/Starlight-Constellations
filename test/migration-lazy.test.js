@@ -68,14 +68,14 @@ test('lazy first open restores verified memory atomically and isolates identical
  const volume={active:true,start:0,end:1,text:'Verified volume',records:[{i:1,body:'Frank / Фрэнк waited.'}],signatures:rows.slice(0,2).map(legacyFingerprint)};
  const op={op:'ADD',id:'secret_key',kind:'knowledge',scope:'HIDDEN',known:['Mell'],text:'Hidden key',evidence:[{ref:0,quote:rows[0].mes}]};
  const cp={format:1,at:2,stamp:legacyPrefixStamp(rows,2,legacyFingerprint),branch:'main',ops:[op],refs:[0],reviewed:true};
- const payload={format:'sola-chronicle-memory-v1',volumes:[volume],epochs:[{title:'First era',children:[{start:0,end:1}]}],animaCheckpoints:[cp]};
+ const payload={format:'sola-chronicle-memory-v1',volumes:[volume],epochs:[{title:'First era',children:[{start:0,end:1}]},{title:'Duplicate era',children:[{start:0,end:1}]},{title:'Missing era',children:[{start:2,end:3}]}],animaCheckpoints:[cp]};
  await writeFile(join(source,'Starlight Memory/A/one.json'),JSON.stringify(payload));await writeFile(join(source,'Starlight Memory/A/three.json'),JSON.stringify(payload));
  const scan=await scanMigration(source,{validate:true}),v=await createMigrationSnapshot(active,{source,fingerprint:scan.validation.fingerprint,lazy:true});
  const narrative=createNarrative(v.root,createLibrary(v.root),createIdentity(v.root)),stories=(await narrative.list()).stories;
  const one=stories.find(s=>s.title==='one'),two=stories.find(s=>s.title==='two'),three=stories.find(s=>s.title==='three');
  const restored=await narrative.materialize(one.id),m=await narrative.memory(one.id);
  assert.equal(restored.revision,0);assert.equal(m.memory.mode,'off');assert.equal(m.memory.volumes.length,1);assert.equal(m.memory.volumes[0].text,'Verified volume');assert.equal(m.memory.epochs.length,1);
- assert.equal(m.migrationMemory.state,'review');assert.equal(m.migrationMemory.imported,1);assert.equal(m.memory.facts.length,0);assert.equal(m.memory.candidates.length,1);
+ assert.equal(m.migrationMemory.state,'review');assert.equal(m.migrationMemory.imported,1);assert.equal(m.migrationMemory.epochsImported,1);assert.equal(m.migrationMemory.epochsSkipped,2);assert.equal(m.migrationMemory.epochIssues.length,2);assert.equal(m.memory.facts.length,0);assert.equal(m.memory.candidates.length,1);
  assert.equal((await narrative.materialize(one.id)).revision,0);await narrative.materialize(two.id);assert.equal((await narrative.memory(two.id)).memory.volumes.length,0);
  await writeFile(join(v.root,'migration-sources','Starlight Memory/A/three.json'),'{}');
  await narrative.materialize(three.id);const bad=await narrative.memory(three.id);assert.equal(bad.migrationMemory.state,'deferred');assert.equal(bad.memory.volumes.length,0);
