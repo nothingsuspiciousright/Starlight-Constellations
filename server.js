@@ -2,7 +2,8 @@ import {scanMigration} from './lib/migration-scan.js';
 import {migrationFolders} from './lib/migration-folders.js';
 import {inspectUpdate,applyUpdate,assertExclusiveLauncher} from './lib/updater.js';
 import {createLibrarySelection} from './lib/library-selection.js';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
+import {createDraftStore} from './lib/draft-store.js';
 import {createMigrationSnapshot,migrationCapacity} from './lib/migration-copy.js';
 import {join as joinPath} from 'node:path';
 import {createLinguisticInstaller} from './lib/linguistic-installer.js';
@@ -33,6 +34,7 @@ const selection=await createLibrarySelection(process.env.STARLIGHT_DATA||fileURL
 const ignoreSelection=process.env.STARLIGHT_LIBRARY_BASE_ONLY==='1';
 let selected;try{selected=await selection.current({ignore:ignoreSelection})}catch(e){console.error('Active library unavailable. Preserve the data directories; launch once with STARLIGHT_LIBRARY_BASE_ONLY=1 to recover selection.');throw e}
 const root=selected.root;
+const drafts=createDraftStore(root),draftScope=createHash('sha256').update(root).digest('hex');
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
 const sceneFinder=createSceneFinder(narrative);
 const credentials=createCredentials(root);
@@ -356,6 +358,14 @@ const server=createServer(async(req,res)=>{
         json(res,200,await narrative.materialize(id));return;
        }
        if(req.method==='GET'&&valid&&p.length===4){json(res,200,await narrative.snapshot(id));return}
+       if(valid&&p.length===5&&p[4]==='draft'){
+        if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+        if(req.method==='GET'){json(res,200,{draft:await drafts.read(id)});return}
+        if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+        let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>2*1024*1024)throw new LibraryError('Draft too large',413);chunks.push(chunk)}
+        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+        json(res,200,{draft:await drafts.write(id,body)});return;
+       }
        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='memory'){if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);json(res,200,await narrative.memory(id));return;}
        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='delta'){
         const rev=url.searchParams.get('revision'),arg=url.searchParams.get('base');
@@ -400,7 +410,7 @@ const server=createServer(async(req,res)=>{
     }
     const pathname=new URL(req.url,'http://localhost').pathname;const route=routes.get(pathname);
     if(req.method!=='GET'||!route){res.writeHead(404);res.end('Not found');return}
-    try{let data=await readFile(new URL('./public/'+route[0],import.meta.url));if(pathname==='/')data=Buffer.from(data.toString('utf8').replace('content="STARLIGHT_INSTANCE_PLACEHOLDER"','content="'+instance+'"'));res.writeHead(200,{'Content-Type':route[1]+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; worker-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors "+(pathname==='/'?"'self'":"'none'")+"; frame-src 'self'; base-uri 'none'"});res.end(data)}
+    try{let data=await readFile(new URL('./public/'+route[0],import.meta.url));if(pathname==='/')data=Buffer.from(data.toString('utf8').replace('content="STARLIGHT_INSTANCE_PLACEHOLDER"','content="'+instance+'"').replace('content="STARLIGHT_DRAFT_SCOPE_PLACEHOLDER"','content="'+draftScope+'"'));res.writeHead(200,{'Content-Type':route[1]+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; worker-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors "+(pathname==='/'?"'self'":"'none'")+"; frame-src 'self'; base-uri 'none'"});res.end(data)}
     catch{res.writeHead(500);res.end('Read error')}
     }finally{activeRequests--}
 });

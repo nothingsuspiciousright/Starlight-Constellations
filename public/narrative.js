@@ -91,9 +91,34 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!personaPopup.hidde
 document.addEventListener('starlight:opening',closePersonas);
 document.addEventListener('starlight:closed',closePersonas);
 
-function draftKey(id){return 'starlight-draft:'+id}
-function saveDraft(){if(active)try{localStorage.setItem(draftKey(active.id),JSON.stringify({text:draft.value,role:$('narrative-role').value}))}catch{}}
-function readDraft(id){try{return JSON.parse(localStorage.getItem(draftKey(id))||'{}')}catch{return {}}}
+// Immediate browser copy plus a debounced, library-local durable copy.
+const draftScope=document.querySelector('meta[name="starlight-draft-scope"]')?.content||'legacy';
+const draftKey=id=>'starlight-draft:v2:'+draftScope+':'+id;
+const emptyDraft=()=>({text:'',role:'user',updatedAt:0});
+let draftState=emptyDraft();
+const pendingDrafts=new Map();
+function localDraft(id){try{const v=JSON.parse(localStorage.getItem(draftKey(id))||'null');return v&&typeof v.text==='string'&&Number.isSafeInteger(v.updatedAt)?v:null}catch{return null}}
+function rememberDraft(id,v){try{localStorage.setItem(draftKey(id),JSON.stringify(v));return true}catch{return false}}
+function flushDraft(id){
+ const p=pendingDrafts.get(id);if(!p)return;clearTimeout(p.timer);pendingDrafts.delete(id);
+ const body=JSON.stringify(p.record);
+ fetch('/api/stories/'+id+'/draft',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body,keepalive:new TextEncoder().encode(body).length<=48000}).then(r=>{if(!r.ok)throw Error('Draft write failed');if(active?.id===id&&!p.local)draft.title='Черновик сохранён на устройстве'}).catch(()=>{if(active?.id===id&&!p.local)draft.title='Не удалось сохранить черновик. Скопируй текст перед закрытием.'});
+}
+function queueDraft(id,record,local){const old=pendingDrafts.get(id);if(old)clearTimeout(old.timer);pendingDrafts.set(id,{record,local,timer:setTimeout(()=>flushDraft(id),250)})}
+function saveDraft(flush=false){
+ if(!active)return;const id=active.id,text=draft.value,role=$('narrative-role').value==='assistant'?'assistant':'user';
+ if(text!==draftState.text||role!==draftState.role){draftState={text,role,updatedAt:Math.max(Date.now(),draftState.updatedAt+1)};const local=rememberDraft(id,draftState);if(!local)draft.title='Сохраняю черновик на локальном сервере…';queueDraft(id,draftState,local)}
+ if(flush)flushDraft(id);
+}
+async function readDraft(id){
+ let local=localDraft(id),remote=null;
+ try{const r=await fetch('/api/stories/'+id+'/draft',{headers:{'X-Starlight-Import':'1'}});if(r.ok)remote=(await r.json()).draft}catch{}
+ if(!local&&!remote){try{const old=JSON.parse(localStorage.getItem('starlight-draft:'+id)||'null');if(old&&typeof old.text==='string'){local={text:old.text,role:old.role==='assistant'?'assistant':'user',updatedAt:Date.now()};if(rememberDraft(id,local))localStorage.removeItem('starlight-draft:'+id)}}catch{}}
+ const current=localDraft(id);if(current&&(!local||current.updatedAt>local.updatedAt))local=current;
+ if(local&&(!remote||local.updatedAt>remote.updatedAt)){queueDraft(id,local,rememberDraft(id,local));return local}
+ if(remote){rememberDraft(id,remote);return remote}
+ return emptyDraft();
+}
 function swipeState(row){return {busy:busy||!active,connected:!!active&&row.id===active.messages-1&&row.role==='assistant'&&!!selectedConnection(active.id)}}
 const brandTitle=$('brand-title'),brandName=$('brand-name'),brandSubtitle=$('brand-subtitle');
 let titleFitFrame=0,lastTitleWidth=-1;
@@ -126,11 +151,11 @@ function sync(){
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
  paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
 }
-function clear(){generation?.controller.abort();saveDraft();active=null;activePersona=null;serial++;draft.value='';sync()}
+function clear(){generation?.controller.abort();saveDraft(true);active=null;activePersona=null;serial++;draftState=emptyDraft();draft.value='';draft.title='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
 document.addEventListener('starlight:closed',clear);
 document.addEventListener('starlight:connections',sync);
-draft.addEventListener('input',saveDraft);$('narrative-role').onchange=saveDraft;window.addEventListener('pagehide',saveDraft);
+draft.addEventListener('input',()=>saveDraft());$('narrative-role').onchange=()=>saveDraft();window.addEventListener('pagehide',()=>{saveDraft(true);for(const id of pendingDrafts.keys())flushDraft(id)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft(true)});
 export async function openStory(id,anchor=null,guard=()=>true){
  if(generation&&active?.id!==id){generation.controller.abort();discardLive(false)}
  const ticket=++serial;
@@ -140,7 +165,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  const [blob,identities]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,{portrait:role==='user'?facetPortrait(data,links.facet):data.portrait,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
- if(active?.id!==id){saveDraft();const saved=readDraft(id);draft.value=typeof saved.text==='string'?saved.text:'';$('narrative-role').value=saved.role==='assistant'?'assistant':'user'}
+ if(active?.id!==id){saveDraft(true);const saved=await readDraft(id);if(ticket!==serial||!guard())return false;saveDraft(true);draftState=saved;draft.value=saved.text;$('narrative-role').value=saved.role==='assistant'?'assistant':'user';draft.title=''}
  active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();return true;
 }
 async function adoptRevision(a,revision,ticket,identityChanged=false){
@@ -186,7 +211,7 @@ async function action(op,row,variant){
  if(!args||active!==a)return;
  await operation({...base,...args},row.id);
 }
-async function manualSend(){if(!active||busy||!draft.value.trim())return;const id=active.id,value=draft.value;if(await operation({op:'append',role:$('narrative-role').value,text:value},active.messages)){if(active?.id===id&&draft.value===value){draft.value='';saveDraft()}}}
+async function manualSend(){if(!active||busy||!draft.value.trim())return;const id=active.id,value=draft.value;if(await operation({op:'append',role:$('narrative-role').value,text:value},active.messages)){if(active?.id===id&&draft.value===value){draft.value='';saveDraft(true)}}}
 async function generate(mode){
  if(!active||busy)return;
  const a=active,config=selectedConnection(a.id),value=draft.value;
@@ -216,7 +241,7 @@ async function generate(mode){
   if(!saved)throw Error('Ответ не сохранён. Проверь историю перед повтором.');
   if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
   if(valid()){
-   if(mode==='send'&&draft.value===value){draft.value='';saveDraft()}
+   if(mode==='send'&&draft.value===value){draft.value='';saveDraft(true)}
    const adopted=await adoptRevision(a,saved.revision,ticket);if(adopted===null)await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id);
   }
  }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
