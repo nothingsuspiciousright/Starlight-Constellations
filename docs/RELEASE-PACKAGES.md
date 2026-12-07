@@ -53,3 +53,5 @@ P09.6 v0.5.0-dev.6 first increment: reviewed Stable Memory and Deep Archive, loc
 P09.7 v0.5.0-dev.7: first stabilization increment, archive fallback continuity gate, protected-tail budgeting, diagnostics and synthetic context matrix. CI pending; full semantic quality and real-device gates remain open.
 
 P09.8a v0.5.0-dev.8: first native Regex Studio and shared prompt/display projection. CI pending; full ST and Sola fixture parity not yet established. World Info next increment.
+
+P09.8b v0.5.0-dev.9: first detailed World Info editor and native stateless activation expansion; regex visual refinements and universal thin scrollbars. CI pending. Full ST behavioral and round-trip parity remains an acceptance gate.

@@ -1,3 +1,4 @@
+import {mountLoreEditor} from './lore-editor.js';
 import {currentStory,bindStory,createCharacterStory,createAssistantStory,listAssistantStories,openStory} from './narrative.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
@@ -104,16 +105,9 @@ export function mountIdentity(parent,mode){
     collect=()=>({name:n.value,description:desc.value,facets:editors.map(f=>({id:f.id,name:f.name.value,description:f.description.value}))});
    }else collect=()=>({name:draft.name,description:draft.description,facets:draft.facets});
   }else{
-   const n=field(body,'Название лорбука',draft.name),list=el('div','identity-options');body.append(list);
-   const payload=draft.payload,entries=payload.entries,editors=[];
-   function entry(key,data){const c=el('div','panel-card');list.append(c);const title=field(c,'Название записи',data.comment??data.name??''),keys=field(c,'Ключевые слова',(Array.isArray(data.key??data.keys)?(data.key??data.keys):[]).join(', ')),content=field(c,'Содержание записи',data.content??'',true),enabled=checkbox(c,'Активна',!(data.disable===true||data.enabled===false)),constant=checkbox(c,'Постоянная',data.constant===true);editors.push({key,data,title,keys,content,enabled,constant})}
-   const pairs=Object.entries(entries),large=pairs.length>100;
-   if(!large)for(const [key,data] of pairs)entry(key,data);
-   else body.append(el('p','panel-note','Более 100 записей: для защиты мобильного интерфейса доступно редактирование полного JSON, а не тысяч полей одновременно.'));
-   if(!large)body.append(button('＋ Запись',()=>{let k=0;while(editors.some(e=>String(e.key)===String(k)))k++;entry(String(k),{uid:k,comment:'',key:[],content:'',disable:false,constant:false})}));
-   collect=()=>{const next=Array.isArray(entries)?[]:{};for(const e of editors){const v={...e.data,content:e.content.value,constant:e.constant.checked};if('keys'in v&&!('key'in v))v.keys=e.keys.value.split(',').map(s=>s.trim()).filter(Boolean);else v.key=e.keys.value.split(',').map(s=>s.trim()).filter(Boolean);if('name'in v&&!('comment'in v))v.name=e.title.value;else v.comment=e.title.value;if('enabled'in v&&!('disable'in v))v.enabled=e.enabled.checked;else v.disable=!e.enabled.checked;if(Array.isArray(next))next.push(v);else next[e.key]=v}payload.entries=next;return {name:n.value,payload}}
-   const advanced=field(body,'Расширенный JSON · необязательно',large?JSON.stringify(payload,null,2):'',true);advanced.placeholder='Вставь полный JSON только для замены содержимого при сохранении';
-   const oldCollect=collect;collect=()=>advanced.value.trim()?{name:n.value,payload:JSON.parse(advanced.value)}:large?{name:n.value,payload}:oldCollect();
+   const n=field(body,'Название лорбука',draft.name),editor=mountLoreEditor(body,draft.payload);
+   collect=()=>({name:n.value,payload:editor.collect()});
+
   }
   const pics=el('div','identity-pictures');let portrait=draft.portrait||null,gallery=[...(draft.gallery||[])];body.append(el('h3','panel-section','Портрет и галерея'),pics);
   let portraitInput;

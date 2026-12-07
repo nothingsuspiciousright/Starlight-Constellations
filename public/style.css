@@ -651,3 +651,47 @@ body[data-reader="open"] #viewport{overscroll-behavior-y:none}
 #panel .regex-menu{display:flex;flex-wrap:wrap;gap:4px}
 #panel .regex-placements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 #panel .regex-captures{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:11px}
+
+/* Silver Lorebooks — paged rows, single expanded entry, glass sections. */
+#panel .silver-lore-editor{min-width:0}
+#panel .lore-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#panel .lore-tools>.library-field{flex:1 1 43%;min-width:0}
+#panel .lore-rows{display:grid;gap:5px}
+#panel .lore-entry{border:1px solid var(--line);border-radius:8px;min-width:0;background:color-mix(in srgb,var(--ink) 2%,transparent)}
+#panel .lore-row{display:flex;align-items:center;gap:4px;padding:5px;min-width:0}
+#panel .lore-row>button:not(.lore-title){flex:0 0 29px;height:30px;min-width:0;padding:2px}
+#panel .lore-title{flex:1;min-width:0;display:grid;gap:3px;text-align:left;background:transparent;border:0;padding:4px;box-shadow:none}
+#panel .lore-title span,#panel .lore-title small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#panel .lore-title small{font-size:10px;font-weight:400;opacity:.65}
+#panel .lore-disabled .lore-name{text-decoration:line-through;opacity:.5}
+#panel .lore-row input{flex-shrink:0}
+#panel .lore-detail{border-top:1px solid var(--line);padding:8px}
+#panel .lore-section{border:1px solid var(--line);border-radius:6px;padding:7px;margin:6px 0}
+#panel .lore-section summary{cursor:pointer;font-size:12px}
+#panel .lore-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin:9px 0}
+
+/* Universal Silver Thread scrollbars: including nested editors, code previews and popovers. */
+:root{--scroll-thumb:color-mix(in srgb,var(--ink) 27%,transparent);--scroll-hover:color-mix(in srgb,var(--ink) 46%,transparent)}
+*,*::before,*::after{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent;scrollbar-gutter:auto}
+*::-webkit-scrollbar{width:3px;height:3px;background:transparent}
+*::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent}
+*::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border:0;border-radius:8px}
+*::-webkit-scrollbar-thumb:hover{background:var(--scroll-hover)}
+*::-webkit-scrollbar-button{display:none;width:0;height:0}
+@supports selector(::-webkit-scrollbar){
+ *,*::before,*::after,:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog,#narrative-tools,.model-filters,.regex-rows,.lore-rows){scrollbar-width:auto;scrollbar-color:auto}
+}
+:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog)::-webkit-scrollbar{width:3px;height:3px}
+:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog)::-webkit-scrollbar-thumb{background:var(--scroll-thumb)}
+/* Regex rows share the same visual rhythm as Prompt Engine. */
+#panel .regex-list .regex-row{gap:3px;padding:3px 4px 3px 1px;min-height:40px}
+#panel .regex-list .regex-name{flex:1;min-width:0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.25;font-weight:400;font-size:12px}
+#panel .regex-list .regex-row button.regex-action{display:grid;place-items:center;flex:0 0 25px;width:25px;height:34px;min-height:34px;min-width:0;margin:0;padding:0;border:0;border-radius:4px;background:transparent;box-shadow:none;color:var(--muted)}
+#panel .regex-list .regex-row button.regex-action:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+#panel .regex-list .regex-row .regex-action svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#panel .regex-list .regex-row .prompt-grip{flex:0 0 20px;width:20px;min-width:20px;min-height:34px;height:34px;margin:0;padding:0;box-shadow:none}
+#panel .regex-list .regex-row input[type=checkbox]{flex:0 0 32px;width:32px;height:26px;margin:0;background-size:27px 16px}
+#panel .lore-title .lore-name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:1.25}
+@media(max-width:380px){#panel .regex-list .regex-row{gap:2px}#panel .regex-list .regex-row button.regex-action{flex-basis:22px;width:22px}}
+
+#panel .regex-rows::-webkit-scrollbar,#panel .lore-rows::-webkit-scrollbar,#panel textarea::-webkit-scrollbar{width:3px;height:3px}
