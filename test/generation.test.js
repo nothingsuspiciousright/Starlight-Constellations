@@ -166,3 +166,13 @@ test('provider rejection always prints nonsecret request diagnostics even with f
  assert.equal(logs.length,1);assert.match(logs[0],/"httpStatus":422/);assert.match(logs[0],/"stage":"provider"/);assert.match(logs[0],/"roles":/);assert(!logs[0].includes(key));assert(!logs[0].includes(draft));
  assert.equal((await n.snapshot(story.id)).revision,story.revision);
 });
+
+test('provider error frames retain reported usage without saving a failed answer',async()=>{
+ const seen=[];const c=connection(config);await assert.rejects(requestCompletion(c,[],100,signal(),()=>{},async()=>streamResponse([event({error:{message:'failure'},usage:{prompt_tokens:120,prompt_tokens_details:{cached_tokens:40}}})]),u=>seen.push(u)),/Provider returned an error/);assert.deepEqual(seen.at(-1),{prompt_tokens:120,cached_tokens:40});
+ const gem={...c,protocol:'gemini',stream:false};await assert.rejects(requestCompletion(gem,[{role:'user',content:'hi'}],100,signal(),()=>{},async()=>Response.json({promptFeedback:{blockReason:'SAFETY'},usageMetadata:{promptTokenCount:120,cachedContentTokenCount:0,toolUsePromptTokenCount:5}}),u=>seen.push(u)),/Provider blocked request/);assert.deepEqual(seen.at(-1),{prompt_tokens:120,cached_tokens:0,tool_input_tokens:5});
+});
+test('already aborted and malformed provider requests fail safely',async()=>{
+ const c=connection({...config,stream:false}),controller=new AbortController();controller.abort();let calls=0;await assert.rejects(requestCompletion(c,[],100,controller.signal,()=>{},async()=>{calls++;return Response.json({})}));assert.equal(calls,0);
+ await assert.rejects(requestCompletion(c,[],100,signal(),()=>{},async()=>Response.json(null)),/Invalid provider response object/);
+ await assert.rejects(requestCompletion(c,[],100,signal(),()=>{},async()=>Response.json({choices:[{message:{content:'Partial answer'},finish_reason:'error'}]})),/Provider ended with error/);
+});

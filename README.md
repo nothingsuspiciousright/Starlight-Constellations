@@ -48,7 +48,7 @@ Existing SillyTavern installations remain independent throughout development. No
 
 ## First Light preview
 
-See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` with Node.js 22+ and open `http://127.0.0.1:8787`.
+Run `npm start` with Node.js 22+ and open `http://127.0.0.1:8787`. Development is in beta stabilization on `dev/first-light-0.0.2`; the current branch is **not a verified beta release**. See [current handoff](HANDOFF.md) for verification gates and [historical reader notes](docs/FIRST-LIGHT.md) for early preview milestones. Keep original libraries and make a backup before migration or update.
 
 ## Roadmap and design reference
 

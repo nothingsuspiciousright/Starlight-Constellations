@@ -1,7 +1,15 @@
 # ✧ Handoff — current development checkpoint
 Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages](docs/RELEASE-PACKAGES.md).
 
-## Current handoff — real migration and UI-MIG (2026-12-07)
+## Current handoff — beta stabilization (2026-12-07)
+
+- Work on `dev/first-light-0.0.2` only; main unchanged. Owner confirmed previous UI checklist items and native Android left swipe generation. Keep silver glass styling; no new features during stabilization.
+- Cleanup/stability commits: `5457fc2`, `8bf4ff6`, `1ad02db`, `32ecc7d`; provider reliability patch is the current branch head. Includes lifecycle cleanup, confirmed-save recovery, recap validation, safe branch inheritance and compiler scale regressions. Do not mark tests green without results.
+- Full CI is gated by manual dispatch or `[beta-ci]` on development pushes. The connector reports no run for `32ecc7d`; manual dispatch is unavailable through this connector. Use Actions → First Light checks → Run workflow → `dev/first-light-0.0.2`, or run `npm test`, `npm run test:browser` and `npm run benchmark:browser` locally after installing Playwright. Check actual failures before changing release status.
+- Release gates: green current core/browser/Windows/migration-scale checks, real Android long-chat and API smoke, backup/update/restore and migration acceptance. No release tag or main merge before these gates. Never assert exact provider billing from local estimates or infer cache HIT from matching prefixes. Missing provider usage stays unknown. No automatic paid retries or cache warming.
+- Owner prefers large coherent work batches, not micro-commits and repeated confirmations; continue with failed regression triage and beta acceptance, not feature expansion.
+
+## Previous handoff — real migration and UI-MIG (2026-12-07)
 
 - Branch `dev/first-light-0.0.2`, main unchanged. Latest full green CI is commit 94b8bf9ac133b9f60a0f14aa149a381722664b0e, run 47766450460 (core, browser, migration-scale, Windows). Large synthetic archive: 3188 chats, 1,594,000 messages, 4.43 GB, sampled 178 MiB peak RSS; see docs/MIGRATION-ACCEPTANCE.md.
 - Owner's actual PC archive: 3154 stories copied into separate lazy library; UI explicitly reported SHA-256 matching 4133 files. Owner opened a real imported story (#637 visible), so activation and lazy reading demonstrated. This does not establish full source parity, physical Android performance or large backup/restore. 34 chats (10 invalid / 24 deferred), 25 backgrounds (1 invalid / 24 deferred), one card invalid; inspect diagnostics and preserve originals. No legacy Chronicle exports included. Browser profile/background bridge and full real acceptance still need confirmation. Do not delete ST.
