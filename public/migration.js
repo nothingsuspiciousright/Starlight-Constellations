@@ -4,7 +4,26 @@ const labels={chats:'Чаты',characters:'Карточки персонажей
 export function mountMigration(host){
  const card=el('section','panel-card migration-card'),note=el('p','panel-note','Выбери папку SillyTavern, data или отдельного пользователя. Проверка только читает исходник. Перенос создаёт отдельную библиотеку, не меняя ни SillyTavern, ни текущую Starlight.'),path=el('input'),browse=el('button','','⌕ Выбрать папку'),picker=el('section','migration-picker'),profile=el('select'),button=el('button','','Проверить библиотеку'),validate=el('button','','Проверить содержимое и хеши'),snapshot=el('button','','Создать отдельную библиотеку'),bridge=el('button','','Подключить перенесённые фоны и профили'),results=el('div','navigator-results');
  path.placeholder='Путь к папке SillyTavern';path.setAttribute('aria-label','Путь к SillyTavern');profile.hidden=true;profile.setAttribute('aria-label','Профиль SillyTavern');button.type=validate.type=snapshot.type=bridge.type='button';snapshot.disabled=true;browse.type='button';picker.hidden=true;card.append(note,browse,path,picker,profile,button,validate,snapshot,bridge,results);host.append(card);
+ const libraries=el('section','panel-card migration-libraries'),libraryStatus=el('p','panel-note','Загрузка библиотек…'),libraryList=el('div','identity-options');
+ libraries.append(el('h3','panel-section','✧ Активная библиотека'),libraryStatus,libraryList);host.insertBefore(libraries,card);
  let busy=false,approved=null;
+ const headers={'Content-Type':'application/json','X-Starlight-Import':'1'};
+ async function libraryState(){const r=await fetch('/api/migration/libraries',{headers,cache:'no-store',signal:AbortSignal.timeout(2500)}),v=await r.json();if(!r.ok)throw Error(v.error||'Библиотеки недоступны');return v}
+ async function refreshLibraries(){try{const v=await libraryState();if(!libraries.isConnected)return;libraryList.replaceChildren();libraryStatus.textContent=v.supervised?'Переключение сохраняется после перезапуска.':'Для переключения нужен npm start / новый BAT.';
+  for(const entry of v.entries){const row=el('div','migration-count'),name=el('span','',entry.label+(entry.stats?' · '+(entry.stats.stories??0)+' историй':'')),b=el('button','',entry.id===v.active?'Активна':'Открыть');b.type='button';b.disabled=!v.supervised||entry.id===v.active;b.onclick=()=>switchLibrary(v,entry);row.append(name,b);libraryList.append(row)}
+  if(v.warnings)libraryStatus.textContent+=' · недоступных снимков: '+v.warnings;
+ }catch(e){libraryStatus.textContent=e.message}}
+ async function switchLibrary(v,entry){
+  if(busy)return;if(!confirm('Переключиться на '+entry.label+'? Сохрани редакторы и черновики, заверши генерацию и закрой другие экземпляры. Библиотеки останутся отдельными; ключи API не копируются. Настройки оформления и профили браузера общие.'))return;
+  busy=true;for(const b of libraryList.querySelectorAll('button'))b.disabled=true;const loader=beginLoading('✧ Migration Studio',{detail:'Switching local library…'});
+  try{const r=await fetch('/api/migration/select',{method:'POST',headers,body:JSON.stringify({consent:true,instance:v.instance,expected:v.active,target:entry.id})}),next=await r.json();if(!r.ok)throw Error(next.error||'Не удалось переключить библиотеку');
+   if(!next.restarting)throw Error('Перезапуск не подтверждён');
+   for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,1000));let current;try{current=await libraryState()}catch{continue}if(current.instance!==v.instance&&current.active===entry.id){location.reload();return}}
+   throw Error('Выбор сохранён, но новый сервер не подтвердил запуск. Проверь терминал.')
+  }catch(e){libraryStatus.textContent=e.message;for(const b of libraryList.querySelectorAll('button'))b.disabled=false}
+  finally{loader.end();busy=false}
+ }
+ refreshLibraries();
  const invalidate=()=>{approved=null;snapshot.disabled=true};
  path.addEventListener('input',()=>{invalidate();profile.hidden=true;profile.replaceChildren();results.replaceChildren()});profile.onchange=invalidate;
  let navigation=0;
@@ -77,12 +96,12 @@ export function mountMigration(host){
    const event=x=>{if(x.phase==='error')throw Error(x.detail);if(x.phase==='ready'){done=true;const v=x.value;status.textContent=v.reused?'Снимок уже существует; без повторного импорта.':'Отдельная библиотека создана.';
     results.append(el('p','panel-note','Путь новой библиотеки:'),el('code','',v.root));
     for(const [k,n] of Object.entries(v.stats??{})){const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',String(n)));results.append(row)}
-    results.append(el('p','panel-note','Замечаний: '+v.issueCount+' · полный список в migration-report.json (до 200 показанных записей). Запусти отдельный экземпляр с STARLIGHT_DATA, указывающим этот путь, и PORT=8788. Затем в Migration Studio подключи фоны и профили. Старый сервер оставь без изменений.'));for(const i of v.issues??[])results.append(el('p','panel-note',(i.path??i.kind)+' · '+i.reason));
+    results.append(el('p','panel-note','Замечаний: '+v.issueCount+' · отчёт migration-report.json (до 200 показанных записей). Выбери готовую библиотеку в верхнем блоке Migration Studio. После перезапуска подключи фоны и профили отдельной кнопкой.'));for(const i of v.issues??[])results.append(el('p','panel-note',(i.path??i.kind)+' · '+i.reason));
    }else if(x.phase==='validate'){status.textContent='Повторная проверка · '+x.files+' файлов · '+(x.bytesRead/1e6).toFixed(1)+' МБ'}else{status.textContent=(x.phase==='copy'?'Копирование':'Конвертация')+' '+x.done+' / '+x.total+(x.phase==='copy'&&x.reused?' · восстановлено '+x.reused:'')}};
    while(true){const {value,done:eof}=await reader.read();if(eof)break;tail+=decoder.decode(value,{stream:true});let i;while((i=tail.indexOf('\n'))>=0){const line=tail.slice(0,i);tail=tail.slice(i+1);if(line.trim())event(JSON.parse(line))}}
    tail+=decoder.decode();if(tail.trim())event(JSON.parse(tail));if(!done)throw Error('Сервер не подтвердил публикацию снимка');
   }catch(e){status.textContent=controller.signal.aborted?'Перенос отменён. Завершённые копии сохранены. Повтори проверку неизменённого источника и запусти перенос снова.':e.message}
-  finally{cancel.remove();loader.end();busy=false;browse.disabled=false;button.disabled=validate.disabled=bridge.disabled=path.disabled=profile.disabled=false;snapshot.disabled=!approved}
+  finally{cancel.remove();loader.end();busy=false;browse.disabled=false;button.disabled=validate.disabled=bridge.disabled=path.disabled=profile.disabled=false;snapshot.disabled=!approved;refreshLibraries()}
  };
  bridge.onclick=async()=>{
   if(busy)return;try{

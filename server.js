@@ -1,6 +1,7 @@
 import {scanMigration} from './lib/migration-scan.js';
 import {migrationFolders} from './lib/migration-folders.js';
-import {inspectUpdate,applyUpdate} from './lib/updater.js';
+import {inspectUpdate,applyUpdate,assertExclusiveLauncher} from './lib/updater.js';
+import {createLibrarySelection} from './lib/library-selection.js';
 import {randomUUID} from 'node:crypto';
 import {createMigrationSnapshot,migrationCapacity} from './lib/migration-copy.js';
 import {join as joinPath} from 'node:path';
@@ -28,7 +29,10 @@ import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
 const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/updater.js',['updater.js','text/javascript']],['/migration.js',['migration.js','text/javascript']],['/linguistic-install.js',['linguistic-install.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/lore-core.js',['lore-core.js','text/javascript']],['/lore-editor.js',['lore-editor.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/regex-core.js',['regex-core.js','text/javascript']],['/regex-studio.js',['regex-studio.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
-const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
+const selection=await createLibrarySelection(process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url)));
+const ignoreSelection=process.env.STARLIGHT_LIBRARY_BASE_ONLY==='1';
+let selected;try{selected=await selection.current({ignore:ignoreSelection})}catch(e){console.error('Active library unavailable. Preserve the data directories; launch once with STARLIGHT_LIBRARY_BASE_ONLY=1 to recover selection.');throw e}
+const root=selected.root;
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
 const sceneFinder=createSceneFinder(narrative);
 const credentials=createCredentials(root);
@@ -51,6 +55,20 @@ function restartUpdatedServer(){if(restarting)return;restarting=true;server.clos
 const server=createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname==='/api/migration/libraries'||url.pathname==='/api/migration/select'){
+     try{
+      if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      if(url.pathname.endsWith('/libraries')){if(req.method!=='GET')throw new LibraryError('GET required',405);json(res,200,{...await selection.list(),active:selected.id,instance,supervised:supervised&&!ignoreSelection,restarting});return}
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>4096)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!supervised||ignoreSelection)throw new LibraryError('Start Starlight using npm start or the updated BAT, without recovery override',409);
+      if(b?.consent!==true||b.instance!==instance||b.expected!==selected.id)throw new LibraryError('Refresh and confirm library switch',409);
+      if(updating||checking||activeRequests)throw new LibraryError('Finish generation, imports or saves and retry',409);
+      updating=true;
+      try{await assertExclusiveLauncher(project,supervisorSession,supervisorPid);const next=await selection.select(b.target,b.expected);res.once('finish',restartUpdatedServer);res.once('close',restartUpdatedServer);if(!res.destroyed)json(res,200,{active:next.id,instance,restarting:true});else restartUpdatedServer()}catch(e){updating=false;throw e}
+     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError||e.public?e.status:500,{error:e instanceof LibraryError||e.public?e.message:'Library switch unavailable; originals unchanged'})}return;
+    }
     if(url.pathname==='/api/update/status'||url.pathname==='/api/update/check'||url.pathname==='/api/update/apply'){
      try{
       if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
@@ -105,7 +123,7 @@ const server=createServer(async(req,res)=>{
       res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),3600000);
       res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
       const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
-      const value=await createMigrationSnapshot(root,{source:b.source,profileName:b.profileName,fingerprint:b.fingerprint,signal:controller.signal,progress:emit,lazy:b.lazy===true});
+      const value=await createMigrationSnapshot(selection.base,{source:b.source,profileName:b.profileName,fingerprint:b.fingerprint,signal:controller.signal,progress:emit,lazy:b.lazy===true});
       emit({phase:'ready',value});if(!res.destroyed)res.end();
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Migration failed'});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({phase:'error',detail:controller.signal.aborted?'Migration cancelled or timed out':e instanceof LibraryError?e.message:'Migration failed; no snapshot published'})+'\n');res.end()}}
      finally{clearTimeout(timer)}return;
@@ -122,7 +140,7 @@ const server=createServer(async(req,res)=>{
       const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
       if(streaming){res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders()}
       const v=await scanMigration(b.source,{profileName:b.profileName,signal:controller.signal,validate:b.validate===true,manifestLimits:{progress:streaming?emit:()=>{}}});
-      if(v.validation)v.validation.capacity=await migrationCapacity(root,v.validation,{lazy:true});
+      if(v.validation)v.validation.capacity=await migrationCapacity(selection.base,v.validation,{lazy:true});
       if(!res.destroyed){if(streaming){emit({phase:'ready',value:v});res.end()}else json(res,200,v)}
      }catch(e){
       if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Source scan failed or timed out'});

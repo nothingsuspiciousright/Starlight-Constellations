@@ -53,9 +53,9 @@ test('chat portrait opens uncropped original and closes',async({page})=>{
 test('minimal reader header preserves navigation in the final ellipsis',async({page})=>{
  await page.setViewportSize({width:320,height:720});await page.goto('/');
  await expect(page.locator('.story-workspace .story-header,.story-workspace .toolbar')).toHaveCount(0);
- await expect(page.locator('.header-actions > button').last()).toHaveAttribute('id','orbit-toggle');
+ await expect(page.locator('.header-actions > button:visible').last()).toHaveAttribute('id','orbit-toggle');
  await page.locator('#orbit-toggle').click();await expect(page.locator('#orbit-menu')).toBeVisible();await expect(page.locator('#story-title')).toBeVisible();
- await expect(page.locator('#cancel')).toBeVisible();await expect(page.locator('#mode')).toBeVisible();
+ await expect(page.locator('#cancel')).toBeHidden();await expect(page.locator('#mode')).toBeVisible();
  await page.locator('#file').setInputFiles({name:'minimal.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes:'First'})+'\n'+JSON.stringify({mes:'Second'}))});
  await expect(page.locator('.message[data-id="0"] .body')).toHaveText('First');await expect(page.locator('#orbit-menu')).toBeHidden();
  await page.locator('#orbit-toggle').click();await page.locator('#last').click();await expect(page.locator('#orbit-menu')).toBeHidden();await expect(page.locator('.message[data-id="1"] .body')).toHaveText('Second');
