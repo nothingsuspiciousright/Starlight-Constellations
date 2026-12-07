@@ -547,7 +547,7 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 #panel .panel-content button.identity-hero-frame:is(:hover,:active){background:transparent;box-shadow:none;border:0}
 .identity-hero-placeholder{font:36px Georgia,serif;color:var(--muted)}
 .message .manuscript-recap q::before,.message .manuscript-recap q::after{content:none!important;display:none!important}
-.message .manuscript-recap .st-recap-bracket{color:color-mix(in srgb,var(--ink) 92%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);border-radius:4px;padding:0 5px;margin:0 1px;font-size:.92em;letter-spacing:.02em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+:is(.message,.demo-message) .manuscript-recap .st-recap-bracket{color:color-mix(in srgb,var(--ink) 92%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);border-radius:4px;padding:0 5px;margin:0 1px;font-size:.92em;letter-spacing:.02em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 
 /* Consistent Tarot portrait geometry across character/persona catalogues. */
 :root{--portrait-ratio:124/190;--catalog-portrait-w:52px;--catalog-portrait-h:80px}
@@ -888,5 +888,5 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .library-session-notice>span{flex:1;min-width:0}.library-session-notice>button{flex-shrink:0;min-height:36px}
 
 /* Silver recap accents, including Markdown-emphasized transitions. */
-.message .manuscript-recap .st-recap-bracket{color:#e0e0e0;background:linear-gradient(110deg,#c8c8c824,#b0b0b00e);border-color:#c8c8c84d;padding:1px 5px;text-shadow:0 0 7px #ffffff18;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-body[data-theme=light] .message .manuscript-recap .st-recap-bracket{color:var(--ink);background:#8882;border-color:#8886;text-shadow:none}
+:is(.message,.demo-message) .manuscript-recap .st-recap-bracket{color:#e0e0e0;background:linear-gradient(110deg,#c8c8c824,#b0b0b00e);border-color:#c8c8c84d;padding:1px 5px;text-shadow:0 0 7px #ffffff18;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+body[data-theme=light] :is(.message,.demo-message) .manuscript-recap .st-recap-bracket{color:var(--ink);background:#8882;border-color:#8886;text-shadow:none}
