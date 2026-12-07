@@ -211,12 +211,12 @@ test('native Gemini sends explicit protective thresholds and records them in req
 
 test('profile Gemini safety thresholds are serialized on native JSON, SSE and auxiliary requests',async()=>{
  const {geminiSafetyCategories}=await import('../public/gemini-safety.js');
- const [category,second]=geminiSafetyCategories,settings={[category]:'BLOCK_LOW_AND_ABOVE',[second]:'BLOCK_ONLY_HIGH',extra:'invalid'};
+ const [category,second,third]=geminiSafetyCategories,settings={[category]:'BLOCK_LOW_AND_ABOVE',[second]:'BLOCK_ONLY_HIGH',[third]:'OFF',extra:'invalid'};
  const body={...config,endpoint:'https://example.invalid/v1beta',model:'gemini-test',selection:{id:'gemini-test',base:'https://example.invalid/v1beta',protocol:'gemini'},geminiSafety:settings};
  const {requestShape}=await import('../lib/observatory.js');
  for(const c of [connection(body),connection({...body,stream:false}),auxiliaryConnection(body,{stream:false})]){
   await requestCompletion(c,[{role:'user',content:'Hello'}],100,signal(),()=>{},async(url,o)=>{
-   const p=JSON.parse(o.body);assert.equal(p.safetySettings.length,4);assert.deepEqual(p.safetySettings[0],{category,threshold:'BLOCK_LOW_AND_ABOVE'});assert.deepEqual(p.safetySettings[1],{category:second,threshold:'BLOCK_ONLY_HIGH'});assert.ok(p.safetySettings.slice(2).every(x=>x.threshold==='BLOCK_MEDIUM_AND_ABOVE'));assert.deepEqual(requestShape(p,'gemini').safetySettings,p.safetySettings);
+   const p=JSON.parse(o.body);assert.equal(p.safetySettings.length,4);assert.deepEqual(p.safetySettings[0],{category,threshold:'BLOCK_LOW_AND_ABOVE'});assert.deepEqual(p.safetySettings[1],{category:second,threshold:'BLOCK_ONLY_HIGH'});assert.deepEqual(p.safetySettings[2],{category:third,threshold:'OFF'});assert.equal(p.safetySettings[3].threshold,'BLOCK_MEDIUM_AND_ABOVE');assert.deepEqual(requestShape(p,'gemini').safetySettings,p.safetySettings);
    const result={candidates:[{content:{parts:[{text:'OK'}]},finishReason:'STOP'}]};
    return c.stream?streamResponse([event(result)]):Response.json(result);
   });

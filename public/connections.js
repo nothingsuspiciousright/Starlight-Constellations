@@ -36,7 +36,7 @@ export function mountConnections(parent,story){
   global.onchange=()=>{try{persist({...state,selected:global.value||null});updateActive()}catch(e){global.value=state.selected??'';say(e.message)}};
   updateActive();body.append(activeLabel);
    const safetyPanel=el('details','connection-help panel-card');safetyPanel.append(el('summary','','Gemini · Safety Settings'),el('p','panel-note','Общие пороги для всех native Gemini-подключений, включая новые модели и вспомогательные запросы. Встроенные ограничения Google остаются активными.'));body.append(safetyPanel);
-   const safetyLabels=['Block most · Low and above','Block some · Medium and above','Block few · High only'];
+   const safetyLabels=['Block most · Low and above','Block some · Medium and above','Block few · High only','Off'];
    const safetyInputs=geminiSafetySettings(state.geminiSafety).map(({category,threshold})=>[category,select(safetyPanel,category.replace('HARM_CATEGORY_','').replaceAll('_',' '),geminiSafetyThresholds.map((t,i)=>[t,safetyLabels[i]]),threshold)]);
    const safetyStatus=el('p','panel-note');safetyStatus.setAttribute('role','status');
    function saveSafety(policy){try{persist({...state,geminiSafety:geminiSafetyPolicy(policy)});safetyStatus.textContent='Общие настройки Gemini сохранены.';for(const [category,input] of safetyInputs)input.value=state.geminiSafety[category]}catch(e){safetyStatus.textContent=e.message}}

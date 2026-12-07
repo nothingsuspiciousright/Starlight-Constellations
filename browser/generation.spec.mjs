@@ -101,13 +101,13 @@ test('global Gemini safety settings survive reload and apply to all profiles',as
  await page.reload();
  async function mount(){await page.evaluate(async()=>{const {mountConnections}=await import('/connections.js');const host=document.createElement('div');host.id='safety-fixture';document.body.append(host);mountConnections(host,null)});return page.locator('#safety-fixture')}
  let host=await mount();await host.getByText('Gemini · Safety Settings',{exact:true}).click();
- await host.getByLabel('HARASSMENT',{exact:true}).selectOption('BLOCK_LOW_AND_ABOVE');
+ await host.getByLabel('HARASSMENT',{exact:true}).selectOption('OFF');
  await host.getByRole('button',{name:'Сохранить настройки Gemini',exact:true}).click();
  await expect(host.getByText('Общие настройки Gemini сохранены.')).toBeVisible();
  await page.reload();host=await mount();await host.getByText('Gemini · Safety Settings',{exact:true}).click();
- await expect(host.getByLabel('HARASSMENT',{exact:true})).toHaveValue('BLOCK_LOW_AND_ABOVE');
+ await expect(host.getByLabel('HARASSMENT',{exact:true})).toHaveValue('OFF');
  const policies=await page.evaluate(async()=>{const c=await import('/connections.js');return [c.selectedConnection(),c.auxiliaryConnection('two'),c.chronicleConnection(c.CURRENT_AUX_PROFILE),c.chronicleConnection('one')].map(p=>p.geminiSafety)});
- expect(policies.every(p=>p.HARM_CATEGORY_HARASSMENT==='BLOCK_LOW_AND_ABOVE')).toBeTruthy();
+ expect(policies.every(p=>p.HARM_CATEGORY_HARASSMENT==='OFF')).toBeTruthy();
  await host.getByRole('button',{name:'Сбросить пороги Gemini',exact:true}).click();
  await expect(host.getByLabel('HARASSMENT',{exact:true})).toHaveValue('BLOCK_MEDIUM_AND_ABOVE');
 });
