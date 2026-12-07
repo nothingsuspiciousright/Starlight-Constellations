@@ -4,7 +4,7 @@ export const entryDefaults=()=>({key:[],keysecondary:[],comment:'',content:'',co
 export const positions=[[0,'Before Character'],[1,'After Character'],[2,'Before Author’s Note'],[3,'After Author’s Note'],[4,'At Depth'],[5,'Before Example Messages'],[6,'After Example Messages'],[7,'Outlet']];
 export const secondaryModes=[[0,'AND ANY'],[1,'NOT ALL'],[2,'NOT ANY'],[3,'AND ALL']];
 export const scanFields=[['matchPersonaDescription','Persona Description'],['matchCharacterDescription','Character Description'],['matchCharacterPersonality','Character Personality'],['matchCharacterDepthPrompt','Character Depth Prompt'],['matchScenario','Scenario'],['matchCreatorNotes','Creator Notes']];
-export const unsupportedEntry=e=>[...(e.vectorized?['vectorized']:[]),...(e.sticky||e.cooldown||e.delay?['timed effects']:[]),...(e.group?['inclusion groups']:[]),...(e.automationId?['automationId']:[])];
+export const unsupportedEntry=e=>[...(e.vectorized?['vectorized']:[]),...(e.automationId?['automationId']:[])];
 export function entryView(raw){
  const e=raw??{},x=e.extensions??{},d={...entryDefaults(),...x,...e};
  d.key=Array.isArray(e.key??e.keys)?(e.key??e.keys):[];d.keysecondary=Array.isArray(e.keysecondary??e.secondary_keys)?(e.keysecondary??e.secondary_keys):[];

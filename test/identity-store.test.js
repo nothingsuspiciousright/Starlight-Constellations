@@ -41,3 +41,11 @@ test('facets and story bindings isolated; lock, branch, undo and backup',async t
  const b=join(root,'backup'),restored=join(root,'restored');await makeBackup(data,b);await restoreBackup(b,restored);
  const i2=createIdentity(restored),s2=createNarrative(restored,createLibrary(restored),i2);assert.equal((await i2.get(p.id)).facets[1].id,wendy.id);assert.deepEqual((await s2.snapshot(s.id)).identity,bind);assert.deepEqual((await i2.asset(a.hash)).bytes,pixel);
 });
+
+test('global, character, chat and embedded World Info scopes deduplicate without rewriting payloads',async t=>{
+ const {identity}=await setup(t);const payload={entries:{0:{uid:0,content:'Lore',unknown:7}}};
+ const g=await identity.save({kind:'lorebook',name:'Global',global:true,payload}),c=await identity.save({kind:'lorebook',name:'Character',payload}),b=await identity.save({kind:'lorebook',name:'Chat',payload});
+ const character=await identity.save({kind:'character',payload:{name:'A',character_book:{entries:[{id:7,content:'Embedded'}]}},worldInfoBooks:[g.id,c.id],worldInfoIdentity:{filename:'A.png',tagIds:['tag1']}});
+ const a=await identity.worldInfo({character:character.id,lorebooks:[g.id,c.id,b.id]});assert.deepEqual(a.books.map(x=>x.scope),['global','character','chat','embedded']);assert.equal(a.books.length,4);assert.deepEqual((await identity.get(g.id)).payload,payload);
+ const next=await identity.worldInfo({});assert.deepEqual(next.books.map(x=>x.id),[g.id]);assert.equal(a.character.worldInfoIdentity.filename,'A.png');
+});

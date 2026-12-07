@@ -425,3 +425,10 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 
 - [x] Character selection opens most recently modified existing story, profile remains open. New character empty stage and true zero-row RP stories, optional greetings, star-triggered model-generated opening, no fake user message; exact motto without final punctuation. Added mock generation regression; CI pending.
 - Velvet CI 47739616513: core/Windows passed, browser failures on duplicate appearance controls and library read. Disable exit display transitions for hidden menus/dialogs to ensure immediate semantic close; fresh CI required. P09.8c stateful lore runtime remains in progress, not shipped in this UI package.
+
+### P09.8c — stateful World Info and scopes
+- [x] Timed effects on original message count; sticky, cooldown, delay; pure Inspector projection; commit only with successful generation, undo/redo restore, clones copy, truncated branches and manual history edits reset conservatively. Entry signature invalidates changed records. No timers consumed by preview/failed generation.
+- [x] Inclusion groups, multi-group names, sticky priority, scoring, override, deterministic weighted selection, recursion occupancy, trace reasons. Global/character/chat/embedded scopes with deduplication. Character filename/tag ID mapping, no guessing missing mappings. Summary reads same scopes without committing timers. Tests added; CI pending.
+- [ ] Remaining parity: ST exact random/timed metadata migration and rewind semantics; original tag mapping import; character extra-book strategy and exact ordering; vector, automation, decorators, minimum activations, exact tokenizer/budget and complete fixture matrix. Scope lookup currently reads local identity catalogue; profile on large libraries. Do not mark full 1:1 yet.
+
+- Character filters distinguish unknown imported tag mapping from explicitly verified empty tags; missing filename/tag mapping blocks rather than guesses. Previous empty-chat CI 47741288219 completed successfully.

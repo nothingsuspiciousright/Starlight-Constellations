@@ -52,3 +52,13 @@ test('stale revision, failed provider, aborted generation never commit',async t=
 });
 
 test('empty character opening uses real generation with no fake user message',async t=>{const {id,n,s}=await setup(t);const card=await id.save({kind:'character',payload:{name:'Star',description:'A traveler'}});const story=await n.create({title:'Empty',empty:true,binding:{character:card.id}});assert.equal(story.messages,0);let outgoing;const generate=createGeneration(n,s,id,async(url,o)=>{outgoing=JSON.parse(o.body);return success()});const v=await generate({story:story.id,revision:0,connection:config,mode:'opening'},signal(),()=>{});assert.equal(v.messages,1);const result=await history(n,v);assert.equal(result[0].is_user,false);assert.equal(result[0].name,'Star');assert.match(outgoing.messages.at(-1).content,/original opening scene/);await assert.rejects(generate({story:v.id,revision:v.revision,connection:config,mode:'opening'},signal(),()=>{}));const undo=await n.mutate(v.id,{revision:v.revision,op:'undo'});assert.equal(undo.messages,0)});
+
+test('timed World Info changes only on successful generation and undo restores state',async t=>{
+ const {id,n,s}=await setup(t);const book=await id.save({kind:'lorebook',name:'Moon',payload:{entries:{0:{key:['moon'],sticky:8,cooldown:4,content:'Moon lore'}}}});
+ let v=await n.create({title:'Timed',text:'Opening',binding:{lorebooks:[book.id]}});
+ const before=await n.snapshot(v.id);const p=await s.preview({story:v.id,revision:v.revision,draft:'moon',generationMode:'send'});assert.equal(p.loreEffects.length,1);assert.deepEqual((await n.snapshot(v.id)).loreEffects,before.loreEffects);
+ const bad=createGeneration(n,s,id,async()=>new Response('error',{status:503}));await assert.rejects(bad({story:v.id,revision:v.revision,draft:'moon',connection:config},signal(),()=>{}));assert.deepEqual((await n.snapshot(v.id)).loreEffects,[]);
+ const good=createGeneration(n,s,id,async()=>success());v=await good({story:v.id,revision:v.revision,draft:'moon',connection:config},signal(),()=>{});
+ assert.equal((await n.snapshot(v.id)).loreEffects[0].phase,'sticky');const clone=await n.mutate(v.id,{revision:v.revision,op:'clone'});assert.deepEqual((await n.snapshot(clone.id)).loreEffects,(await n.snapshot(v.id)).loreEffects);
+ v=await n.mutate(v.id,{revision:v.revision,op:'undo'});assert.deepEqual((await n.snapshot(v.id)).loreEffects,[]);
+});

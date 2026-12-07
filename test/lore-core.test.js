@@ -17,8 +17,8 @@ test('lore depth override and local recursion retain distinct trace',()=>{
  assert.equal(w.size,0);assert.equal(r.active.length,2);assert.equal(r.trace[1].reason,'recursion 1');
 });
 test('advanced unsupported state is explicit, never silently active',()=>{
- const w=new Set(),r=activateLore([{id:'x',entries:{0:{constant:true,content:'secret',sticky:2}}}],[],normalizeSettings({}),'seed',w);
- assert.equal(r.active.length,0);assert.match([...w][0],/timed effects/);
+ const w=new Set(),r=activateLore([{id:'x',entries:{0:{constant:true,content:'secret',vectorized:true}}}],[],normalizeSettings({}),'seed',w);
+ assert.equal(r.active.length,0);assert.match([...w][0],/vectorized/);
 });
 test('new example and note anchors and outlet compile',()=>{
  const preset=defaultPreset();preset.prompts[0].content='Outlet {{outlet::test}}';preset.prompts[0].marker=false;
@@ -27,3 +27,26 @@ test('new example and note anchors and outlet compile',()=>{
  assert.equal(p.blocked,false,p.warnings.join('; '));assert(p.messages.some(x=>x.content==='Outlet outlet lore'));assert.deepEqual(p.messages.slice(-3).map(x=>x.content),['before note','note','after note']);
  assert(p.messages.some(x=>x.content==='before example'));assert(p.messages.some(x=>x.content==='after example'));
 });
+
+test('sticky, cooldown and delay use original message clock, preview is pure',()=>{
+ const books=[{id:'b',entries:{0:{key:['moon'],content:'Lore',sticky:4,cooldown:3},1:{constant:true,content:'Later',delay:8}}}];
+ const run=(clock,history,effects=[])=>activateLore(books,history,{...normalizeSettings({}),loreClock:clock,loreEffects:effects},'seed',new Set());
+ const a=run(2,[{content:'moon'}]);assert.equal(a.active.length,1);assert.equal(a.nextEffects[0].phase,'sticky');
+ const b=run(4,[],a.nextEffects);assert.equal(b.active[0].rec.reason,'sticky · 2 message(s)');assert.equal(b.nextEffects.length,0);
+ const c=run(6,[],b.effects);assert.equal(c.active.length,0);assert.equal(c.effects[0].phase,'cooldown');assert.deepEqual(run(6,[],b.effects),c);
+ assert.equal(run(8,[{content:'moon'}],c.effects).active.length,1);
+ assert.equal(run(9,[{content:'moon'}],c.effects).active.length,2);
+ assert.equal(a.nextEffects[0].end,6);
+});
+test('groups score, override and weighted choices are deterministic and mutually exclusive',()=>{
+ const entries={0:{key:['moon'],group:'g',content:'one',groupWeight:0},1:{key:['moon','star'],group:'g',content:'two',groupWeight:100},2:{key:['moon'],group:'h',content:'three',groupOverride:true},3:{key:['moon'],group:'h',content:'four',order:999}};
+ const run=()=>activateLore([{id:'b',entries}], [{content:'moon star'}],normalizeSettings({loreGroupScoring:true}),'seed',new Set());
+ const a=run();assert.deepEqual(a,run());assert.deepEqual(a.active.map(x=>x.content).sort(),['three','two']);
+});
+test('filename and tag filters use exact mapped identity; unresolved mappings block',()=>{
+ const books=[{id:'b',entries:{0:{constant:true,content:'Lore',characterFilter:{names:['A.png'],tags:['tag1']}}}}];
+ const w=new Set(),a=activateLore(books,[],normalizeSettings({}),'seed',w);assert.equal(a.active.length,0);assert.equal(w.size,1);
+ const b=activateLore(books,[],{...normalizeSettings({}),loreCharacter:{filename:'A.png',tagIds:['tag1']}},'seed',new Set());assert.equal(b.active.length,1);
+ const c=activateLore(books,[],{...normalizeSettings({}),loreCharacter:{filename:'B.png',tagIds:['tag1']}},'seed',new Set());assert.equal(c.active.length,0);
+});
+test('unknown tag mapping is not treated as an empty tag set',()=>{const books=[{id:'b',entries:{0:{constant:true,content:'Lore',characterFilter:{tags:['x'],isExclude:true}}}}],w=new Set();assert.equal(activateLore(books,[],{...normalizeSettings({}),loreCharacter:{filename:'A.png',tagIds:null}},'seed',w).active.length,0);assert.equal(w.size,1);assert.equal(activateLore(books,[],{...normalizeSettings({}),loreCharacter:{filename:'A.png',tagIds:[]}},'seed',new Set()).active.length,1)});

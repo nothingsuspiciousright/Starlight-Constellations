@@ -30,7 +30,7 @@ export function mountIdentity(parent,mode){
   }
   if(mode==='character'){
    createActions.classList.add('character-create-actions');createActions.append(button('＋ Персонаж',()=>editor({kind:'character',payload:{spec:'chara_card_v2',spec_version:'2.0',data:{name:'Новый персонаж',description:'',personality:'',scenario:'',first_mes:'',mes_example:'',alternate_greetings:[]}}})));body.append(createActions);
-   const characterImport=fileInput(createActions,'Импорт карточки JSON / PNG','.json,.png,application/json,image/png',guard(async([f])=>{if(f.size>12*1024*1024)throw Error('Файл слишком большой');if(f.name.toLowerCase().endsWith('.png'))await api('/png',f,true);else await api('',{kind:'character',payload:JSON.parse(await f.text())});await refresh()}));
+   const characterImport=fileInput(createActions,'Импорт карточки JSON / PNG','.json,.png,application/json,image/png',guard(async([f])=>{if(f.size>12*1024*1024)throw Error('Файл слишком большой');if(f.name.toLowerCase().endsWith('.png')){const saved=await api('/png',f,true);await api('/'+saved.id,{revision:saved.revision,worldInfoIdentity:{filename:f.name,tagIds:null}})}else await api('',{kind:'character',payload:JSON.parse(await f.text())});await refresh()}));
    const importLabel=characterImport.parentElement;importLabel.firstChild.textContent='';characterImport.tabIndex=-1;characterImport.setAttribute('aria-hidden','true');const importButton=button('⇧ Импорт',()=>characterImport.click());importButton.title='Импорт карточки JSON или PNG';importButton.setAttribute('aria-label','Импорт карточки JSON / PNG');importLabel.before(importButton);importLabel.classList.add('visually-file-only');
   }
   if(mode==='lore'){
@@ -55,7 +55,7 @@ export function mountIdentity(parent,mode){
    if(mode==='character'){const tile=characterTile(item.name,avatar,guard(async()=>{const ticket=++token,valid=()=>ticket===token&&root.isConnected&&parent.closest('dialog')?.open;const record=await api('/'+item.id);if(!valid())return;try{if(!parent.dataset.characterAction&&!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory(record)}catch(e){if(valid()){editor(record);tell('Профиль открыт, история недоступна: '+e.message)}return}if(valid())editor(record)}),currentStory()?.identity?.character===item.id);tile.dataset.characterId=item.id;list.append(tile);continue}
    if(mode==='persona'){const tile=button('',guard(async()=>editor(await api('/'+item.id))));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);info.append(el('span','persona-profile-name',item.name),el('span','muted persona-profile-meta',item.facets.length+' Facets'));if(currentStory()?.identity?.persona===item.id){info.append(el('span','identity-active-label','✦ Привязана к истории'));tile.setAttribute('aria-current','true')}tile.append(avatar,info);list.append(tile);continue}
    card.append(avatar);
-   info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));if(mode==='persona'&&currentStory()?.identity?.persona===item.id)info.append(el('p','identity-active-label','✦ Привязана к истории'));card.append(info);list.append(card);
+   info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':item.global?'Global World Info':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));if(mode==='persona'&&currentStory()?.identity?.persona===item.id)info.append(el('p','identity-active-label','✦ Привязана к истории'));card.append(info);list.append(card);
   }
   if(!list.children.length)list.append(el('p','panel-note','Пока нет записей.'));
  }
@@ -77,7 +77,7 @@ export function mountIdentity(parent,mode){
    const lock=()=>{per.disabled=facet.disabled=locked.checked;};lock();locked.onchange=lock;
    collect=()=>({...b,persona:per.value||null,facet:facet.value||null,locked:locked.checked,unlock:b.locked&&!locked.checked});
   }else if(mode==='lore'){
-   const lore=el('div','identity-options');card.append(lore);
+   const lore=el('div','identity-options');card.append(el('p','panel-note','Chat World Info · только для этой истории. Глобальные лорбуки активируются независимо, персонажные — в профиле персонажа.'),lore);
    const books=catalog.filter(x=>x.kind==='lorebook').map(x=>[x.id,checkbox(lore,x.name,b.lorebooks?.includes(x.id))]);
    collect=()=>({...b,lorebooks:books.filter(x=>x[1].checked).map(x=>x[0])});
   }else{
@@ -109,7 +109,12 @@ export function mountIdentity(parent,mode){
     const greetings=el('div','identity-options');body.append(el('h3','panel-section','Альтернативные приветствия'),greetings);const gi=[];
     function greet(v=''){gi.push(field(greetings,'Приветствие '+(gi.length+1),v,true))}
     for(const g of d.alternate_greetings||[])greet(g);body.append(button('＋ Приветствие',()=>greet()));
-    collect=()=>{for(const [k,i] of Object.entries(inputs))d[k]=i.value;d.alternate_greetings=gi.map(i=>i.value).filter(x=>x.trim());return {payload}}
+    const world=el('details','panel-card');world.append(el('summary','','✧ Character World Info'));body.append(world);
+    world.append(el('p','panel-note','Эти лорбуки действуют во всех историях персонажа. Встроенный character_book сохранён отдельно.'));
+    const links=catalog.filter(x=>x.kind==='lorebook').map(x=>[x.id,checkbox(world,x.name,draft.worldInfoBooks?.includes(x.id))]);
+    const meta=draft.worldInfoIdentity??{},filename=field(world,'Original ST character filename',meta.filename??''),tags=field(world,'ST tag IDs (comma-separated)',(meta.tagIds??[]).join(', ')),tagsKnown=checkbox(world,'Tag mapping verified (including no tags)',Array.isArray(meta.tagIds));
+    world.append(el('p','panel-note','Для импортированных Character Filters укажи исходное имя PNG и реальные ID тегов ST, не их отображаемые названия.'));
+    collect=()=>{for(const [k,i] of Object.entries(inputs))d[k]=i.value;d.alternate_greetings=gi.map(i=>i.value).filter(x=>x.trim());return {payload,worldInfoBooks:links.filter(x=>x[1].checked).map(x=>x[0]),...(draft.worldInfoIdentity||filename.value.trim()||tags.value.trim()||tagsKnown.checked?{worldInfoIdentity:{filename:filename.value,tagIds:tagsKnown.checked||tags.value.trim()?tags.value.split(',').map(s=>s.trim()).filter(Boolean):null}}:{})}}
    }else collect=()=>({payload});
   }else if(item.kind==='persona'){
    if(!galleryOnly){
@@ -119,8 +124,8 @@ export function mountIdentity(parent,mode){
     collect=()=>({name:n.value,description:desc.value,facets:editors.map(f=>({id:f.id,name:f.name.value,description:f.description.value}))});
    }else collect=()=>({name:draft.name,description:draft.description,facets:draft.facets});
   }else{
-   const n=field(body,'Название лорбука',draft.name),editor=mountLoreEditor(body,draft.payload);
-   collect=()=>({name:n.value,payload:editor.collect()});
+   const n=field(body,'Название лорбука',draft.name),global=checkbox(body,'Global World Info · все RP-чаты',draft.global),editor=mountLoreEditor(body,draft.payload);
+   collect=()=>({name:n.value,global:global.checked,payload:editor.collect()});
 
   }
   const pics=el('div','identity-pictures');let portrait=draft.portrait||null,gallery=[...(draft.gallery||[])];body.append(el('h3','panel-section','Портрет и галерея'),pics);

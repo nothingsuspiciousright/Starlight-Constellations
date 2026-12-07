@@ -55,3 +55,5 @@ P09.7 v0.5.0-dev.7: first stabilization increment, archive fallback continuity g
 P09.8a v0.5.0-dev.8: first native Regex Studio and shared prompt/display projection. CI pending; full ST and Sola fixture parity not yet established. World Info next increment.
 
 P09.8b v0.5.0-dev.9: first detailed World Info editor and native stateless activation expansion; regex visual refinements and universal thin scrollbars. CI pending. Full ST behavioral and round-trip parity remains an acceptance gate.
+
+P09.8c — native stateful World Info, inclusion groups, explicit identity filter mapping and global/character/chat/embedded scopes. Transactional timer semantics intentionally differ from ST's mutation at scan time. Remaining exact parity tests and migration work tracked in TODO. CI pending.
