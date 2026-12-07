@@ -21,3 +21,10 @@ test('local ledger persists only metadata, payload and prefix are process-local'
  assert(!disk.join('').includes('SECRET_KEY'));assert(!disk.join('').includes('PRIVATE_CONTENT'));
  const reopened=createObservatory(root),v=await reopened.list(context.story);assert.equal(v.retained,2);assert.equal(v.totals.openai.fields.cached_tokens.sum,3);assert.equal(reopened.payload(context.story),null);assert.equal(o.payload(context.story).id,b.id);
 });
+
+test('request shape persists only allowlisted parameter and role metadata',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-obs-shape-'));t.after(()=>rm(root,{recursive:true,force:true}));const o=createObservatory(root);
+ const config={url:new URL('https://proxy.invalid/v1/chat/completions'),model:'fixture',key:'SECRET'};
+ const a=await o.begin({config,story:'a'.repeat(32),revision:0,mode:'regenerate',preview:{budget:{estimated:20}},mediaCount:0},JSON.stringify({max_tokens:8000,temperature:0,top_p:.9,unknown:'PRIVATE',messages:[{role:'system',content:'PRIVATE'},{role:'user',content:'hi'}]}));
+ assert.equal(a.shape.parameters.temperature,0);assert.equal(a.shape.parameters.max_tokens,8000);assert.equal(a.shape.last,'user');assert.equal(a.shape.roles.system,1);assert(!JSON.stringify(a.shape).includes('PRIVATE'));assert(!JSON.stringify(a.shape).includes('SECRET'));
+});

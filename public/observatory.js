@@ -1,3 +1,4 @@
+import {selectedConnection} from './connections.js';
 // Local diagnostics, no background polling or inference.
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -46,6 +47,46 @@ function rowCard(row,host){
  d.append(el('p','panel-note','Префикс — совпадение сериализованных блоков, не доказательство кеширования. HIT/MISS только по явному usage.'));
  host.append(d);
 }
+function compareValues(a,b,host){
+ host.replaceChildren();let differences=0;
+ for(const key of new Set([...Object.keys(a),...Object.keys(b)])){
+  const x=Object.hasOwn(a,key)?a[key]:'не записано',y=Object.hasOwn(b,key)?b[key]:'не записано',same=JSON.stringify(x)===JSON.stringify(y);
+  if(!same)differences++;
+  const row=el('div','obs-compare-row'+(same?'':' obs-difference'));row.append(el('span','',key),el('span','',String(x)),el('span','',String(y)));host.append(row);
+ }
+ host.prepend(el('p','panel-note','Различий: '+differences+' · «не записано» не означает ноль.'));
+}
+function requestValues(row){
+ const shape=row.shape,result={Модель:row.model,Протокол:row.protocol,Режим:row.mode,Результат:row.status,'Контекст (лимит)':row.budget?.context??'не записано','Вход (оценка)':row.budget?.estimated??'не записано','Резерв ответа':row.budget?.output??'не записано','Байты запроса':row.payloadBytes,'Изображения':row.mediaCount};
+ if(shape){Object.assign(result,shape.parameters,{'Первая роль':shape.first??'нет','Последняя роль':shape.last??'нет','Пустые сообщения':shape.empty,'Соседние одинаковые роли':shape.adjacentSameRole,'Отдельный system':shape.systemInstruction});for(const [k,v] of Object.entries(shape.roles))result['Роль '+k]=v}
+ return result;
+}
+function currentValues(s,common){
+ const p=selectedConnection(s.id),settings={...(s.spectrum??{}),...(!s.assistant?common??{}:{})};
+ const v={Модель:p?.model??'ручной режим',Профиль:p?.name??'нет',Протокол:p?.selection?.protocol??'авто / ручной',Пресет:s.assistant?'Assistant':settings.preset??'встроенный',Контекст:settings.context??100000,'Резерв ответа':settings.output??4096,Сообщений:s.messages,Streaming:p?.stream!==false,Usage:p?.usage===true,Media:p?.media===true};
+ for(const k of ['temperature','top_p','frequency_penalty','presence_penalty','reasoning'])v[k]=p?.[k]??'не отправляется';
+ return v;
+}
+async function mountComparison(host,story){
+ const card=el('section','panel-card obs-comparison');card.append(el('h3','','✧ Request Comparison'),el('p','panel-note','Локальное сравнение без запросов к модели. Старые записи не содержат сэмплеров; текущие настройки можно сопоставить отдельно.'));host.append(card);
+ const status=el('p','panel-note'),selectors=el('div','obs-compare-selects'),results=el('div','obs-compare-results');card.append(status,selectors,results);
+ try{
+  const data=await get('',null);if(!card.isConnected)return;
+  const rows=data.rows.filter(r=>['send','regenerate','continue','opening'].includes(r.mode));if(!rows.length){status.textContent='Нет записей RP-запросов.';return}
+  const stories=new Map();const ids=[...new Set(rows.map(r=>r.story).concat(story?.id??[]))].filter(id=>/^[a-f0-9]{32}$/.test(id));
+  // Retrieve only summaries of the recent distinct stories, not source messages.
+  for(let i=0;i<ids.length;i+=8){if(!card.isConnected)return;await Promise.all(ids.slice(i,i+8).map(async id=>{try{const r=await fetch('/api/stories/'+id);if(r.ok)stories.set(id,await r.json())}catch{}}))}
+  if(!card.isConnected)return;
+  const pick=(label)=>{const l=el('label','library-field',label),s=el('select');s.setAttribute('aria-label',label);for(const row of rows){const o=el('option','',(stories.get(row.story)?.title??row.story.slice(0,8))+' · '+row.status+' · '+row.mode+' · '+new Date(row.startedAt).toLocaleTimeString());o.value=row.id;s.append(o)}l.append(s);selectors.append(l);return s};
+  const a=pick('Запрос A'),b=pick('Запрос B'),failed=rows.find(r=>r.story===story?.id&&r.status==='error')??rows.find(r=>r.status==='error')??rows[0],good=rows.find(r=>r.status==='saved'&&r.mode===failed.mode&&r.story!==failed.story)??rows.find(r=>r.status==='saved'&&r.story!==failed.story)??rows.find(r=>r.status==='saved')??rows[1]??rows[0];a.value=good.id;b.value=failed.id;
+  const chosen=()=>[rows.find(r=>r.id===a.value),rows.find(r=>r.id===b.value)];
+  let exportData=null;
+  function paint(x,y,kind){compareValues(x,y,results);exportData={kind,A:x,B:y};status.textContent=kind==='actual'?'Фактические запросы · отсутствующие поля старого журнала не восстанавливаются.':'Текущие настройки · не доказательство содержания предыдущего запроса.'}
+  const actual=()=>{const [x,y]=chosen();paint(requestValues(x),requestValues(y),'actual')};
+  const now=async()=>{try{const [x,y]=chosen();const res=await fetch('/api/spectrum/shared');if(!res.ok)throw Error('Общие настройки недоступны');const common=(await res.json()).settings;if(!stories.has(x.story)||!stories.has(y.story))throw Error('История недоступна');paint(currentValues(stories.get(x.story),common),currentValues(stories.get(y.story),common),'current')}catch(e){status.textContent=e.message}};
+  a.onchange=b.onchange=actual;const bar=el('div','obs-bar');bar.append(button('Фактические запросы',actual),button('Текущие настройки',now),button('Копировать сравнение',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(exportData,null,2));status.textContent='Сравнение скопировано'}catch{status.textContent='Не удалось скопировать; используй экспорт'}}),button('Экспорт сравнения',()=>download(exportData)));selectors.after(bar);actual();
+ }catch(e){status.textContent=e.message}
+}
 export function mountObservatory(parent,story){
  const root=el('section','obs-view'),status=el('p','panel-note'),bar=el('div','obs-bar'),body=el('div','obs-body');root.append(bar,status,body);parent.append(root);
  let all=false,seq=0;
@@ -59,7 +100,7 @@ export function mountObservatory(parent,story){
  const totals=el('section','panel-card');totals.append(el('h3','','Token Audit · сохранённый журнал'));
  for(const [schema,t] of Object.entries(data.totals)){totals.append(el('h4','',schema+' · '+t.requests+' запросов'));line(totals,'Сохранено / вспом. / ошибки / прочие',t.saved+' / '+(t.completed??0)+' / '+t.errors+' / '+t.unfinished);for(const [k,v] of Object.entries(fields)){const a=t.fields[k];line(totals,v,a.known?fmt(a.sum)+' ('+a.known+'/'+t.requests+')':'—')}}body.append(totals);
  if(story&&!all&&data.payloadAvailable){body.append(button('Показать последний payload',async()=>{try{const p=await get('/payload',story.id);if(!root.isConnected)return;const d=el('details','panel-card'),area=el('textarea','');d.open=true;d.append(el('summary','','Фактическое тело запроса · локально'),el('p','panel-note','Содержит историю и может содержать изображения. Не публикуй без проверки. Ключ в тело не записан.'));area.readOnly=true;area.rows=12;area.value=p.body;d.append(area);body.append(d)}catch(e){status.textContent=e.message}}))}
- body.append(button('Экспорт числового журнала',()=>download(data)));body.append(el('h3','','История запросов'));for(const row of data.rows)rowCard(row,body);
+ body.append(button('Экспорт числового журнала',()=>download(data)));mountComparison(body,story);body.append(el('h3','','История запросов'));for(const row of data.rows)rowCard(row,body);
  }catch(e){if(n===seq)status.textContent=e.message}};
  bar.append(button('↻ Обновить',refresh),button('Все запросы / эта история',()=>{all=!all;refresh()}));
  if(story)bar.append(button('Рассчитать контекст',async()=>{try{const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??''})});const v=await response.json();if(!response.ok)throw Error(v.error||'Ошибка компиляции');observePreview(v);refresh()}catch(e){status.textContent=e.message}}));
