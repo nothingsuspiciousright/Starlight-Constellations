@@ -151,10 +151,18 @@ test('opt-in terminal trace logs actual provider request, answer and failure wit
  let v=await generate({story:story.id,revision:story.revision,draft:'Console prompt '+key,connection:{...config,key,consoleTrace:true}},signal(),()=>{});
  assert(logs.some(x=>x.includes('PROMPT')&&x.includes('Console prompt')));assert(logs.some(x=>x.includes('RESPONSE')&&x.includes('Привет мир')));assert(logs.some(x=>x.includes('SAVED')));assert(!logs.join('').includes(key));
  logs.length=0;await assert.rejects(generate({story:v.id,revision:v.revision,draft:'Again',connection:{...config,key,consoleTrace:true}},signal(),()=>{}),/before completion/);assert(logs.some(x=>x.includes('ERROR')&&x.includes('Interrupted')));assert(!logs.join('').includes(key));
- logs.length=0;await assert.rejects(generate({story:v.id,revision:v.revision,draft:'Silent',connection:{...config,key}},signal(),()=>{}));assert.equal(logs.length,0);
+ logs.length=0;await assert.rejects(generate({story:v.id,revision:v.revision,draft:'Silent',connection:{...config,key}},signal(),()=>{}));assert.equal(logs.length,1);assert.match(logs[0],/GENERATION ERROR/);assert(!logs[0].includes('Silent'));assert(!logs[0].includes(key));
 });
 test('terminal trace hides inline images across provider payload shapes',async()=>{
  const {createConsoleTrace}=await import('../lib/console-trace.js');const logs=[];const trace=createConsoleTrace({enabled:true,key:'test-key',write:x=>logs.push(x)});
  trace.request(JSON.stringify({messages:[{content:[{image_url:{url:'data:image/png;base64,AAAASECRET'}},{source:{data:'BBBBSECRET'}}]}],contents:[{parts:[{inlineData:{data:'CCCCSECRET'}}]}]}));
  assert(!/AAAASECRET|BBBBSECRET|CCCCSECRET/.test(logs.join('')));assert.match(logs.join(''),/omitted/);
+});
+
+test('provider rejection always prints nonsecret request diagnostics even with full trace disabled',async t=>{
+ const {id,n,s,story}=await setup(t);const logs=[],key='private-test-key',draft='PRIVATE STORY SENTINEL';
+ const generate=createGeneration(n,s,id,async()=>Response.json({error:{type:'invalid_request_error',message:'Rejected '+draft+' '+key}},{status:422}),null,line=>logs.push(line));
+ await assert.rejects(generate({story:story.id,revision:story.revision,draft,connection:{...config,key}},signal(),()=>{}),/Provider HTTP 422/);
+ assert.equal(logs.length,1);assert.match(logs[0],/"httpStatus":422/);assert.match(logs[0],/"stage":"provider"/);assert.match(logs[0],/"roles":/);assert(!logs[0].includes(key));assert(!logs[0].includes(draft));
+ assert.equal((await n.snapshot(story.id)).revision,story.revision);
 });
