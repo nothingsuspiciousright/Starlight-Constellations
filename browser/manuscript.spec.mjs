@@ -44,3 +44,10 @@ test('weather animates only the last message header and the home prologue',async
  await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(()=>animation(last)).toBe('none');
  await page.locator('#cancel').click();await expect(demo).toHaveAttribute('data-weather-active','true');
 });
+
+test('legacy poem renders safely with original raw text retained',async({page})=>{
+ await page.goto('/');const mes="<ru><span style='opacity: 0.85; text-shadow: 0 0 4px #a3c2c2; background:url(https://invalid.example/a)'>Verse<br>Line</span> <img src=x onerror=alert(1)></ru>";
+ await page.locator('#file').setInputFiles({name:'legacy-poem.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});
+ const row=page.locator('.message[data-id="0"]');const verse=row.locator('.legacy-inline');await expect(verse).toHaveCount(1);await expect(verse.locator('br')).toHaveCount(1);await expect(verse).toHaveCSS('opacity','0.85');await expect(verse).toHaveCSS('background-image','none');await expect(row.locator('.body img')).toHaveCount(0);await expect(row.locator('.body')).toContainText('<img');
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
+});

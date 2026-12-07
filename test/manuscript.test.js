@@ -57,3 +57,12 @@ test('header weather is bilingual and conservative for absent or stopped effects
  const {headerWeather}=await import('../public/manuscript-core.js');
  for(const [text,kind] of [['🌨 Снег, мокрые хлопья','snow'],['Тихий снегопад','snow'],['Blizzard','snow'],['Ливень','rain'],['Rain','rain'],['Густой туман','fog'],['Fireflies','fireflies'],['Сакура','petals'],['Листопад','leaves'],['Ash','embers'],['Sunbeams','sun'],['Дождь прекратился',''],['Без снега',''],['—',''],['Облачно',''],['brain','']])assert.equal(headerWeather(text),kind,text);
 });
+
+test('legacy inline markup allows only inert tags and bounded decorative styles',async()=>{
+ const {legacyInlineTokens,legacyStyles}=await import('../public/manuscript-core.js');
+ const t=legacyInlineTokens("<span style='opacity: 0.85; text-shadow: 0 0 4px #a3c2c2; display:inline-block; background:transparent'>Verse<br>Line</span>");
+ assert.deepEqual(t.map(x=>x.kind),['open','text','break','text','close']);
+ assert.deepEqual(t[0].style,{opacity:'0.85',textShadow:'0 0 4px #a3c2c2'});
+ assert.deepEqual(legacyStyles('color:url(https://evil);position:fixed;opacity:0;text-shadow:0 0 999px red'),{});
+ for(const input of ['<svg onload=alert(1)>','<span onclick="alert(1)">','<img src=x onerror=alert(1)>','<script>alert(1)</script>','\x60<br>\x60'])assert.deepEqual(legacyInlineTokens(input),[{kind:'text',text:input}]);
+});

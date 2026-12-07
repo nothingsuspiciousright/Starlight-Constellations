@@ -1,7 +1,7 @@
 import {nativeSettings} from './regex-core.js';
-import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerWeather} from './manuscript-core.js';
+import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerWeather,legacyInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
-function inline(host,text,drop,recap=false){
+function markdownInline(host,text,drop,recap=false){
  for(const token of (recap?recapInlineTokens(text):inlineTokens(text))){
   const node=token.kind==='text'?host:token.kind==='bracket'?el('span','st-recap-bracket'):el(token.kind);
   if(drop?.pending&&token.kind!=='code'){
@@ -12,6 +12,21 @@ function inline(host,text,drop,recap=false){
   if(node!==host)host.append(node);
  }
 }
+function inline(host,text,drop,recap=false){
+ const stack=[host];
+ // Recap tokens use their own existing quote normalization and chips.
+ if(recap){markdownInline(host,text,drop,true);return}
+ for(const token of legacyInlineTokens(text)){
+  const parent=stack.at(-1);
+  if(token.kind==='text'){markdownInline(parent,token.text,drop);continue}
+  if(token.kind==='break'){parent.append(el('br'));continue}
+  if(token.kind==='close'){if(stack.length>1)stack.pop();continue}
+  const node=el(token.name,'legacy-inline');
+  for(const [k,v] of Object.entries(token.style))node.style[k]=v;
+  parent.append(node);stack.push(node);
+ }
+}
+export function renderDefinitionMarkdown(host,text){host.replaceChildren();markdown(host,String(text??''),null,false,false)}
 function markdown(host,text,drop,dialogue=false,recap=false){
  if(text.length>256000){host.append(el('div','large-prose',displaySpaces(text)));return}
  for(const b of markdownBlocks(text)){
@@ -19,7 +34,7 @@ function markdown(host,text,drop,dialogue=false,recap=false){
   if(b.kind==='codeblock'){const pre=el('pre','manuscript-code');pre.append(el('code','',b.text));host.append(pre);continue}
   const n=el(b.kind==='heading'?'h'+b.level:b.kind==='quote'?'blockquote':'p',b.kind==='list'?'manuscript-list':'');
   if(b.kind==='list')n.append(el('span','list-marker',b.marker==='-'||b.marker==='*'?'• ':b.marker+' '));
-  if(dialogue&&b.kind==='paragraph'){
+  if(dialogue&&b.kind==='paragraph'&&!/<\/?(?:span|br|b|strong|i|em|u|s|del|sub|sup|small|mark|q)\b/i.test(b.text)){
    const parts=speechParts(b.text);
    if(parts.some(p=>p.kind==='speech')){
     for(const part of parts){if(!part.text.trim())continue;const line=el(part.kind==='speech'?'div':'p',part.kind==='speech'?'celestial-whisper':'');inline(line,part.text.trim(),drop);host.append(line)}
@@ -70,7 +85,7 @@ export function reconcileStream(host,next){
  function sync(a,b){
   if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
   if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return}
-  if(a.className!==b.className){a.replaceWith(b);return}
+  if(a.className!==b.className||a.classList?.contains('legacy-inline')&&a.getAttribute('style')!==b.getAttribute('style')){a.replaceWith(b);return}
   if(a.tagName==='DETAILS'&&!a.open&&a.querySelector('summary')?.textContent===b.querySelector('summary')?.textContent)return;
   const children=[...a.childNodes],incoming=[...b.childNodes];
   if(incoming.every(x=>x.nodeType===3)&&children.every(x=>x.nodeType===3||x.classList?.contains('stream-ink'))){

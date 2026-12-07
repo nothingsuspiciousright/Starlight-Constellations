@@ -1,3 +1,4 @@
+import {renderDefinitionMarkdown} from './manuscript.js';
 import {mountLoreEditor} from './lore-editor.js';
 import {currentStory,bindStory,renameUserHistory,createCharacterStory,createAssistantStory,listAssistantStories,openStory,openLatestCharacterStory,characterStoriesPage,emptyCharacterStory} from './narrative.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -9,6 +10,16 @@ async function api(path='',body,bin=false){
 }
 const personaGlyph=()=>{const n=el('span','persona-star-glyph');n.setAttribute('aria-hidden','true');return n};
 const image=h=>{const i=el('img','identity-portrait');i.src='/api/identity/asset/'+h;i.alt='Локальный портрет';i.loading='lazy';i.decoding='async';return i};
+function definitionField(root,label,value=''){
+ const section=el('div','definition-editor'),input=field(section,label,value,true),bar=el('div','definition-toolbar'),preview=el('div','definition-preview');preview.hidden=true;
+ const toggle=button('✧ Предпросмотр',()=>{preview.hidden=!preview.hidden;input.hidden=!preview.hidden;toggle.textContent=preview.hidden?'✧ Предпросмотр':'✎ Редактировать';toggle.setAttribute('aria-pressed',String(!preview.hidden));if(!preview.hidden)renderDefinitionMarkdown(preview,input.value)});
+ toggle.type='button';toggle.setAttribute('aria-pressed','false');
+ for(const [title,start,end] of [['B','**','**'],['I','*','*'],['H','# ',''],['❯','> ',''],['•','- ','']]){
+  const b=button(title,()=>{if(!preview.hidden)toggle.click();const a=input.selectionStart,z=input.selectionEnd;input.setRangeText(start+input.value.slice(a,z)+end,a,z,'select');input.focus();input.dispatchEvent(new Event('input',{bubbles:true}))});
+  b.type='button';b.setAttribute('aria-label',{'B':'Жирный','I':'Курсив','H':'Заголовок','❯':'Цитата','•':'Список'}[title]);bar.append(b);
+ }
+ bar.append(toggle);section.append(bar,preview);root.append(section);return input;
+}
 function field(root,label,value='',multi=false){const wrap=el('label','library-field',label),i=el(multi?'textarea':'input');i.value=value??'';i.setAttribute('aria-label',label);if(multi)i.rows=4;wrap.append(i);root.append(wrap);return i}
 function select(root,label,values,selected=''){const wrap=el('label','library-field',label),s=el('select');s.setAttribute('aria-label',label);for(const [v,t] of values){const o=el('option','',t);o.value=v;s.append(o)}s.value=selected;wrap.append(s);root.append(wrap);return s}
 function checkbox(root,label,checked){const wrap=el('label','setting-toggle',label),i=el('input');i.type='checkbox';i.checked=!!checked;wrap.append(i);root.append(wrap);return i}
@@ -110,7 +121,7 @@ export function mountIdentity(parent,mode,options={}){
   if(item.kind==='character'){
    const payload=draft.payload,d=payload.data||payload;
    if(!galleryOnly){
-    const inputs={};for(const [k,l] of [['name','Имя персонажа'],['description','Описание'],['personality','Личность'],['scenario','Сценарий'],['first_mes','Первое сообщение'],['mes_example','Примеры диалогов'],['system_prompt','System prompt'],['post_history_instructions','Post-history instructions'],['creator_notes','Заметки автора']])inputs[k]=field(body,l,d[k]||'',k!=='name');
+    const inputs={};for(const [k,l] of [['name','Имя персонажа'],['description','Описание'],['personality','Личность'],['scenario','Сценарий'],['first_mes','Первое сообщение'],['mes_example','Примеры диалогов'],['system_prompt','System prompt'],['post_history_instructions','Post-history instructions'],['creator_notes','Заметки автора']])inputs[k]=['description','personality','scenario','creator_notes'].includes(k)?definitionField(body,l,d[k]||''):field(body,l,d[k]||'',k!=='name');
     const greetings=el('div','identity-options');body.append(el('h3','panel-section','Альтернативные приветствия'),greetings);const gi=[];
     function greet(v=''){gi.push(field(greetings,'Приветствие '+(gi.length+1),v,true))}
     for(const g of d.alternate_greetings||[])greet(g);body.append(button('＋ Приветствие',()=>greet()));

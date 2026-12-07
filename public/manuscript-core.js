@@ -123,3 +123,46 @@ export function recapInlineTokens(s){
  }
  emit(end,plain.length);return out;
 }
+
+
+// Deliberately limited legacy inline HTML. No browser HTML parser, attributes
+// or arbitrary CSS are passed through. Unknown markup remains literal text.
+export function legacyStyles(source){
+ const out={};
+ const color=/^(?:#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|(?:white|black|silver|gray|grey|ivory|transparent|red|gold|blue|green|purple|pink|orange|cyan|yellow|currentcolor))$/i;
+ for(const part of String(source??'').slice(0,1024).split(';')){
+  const i=part.indexOf(':');if(i<0)continue;const key=part.slice(0,i).trim().toLowerCase(),v=part.slice(i+1).trim();
+  if(key==='color'&&color.test(v))out.color=v;
+  if(key==='opacity'&&/^(?:0(?:\.\d{1,3})?|\.\d{1,3}|1(?:\.0{1,3})?)$/.test(v)&&Number(v)>=.2)out.opacity=v;
+  if(key==='text-shadow'){
+   const m=/^(-?\d{1,2}(?:\.\d{1,2})?(?:px)?)\s+(-?\d{1,2}(?:\.\d{1,2})?(?:px)?)\s+(\d{1,2}(?:\.\d{1,2})?(?:px)?)\s+(.+)$/i.exec(v);
+   if(m&&color.test(m[4])&&m.slice(1,4).every(x=>Math.abs(parseFloat(x))<=12&&(/px$/i.test(x)||parseFloat(x)===0)))out.textShadow=v;
+  }
+  if(key==='font-style'&&/^(?:normal|italic)$/.test(v))out.fontStyle=v;
+  if(key==='font-weight'&&/^(?:normal|bold|[1-7]00)$/.test(v))out.fontWeight=v;
+  if(key==='text-decoration'&&/^(?:none|underline|line-through)$/.test(v))out.textDecoration=v;
+ }
+ return out;
+}
+export function legacyInlineTokens(source){
+ const s=String(source??''),out=[];let end=0;
+ const re=/\x60[^\x60\n]*\x60|<(?:br\s*\/?\s*|\/(?:span|b|strong|i|em|u|s|del|sub|sup|small|mark|q)\s*|(?:span|b|strong|i|em|u|s|del|sub|sup|small|mark|q)(?:\s+style\s*=\s*(?:"[^"]{0,1024}"|'[^']{0,1024}'))?\s*)>/gi;
+ const stack=[];
+ for(const m of s.matchAll(re)){
+  if(m[0][0]==='\x60')continue;
+  if(m.index>end)out.push({kind:'text',text:s.slice(end,m.index)});
+  end=m.index+m[0].length;
+  const tag=/^<(\/?)([a-z]+)/i.exec(m[0]),name=tag[2].toLowerCase();
+  if(name==='br'){out.push({kind:'break'});continue}
+  if(tag[1]){
+   if(stack.at(-1)===name){stack.pop();out.push({kind:'close',name})}
+   else out.push({kind:'text',text:m[0]});
+   continue;
+  }
+  if(stack.length>=12){out.push({kind:'text',text:m[0]});continue}
+  const style=/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m[0]);
+  stack.push(name);out.push({kind:'open',name,style:legacyStyles(style?.[1]??style?.[2])});
+ }
+ if(end<s.length)out.push({kind:'text',text:s.slice(end)});
+ return out;
+}

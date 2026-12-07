@@ -915,3 +915,24 @@ body[data-theme=light] :is(.message,.demo-message) .manuscript-recap .st-recap-b
 body[data-theme="light"] .scene-header[data-weather-active="true"]::before,body[data-theme="light"] .scene-header[data-weather-active="true"]::after{filter:brightness(.55);opacity:.3}
 body[data-motion="off"] .scene-header[data-weather-active="true"]::before,body[data-motion="off"] .scene-header[data-weather-active="true"]::after,body[data-reading="book"] .scene-header[data-weather-active="true"]::before,body[data-reading="book"] .scene-header[data-weather-active="true"]::after{display:none;animation:none}
 @media(prefers-reduced-motion:reduce){.scene-header[data-weather-active="true"]::before,.scene-header[data-weather-active="true"]::after{display:none;animation:none}}
+
+
+/* Migration acceptance polish and safe native definition previews. */
+.migration-library-row{flex-wrap:wrap;align-items:center}
+.migration-library-row>span{flex:1 1 155px;min-width:0;overflow-wrap:anywhere}
+.migration-library-actions{display:flex;flex:0 0 auto;gap:6px;max-width:100%;margin-left:auto}
+#panel .migration-library-actions button{white-space:nowrap;overflow-wrap:normal;word-break:normal;min-width:max-content;flex:0 0 auto;padding-inline:9px}
+.migration-libraries [data-audit]{padding:9px 10px;border:1px solid var(--line);border-radius:7px;overflow-wrap:anywhere}
+.migration-libraries [data-audit="success"]{color:#8fbd9e;border-color:#76a78b66;font-weight:500}
+.migration-libraries [data-audit="success"]::before{content:"✓ ";font-weight:bold;font-size:1.15em}
+.migration-libraries [data-audit="error"]{color:#d39a92}
+.migration-libraries [data-audit="error"]::before{content:"! "}
+body[data-theme="light"] .migration-libraries [data-audit="success"]{color:#396c4a}
+.legacy-inline{white-space:pre-line}
+.definition-editor{min-width:0;margin:8px 0}
+.definition-editor [hidden]{display:none!important}
+.definition-toolbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:3px}
+#panel .definition-toolbar button{min-height:34px;padding:4px 10px;white-space:nowrap}
+.definition-preview{margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:6px;font:14px/1.6 var(--prose-font);overflow-wrap:anywhere;white-space:pre-line}
+.definition-preview p,.definition-preview blockquote,.definition-preview h1,.definition-preview h2,.definition-preview h3,.definition-preview h4{margin:0 0 8px}
+.definition-preview blockquote{border-left:1px solid var(--line);padding-left:10px;color:var(--muted)}
