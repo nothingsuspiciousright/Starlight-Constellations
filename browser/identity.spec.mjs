@@ -88,7 +88,7 @@ test('minimal character cards and persona fallback use native click targets',asy
  await page.setViewportSize({width:390,height:740});await page.goto('/');await panel(page,'Персонажи');
  const grid=page.locator('.identity-character-grid'),tile=grid.getByRole('button',{name:'Открыть Assistant',exact:true});
  await expect(tile).toBeVisible();await expect(tile.locator('.character-tarot-name')).toHaveText('Assistant');await expect(tile.locator('button,p,.identity-detail')).toHaveCount(0);
- const add=page.getByRole('button',{name:'＋ Персонаж',exact:true}),imp=page.getByRole('button',{name:'Импорт карточки JSON / PNG',exact:true});
+ const add=page.getByRole('button',{name:'＋ Персонаж',exact:true}),imp=page.locator('button[aria-label="Импорт карточки JSON / PNG"]');
  const a=await add.boundingBox(),b=await imp.boundingBox();expect(Math.abs(a.y-b.y)).toBeLessThan(2);expect(a.height).toBeLessThanOrEqual(38);
  await tile.click();await expect(page.getByLabel('Название чата')).toBeVisible();
  await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');

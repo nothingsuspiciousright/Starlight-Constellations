@@ -414,3 +414,5 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [x] Explicit exact-name user history rename in persona binding, optional message range, revision/undo protection. Text/swipes untouched. Changed hashes intentionally trigger normal archive/evidence continuity checks. CI pending.
 
 - [x] Native renderer controls separated above imported regex scopes, persisted server-side, safe readable fallback; per-rule display guard rejects newly generated foreign HTML while retaining original scripts and raw source. Prompt rules unchanged. CI pending.
+
+- Catalogue CI 47737811743: core and Windows passed, browser failed because hidden file input and visible import button matched the same accessibility locator. Hidden input excluded from accessibility tree and test targets visible button; recheck pending.

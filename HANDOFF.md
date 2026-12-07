@@ -75,3 +75,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Explicit current-story user label rename: exact old name, new name, optional range, user rows only; immutable revision and undo. No automatic rewriting of narrative text or memory sources. Archive/evidence may need revalidation. CI pending.
 
 - Native Scripts section above Global/Preset with independent renderer toggles. Display compatibility guard skips rules generating foreign HTML, leaves safe rules and original storage intact. No arbitrary HTML execution or complete ST display parity. CI pending.
+
+- Catalogue browser CI 47737811743 failed on duplicate import-button locator only (core/Windows passed). Fixed accessibility and test target; fresh CI pending.
