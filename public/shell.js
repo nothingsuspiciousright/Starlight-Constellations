@@ -26,26 +26,27 @@ const groups=[
  ['Повествование',[['memory','◈','Chronicle · Anima'],['summary','▱','Summary · Palimpest'],['arcana','♧','Arcana & Origin']]],
  ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['backup','▣','Backup Manager'],['migration','⇥','Migration Studio'],['settings','⚙','Настройки']]]];
 const catalog={
- library:['Celestial Library','Все истории, персонажи, коллекции и ветки в одном пространстве.',[['Истории','Недавние истории','Избранное','Коллекции','Импорт библиотеки']]],
- search:['Scene Finder','Локальный поиск по фразам во всех историях, включая архивные.',[['Область поиска','Текущий чат','Чаты персонажа','Вся библиотека'],['Фильтры','Точная фраза','Повествование / recap','Автор сообщения','Группировка веток']]],
- characterChats:['Чаты персонажа','',[]],
- character:['Characters','Карточки персонажей, сценарии, приветствия и создание историй.',[]],
- persona:['Personas · Facets','Твои игровые личности, Original и независимые воплощения.',[]],
- gallery:['Celestial Gallery','Локальные портреты и визуальные референсы, отдельно от отправки модели.',[['Галерея','Portrait','Gallery','References'],['Отправка модели','Inline media','Pin to prompt','Качество / бюджет','Предпросмотр вложений']]],
- lore:['Silver Lorebooks','Мир, места, NPC, предметы и правила активации.',[['Каталог','Глобальные','Персонажные','Чатовые'],['Записи','Ключевые слова','Приоритет / глубина','Портреты','Activation trace']]],
- memory:['Chronicle · Anima · Genesis','Структурированная память, текущее состояние и проверяемые источники.',[['Chronicle','Тома и эпохи','Капсулы','Stable Memory','Deep Archive'],['Anima','Состояние сцены','Отношения','Обязательства'],['Genesis','Evidence','Кандидаты','Секреты и границы знаний']]],
- summary:['Summary · Palimpest','Every story deserves to be remembered. · Изолированная книга памяти.',[]],
- palimpest:['Palimpest','Ручная книга памяти с черновиками, версиями и явным применением.',[['Memory Book','Активная книга','Черновик','История версий','Импорт / экспорт'],['Генерация','Профиль API','Свой промпт','Checkpoint / Resume']]],
- arcana:['Arcana & Diverse Origin','Колода судьбы и творческие варианты первого ответа.',[['Arcana Fate Deck','Одна карта','Две карты','Три карты','Auto-Fate'],['Diverse Origin','Opening lenses','Environment angles','Цикл / сброс']]],
- prompt:['Prompt Engine','Управление блоками и проверяемая компиляция запроса.',[['Prompt Manager','System','Persona / Facets','Lore','Memory','History','Author’s Note'],['Контроль','Бюджет контекста','Порядок и глубина','Payload preview','Импорт пресета']]],
- regex:['Regex & Macros','Независимые конвейеры отображения и контекста.',[]],
- providers:['Connection Profiles','OpenAI-compatible API · локальные профили · запрос только по действию пользователя.',[['Провайдеры','OpenAI-compatible','Gemini','Anthropic','Custom proxy'],['Генерация','Модель','Context / Output','Sampling','Reasoning','Streaming / Inline media']]],
- observatory:['Observatory','Контекст, usage, кеш и фактические запросы.',[['Контекст','Token Counter','Recap Savings','Last request','Gemini Cache / Prefix Guardian']]],
- atmosphere:['Celestial Atmosphere','Погода, звуки и атмосфера сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
- luminance:['Luminance','Маленькие удобства для больших историй.',[['Коллекции','Lunar Bookmarks','Quote Garden','Margin Notes','Reading Ribbon'],['Инструменты','Draft Keeper','Clean Copy']]],
- backup:['Backup Manager','',[]],
- migration:['Migration Studio','Перенос библиотеки SillyTavern, проверка целостности и переключение хранилищ.',[]],
- settings:['Silver Control Atlas','Встроенные подсистемы и настройки Starlight.',[]]};
+ library:"Celestial Library",
+ search:"Scene Finder",
+ characterChats:"Чаты персонажа",
+ character:"Characters",
+ persona:"Personas · Facets",
+ gallery:"Celestial Gallery",
+ lore:"Silver Lorebooks",
+ memory:"Chronicle · Anima · Genesis",
+ summary:"Summary · Palimpest",
+ palimpest:"Palimpest",
+ arcana:"Arcana & Diverse Origin",
+ prompt:"Prompt Engine",
+ regex:"Regex & Macros",
+ providers:"Connection Profiles",
+ observatory:"Observatory",
+ atmosphere:"Celestial Atmosphere",
+ luminance:"Luminance",
+ backup:"Backup Manager",
+ migration:"Migration Studio",
+ settings:"Silver Control Atlas"
+};
 const defaults={edgeFade:18,edgeFadeTop:18,edgeFadeBottom:18,layout:'horizon',avatars:true,mobilePortraitLayout:'header',avatarSize:matchMedia('(max-width:760px)').matches?72:44,gap:12,customColors:false,textColor:'#e0dedd',accentColor:'#dedbd8',surfaceColor:'#222223',fontWeight:300,uiSize:13,composerHeight:42,backgroundPosition:'center',backgroundScale:'cover',dropFont:'Georgia,serif',theme:'dark',background:'moonlight',chatAlpha:65,font:'system-ui,sans-serif',ui:'system-ui,sans-serif',size:15,leading:1.22,letter:0,width:820,pad:16,alpha:38,blur:0,panelBlur:12,dim:22,radius:9,drop:true,dropSize:3.3,dropColor:'#dedbd8',ornaments:true,motion:true};
 const key='starlight-appearance-v1',localKey='starlight-story-appearance-v1',profileKey='starlight-theme-profiles-v1';
 function readJSON(k,fallback){try{return JSON.parse(localStorage.getItem(k)||'null')??fallback}catch{return fallback}}
@@ -129,7 +130,7 @@ function show(id,remember=true,diagnostic=null){
  finishPanelReorder();
  if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id;
  if(!panel.open)panelTrail.length=0;else if(switching&&!returningPanel&&panelDescriptor){panelTrail.push({...panelDescriptor,scroll:content.scrollTop});if(panelTrail.length>12)panelTrail.shift()}panelDescriptor={id,diagnostic};
- content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id][0];$('panel-title').title=$('panel-title').textContent;
+ content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id];$('panel-title').title=$('panel-title').textContent;
  if(id==='appearance')appearance();else{
  
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}

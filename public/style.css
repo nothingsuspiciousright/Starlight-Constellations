@@ -1313,3 +1313,40 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 #panel .model-health-detail{grid-column:2/-1;white-space:pre-line;overflow-wrap:anywhere;color:var(--muted);font-size:11px;line-height:1.5;padding:2px 6px 8px}
 #panel .model-health-detail[hidden]{display:none!important}
 #panel .model-picker .model-section-label{padding:4px 0;font-size:10px;letter-spacing:.08em}
+
+/* Celestial Polish II · Silken Controls / Glass Harmony.
+   Keep the outer module boundary; inner memory records are quiet separators.
+   Do not override semantic status colors, primary/danger actions or story geometry. */
+#panel .panel-content .panel-section{font-size:15px;font-weight:400;line-height:1.35;margin:14px 0 6px;overflow-wrap:anywhere}
+#panel .panel-content .panel-note{line-height:1.5;margin-block:5px 9px;overflow-wrap:anywhere}
+#panel .panel-content .panel-card>h3{font-size:15px;line-height:1.35;margin:0 0 6px;overflow-wrap:anywhere}
+#panel .panel-content .panel-card :is(.library-bar,.panel-toolbar,.obs-bar,.backup-controls)>button:not(.arcana-primary){margin:0;min-width:0;max-width:100%}
+#panel .panel-content :is(.library-bar,.panel-toolbar,.obs-bar,.backup-controls){min-width:0;flex-wrap:wrap;gap:5px}
+#panel .panel-content :is(.memory-view,.obs-view,.spectrum-view) .panel-card{min-width:0}
+#panel .panel-content :is(.memory-view,.obs-view) .panel-card .panel-card{border:0;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent);border-radius:0;background:transparent;box-shadow:none;padding:8px 2px;margin:5px 0}
+#panel .panel-content :is(.memory-view,.obs-view) details.panel-card>summary{cursor:pointer;min-height:32px;line-height:1.4;padding:6px 2px;overflow-wrap:anywhere}
+#panel .panel-content :is(.memory-view,.obs-view,.spectrum-view) :is(textarea,pre,select,input:not([type=checkbox],[type=radio],[type=range],[type=color])){min-width:0;max-width:100%;box-sizing:border-box}
+#panel .panel-content :is(.memory-view,.obs-view) pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#panel .panel-content .obs-line{gap:8px;padding:4px 0;line-height:1.4}
+#panel .panel-content .obs-line>span{min-width:0;overflow-wrap:anywhere}
+#panel .panel-content .obs-line>span:first-child{flex:1 1 50%}
+#panel .panel-content .obs-line>span:last-child{flex:0 1 55%}
+#panel .panel-content :is(.library-bar,.panel-toolbar,.obs-bar)>button:not(:disabled,.arcana-primary,.model-choice,.model-pin,.model-health-dot,[aria-pressed=true]):active{
+ background:var(--control-glass)!important;border-color:var(--control-edge)!important;box-shadow:none!important;text-shadow:0 0 7px color-mix(in srgb,var(--ink) 75%,transparent);filter:drop-shadow(0 0 2px color-mix(in srgb,var(--ink) 35%,transparent))
+}
+#panel .panel-content :is(button,summary,a,input,select,textarea):focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+#panel .panel-content :is(.memory-body,.obs-body,.spectrum-body,.connection-body){min-width:0}
+#panel .panel-content .library-field{min-width:0;overflow-wrap:anywhere}
+#panel .panel-content .panel-grid button{min-width:0;overflow-wrap:anywhere}
+@media(max-width:430px){
+ #panel .panel-content{padding-inline:9px}
+ #panel .panel-content :is(.memory-view,.obs-view,.spectrum-view) .panel-card{padding-inline:9px}
+ #panel .panel-content :is(.memory-view,.obs-view) .panel-card .panel-card{padding-inline:2px}
+ #panel .panel-content .panel-grid{gap:5px}
+ #panel .panel-content .panel-grid .atlas-section-label{white-space:normal}
+ #panel .panel-content .obs-line{gap:6px}
+}
+@media(pointer:coarse){
+ #panel .panel-content :is(.library-bar,.panel-toolbar,.obs-bar)>button:not(.icon-button){min-height:36px}
+ #panel .panel-content :is(.memory-view,.obs-view) details.panel-card>summary{min-height:36px}
+}

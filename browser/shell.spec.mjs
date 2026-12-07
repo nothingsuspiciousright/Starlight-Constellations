@@ -87,3 +87,14 @@ test('control atlas does not label functional panels as mockups',async({page})=>
  test('native Arcana spreads and independent Corvus HUD controls',async({page})=>{await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('[data-section-key="arcana"]').click();await expect(page.locator('.native-arcana .st-tarot-card-slot')).toHaveCount(1);await page.getByRole('button',{name:'🔮 Триплет (3)',exact:true}).click();await expect(page.locator('.native-arcana .st-tarot-card-slot')).toHaveCount(3);await page.getByRole('button',{name:'Перевернуть карту'}).first().click();await expect(page.locator('.native-arcana .st-tarot-card-slot.flipped')).toHaveCount(1);await expect(page.getByLabel('Показывать HUD Mens Sana')).toBeChecked();await page.getByLabel('Показывать HUD Mens Sana').uncheck();await page.getByLabel('Corvus включён').check();await expect(page.getByLabel('Corvus включён')).toBeChecked();await expect(page.getByLabel('Показывать HUD Mens Sana')).not.toBeChecked()});
 
 test('beta library has no test-story generation control',async({page})=>{await page.goto('/');await page.locator('.mobile-menu').click();await expect(page.locator('.library-view')).toBeVisible();await expect(page.getByRole('button',{name:/Заполнить тестовыми историями/})).toHaveCount(0)});
+
+test('Celestial Polish: compact settings at 320px with keyboard focus and no sideways overflow',async({page})=>{
+ await page.setViewportSize({width:320,height:680});await page.goto('/');
+ await page.locator('.header-actions [data-panel="settings"]').click();
+ const grid=page.locator('#panel .panel-grid');await expect(grid).toBeVisible();
+ expect(await grid.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+ const first=grid.locator('button').first();await first.focus();
+ await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement?.closest('#panel')!==null)).toBe(true);
+ await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');
+ expect(await page.locator('#panel-content').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+});
