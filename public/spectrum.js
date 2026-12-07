@@ -11,8 +11,8 @@ function choice(host,label,options,value){const l=el('label','library-field',lab
 function download(name,data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function mountUtilityPrompts(host,preset,readonly=false){
  const panel=el('details','panel-card utility-prompts'),values=utilityPrompts(preset),inputs={};
- panel.append(el('summary','','✧ Utility Prompts · 3'),el('p','panel-note','Служебные инструкции только для соответствующего действия. Роль user в запросе, не сообщение в истории. Обычный свайп не добавляет utility prompt. Эти поля не входят в порядок модулей. Для Assistant используется отдельное встроенное продолжение.'));
- const labels={opening:['First Opening','Первое вступление в пустой истории'],openingSwipe:['Opening Swipe','Альтернативное вступление при свайпе без предшествующего диалога'],continue:['Continue','Продолжение последнего ответа']};
+ panel.append(el('summary','','✧ Utility Prompts · 4'),el('p','panel-note','Служебные инструкции только для соответствующего действия. Вступление и продолжение используют роль user; Web Search Guidance — system только при разрешённом поиске. Не записываются в историю. Эти поля не входят в порядок модулей. Для Assistant используется отдельное встроенное продолжение.'));
+ const labels={opening:['First Opening','Первое вступление в пустой истории'],openingSwipe:['Opening Swipe','Альтернативное вступление при свайпе без предшествующего диалога'],continue:['Continue','Продолжение последнего ответа'],webSearch:['Web Search Guidance','Автоматический поиск: указания модели, не техническая гарантия приватности']};
  for(const [key,[label,description]] of Object.entries(labels)){
   const section=el('section','utility-prompt-entry'),area=field(section,label,values[key],'textarea');area.rows=4;area.maxLength=16000;area.readOnly=readonly;inputs[key]=area;
   section.append(el('p','panel-note',description));if(!readonly)section.append(button('↺ По умолчанию',()=>{area.value=utilityDefaults[key]}));panel.append(section);

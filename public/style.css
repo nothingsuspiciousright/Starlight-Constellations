@@ -962,3 +962,5 @@ body[data-theme="light"] .migration-libraries [data-audit="success"]{color:#396c
 #panel .connection-delete-actions button{color:var(--muted)}
 #panel .connection-save-status:empty{display:none}
 @media(max-width:360px){#panel .connection-save-actions{grid-template-columns:minmax(0,1fr)}}
+
+.celestial-references .celestial-reference{display:block;color:var(--muted);overflow-wrap:anywhere;padding:5px 0;text-decoration:underline;text-underline-offset:3px}.celestial-reference:hover{color:var(--ink)}

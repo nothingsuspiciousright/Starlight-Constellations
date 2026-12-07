@@ -1,3 +1,4 @@
+import {safeReferences} from './provider-options.js';
 export function prefixHeights(heights){const p=new Float64Array(heights.length+1);for(let i=0;i<heights.length;i++)p[i+1]=p[i]+heights[i];return p}
 
 export function rowAt(prefix,y){if(prefix.length<=1)return 0;let l=0,r=prefix.length-1;while(l+1<r){const m=(l+r)>>>1;if(prefix[m]<=y)l=m;else r=m}return l}
@@ -47,10 +48,10 @@ export function messageMeta(m,chosen,overridden,text){
  const generationMs=m.is_user||m.is_system?null:timing(info)??(overridden?null:timing(m));
  return {model,generationMs,tokenLabel:'≈'+estimate(text)+'t'+(recap?' (recap: ≈'+estimate(recap)+'t)':'')};
 }
-export function parseMessage(raw,id,variant){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const overridden=Number.isInteger(variant)&&typeof swipes[variant]==='string';const chosen=overridden?variant:Number.isInteger(m.swipe_id)?m.swipe_id:0;const text=overridden?swipes[chosen]:String(m.mes??'');return {...messageMeta(m,chosen,overridden,text),assistantWelcome:m.extra?.assistant_welcome===true,id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String((overridden?m.swipe_info?.[chosen]?.send_date:m.send_date)??''),text:overridden?swipes[chosen]:String(m.mes??""),reasoning:typeof m.swipe_info?.[chosen]?.extra?.reasoning==='string'?m.swipe_info[chosen].extra.reasoning:!overridden&&typeof m.extra?.reasoning==='string'?m.extra.reasoning:'',swipes,chosen}}
+export function parseMessage(raw,id,variant){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const overridden=Number.isInteger(variant)&&typeof swipes[variant]==='string';const chosen=overridden?variant:Number.isInteger(m.swipe_id)?m.swipe_id:0;const text=overridden?swipes[chosen]:String(m.mes??'');return {...messageMeta(m,chosen,overridden,text),references:safeReferences(overridden?m.swipe_info?.[chosen]?.extra?.references:m.swipe_info?.[chosen]?.extra?.references??m.extra?.references),assistantWelcome:m.extra?.assistant_welcome===true,id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String((overridden?m.swipe_info?.[chosen]?.send_date:m.send_date)??''),text:overridden?swipes[chosen]:String(m.mes??""),reasoning:typeof m.swipe_info?.[chosen]?.extra?.reasoning==='string'?m.swipe_info[chosen].extra.reasoning:!overridden&&typeof m.extra?.reasoning==='string'?m.extra.reasoning:'',swipes,chosen}}
 
 export function trimCache(cache,keep,maxRows=96,maxBytes=16*1024*1024){
- const cost=r=>2*(r.text.length+r.name.length+r.date.length+(r.reasoning?.length||0)+(r.displayText?.length||0)+(r.model?.length||0)+(r.tokenLabel?.length||0))+256;
+ const cost=r=>2*(r.text.length+r.name.length+r.date.length+(r.reasoning?.length||0)+(r.displayText?.length||0)+(r.model?.length||0)+(r.tokenLabel?.length||0)+(r.references??[]).reduce((n,x)=>n+x.url.length+x.title.length,0))+256;
  let bytes=0;for(const row of cache.values())bytes+=cost(row);
  for(const [id,row] of cache){if(cache.size<=maxRows&&bytes<=maxBytes)break;if(keep.has(id))continue;bytes-=cost(row);cache.delete(id)}
  return bytes;

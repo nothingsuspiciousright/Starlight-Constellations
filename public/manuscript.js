@@ -1,3 +1,4 @@
+import {safeReferences} from './provider-options.js';
 import {nativeSettings} from './regex-core.js';
 import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerWeather,legacyInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
@@ -78,6 +79,7 @@ export function renderManuscript(article,row,mode,folds,config){
  }
  if(!added){article.append(body)}
  if(large)article.append(el('div','muted','Очень длинное сообщение · упрощённый рендеринг'));
+ if(mode!=='book'&&row.role==='assistant'){const refs=safeReferences(row.references);if(refs.length){const d=el('details','recap celestial-references');d.append(el('summary','','✧ Celestial References · '+refs.length));const list=el('div','fold-content');for(const r of refs){const link=el('a','celestial-reference',r.title||new URL(r.url).hostname);link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';list.append(link)}d.append(list);article.append(d)}}
 }
 
 export function reconcileStream(host,next){

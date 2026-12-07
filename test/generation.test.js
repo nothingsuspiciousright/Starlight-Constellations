@@ -119,3 +119,15 @@ test('Gemini 4 reasoning capability mapping, official sampler omission and safe 
  const direct=connection({...config,endpoint:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-4-neon',temperature:1,top_p:1,reasoning:'xhigh'});assert.equal(direct.params.temperature,undefined);assert.equal(direct.params.top_p,undefined);assert.equal(direct.params.reasoning_effort,'xhigh');
  const proxy=connection({...config,model:'gemini-4-neon',temperature:1,top_p:1,reasoning:'xhigh'});assert.equal(proxy.params.temperature,1);
 });
+
+test('provider options are opt-in and route-specific, Claude auto search returns safe citations',async()=>{
+ const {providerOptions,safeReferences}=await import('../public/provider-options.js');
+ assert.equal(providerOptions('gemini-4-neon','gemini').webSearch,false);
+ assert.equal(providerOptions('claude-opus-4-6','openai').webSearch,false);
+ assert.equal(providerOptions('claude-opus-4-6','anthropic').webSearch,true);
+ const g=connection({...config,model:'gpt-5',verbosity:'high',imageQuality:'low'});assert.equal(g.params.verbosity,'high');assert.equal(g.imageQuality,'low');assert.equal(connection(config).params.verbosity,undefined);
+ const c={...connection(config),protocol:'anthropic',stream:false,webSearch:true};
+ let calls=0;const r=await requestCompletion(c,[{role:'user',content:'hi'}],100,signal(),()=>{},async(url,o)=>{calls++;assert.deepEqual(JSON.parse(o.body).tools,[{type:'web_search_20250305',name:'web_search',max_uses:3}]);return Response.json({content:[{type:'server_tool_use',name:'web_search'},{type:'web_search_tool_result',content:[]},{type:'text',text:'Answer',citations:[{type:'web_search_result_location',url:'https://example.org/a',title:'Example'},{type:'web_search_result_location',url:'javascript:alert(1)',title:'bad'}]}],stop_reason:'end_turn'})});assert.equal(calls,1);assert.deepEqual(r.references,[{url:'https://example.org/a',title:'Example'}]);assert.equal(r.text,'Answer');assert.deepEqual(safeReferences([{url:'https://user:pass@example.org'}]),[]);
+ const gem={...connection(config),protocol:'gemini',model:'gemini-4-neon',stream:false,imageQuality:'medium',requestReasoning:true,params:{reasoning_effort:'high'}};
+ await requestCompletion(gem,[{role:'user',content:[{type:'text',text:'hi'},{type:'image_url',image_url:{url:'data:image/png;base64,AAAA'}}]}],100,signal(),()=>{},async(url,o)=>{const p=JSON.parse(o.body);assert.deepEqual(p.generationConfig.thinkingConfig,{thinkingLevel:'high',includeThoughts:true});assert.equal(p.generationConfig.mediaResolution,'MEDIA_RESOLUTION_MEDIUM');assert.equal(p.tools,undefined);return Response.json({candidates:[{content:{parts:[{text:'Answer'}]},finishReason:'STOP'}]})});
+});
