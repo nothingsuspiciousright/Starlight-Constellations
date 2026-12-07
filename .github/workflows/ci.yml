@@ -1,12 +1,16 @@
 name: First Light checks
 on:
   workflow_dispatch:
+  push:
+    branches: ['dev/first-light-0.0.2']
 concurrency:
   group: first-light-${{ github.ref }}
   cancel-in-progress: true
-# Economy mode: run locally during development; dispatch full CI explicitly.
+# Economy mode: ordinary development pushes skip jobs. Explicit [beta-ci]
+# commits and manual dispatches run the complete suite.
 jobs:
   core:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[beta-ci]')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -15,6 +19,7 @@ jobs:
           node-version: 22
       - run: npm test
   windows-smoke:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[beta-ci]')
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +29,7 @@ jobs:
       - run: npm test
       - run: node scripts/windows-smoke.mjs
   browser:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[beta-ci]')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +50,7 @@ jobs:
           retention-days: 7
 
   migration-scale:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[beta-ci]')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
