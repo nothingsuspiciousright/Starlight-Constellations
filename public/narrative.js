@@ -8,6 +8,7 @@ const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cl
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
 let active=null,serial=0,busy=false,opening=false,generation=null,activePersona=null;
+const facetPortrait=(item,id)=>item?.facets?.find(f=>f.id===id)?.portrait??item?.portrait??null;
 const stop=$('generation-stop');
 export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,assistant:active.assistant===true,messages:active.messages,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
 export async function adoptMemoryRevision(expected,revision){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась; обнови её');const a=active,ticket=serial;busy=true;sync();try{const adopted=await adoptRevision(a,revision,ticket);if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('История изменилась')}else if(!adopted)throw Error('История изменилась');return currentStory()}finally{busy=false;sync()}}
@@ -27,7 +28,7 @@ let personaEpoch=0;
 function closePersonas(){personaEpoch++;personaPopup.hidden=true;personaButton.setAttribute('aria-expanded','false')}
 document.addEventListener('starlight:identity-saved',e=>{
  const item=e.detail;if(!active||!item?.id)return;
- if(active.identity?.persona===item.id){activePersona={name:item.facets?.find(f=>f.id===active.identity?.facet)?.name||item.name,portrait:item.portrait};refreshIdentityPortrait(active.id,'user',item.portrait);paintPersonaButton()}
+ if(active.identity?.persona===item.id){activePersona={name:item.facets?.find(f=>f.id===active.identity?.facet)?.name||item.name,portrait:facetPortrait(item,active.identity.facet)};refreshIdentityPortrait(active.id,'user',activePersona.portrait);paintPersonaButton()}
  if(active.identity?.character===item.id)refreshIdentityPortrait(active.id,'assistant',item.portrait);
 });
 let paintedPersona='';
@@ -55,7 +56,7 @@ async function openPersonas(){
  }
  function showFacets(item){facetHost.replaceChildren();if(!item.facets?.length){choose(item.id,null);return}
   facetHost.append(el('p','persona-quick-status',item.name+' · воплощение'));
-  for(const [id,name] of [[null,'Original'],...item.facets.map(f=>[f.id,f.name])]){const b=button(name,()=>choose(item.id,id));b.disabled=locked;b.setAttribute('aria-pressed',String(binding.persona===item.id&&(binding.facet??null)===id));facetHost.append(b)}facetHost.scrollIntoView({block:'nearest'});
+  for(const [id,name] of [[null,'Original'],...item.facets.map(f=>[f.id,f.name])]){const b=button(name,()=>choose(item.id,id));const h=facetPortrait(item,id);if(h){const img=el('img','facet-picker-portrait');img.src='/api/identity/asset/'+h;img.alt='';b.prepend(img)}b.disabled=locked;b.setAttribute('aria-pressed',String(binding.persona===item.id&&(binding.facet??null)===id));facetHost.append(b)}facetHost.scrollIntoView({block:'nearest'});
  }
  function render(){grid.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();for(const item of items.filter(x=>!q||x.name.toLocaleLowerCase().includes(q))){
   const b=button('',()=>showFacets(item));b.className='persona-tarot';b.title=item.name;b.setAttribute('aria-label','Выбрать персону '+item.name);b.setAttribute('aria-pressed',String(binding.persona===item.id));b.disabled=locked;
@@ -63,16 +64,22 @@ async function openPersonas(){
   b.append(portrait,el('span','persona-tarot-name',item.name));if(binding.persona===item.id)b.append(el('span','persona-selected-star','✦'));grid.append(b);
  }if(!grid.children.length)grid.append(el('p','persona-quick-status','Нет подходящих персон.'))}
  filter.oninput=render;const clear=button('Без персоны',()=>choose(null,null));clear.disabled=locked;clear.className='persona-clear';
- const outfits=el('div','persona-quick-outfits'),current=items.find(x=>x.id===binding.persona);
- if(current?.portraitVariants?.length){
-  outfits.append(el('p','persona-quick-status','✧ Образы · '+current.name));const strip=el('div','persona-wardrobe-grid');
-  for(const hash of [current.portrait,...current.portraitVariants].filter(Boolean)){
-   const tile=button('',async()=>{if(!still()||saving||hash===current.portrait)return;saving=true;for(const b of personaContent.querySelectorAll('button'))b.disabled=true;try{
-    const r=await fetch('/api/identity/'+current.id,{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({revision:current.revision,portrait:hash})});
+ const outfits=el('div','persona-quick-outfits'),current=items.find(x=>x.id===binding.persona),currentFacet=current?.facets?.find(f=>f.id===binding.facet),wardrobe=currentFacet??current;
+ if(wardrobe&&(wardrobe.portraitVariants?.length||currentFacet?.portrait)){
+  outfits.append(el('p','persona-quick-status','✧ Образы · '+wardrobe.name));const strip=el('div','persona-wardrobe-grid');
+  for(const hash of [...(currentFacet?[null]:[]),...new Set([wardrobe.portrait,...(wardrobe.portraitVariants??[])].filter(Boolean))]){
+   const tile=button('',async()=>{if(!still()||saving||hash===(wardrobe.portrait??null))return;saving=true;for(const b of personaContent.querySelectorAll('button'))b.disabled=true;try{
+    let patch={revision:current.revision,portrait:hash};
+    if(currentFacet){
+     const get=await fetch('/api/identity/'+current.id),full=await get.json();if(!get.ok||full.revision!==current.revision||!full.facets?.some(f=>f.id===currentFacet.id))throw Error('Персона изменилась. Открой выбор заново.');
+     if(!still())return;
+     patch={revision:full.revision,facets:full.facets.map(f=>f.id===currentFacet.id?{...f,portrait:hash}:f)};
+    }
+    const r=await fetch('/api/identity/'+current.id,{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(patch)});
     const v=await r.json();if(!r.ok)throw Error(v.error||'Не удалось сменить портрет');
     document.dispatchEvent(new CustomEvent('starlight:identity-saved',{detail:v}));if(still())closePersonas();
    }catch(e){if(still()){status.textContent=e.message;for(const b of personaContent.querySelectorAll('button'))b.disabled=locked;for(const b of strip.querySelectorAll('button'))b.disabled=false;saving=false}}});
-   tile.className='persona-outfit';tile.setAttribute('aria-label',hash===current.portrait?'Текущий образ':'Сменить образ');tile.setAttribute('aria-pressed',String(hash===current.portrait));const img=el('img');img.src='/api/identity/asset/'+hash;img.alt='';img.loading='lazy';tile.append(img);if(hash===current.portrait)tile.append(el('span','persona-outfit-star','✦'));strip.append(tile);
+   tile.className='persona-outfit';tile.setAttribute('aria-label',hash===null?'Наследовать портрет персоны':hash===wardrobe.portrait?'Текущий образ':'Сменить образ');tile.setAttribute('aria-pressed',String(hash===(wardrobe.portrait??null)));const display=hash??current.portrait;if(display){const img=el('img');img.src='/api/identity/asset/'+display;img.alt='';img.loading='lazy';tile.append(img)}else tile.append(el('span','','↳'));if(hash===null)tile.append(el('span','facet-inherit-mark','↳'));if(hash===(wardrobe.portrait??null))tile.append(el('span','persona-outfit-star','✦'));strip.append(tile);
   }outfits.append(strip);
  }
  personaContent.replaceChildren(status,outfits,filter,grid,facetHost,clear);render();
@@ -130,7 +137,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  let v=await(await api('/'+id)).json();
  if(v.lazy){if(ticket!==serial||!guard())return false;const loader=beginLoading('✧ Архив истории',{detail:'Подготавливаю рабочую историю…'});try{v=await(await api('/'+id+'/materialize',{})).json()}finally{loader.end()}if(ticket!==serial||!guard())return false}
  const links=v.identity||{};
- const [blob,identities]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,{portrait:data.portrait,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
+ const [blob,identities]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,{portrait:role==='user'?facetPortrait(data,links.facet):data.portrait,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft();const saved=readDraft(id);draft.value=typeof saved.text==='string'?saved.text:'';$('narrative-role').value=saved.role==='assistant'?'assistant':'user'}
@@ -141,7 +148,7 @@ async function adoptRevision(a,revision,ticket,identityChanged=false){
  if(ticket!==serial||active?.id!==a.id)return false;
  if(delta.reload)return null;
  let options={};if(identityChanged){
-  const links=delta.story.identity||{},entries=await Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{const res=await fetch('/api/identity/'+id);if(!res.ok)throw Error('Не удалось загрузить портрет');const data=await res.json();return [role,{...data,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}));
+  const links=delta.story.identity||{},entries=await Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{const res=await fetch('/api/identity/'+id);if(!res.ok)throw Error('Не удалось загрузить портрет');const data=await res.json();return [role,{...data,portrait:role==='user'?facetPortrait(data,links.facet):data.portrait,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}));
   if(ticket!==serial||active?.id!==a.id)return false;
   const identities=Object.fromEntries(entries);activePersona=identities.user??null;options={portraits:Object.fromEntries(entries.map(([k,v])=>[k,v.portrait])),names:Object.fromEntries(entries.map(([k,v])=>[k,v.name]))};
  }

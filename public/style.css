@@ -837,3 +837,10 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .persona-outfit-star{position:absolute;right:4px;top:3px;font-size:11px;color:var(--accent);text-shadow:0 1px 5px #000}
 #panel .persona-outfit-cell>button:not(.persona-outfit){min-height:24px;padding:0;margin:0;font-size:12px;line-height:1}
 .persona-quick-outfits{margin-bottom:5px}
+
+/* ✧ Facet wardrobe inherits the parent without creating a persona. */
+.facet-wardrobe{display:grid;gap:4px;margin:0 0 8px}
+.facet-wardrobe .panel-section{font-size:12px;margin:0 0 3px}
+#panel .facet-inherit{font-size:19px;color:var(--ink)}
+.facet-picker-portrait{width:24px;height:30px;object-fit:cover;border-radius:4px;margin-right:6px;vertical-align:middle}
+.facet-inherit-mark{position:absolute;bottom:2px;left:4px;font-size:12px;text-shadow:0 1px 5px #000}

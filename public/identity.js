@@ -120,9 +120,20 @@ export function mountIdentity(parent,mode){
   }else if(item.kind==='persona'){
    if(!galleryOnly){
     const n=field(body,'Имя персоны',draft.name),desc=field(body,'Original · описание',draft.description,true),fs=el('div','identity-options'),editors=[];body.append(el('h3','panel-section','Facets · воплощения'),fs);
-    function facet(f={id:uid(),name:'Новый вариант',description:''}){const card=el('div','panel-card');const name=field(card,'Название Facet',f.name),description=field(card,'Описание Facet',f.description,true);editors.push({id:f.id,name,description});fs.append(card)}
+    function facet(f={id:uid(),name:'Новый вариант',description:''}){
+     const card=el('div','panel-card'),look=el('div','facet-wardrobe'),grid=el('div','persona-wardrobe-grid');
+     const state={id:f.id,portrait:f.portrait??null,portraitVariants:[...(f.portraitVariants??[])]};
+     function select(h){const variants=state.portraitVariants.filter(x=>x!==h);if(state.portrait&&state.portrait!==h&&!variants.includes(state.portrait))variants.push(state.portrait);if(variants.length>40)throw Error('До 40 дополнительных портретов Facet');state.portrait=h;state.portraitVariants=variants;paintFacet()}
+     function paintFacet(){grid.replaceChildren();const inherit=button('↳',guard(async()=>select(null)));inherit.className='persona-outfit facet-inherit';inherit.title='Портрет родительской персоны';inherit.setAttribute('aria-label','Наследовать портрет персоны');inherit.setAttribute('aria-pressed',String(!state.portrait));grid.append(inherit);
+      for(const h of [state.portrait,...state.portraitVariants].filter(Boolean)){const cell=el('div','persona-outfit-cell'),tile=button('',guard(async()=>select(h)));tile.className='persona-outfit';tile.title=h===state.portrait?'Текущий портрет Facet':'Выбрать портрет Facet';tile.setAttribute('aria-label',tile.title);tile.setAttribute('aria-pressed',String(h===state.portrait));tile.append(image(h));if(h===state.portrait)tile.append(el('span','persona-outfit-star','✦'));cell.append(tile);if(h!==state.portrait){const remove=button('×',()=>{state.portraitVariants=state.portraitVariants.filter(x=>x!==h);paintFacet()});remove.setAttribute('aria-label','Убрать дополнительный портрет Facet');cell.append(remove)}grid.append(cell)}
+     }
+     look.append(el('h3','panel-section','✧ Facet Wardrobe'),grid);paintFacet();
+     fileInput(look,'Загрузить портрет Facet','image/png,image/jpeg,image/webp',guard(async([file])=>select((await api('/asset',file,true)).hash)));
+     fileInput(look,'Добавить образы Facet','image/png,image/jpeg,image/webp',guard(async files=>{for(const file of files){if(state.portraitVariants.length>=40)break;const h=(await api('/asset',file,true)).hash;if(h!==state.portrait&&!state.portraitVariants.includes(h))state.portraitVariants.push(h)}paintFacet()}),true);
+     card.append(look);const name=field(card,'Название Facet',f.name),description=field(card,'Описание Facet',f.description,true);editors.push({state,name,description});fs.append(card)
+    }
     for(const f of draft.facets||[])facet(f);body.append(button('＋ Facet',()=>facet()));
-    collect=()=>({name:n.value,description:desc.value,facets:editors.map(f=>({id:f.id,name:f.name.value,description:f.description.value}))});
+    collect=()=>({name:n.value,description:desc.value,facets:editors.map(f=>({...f.state,name:f.name.value,description:f.description.value}))});
    }else collect=()=>({name:draft.name,description:draft.description,facets:draft.facets});
   }else{
    const n=field(body,'Название лорбука',draft.name),global=checkbox(body,'Global World Info · все RP-чаты',draft.global),editor=mountLoreEditor(body,draft.payload);

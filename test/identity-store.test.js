@@ -60,3 +60,16 @@ test('persona portrait wardrobe swaps without changing identity, facets or locke
  assert.deepEqual((await identity.list()).items.find(x=>x.id===p.id).portraitVariants,[b.hash]);
  await assert.rejects(identity.save({revision:p.revision,portraitVariants:['0'.repeat(64)]},p.id));
 });
+
+test('facet wardrobe is independent, inherits parent and retains old portraits without changing bindings',async t=>{
+ const {identity,stories}=await setup(t);const a=await identity.upload(pixel),b=await identity.upload(Buffer.concat([pixel,Buffer.from('facet one')])),c=await identity.upload(Buffer.concat([pixel,Buffer.from('facet two')]));
+ let p=await identity.save({kind:'persona',name:'Mell',description:'Original',portrait:a.hash,facets:[{name:'Gretel',description:'Gretel',portrait:b.hash,portraitVariants:[c.hash]},{name:'Wendy',description:'Wendy'}]});
+ const facet=p.facets[0].id,s=await stories.create({title:'Facet looks',text:'Hi',binding:{persona:p.id,facet,locked:true}});
+ p=await identity.save({revision:p.revision,facets:p.facets.map(f=>f.id===facet?{...f,portrait:c.hash}:f)},p.id);
+ assert.equal(p.portrait,a.hash);assert.equal(p.facets[0].portrait,c.hash);assert.deepEqual(p.facets[0].portraitVariants,[b.hash]);assert.equal(p.facets[1].portrait,undefined);
+ p=await identity.save({revision:p.revision,facets:p.facets.map(f=>f.id===facet?{id:f.id,name:f.name,description:f.description}:f)},p.id);assert.equal(p.facets[0].portrait,c.hash);
+ p=await identity.save({revision:p.revision,facets:p.facets.map(f=>f.id===facet?{...f,portrait:null}:f)},p.id);
+ assert.equal(p.facets[0].portrait,null);assert.deepEqual(p.facets[0].portraitVariants,[b.hash,c.hash]);assert.deepEqual((await stories.snapshot(s.id)).identity,s.identity);
+ const info=(await identity.list()).items.find(x=>x.id===p.id);assert.equal(info.facets[0].portrait,null);assert.deepEqual(info.facets[0].portraitVariants,[b.hash,c.hash]);
+ await assert.rejects(identity.save({revision:p.revision,facets:p.facets.map(f=>f.id===facet?{...f,portrait:'0'.repeat(64)}:f)},p.id));
+});

@@ -135,3 +135,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Persona wardrobe: dedicated portraitVariants asset hashes, retained prior active portrait on swap, profile editor and current-persona quick picker; global appearance of the same persona, not a Facet or story binding. No extra image media automatically selected. Tests added, real UI/CI pending.
 
 - Lazy stable ID fix 89d84e4 passed Core; Windows/browser still running when checked. File-level lazy resume: persistent complete SHA-256 checkpoints, recheck and repair, hardlink staging/copy fallback, repeated preflight, progress including reused count, atomic final publication and best-effort cache cleanup. Added cancellation/corruption/retry test. Conversion restarts; hard-kill/device and cross-process acceptance not complete. CI pending.
+
+- Facet Wardrobe: optional per-facet active portrait and up to 40 variants, fallback to parent, previous portrait retained even on inherit. Profile editor and bound-facet quick switch; changes only identity appearance, not story binding or descriptions; global per facet, not per-chat. Backend regression added; CI and visual acceptance pending.
