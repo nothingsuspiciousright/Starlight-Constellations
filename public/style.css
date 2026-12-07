@@ -430,3 +430,48 @@ body[data-assistant=on] #quick-persona{display:none}.assistant-card .library-cov
 
 /* Prefer a true 3px Chromium scrollbar; Firefox uses its thin native setting. */
 @supports selector(::-webkit-scrollbar){:is(#viewport,#panel,#panel-content,.arcana-inner,.rail,.inspector,.spectrum-blocks,.fold-content,#narrative-dialog){scrollbar-width:auto;scrollbar-color:auto}}
+
+/* P08.4 — Celestial Glass: one silver control surface, original Arcana corners. */
+:root{
+ --control-glass:linear-gradient(145deg,color-mix(in srgb,var(--ink) 5%,transparent),color-mix(in srgb,var(--ink) 1%,transparent) 75%);
+ --control-edge:color-mix(in srgb,var(--ink) 17%,transparent);
+ --control-hover:color-mix(in srgb,var(--ink) 9%,transparent);
+}
+#panel :is(button,.file,.library-export):not(.prompt-grip,.prompt-row-title,.model-choice,.icon-button,.persona-tarot,#panel-close):not([aria-pressed=true]),
+#narrative-dialog .panel-content button,
+#panel :is(select,input:not([type=checkbox],[type=range],[type=color],[type=radio]),textarea),
+.arcana-popover :is(select,input,.file),
+#persona-popover :is(.persona-quick-facets button,.persona-clear):not([aria-pressed=true]){
+ background:var(--control-glass);border:1px solid var(--control-edge);box-shadow:none;
+ font-weight:300;color:var(--ink);text-shadow:none;
+}
+#panel :is(button,.file,.library-export):not(.prompt-grip,.prompt-row-title,.model-choice,.icon-button,.persona-tarot,#panel-close):not(:disabled):is(:hover,:active),
+#narrative-dialog .panel-content button:not(:disabled):is(:hover,:active),
+#persona-popover :is(.persona-quick-facets button,.persona-clear):not(:disabled):is(:hover,:active){
+ background:var(--control-hover);border-color:color-mix(in srgb,var(--ink) 32%,transparent);box-shadow:none;
+}
+#panel button[aria-pressed=true]:not(.model-choice){background:color-mix(in srgb,var(--ink) 13%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 44%,transparent)}
+#panel .panel-content input[type=file]::file-selector-button{
+ font:inherit;color:var(--ink);background:var(--control-glass);border:1px solid var(--control-edge);border-radius:5px;padding:4px 8px;margin-inline-end:7px;cursor:pointer;
+}
+#panel .panel-content input[type=file]::file-selector-button:hover{background:var(--control-hover)}
+#panel button.arcana-primary{
+ position:relative;isolation:isolate;width:100%;min-height:48px;padding:10px 24px;
+ border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:10px;
+ background:var(--control-glass);font-weight:300;letter-spacing:.025em;white-space:normal;
+}
+#panel button.arcana-primary::after{
+ content:"";position:absolute;inset:4px;pointer-events:none;border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);border-radius:6px;
+ background-image:var(--arcana-filigree);background-position:left top,right top,right bottom,left bottom;background-repeat:no-repeat;background-size:20px 20px;
+}
+body[data-ornaments=off] #panel button.arcana-primary::after{background-image:none}
+#panel .persona-binding{margin:12px 0}
+#panel .persona-binding select{min-height:44px}
+#panel .identity-detail .identity-active-label{font-size:10px;color:var(--accent);font-weight:300}
+/* Keep the title independent of busy/disabled and avoid changing the header width on swipes. */
+.masthead .brand{flex:1 1 0;min-width:0}
+.masthead .horizon-nav{flex-shrink:0}
+#brand-title[data-story=true]{overflow:visible}
+#brand-title[data-story=true] #brand-name{font-size:var(--fitted-title,13px);line-height:1.16;letter-spacing:.025em;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip}
+#brand-title[data-story=true]:disabled{opacity:1}
+#brand-title[data-story=true]:is(:hover,:active){background:transparent;border:0;box-shadow:none}

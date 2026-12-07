@@ -61,8 +61,29 @@ function draftKey(id){return 'starlight-draft:'+id}
 function saveDraft(){if(active)try{localStorage.setItem(draftKey(active.id),JSON.stringify({text:draft.value,role:$('narrative-role').value}))}catch{}}
 function readDraft(id){try{return JSON.parse(localStorage.getItem(draftKey(id))||'{}')}catch{return {}}}
 function swipeState(row){return {busy:busy||!active,connected:!!active&&row.id===active.messages-1&&row.role==='assistant'&&!!selectedConnection(active.id)}}
+const brandTitle=$('brand-title'),brandName=$('brand-name'),brandSubtitle=$('brand-subtitle');
+let titleFitFrame=0,lastTitleWidth=-1;
+function fitStoryTitle(){
+ if(titleFitFrame)return;
+ titleFitFrame=requestAnimationFrame(()=>{
+  titleFitFrame=0;if(brandTitle.dataset.story!=='true')return;
+  const width=brandTitle.clientWidth;if(!width)return;
+  // Measure only when the story or available width changes, never during a swipe.
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return;
+  const css=getComputedStyle(brandName),text=brandName.textContent;
+  let size=15;const chars=Array.from(text).length;
+  for(;size>11;size-=.5){ctx.font=css.fontWeight+' '+size+'px '+css.fontFamily;if(ctx.measureText(text).width+chars*size*.025<=width-2)break}
+  brandTitle.style.setProperty('--fitted-title',size+'px');
+ });
+}
+new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(width!==lastTitleWidth){lastTitleWidth=width;fitStoryTitle()}}).observe(brandTitle);
+document.fonts?.ready.then(fitStoryTitle);
 function sync(){
- $('brand-name').textContent=active?.title||'STARLIGHT';$('brand-subtitle').hidden=!!active;$('brand-title').disabled=!active||busy;$('brand-title').title=active?'Переименовать чат':'Starlight Constellations';
+ const title=active?.title||'STARLIGHT',isStory=String(!!active);
+ if(brandName.textContent!==title||brandTitle.dataset.story!==isStory){
+  brandName.textContent=title;brandTitle.dataset.story=isStory;brandSubtitle.hidden=!!active;fitStoryTitle();
+ }
+ brandTitle.disabled=!active||busy;brandTitle.title=active?'Переименовать чат · '+title:'Starlight Constellations';
  document.body.dataset.assistant=active?.assistant?'on':'off';const enabled=!!active,connection=active?selectedConnection(active.id):null;tools.hidden=!enabled;draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?(connection?'Продолжение истории…':'Добавить сообщение вручную…'):'Открой рабочую историю…';
  draft.setAttribute('aria-label',enabled?'Черновик сообщения':'Поле ввода будущей генерации');send.setAttribute('aria-label',enabled?(connection?'Отправить модели':'Добавить сообщение'):'Отправить — пока недоступно');send.title=connection?'Отправить модели '+connection.model:enabled?'Сохранить сообщение без API':'Открой рабочую историю';stop.hidden=!generation;send.hidden=!!generation;$('generation-repeat').hidden=$('generation-continue').hidden=!connection;$('generation-repeat').disabled=$('generation-continue').disabled=$('generation-manual').disabled=busy||!enabled;
  $('composer-status').textContent=enabled?(connection?connection.model:'Ручное редактирование'):'Только чтение';
@@ -182,7 +203,7 @@ $('narrative-refresh').onclick=async()=>{if(!active||busy)return;try{await openS
 export async function createFromImport(entry,guard,close){const existing=(await(await api('')).json()).stories.find(s=>s.source===entry.id&&!s.parent);const v=existing??await(await api('',{source:entry.id,title:entry.displayTitle.replace(/\.jsonl$/i,'')})).json();if(guard()&&await openStory(v.id,0,guard))close()}
 export function mountStories(parent,close,{query='',sort='recent'}={}){
  const root=el('section','working-list'),status=el('p','library-status','Загрузка рабочих историй…'),list=el('div','working-list');
- root.append(el('h3','panel-section','✧ Истории'),button('＋ Новая история',async()=>{const v=await ask('Новая история',{name:'Новая история',value:'',note:'Введи первое сообщение рассказчика. Генерация пока не подключена.'});if(!v||!root.isConnected)return;try{const created=await(await api('',{...v,role:'assistant'})).json();if(root.isConnected&&await openStory(created.id,0,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}}),status,list);
+ const create=button('＋ Новая история',async()=>{const v=await ask('Новая история',{name:'Новая история',value:'',note:'Введи первое сообщение рассказчика. Генерация пока не подключена.'});if(!v||!root.isConnected)return;try{const created=await(await api('',{...v,role:'assistant'})).json();if(root.isConnected&&await openStory(created.id,0,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}});create.className='arcana-primary';root.append(el('h3','panel-section','✧ Истории'),create,status,list);
  parent.append(root);
  (async()=>{try{const data=await(await api('')).json();if(!root.isConnected)return;const q=query.trim().toLocaleLowerCase();const stories=data.stories.filter(s=>s.title.toLocaleLowerCase().includes(q));if(sort==='title')stories.sort((a,b)=>a.title.localeCompare(b.title,'ru'));if(sort==='size')stories.sort((a,b)=>b.messages-a.messages);status.textContent=stories.length+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');
  list.classList.add('grimoire-grid');const cards=await fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}));const byId=new Map(cards.items.map(x=>[x.id,x]));if(!root.isConnected)return;

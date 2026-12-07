@@ -67,3 +67,20 @@ test('Arcana Actions menu and unified glass composer at mobile width',async({pag
  const cards=page.locator('#orbit-menu .arcana-action');const a=await cards.nth(0).boundingBox(),b=await cards.nth(1).boundingBox();expect(b.y).toBeGreaterThan(a.y);expect(Math.abs(b.x-a.x)).toBeLessThan(2);
  await page.keyboard.press('Escape');await expect(page.locator('#orbit-menu')).toBeHidden();await expect(page.locator('.composer')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(page.locator('#narrative-draft')).toHaveCSS('border-top-width','0px');await expect(page.locator('#quick-persona')).toBeDisabled();
 });
+
+test('glass new-story action and fitted title stay stable during busy state',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.locator('.mobile-menu').click();
+ const create=page.getByRole('button',{name:'＋ Новая история',exact:true});
+ await expect(create).toHaveClass(/arcana-primary/);
+ await expect.poll(()=>create.evaluate(e=>getComputedStyle(e,'::after').backgroundImage)).toContain('data:image/svg+xml');
+ await create.click();const title='Обсерватория далёких зимних созвездий и серебряных комет';
+ await page.locator('#narrative-name').fill(title);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();
+ const name=page.locator('#brand-name'),button=page.locator('#brand-title');
+ await expect(name).toHaveText(title);await expect(button).toHaveAttribute('data-story','true');
+ await expect.poll(()=>button.evaluate(e=>e.style.getPropertyValue('--fitted-title'))).not.toBe('');
+ const before=await name.evaluate(e=>({font:getComputedStyle(e).fontSize,height:e.offsetHeight,width:e.offsetWidth}));
+ await button.evaluate(e=>e.disabled=true);
+ expect(await name.evaluate(e=>({font:getComputedStyle(e).fontSize,height:e.offsetHeight,width:e.offsetWidth}))).toEqual(before);
+ await expect(name).toHaveCSS('text-overflow','clip');
+});
