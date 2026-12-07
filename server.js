@@ -45,8 +45,8 @@ createServer(async(req,res)=>{
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8192)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!b||b.consent!==true)throw new LibraryError('Explicit scan consent required');
-      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),30000);
-      const v=await scanMigration(b.source,{profileName:b.profileName,signal:controller.signal});
+      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),b.validate===true?120000:30000);
+      const v=await scanMigration(b.source,{profileName:b.profileName,signal:controller.signal,validate:b.validate===true});
       if(!res.destroyed)json(res,200,v);
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Source scan failed or timed out'})}finally{clearTimeout(timer)}return;
     }

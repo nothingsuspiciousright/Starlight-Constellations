@@ -463,3 +463,5 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [ ] P09.9b: manifest and content validation, transactional copy, stable ID/reference mapping, dedup and recovery; Chronicle browser-state export adapter; round-trip and real migration acceptance.
 
 - [ ] Publish verified 534-file bundle in private dev via `npm run linguistic:vendor -- <local Chronicle path> --publish`; bundled-runtime support and hash checks implemented; connector transfer incomplete. Then test normal updater + real full-pack benchmark.
+
+- [x] P09.9b.1 implementation: optional read-only SHA-256/content preflight with bounded reads, stable manifest fingerprint, format diagnostics and within-family duplicate hints. Source identities are never merged. CI pending. Actual copy, binding resolution, settings/memory adapters, transaction/recovery and end-to-end migration remain open.
