@@ -53,3 +53,13 @@ test('large regex catalogs import, persist and compile without count limits',asy
  assert.equal(projectScripts('A',[...global,...local],{mode:'prompt',placement:2,trace:true}).text,'C');
  assert.throws(()=>importedRules([...local,local[0]]),/Duplicate/);
 });
+
+test('long valid SillyTavern regex patterns are not rejected by arbitrary length caps',()=>{
+ const long=rule('/(?:'+Array.from({length:850},(_,i)=>'unmatched_'+i).join('|')+'|moon)/gi','star',{id:'long-matrix',markdownOnly:true});
+ assert.ok(long.findRegex.length>10189);
+ assert.deepEqual(importedRules([long]),[long]);
+ assert.equal(projectScripts('moon',[long],{mode:'display',placement:2}).text,'star');
+ const prompt={...long,markdownOnly:false,promptOnly:true};
+ assert.equal(projectScripts('moon',[prompt],{mode:'prompt',placement:2}).text,'star');
+ assert.throws(()=>projectScripts('moon',[{...long,findRegex:'/[invalid/g'}],{mode:'display',placement:2}),/Invalid regular expression/);
+});
