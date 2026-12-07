@@ -14,7 +14,7 @@ for(const n of [300,1000,3000,10000])for(const context of [48000,64000,100000])t
  const f=fixture(n),input={...f,settings:{context,output:4096,recapOnly:true,recapDepth:4}};
  const p=compile(input);assert.equal(p.blocked,false,p.warnings.join('; '));assert.equal(p.memory.covered,f.end);assert.equal(p.memory.skipped,0);
  assert.equal(p.messages.filter(m=>m.content.includes('SENTINEL SECRET')).length,1);assert.equal(p.messages.filter(m=>m.content.includes('OVERVIEW SENTINEL')).length,1);
- assert.equal(p.messages.at(-1).content,'CURRENT USER DRAFT');assert.equal(p.budget.estimated,p.messages.reduce((n,m)=>n+estimate(m.content),0));assert(p.budget.estimated<=p.budget.available);
+ assert.equal(p.messages.at(-1).content,'CURRENT USER DRAFT');assert.equal(p.budget.estimated,p.messages.reduce((n,m)=>n+estimate(m.content),0));assert(p.budget.estimated<=p.budget.available);assert.equal(Object.values(p.budget.layers).reduce((a,b)=>a+b,0),p.budget.estimated);assert(p.budget.layers.verified>0);assert(p.budget.layers.archive>0);assert(p.budget.layers.summary>0);assert.equal(p.budget.summaryDelivery,'automatic');
  const sources=p.trace.map(x=>x.source);assert.equal(new Set(sources.filter(x=>x.startsWith('memory:'))).size,sources.filter(x=>x.startsWith('memory:')).length);
  assert(sources.indexOf('memory:v0')<sources.indexOf('memory:v40'));assert(sources.indexOf('memory:v0')<sources.indexOf('draft'));assert(p.savings.archive.estimated>0);
  for(let i=n-14;i<n;i++)assert(sources.includes('history:'+i));
@@ -34,4 +34,15 @@ test('zero reserve still protects tail; duplicate volume identity blocks',()=>{
 });
 test('deleted source is reported separately from surviving fallback',()=>{
  const f=fixture(300);f.rows.splice(2,1);const p=compile({...f,settings:{context:100000,output:4096}});assert.equal(p.memory.integrity.archiveIssues[0].missing,1);assert.equal(p.memory.integrity.fallbackRequired,39);
+});
+
+test('stale archive fallback bypasses destructive prompt regex and is counted exactly once',()=>{
+ const f=fixture(300),sentinel='EXACT_FALLBACK_SENTINEL';f.rows[1]={...f.rows[1],mes:sentinel,_memoryRef:{id:'r1',hash:'changed'}};
+ const globalRegex={enabled:true,rules:[{id:'erase',scriptName:'Erase sentinel',findRegex:'/EXACT_FALLBACK_SENTINEL/g',replaceString:'',placement:[1,2],promptOnly:true,markdownOnly:false,disabled:false}]};
+ const p=compile({...f,globalRegex,settings:{context:100000,output:4096,regex:true,recapOnly:true,recapDepth:0}});
+ assert(!p.blocked,p.warnings.join('; '));assert(p.messages.some(m=>m.content===sentinel));assert.equal(p.budget.layers.fallback,p.trace.filter(x=>/^history:(?:[0-9]|[12][0-9]|3[0-9])$/.test(x.source)).reduce((n,x)=>n+x.estimatedTokens,0));assert.equal(Object.values(p.budget.layers).reduce((n,v)=>n+v,0),p.budget.estimated);
+});
+test('oversized mandatory evidence and summary are not silently cut; optional recall cannot bypass total budget',()=>{
+ const f=fixture(300);f.memory.facts[0].text='PRIVATE_SENTINEL '+('important '.repeat(1200));f.memory.summary.text='SUMMARY_SENTINEL '+('overview '.repeat(800));
+ const p=compile({...f,settings:{context:4096,output:1024}});assert(p.blocked);assert(p.messages.some(m=>m.content.includes('PRIVATE_SENTINEL')));assert(p.messages.some(m=>m.content.includes('SUMMARY_SENTINEL')));assert.equal(p.budget.layers.recall,0);assert.equal(Object.values(p.budget.layers).reduce((a,b)=>a+b,0),p.budget.estimated);
 });
