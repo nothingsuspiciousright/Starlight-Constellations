@@ -64,3 +64,13 @@ test('compact model rows show distinct IDs only and expand health details inline
  await expect(page.locator('.model-row .model-id')).toHaveText('carbon');
  const dot=row.getByRole('button',{name:'Статус neon'});await dot.click();await expect(row.locator('.model-health-detail')).toContainText('HTTP 200');await expect(dot).toHaveAttribute('aria-expanded','true');await dot.click();await expect(row.locator('.model-health-detail')).toBeHidden();
 });
+
+test('favorites use a small consistent silver SVG and keep a comfortable tap target',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Модели'}).click();
+ const model={id:'test',name:'Favorite fixture',route:'',label:'Direct',protocol:'openai',base:'https://pestcore.org/v1',key:'fixture'};
+ await page.route('**/api/models/sync',r=>r.fulfill({json:{models:[model],updatedAt:new Date().toISOString(),errors:[]}}));await page.route('**/api/models/health',r=>r.fulfill({json:{provider:'pestcore',status:'ok',checked:new Date().toISOString(),rows:[],local:[]}}));
+ await page.getByLabel('API Base URL').fill('https://pestcore.org/v1');await page.getByLabel('API ключ').fill('fixture');await page.getByRole('button',{name:'Sync'}).click();
+ const pin=page.locator('.model-row .model-pin');await expect(pin.locator('svg')).toHaveCSS('width','15px');await expect(pin.locator('svg')).toHaveCSS('fill','none');expect((await pin.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await pin.click();await expect(pin).toHaveAttribute('aria-pressed','true');await expect(pin.locator('svg')).not.toHaveCSS('fill','none');
+ await pin.click();await expect(pin).toHaveAttribute('aria-pressed','false');
+});

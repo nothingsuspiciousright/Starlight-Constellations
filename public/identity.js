@@ -93,7 +93,7 @@ export function mountIdentity(parent,mode,options={}){
     const tile=characterTile(item.name,avatar,guard(async()=>{const ticket=++token,dialog=parent.closest('dialog'),valid=()=>ticket===token&&root.isConnected&&dialog?.open;tile.disabled=true;try{if(!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory({id:item.id,name:item.name});if(valid())dialog.close()}finally{tile.disabled=false}}),active);tile.dataset.characterId=item.id;const picking=selectable(tile,item);
     const wrap=el('div','character-tile-shell'),fav=button(item.favorite?'★':'☆',guard(async()=>{fav.disabled=true;try{const next=await api('/'+item.id,{revision:item.revision,favorite:!item.favorite});item.favorite=next.favorite;item.revision=next.revision;item.updatedAt=next.updatedAt;if(root.isConnected&&wrap.isConnected)paintCharacters()}finally{fav.disabled=false}}));fav.className='character-favorite';fav.setAttribute('aria-label',(item.favorite?'Убрать из избранного: ':'В избранное: ')+item.name);fav.setAttribute('aria-pressed',String(item.favorite));fav.title=fav.getAttribute('aria-label');wrap.append(tile,...(picking?[]:[fav]),el('small','character-chat-count',(item.chatCount??0)+' чатов'));list.append(wrap);
    }
-   if(!list.children.length)list.append(el('p','panel-note','Нет подходящих персонажей.'));paintSelection();
+   if(!list.children.length)list.append(el('p','panel-empty','Нет подходящих персонажей.'));paintSelection();
   }
   if(mode==='character'){paintCharacters();return}
   for(const item of catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode)){
@@ -107,7 +107,7 @@ export function mountIdentity(parent,mode,options={}){
    card.append(avatar);
    info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':item.global?'Global World Info':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));if(mode==='persona'&&currentStory()?.identity?.persona===item.id)info.append(el('p','identity-active-label','✦ Привязана к истории'));card.append(info);list.append(card);
   }
-  if(!list.children.length)list.append(el('p','panel-note','Пока нет записей.'));paintSelection();
+  if(!list.children.length)list.append(el('p','panel-empty','Пока нет записей.'));paintSelection();
  }
  function renderBinding(host,personaItem=null){
   const story=currentStory(),card=el('section',personaItem?'panel-card persona-binding':'panel-card');host.append(card);card.append(el('h3','','Привязка к истории'));

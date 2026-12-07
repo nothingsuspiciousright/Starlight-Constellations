@@ -48,6 +48,7 @@ export function mountLoreEditor(host,payload){
    row.append(pick,title,toggle,button('⧉',()=>{flush();add(pairs.find(x=>x[0]===k)[1])},'Duplicate entry '+k),button('⌫',()=>{if(confirm('Delete entry '+k+'?')){flush();pairs=pairs.filter(x=>x[0]!==k);selected.delete(k);expanded=null;paint()}},'Delete entry '+k));
    if(expanded===k){const d=el('div','lore-detail');card.append(d);edit(d,k,r)}
   }
+  if(!visible.length)rows.append(el('p','panel-empty',q?'Ничего не найдено.':pairs.length?'Нет записей с выбранным фильтром.':'Пока нет записей лорбука.'));
   if(focusLabel){const nextFocus=[...rows.querySelectorAll('[aria-label]')].find(n=>n.getAttribute('aria-label')===focusLabel);nextFocus?.focus({preventScroll:true})}
   const prev=button('‹',()=>{flush();expanded=null;page--;paint()},'Previous lore page'),next=button('›',()=>{flush();expanded=null;page++;paint()},'Next lore page');prev.disabled=page===0;next.disabled=(page+1)*pageSize>=visible.length;nav.append(prev,el('span','',String(page+1)+' / '+Math.max(1,Math.ceil(visible.length/pageSize))),next);
  }

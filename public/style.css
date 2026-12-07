@@ -1435,3 +1435,13 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 @supports (transition-behavior:allow-discrete){
  @starting-style{#panel[open]{opacity:.88}}
 }
+
+/* Celestial Polish VI · small engraved favorites, generous invisible hit area. */
+#panel .model-row{grid-template-columns:28px minmax(0,1fr) 34px}
+#panel .model-row button.model-pin:not(:disabled){display:grid;place-items:center;width:34px;min-width:34px;height:44px;min-height:44px;padding:0!important;color:var(--muted)!important;border:0!important;background:transparent!important;box-shadow:none!important;flex:none}
+#panel .model-row button.model-pin svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;opacity:.72;pointer-events:none}
+#panel .model-row button.model-pin[aria-pressed=true]{color:var(--ink)!important}
+#panel .model-row button.model-pin[aria-pressed=true] svg{fill:currentColor;fill-opacity:.72;opacity:1}
+#panel .model-row button.model-pin:not(:disabled):is(:hover,:focus-visible) svg{opacity:1;filter:drop-shadow(0 0 3px currentColor)}
+#panel .model-row button.model-pin:active{scale:1;filter:none}
+#panel .model-row button.model-pin:active svg{filter:drop-shadow(0 0 4px currentColor)}
