@@ -1480,7 +1480,7 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 #panel .character-bulk-icons .bulk-count{font-size:10px;font-variant-numeric:tabular-nums}
 
 /* One character toolbar: create, import, sort, select and trash in one line. */
-#panel .identity-body>.identity-create-actions.character-create-actions{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:3px;margin:4px 0 8px;min-width:0}
+#panel .identity-body>.identity-create-actions.character-create-actions{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:3px;margin:4px 0 8px;min-width:0}
 #panel .character-create-actions>.character-bulk-icons{display:flex;flex-wrap:nowrap;align-items:center;gap:3px;margin:0;padding:0;min-width:0;flex:0 0 auto}
 #panel .panel-content .character-create-actions>.character-bulk-icons.is-selecting{position:static;z-index:auto;background:transparent;border:0;padding:0;margin:0}
 #panel .character-create-actions.is-selecting{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
