@@ -24,3 +24,7 @@ Follow-up f27503198053000ea6702fb36cd80a4341837f9f, run 47763990399: actual supe
 ## Known limitations
 
 No full legacy extension-state replay, no automatic live merge, shared browser preferences, per-library server credentials; unsupported memory data stays in raw exports. Source provenance does not prove semantic accuracy. CI does not simulate physical Android power loss, actual phone performance, or every real source format. No data deletion as part of acceptance.
+
+## Owner real-PC milestone (2026-12-07)
+
+Owner reported snapshot creation with 3154 imported stories, then successful SHA-256 audit of 4133 files. An imported story was opened and displayed. Remaining source inventory exclusions and further validation are recorded in HANDOFF.md; this is a partial real-PC acceptance, not full G2 or Android acceptance.
