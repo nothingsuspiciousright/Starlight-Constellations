@@ -49,3 +49,14 @@ test('scrolling preserves increasing DOM order and bounded window',async({page})
  await page.goto('/');await open(page,fixture(1000));await jump(page,500);
  for(const dy of [600,600,-400,-800,200]){await page.locator('#viewport').evaluate((e,dy)=>e.scrollTop+=dy,dy);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const ids=await page.locator('.message').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.id)));expect(ids).toEqual([...ids].sort((a,b)=>a-b));expect(ids.length).toBeLessThanOrEqual(40)}
 });
+
+for(const width of [430,1280])test('no blank scroll tail after short terminal message at '+width,async({page})=>{
+ await page.setViewportSize({width,height:932});await page.goto('/');
+ const messages=Array.from({length:8},(_,i)=>JSON.stringify({name:'Narrator',mes:'<ru>'+('A previous scene. '.repeat(30))+'</ru>'}));
+ messages.push(JSON.stringify({name:'Narrator',mes:'<ru>Last little scene.</ru><en>Last recap</en>',swipes:['<ru>Last little scene.</ru><en>Last recap</en>','<ru>Short.</ru>'],swipe_id:0}));
+ await open(page,Buffer.from(messages.join('\n')));await jump(page,9);
+ const bottomGap=()=>page.locator('#viewport').evaluate(e=>{e.scrollTop=e.scrollHeight;const last=e.querySelector('.message[data-id="8"]');return e.getBoundingClientRect().bottom-last.getBoundingClientRect().bottom});
+ await expect.poll(bottomGap).toBeLessThan(35);await expect.poll(bottomGap).toBeGreaterThanOrEqual(-2);
+ await row(page,9).getByRole('button',{name:'Следующий вариант'}).click();await expect(row(page,9)).toContainText('Short.');
+ await expect.poll(bottomGap).toBeLessThan(35);await expect.poll(bottomGap).toBeGreaterThanOrEqual(-2);
+});

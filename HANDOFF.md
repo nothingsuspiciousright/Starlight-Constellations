@@ -55,3 +55,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - P09.6 v0.5.0-dev.6: optional reviewed Stable Memory backbones and full Deep Archive, marked-secret full-volume guard, mandatory hidden records, local bilingual recall, optional budget allocation, reviewed fact links and source-bound branch inheritance. No paid calls, no automatic compression/reveal. CI pending. Remaining: automatic proposals/audit, semantic quality, epoch consolidation, richer graph and stress tests.
 
 - Verified previous Chronicle UI CI 47732527338 and shared configuration CI 47732934534: success. New stable recall tuning follows shared configuration, activation stays per story.
+
+- Reader tail hotfix after P09.6: physical end is total measured height minus viewport (no extra last-row-top padding); terminal jump/report remains available and reflow follows bottom when appropriate. Unit and mobile/desktop browser tests added. CI pending.

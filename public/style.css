@@ -596,3 +596,6 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 #panel .chronicle-native input[type=range]{accent-color:var(--accent);width:100%}
 #panel .chronicle-native textarea{min-height:95px;resize:vertical;line-height:1.45}
 @media(max-width:360px){#panel .chronicle-native .chronicle-dashboard>.library-field:has(select){grid-template-columns:1fr}}
+
+/* Reader boundary: prevent scroll chaining / elastic overscroll past the last message. */
+body[data-reader="open"] #viewport{overscroll-behavior-y:none}

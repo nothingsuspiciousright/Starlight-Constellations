@@ -52,7 +52,7 @@ const observer=new ResizeObserver(entries=>{
 });
 function applySizes(){
  sizeFrame=0;if(!count||!pendingSizes.size)return;
- const a=captureAnchor(prefix,logicalTop()),follow=!restore&&(!!live||tailHold)&&nearTail();let changed=false;
+ const a=captureAnchor(prefix,logicalTop()),follow=!restore&&((!!live||tailHold)&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2);let changed=false;
  const restored=restore&&pendingSizes.has(restore.id)?restore:null;
  for(const [id,h] of pendingSizes){if(id<count&&heights[id]!==h){heights[id]=h;changed=true}}
  pendingSizes.clear();
@@ -169,6 +169,9 @@ function render(){
  if(!count)return;
  place(logicalTop());
  const top=logicalTop();view.dataset.fadeTop=top>2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix[count]-2?'on':'off';const [a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
+ // The navigation indicator may show the last row at the true bottom even
+ // when several short messages fit on screen. The physical anchor stays real.
+ const position=top>=tailTop()-2&&(tailTop()>0||tailHold)?count-1:anchor;
  for(const id of nodes.keys())if(id<a||id>=b)remove(id);
  showEpigraph(a===0);
  const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[];
@@ -189,10 +192,10 @@ function render(){
  }
  const keep=new Set(ids);if(live&&live.kind!=='send')keep.add(sourceCount-1);const bytes=trimCache(cache,keep);
  metrics.maxDom=Math.max(metrics.maxDom,nodes.size);metrics.maxCache=Math.max(metrics.maxCache,cache.size);metrics.maxBytes=Math.max(metrics.maxBytes,bytes);
- $('position').textContent=(anchor+1)+' / '+count;
+ $('position').textContent=(position+1)+' / '+count;
  $('diagnostic').textContent=nodes.size+' DOM · '+cache.size+' cached · '+(bytes/1048576).toFixed(1)+' MiB'+(pending.size?' · loading':'')+(segment?.segmented?' · segmented':'');
  if(!firstText&&cache.has(anchor)){firstText=true;metrics.firstMs=Math.round(performance.now()-started);metrics.firstAfterIndexMs=Math.max(0,metrics.firstMs-metrics.indexMs);status.textContent+=' · first text '+metrics.firstMs+' ms'}
- if(document.activeElement!==$('number'))$('number').value=anchor+1;
+ if(document.activeElement!==$('number'))$('number').value=position+1;
  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
 }
 function reset(){
@@ -205,7 +208,7 @@ function reset(){
  $('position').textContent='0 / 0';$('diagnostic').textContent='Reader idle';
 }
 function jump(id){
- if(!count)return;restore=null;tailHold=false;id=Math.max(0,Math.min(count-1,id));place(prefix[id]+1);schedule();
+ if(!count)return;restore=null;id=Math.max(0,Math.min(count-1,id));tailHold=id===count-1;place(tailHold?tailTop():prefix[id]+1);schedule();
 }
 export function openHistory(f,options=null){
  if(!(f instanceof File))return;
@@ -232,11 +235,11 @@ $('file').addEventListener('change',()=>openHistory($('file').files?.[0]));
 view.addEventListener('scroll',schedule,{passive:true});
 for(const event of ['wheel','touchstart','pointerdown','keydown'])view.addEventListener(event,()=>{restore=null;tailHold=false},{passive:true});
 function reflow(){
- if(!count)return;const a=restore??captureAnchor(prefix,logicalTop());
+ if(!count)return;const follow=!restore&&(tailHold&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2),a=restore??captureAnchor(prefix,logicalTop());
  for(const id of nodes.keys())remove(id);
- pendingSizes.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);restoreAnchor(a);
+ pendingSizes.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);if(follow){tailHold=true;place(tailTop());schedule()}else restoreAnchor(a);
 }
-window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(!count)return;if(view.clientWidth!==width){width=view.clientWidth;reflow()}else{place(logicalTop());schedule()}})});
+window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(!count)return;if(view.clientWidth!==width){width=view.clientWidth;reflow()}else{place(tailHold?tailTop():logicalTop());schedule()}})});
 $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);
 $('jump').onclick=()=>{const n=Number($('number').value);if(Number.isFinite(n))jump(Math.trunc(n)-1)};
 $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()});

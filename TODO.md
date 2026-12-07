@@ -386,3 +386,5 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [x] Local bilingual cue/unique alias ranking, budgeted optional full-volume recall without displacing allocated history, recall diagnostics; no extra provider requests.
 - [x] Reviewed evidence-linked relations with temporal guards, no automatic reveal or obligation closure; source-bound prefix inheritance of approved memory in opt-in branches, no pending jobs.
 - [ ] P09.6 CI; generated backbone/audit workflow, robust semantic recall beyond local cues, hierarchical epoch compression, richer epistemic/temporal graph, real long-history and device validation. Reviewed backbone does not guarantee semantic completeness. Recall budget and count follow shared/local Chronicle configuration; activation stays per chat.
+
+- [x] Reader tail hotfix: remove artificial last-row alignment scroll range; preserve terminal navigation, measured tail-follow, and disable vertical elastic overscroll. Unit and mobile/desktop browser regressions added; CI pending.
