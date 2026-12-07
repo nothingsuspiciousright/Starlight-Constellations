@@ -65,6 +65,17 @@ createServer(async(req,res)=>{
       try{json(res,200,await discoverModels(await credentials.resolve(body),controller.signal))}finally{clearTimeout(timer)}
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:'Model catalog unavailable'})}return;
     }
+    if(url.pathname==='/api/chronicle/settings'){
+     try{
+      if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      if(req.method==='GET'){json(res,200,await narrative.chronicleSettings.get());return}
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>128*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
+      json(res,200,await narrative.chronicleSettings.save(body));
+     }catch(e){json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Shared Chronicle settings unavailable'})}return;
+    }
     if(url.pathname==='/api/summary'||url.pathname==='/api/chronicle'){
      const isChronicle=url.pathname==='/api/chronicle',service=isChronicle?chronicles:summaries;
      const controller=new AbortController();let timer;

@@ -45,14 +45,16 @@ export function mountMemory(parent,mode){
   }));
   button(aux,'Остановить',()=>controller?.abort());
  }
- function chronicleProfile(host){
+ function chronicleProfile(host,saved=null){
   const prefKey='starlight-memory-aux:'+story.id+':chronicle';let pref={};try{pref=JSON.parse(localStorage.getItem(prefKey)||'{}')||{}}catch{}
-  const profile=select(host,'Auxiliary API profile',[['','Select profile'],...auxiliaryProfiles().map(p=>[p.id,p.name+' · '+p.model])],pref.profile||'');
+  if(saved)pref=saved;
+  const options=[['','Select profile'],...auxiliaryProfiles().map(p=>[p.id,p.name+' · '+p.model])];if(pref.profile&&!options.some(([id])=>id===pref.profile))options.push([pref.profile,'Missing profile · choose a saved connection']);
+  const profile=select(host,'Auxiliary API profile',options,pref.profile||'');
   const maxOutput=field(host,'Max output tokens',pref.maxOutput??8192,'number');maxOutput.min=256;maxOutput.max=32000;
   const advanced=details(host,'Advanced API settings'),context=field(advanced,'Context limit',pref.context??100000,'number'),prompt=field(advanced,'Additional prompt',pref.prompt||'','textarea');context.min=4096;context.max=200000;
-  const savePrefs=()=>{localStorage.setItem(prefKey,JSON.stringify({profile:profile.value,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value}))};
-  for(const item of [profile,context,maxOutput,prompt])item.onchange=()=>{try{savePrefs()}catch(e){status.textContent=e.message}};
-  return {profile,context,maxOutput,prompt,savePrefs};
+  const collect=()=>({profile:profile.value,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value});
+  const savePrefs=()=>{if(!saved)localStorage.setItem(prefKey,JSON.stringify(collect()))};
+  return {profile,context,maxOutput,prompt,savePrefs,collect};
  }
  function chronicleGenerator(host,draft,t,jobState,shared=null){
   const aux=details(host,'✧ Вспомогательная модель · потоковый черновик');let job=jobState?.job??null;aux.open=!!job;
@@ -122,7 +124,9 @@ export function mountMemory(parent,mode){
    const cfg=s.chronicleConfig??{},enabled=field(settings,'Enable for this chat',s.mode==='chronicle','checkbox');
    note(settings,'Original messages and Regex are never edited.');
    const recaps=field(settings,'Recaps per volume',cfg.recapsPerVolume??20,'number'),recent=field(settings,'Keep recent messages (total)',s.recent,'number');recaps.min=1;recaps.max=200;recent.min=1;recent.max=1000;
-   shared=chronicleProfile(settings);
+   shared=chronicleProfile(settings,s.chronicleAux??null);
+   const settingsScope=data.chronicleSettings??{scope:'legacy',revision:0,settings:null};
+   const scopeLabel=el('p','chronicle-status',settingsScope.scope==='shared'?'✧ Shared settings · inherited by all chats unless overridden':settingsScope.scope==='local'?'✧ This chat uses a local override':'✧ No shared settings yet · save once for all chats');settings.append(scopeLabel);
    const auto=field(settings,'Prepare new chronicle automatically',cfg.autoPrepare===true,'checkbox');
    note(settings,'Local preparation only. API generation and approval always require an explicit action.');
    const p=s.chronicleStatus,notice=el('div','chronicle-status');settings.append(notice);
@@ -138,11 +142,26 @@ export function mountMemory(parent,mode){
    note(foundation,'Reserve applies to available input after output reserve. No approved memory is silently truncated.');
    const eternal=details(settings,'✧ Eternal Memory'),autoEpoch=field(eternal,'Automatically group approved volumes into epochs',cfg.autoEpoch===true,'checkbox'),perEpoch=field(eternal,'Volumes per epoch',cfg.volumesPerEpoch??5,'number');perEpoch.min=2;perEpoch.max=100;
    note(eternal,'Epoch grouping is available. Semantic consolidation and navigators are P09.6, not active yet.');
-   button(settings,'Save Chronicle settings',run(async()=>{
-    shared.savePrefs();
-    story=await saveMemory(story,{type:'chronicle-dashboard',enabled:enabled.checked,recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value)});
-    if(same()){await load();status.textContent='✧ Settings saved'}
-   }));
+   const collectSettings=()=>({recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
+   const saveShared=run(async()=>{
+    if(!confirm('Save these settings for all existing and future chats without a local override? Chronicle enable switches and stored memory remain independent. A larger protected tail can temporarily invalidate an archive.'))return;
+    const r=await fetch('/api/chronicle/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({revision:settingsScope.revision,settings:collectSettings()})});const v=await r.json();if(!r.ok)throw Error(v.error||'Shared settings save failed');
+    try{story=await saveMemory(story,{type:'chronicle-scope',scope:'shared',enabled:enabled.checked})}catch(e){throw Error('Shared settings saved; current chat activation/scope not saved: '+e.message)}
+    if(same()){await load();status.textContent='✧ Shared settings saved · all inheriting chats updated'}
+   });
+   const saveLocal=run(async()=>{
+    story=await saveMemory(story,{type:'chronicle-scope',scope:'local',enabled:enabled.checked,settings:collectSettings()});if(same()){await load();status.textContent='✧ Local override saved'}
+   });
+   const useShared=run(async()=>{
+    if(!confirm('Remove the local override and use shared settings? Stored memory stays intact.'))return;
+    story=await saveMemory(story,{type:'chronicle-scope',scope:'shared',enabled:enabled.checked});if(same()){await load();status.textContent='✧ Shared settings inherited'}
+   });
+   const enableOnly=run(async()=>{
+    story=await saveMemory(story,{type:'chronicle-enable',enabled:enabled.checked});if(same()){await load();status.textContent='✧ Chat activation saved'}
+   });
+   button(settings,'Save for all chats',saveShared);
+   const overrides=details(settings,'✧ Per-chat settings');button(overrides,'Save for this chat only',saveLocal);const inherit=button(overrides,'Use shared settings',useShared);inherit.disabled=!settingsScope.settings;button(overrides,'Save chat activation only',enableOnly);
+   note(overrides,'Shared settings do not turn Chronicle on in another chat. Local overrides take priority. API keys are never copied.');
   }
   button(settings,'Проверить бюджет и источники',run(async()=>{const r=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка компиляции');if(!same())return;observePreview(v);const a=v.savings?.archive;status.textContent=(v.blocked?'⚠ Требуется проверка · ':'✧ Снимок собран · ')+(a?'Архив: '+a.covered+' сообщений · экономия ≈ '+(a.estimated??'не подтверждена')+' · пропущено '+a.skipped+' · '+a.notes.join(' '):'Память выключена')+' · '+(v.warnings??[]).join(' · ')}));
   const create=isBook?section(body,'Palimpest · черновик'):details(body,'✧ Manual source range · Create draft');

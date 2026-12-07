@@ -376,3 +376,6 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 ### Chronicle native UI refinement
 - [x] Compact original-style Sola Chronicle dashboard, chat switch, recap target, recent tail, auxiliary profile/output before draft, progress/status, Reserve slider, collapsible Foundation/Eternal/Evidence/registry, native silver glass styling. One atomic settings revision. CI pending.
 - [ ] Original Chronicle feature parity: Quick/Balanced/Thorough, Star Echo, original-narrative audit/repair, Process all, semantic navigators and complete import/export. Only expose controls when their behavior is implemented; no fake active switches. Continue P09.6–P09.9.
+
+### Shared Chronicle configuration
+- [x] Server-persisted shared settings for existing and new RP chats, explicit per-chat override, shared/local scope, global profile reference and output/context/prompt, backup inclusion. Enable and active memory remain per chat; no mass rewriting of revisions or auto paid requests. CI pending.
