@@ -1,5 +1,5 @@
 import {parseCommand,findReply} from './command-core.js';
-import {replyRequest,bindQuickReplies} from './quick-replies.js';
+import {replyRequest,bindQuickReplies,quickRepliesEnabled} from './quick-replies.js';
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait} from './reader.js';
 import {streamCut} from './reader-core.js';
 import {armChime,playChime} from './atmosphere.js';
@@ -164,7 +164,7 @@ function sync(){
   brandName.textContent=title;brandTitle.dataset.story=isStory;brandSubtitle.hidden=!!active;fitStoryTitle();
  }
  brandTitle.disabled=!active||busy;brandTitle.title=active?'Переименовать чат · '+title:'Starlight Constellations';
- document.body.dataset.assistant=active?.assistant?'on':'off';const enabled=!!active,connection=active?selectedConnection(active.id):null;tools.hidden=!enabled;quickReplyButton.hidden=!enabled;quickReplyButton.disabled=!enabled||busy;if(!enabled||busy)quickReplyMenu.close();draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?(connection?'Продолжение истории…':'Добавить сообщение вручную…'):'Открой рабочую историю…';
+ document.body.dataset.assistant=active?.assistant?'on':'off';const enabled=!!active,connection=active?selectedConnection(active.id):null;tools.hidden=!enabled;quickReplyButton.hidden=!enabled||!quickRepliesEnabled();quickReplyButton.disabled=!enabled||busy||!quickRepliesEnabled();if(!enabled||busy||!quickRepliesEnabled())quickReplyMenu.close();draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?(connection?'Продолжение истории…':'Добавить сообщение вручную…'):'Открой рабочую историю…';
  draft.setAttribute('aria-label',enabled?'Черновик сообщения':'Поле ввода будущей генерации');send.setAttribute('aria-label',enabled?(connection?'Отправить модели':'Добавить сообщение'):'Отправить — пока недоступно');send.title=connection?'Отправить модели '+connection.model:enabled?'Сохранить сообщение без API':'Открой рабочую историю';stop.hidden=!generation;send.hidden=!!generation;$('generation-repeat').hidden=$('generation-continue').hidden=!connection||!active?.messages;$('generation-repeat').disabled=$('generation-continue').disabled=$('generation-manual').disabled=busy||!enabled;
  $('composer-status').textContent=enabled?(connection?connection.model:'Ручное редактирование')+(active.chronicleNotice==='draft-ready'?' · ✧ том готов':''):'Только чтение';
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
@@ -176,6 +176,7 @@ function clear(){quickReplyMenu.close();generation?.controller.abort();saveDraft
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
 document.addEventListener('starlight:closed',clear);
 document.addEventListener('starlight:connections',sync);
+document.addEventListener('starlight:quick-replies-preference',sync);
 draft.addEventListener('input',()=>saveDraft());$('narrative-role').onchange=()=>saveDraft();window.addEventListener('pagehide',()=>{saveDraft(true);for(const id of pendingDrafts.keys())flushDraft(id)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft(true)});
 export async function openStory(id,anchor=null,guard=()=>true){
  if(generation&&active?.id!==id){generation.controller.abort();discardLive(false)}
@@ -292,7 +293,7 @@ async function dispatchSend(){
   if(name==='send'||name==='manual'){if(!arg.trim())throw Error('Укажи текст');if(name==='send'&&!config)throw Error('Выбери подключение');draftText(arg);return name==='manual'?manualSend():generate('send')}
   if(name==='continue'||name==='regenerate'){noArg();if(!config||!story.messages)throw Error('Нужна история и подключение');return generate(name,true)}
   if(name==='undo'||name==='redo'){noArg();if(!active[name])throw Error('Нет изменения для '+name);if(await operation({op:name},Math.max(0,Number($('number').value)-1)))clearIf();return}
-  if(name==='qr'){if(!arg.trim())throw Error('Укажи название реплики');const v=await replyRequest();if(!still())return;const r=findReply(v.replies,story.id,arg);if(!r)throw Error('Реплика не найдена');draftText(r.text.startsWith('/')?'/'+r.text:r.text);draft.focus();return}
+  if(name==='qr'){if(!quickRepliesEnabled())throw Error('Quick Replies выключены в настройках');if(!arg.trim())throw Error('Укажи название реплики');const v=await replyRequest();if(!still()||!quickRepliesEnabled())return;const r=findReply(v.replies,story.id,arg);if(!r)throw Error('Реплика не найдена');draftText(r.text.startsWith('/')?'/'+r.text:r.text);draft.focus();return}
   if(['setvar','getvar','getglobalvar'].includes(name)){
    const m=/^([\w.-]{1,128})(?:[ \t]+([\s\S]*))?$/.exec(arg);if(!m||['__proto__','constructor','prototype'].includes(m[1]))throw Error('Некорректное имя переменной');const key=m[1];if(name==='setvar'&&m[2]===undefined)throw Error('Укажи значение');if(name!=='setvar'&&m[2]!==undefined)throw Error('Укажи только имя');if(story.assistant&&name!=='getglobalvar')throw Error('В Assistant нет RP-переменных');
    const response=await fetch(name==='getglobalvar'?'/api/variables/global':'/api/stories/'+story.id,{headers:{'X-Starlight-Import':'1'},cache:'no-store'});if(!response.ok)throw Error('Не удалось прочитать переменные');const v=await response.json();if(!still())return;const values=name==='getglobalvar'?v.values:v.macroVariables??{};if(name!=='getglobalvar'&&v.revision!==story.revision)throw Error('История изменилась');
