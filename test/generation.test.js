@@ -236,3 +236,11 @@ test('native Gemini optional generation parameters are typed and route-scoped',a
  const newer={...body,model:'gemini-3.6-flash',selection:{...body.selection,id:'gemini-3.6-flash'},temperature:.5,top_p:.8};
  const c=connection(newer);assert.equal(c.geminiOptions.topK,undefined);assert.equal(c.params.temperature,undefined);assert.equal(c.params.top_p,undefined);
 });
+
+test('blocked compiler exposes actual local reasons without sending or committing',async t=>{
+ const {id,n,story}=await setup(t);let calls=0;
+ const spectrum={preview:async()=>({blocked:true,warnings:['Unsupported macro: example','Mandatory layers exceed context budget','fixture '+config.key],budget:{mandatory:3000,available:2000}})};
+ const generate=createGeneration(n,spectrum,id,async()=>{calls++;return success()});
+ await assert.rejects(generate({story:story.id,revision:0,connection:config,draft:'Hello'},signal(),()=>{}),e=>e.status===422&&e.message.includes('Unsupported macro: example')&&e.message.includes('Mandatory layers exceed context budget')&&!e.message.includes(config.key));
+ assert.equal(calls,0);assert.equal((await n.snapshot(story.id)).revision,0);
+});
