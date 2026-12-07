@@ -23,8 +23,8 @@ test('demo library seed is repeatable and opens formatted working story',async({
  await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
  await expect(page.locator('.library-import-report')).toContainText('Демо готово: 3 рабочих историй');
  const card=page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})});
- await expect(card).toHaveCount(1);await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();await expect(page.locator('.library-import-report')).toContainText('Демо готово');
- await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('.message[data-id="0"] .manuscript-header')).toContainText('СЕРЕБРЯНЫЙ МАЯК');
+ await expect(card).toHaveCount(1);const seed=page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true});await seed.click();await expect(seed).toBeEnabled();await expect(page.locator('.library-import-report')).toContainText('Демо готово: 3 рабочих историй');await expect(card).toHaveCount(1);
+ await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('#jump')).toBeEnabled();await page.locator('#orbit-toggle').click();await page.locator('#first').click();await expect(page.locator('.message[data-id="0"] .manuscript-header')).toContainText('СЕРЕБРЯНЫЙ МАЯК');
 });
 
 test('recap transitions retain native silver chips even with bold labels',async({page})=>{await page.goto('/');const mes='<ru>Тихо.</ru><en><details><summary>recap</summary>**[LOCATION CHANGE — Pier]** (**TIME OF DAY CHANGE:** Evening) (CORE ITEM: key) [ordinary]</details></en>';await page.locator('#file').setInputFiles({name:'recap.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});const recap=page.locator('.message .manuscript-recap');await recap.locator('summary').click();await expect(recap.locator('.st-recap-bracket')).toHaveCount(3);await expect(recap.locator('.st-recap-bracket').first()).toHaveText('[LOCATION CHANGE — Pier]');await expect(recap.locator('.st-recap-bracket').first()).toHaveCSS('border-top-style','solid');await expect(recap).toContainText('[ordinary]')});
@@ -35,7 +35,7 @@ test('weather animates only the last message header and the home prologue',async
  await expect.poll(()=>animation(demo)).toBe('header-snow');
  const rows=[{mes:'<mobile_header location="Garden" weather="Snow" /><ru>Snow.</ru>'},{mes:'<mobile_header location="Pier" weather="Дождь" /><ru>Rain.</ru>'}];
  await page.locator('#file').setInputFiles({name:'weather.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
- await page.locator('#last').click();const last=page.locator('.message[data-id="1"] .manuscript-header');
+ await expect(page.locator('#last')).toBeEnabled();await page.locator('#orbit-toggle').click();await page.locator('#last').click();const last=page.locator('.message[data-id="1"] .manuscript-header');
  await expect(last).toHaveAttribute('data-weather-active','true');await expect.poll(()=>animation(last)).toBe('header-rain');
  await expect.poll(()=>last.evaluate(n=>getComputedStyle(n,'::after').animationName)).toBe('header-rain-near');
  await expect.poll(()=>last.evaluate(n=>getComputedStyle(n,'::before').backgroundImage)).toContain('data:image/svg+xml');
