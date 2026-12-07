@@ -8,6 +8,8 @@ const catalogKey='starlight-model-catalog-v1';let catalogs={};try{const x=JSON.p
 function saveCatalogs(){try{while(Object.keys(catalogs).length>12)delete catalogs[Object.keys(catalogs)[0]];localStorage.setItem(catalogKey,JSON.stringify(catalogs))}catch{}}
 function catalogScope(value,mode){try{const u=new URL(value);let p=u.pathname.replace(/\/+$/,'').replace(/\/(?:chat\/completions|models)$/,'');if(mode==='proxy'||mode==='auto'&&(!p||/\/proxy(?:\/|$)/.test(p)))p=p.replace(/\/proxy(?:\/.*)?$/,'');return JSON.stringify([u.origin+p,mode])}catch{return ''}}
 function persist(next=state){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{throw Error('Не удалось записать профиль в хранилище браузера. Настройки не сохранены.')}state=next;document.dispatchEvent(new Event('starlight:connections'))}
+export function auxiliaryProfiles(){return state.profiles.map(({id,name,model})=>({id,name,model}))}
+export function auxiliaryConnection(id){const p=state.profiles.find(x=>x.id===id);return p?{...p,profileId:p.id,key:'',media:false}:null}
 export function selectedConnection(story){const id=story&&Object.hasOwn(state.stories,story)?state.stories[story]:state.selected;const p=state.profiles.find(x=>x.id===id);return p?{...p,profileId:p.id,key:''}:null}
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};

@@ -9,3 +9,11 @@ Memory lives in immutable working-story revisions; undo/redo restore it. Branche
 Observatory reports estimated archive savings relative to original covered messages, separately from recap/regex; not billed tokens. Invalid/stale archives are counted; legacy conflicts and mandatory overflow block generation.
 
 Remaining P09: independent auxiliary generation profiles, streaming/checkpoint/resume, automated candidate extraction, event/time/branch/reveal graph, Stable Memory/Deep Archive semantic consolidation and retrieval, automatic tomes/epochs, migration and full device/large-history tests. This is a functional foundation, not complete P09 or a stable release.
+
+## P09.2 — separate Summary and auxiliary drafts
+
+Summary has its own story-revision state, enable switch, draft, reviewed active text and restore history. It is an optional high-level overlay, not an archive replacement: Chronicle and Summary can coexist and only Chronicle counts covered history. Exact source changes block use of the stale enabled Summary; originals stay intact. The old manual Spectrum `{{Summary}}` text is not silently migrated or cleared. Native Summary injects once before history; old manual Summary conflicts until explicitly cleared. All memory shares the existing mandatory budget.
+
+Chronicle and Palimpest archive blocks now merge at their original source positions among retained raw messages; archive cost remains mandatory. Invalidated volumes fall back to ordinary history, not misplaced after later valid volumes. Native APIs may require their existing explicit interleaved-system adaptation. Archive savings are estimated gross source replacement, not provider usage or a claim that the original would fit the context.
+
+All three panels offer an explicit auxiliary completion using an independently selected saved connection, custom instructions, estimated input/output limit, exact source snapshot, no RP prompt or media, cancel and manual draft save/apply. Requests are non-streaming for now; result is not persisted until Save. No automatic requests, checkpoint/resume or paid verification performed. Provider errors and truncated results do not alter active memory. Remaining P09 includes automatic rolling schedules, streaming/checkpoints, semantic graph/retrieval, full source migration and device tests.

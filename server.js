@@ -2,6 +2,7 @@ import {createCredentials} from './lib/credentials.js';
 import {discoverModels} from './lib/model-catalog.js';
 import {createObservatory} from './lib/observatory.js';
 import {createGeneration} from './lib/generation.js';
+import {createMemoryAuxiliary} from './lib/memory-auxiliary.js';
 import {createSpectrum} from './lib/spectrum-store.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
 import {createIdentity,pngCard} from './lib/identity-store.js';
@@ -22,6 +23,7 @@ const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
 const observatory=createObservatory(root);
 const generate=createGeneration(narrative,spectrum,identity,fetch,observatory);
+const generateMemory=createMemoryAuxiliary(narrative,observatory);
 const seedDemo=createDemoSeeder(library,identity,narrative);
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 createServer(async(req,res)=>{
@@ -56,6 +58,19 @@ createServer(async(req,res)=>{
       const controller=new AbortController();res.on('close',()=>controller.abort());const timer=setTimeout(()=>controller.abort(),30000);
       try{json(res,200,await discoverModels(await credentials.resolve(body),controller.signal))}finally{clearTimeout(timer)}
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:'Model catalog unavailable'})}return;
+    }
+    if(url.pathname==='/api/memory/generate'){
+     const controller=new AbortController();let timer;
+     try{
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>256*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
+      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(new Error('Timeout')),180000);
+      const result=await generateMemory({...body,connection:await credentials.resolve(body.connection)},controller.signal);
+      if(!res.destroyed)json(res,200,result);
+     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:controller.signal.aborted?'Auxiliary generation stopped or timed out':'Auxiliary generation failed'})}
+     finally{clearTimeout(timer)}return;
     }
     if(url.pathname==='/api/generate'){
      const controller=new AbortController();let timer;

@@ -48,3 +48,27 @@ test('reviewed hidden evidence, independent Palimpest draft and conflict handlin
  assert.equal((await s.preview({story:id,revision:v.revision})).blocked,true);
 });
 test('missing or ambiguous recap retains original',()=>{assert.equal(recapSource({mes:'<en>A</en><en>B</en>'}).fallback,true);assert.equal(recapSource({mes:'<en></en>'}).fallback,true);assert.equal(recapSource({is_user:true,mes:'<en>Literal</en>'}).text,'<en>Literal</en>')});
+
+test('Summary can coexist without double coverage; archive ordering survives a stale earlier volume',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-order-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root),createIdentity(root)),s=createSpectrum(root,n,createIdentity(root));
+ let v=await n.create({title:'Order',text:'<en>FIRST</en>'});const id=v.id;
+ for(const text of ['MIDDLE','<en>LATER</en>','TAIL'])v=await n.mutate(id,{revision:v.revision,op:'append',text});
+ const act=async action=>{v=await n.mutate(id,{revision:v.revision,op:'memory',action});return (await n.memory(id)).memory};
+ await act({type:'settings',mode:'chronicle',recent:1,budget:16000});
+ for(const i of [1,3]){const m=await act({type:'volume-draft',from:i,to:i,title:'Volume '+i});await act({type:'volume-apply',id:m.draft.id})}
+ let m=await act({type:'summary-draft',from:2,to:2,title:'Summary',text:'OVERALL SUMMARY'});
+ await act({type:'summary-apply',id:m.summaryDraft.id});await act({type:'summary-toggle',enabled:true});
+ let p=await s.preview({story:id,revision:v.revision});
+ assert.equal(p.blocked,false);assert.equal(p.memory.covered,2);
+ assert.equal(p.messages.filter(x=>x.content.includes('OVERALL SUMMARY')).length,1);
+ let a=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 1]')),b=p.messages.findIndex(x=>x.content==='MIDDLE'),c=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 3]'));
+ assert(a>=0&&a<b&&b<c);
+ const first=(await n.snapshot(id)).rowIds[0];v=await n.mutate(id,{revision:v.revision,op:'edit',message:first,text:'REVISED FIRST'});
+ p=await s.preview({story:id,revision:v.revision});assert.equal(p.memory.covered,1);
+ a=p.messages.findIndex(x=>x.content==='REVISED FIRST');b=p.messages.findIndex(x=>x.content==='MIDDLE');c=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 3]'));assert(a>=0&&a<b&&b<c);
+ await act({type:'settings',mode:'off',recent:1,budget:16000});
+ p=await s.preview({story:id,revision:v.revision});assert.equal(p.memory.covered,0);assert(p.messages.some(x=>x.content.includes('OVERALL SUMMARY')));
+ const middle=(await n.snapshot(id)).rowIds[1];v=await n.mutate(id,{revision:v.revision,op:'edit',message:middle,text:'REVISED MIDDLE'});
+ p=await s.preview({story:id,revision:v.revision});assert.equal(p.blocked,true);assert(!p.messages.some(x=>x.content.includes('OVERALL SUMMARY')));
+});
