@@ -84,3 +84,15 @@ test('glass new-story action and fitted title stay stable during busy state',asy
  expect(await name.evaluate(e=>({font:getComputedStyle(e).fontSize,height:e.offsetHeight,width:e.offsetWidth}))).toEqual(before);
  await expect(name).toHaveCSS('text-overflow','clip');
 });
+
+test('shared Astral Toggles preserve native checkbox state in appearance and connections',async({page})=>{
+ await page.goto('/');await settings(page);
+ const avatar=page.getByRole('checkbox',{name:'Аватары сообщений',exact:true});
+ await expect(avatar).toHaveCSS('background-image',/data:image\/svg\+xml/);
+ await expect(avatar).toHaveCSS('background-size','29px 17px');
+ const was=await avatar.isChecked();await avatar.setChecked(!was);await expect(avatar).toHaveCSS('height','28px');await avatar.setChecked(was);
+ await close(page);await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Модели',exact:true}).click();
+ for(const label of ['Сервер без API-ключа','Потоковая генерация','Запрашивать usage в SSE','Разрешить inline media']){
+  const t=page.getByRole('checkbox',{name:label,exact:true});await expect(t).toHaveCSS('background-image',/data:image\/svg\+xml/);await expect(t).toHaveCSS('height','28px');
+ }
+});
