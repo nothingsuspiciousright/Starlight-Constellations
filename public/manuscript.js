@@ -1,6 +1,6 @@
 import {safeReferences} from './provider-options.js';
 import {nativeSettings} from './regex-core.js';
-import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerWeather,headerGlitch,legacyInlineTokens} from './manuscript-core.js';
+import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerWeather,headerStarfall,headerGlitch,legacyInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function markdownInline(host,text,drop,recap=false){
  for(const token of (recap?recapInlineTokens(text):inlineTokens(text))){
@@ -72,7 +72,7 @@ export function renderManuscript(article,row,mode,folds,config){
   const feature=p.kind==='stat'?'stat':p.kind;
   if(native[feature]===false){article.append(el('div','native-plain',p.kind==='header'?p.fields.map(([k,v])=>k+': '+v).join('\n'):(p.label?p.label+'\n':'')+p.text));if(added)prose=el('div','body manuscript-continuation');continue}
   if(p.kind==='header'){
-   const effect=headerWeather(p.fields.find(([k])=>k.toLowerCase()==='weather')?.[1]);const h=el('div','scene-header manuscript-header'+(effect?' header-weather-'+effect:''));if(headerGlitch(p.fields))h.classList.add('header-glitch');h.append(el('span','','✦'));
+   const weather=headerWeather(p.fields.find(([k])=>k.toLowerCase()==='weather')?.[1]),starfall=p.fields.some(([k,v])=>['weather','atmosphere','ambience','ambient','sensory_palette','senses','effect','effects'].includes(k.toLowerCase())&&headerStarfall(v)),effect=weather|| (starfall?'starfall':'');const h=el('div','scene-header manuscript-header'+(effect?' header-weather-'+effect:''));if(headerGlitch(p.fields))h.classList.add('header-glitch');h.append(el('span','','✦'));
    for(const [k,v] of p.fields){const line=el(k==='location'?'strong':'small','header-field');line.textContent=(Object.hasOwn(labels,k)?'':k+' · ')+v;h.append(line)}article.append(h);
   }else if(p.kind==='stat'){const box=el('section','mini-stat manuscript-stat');box.append(el('div','stat-label','✧ '+p.label));markdown(box,p.text);article.append(box)}
   else if(p.kind==='recap'||p.kind==='reasoning')article.append(details(p.kind,p.text,p.kind==='recap'?'RECAP':"ORACLE'S REVERIE",row.id+':'+row.chosen,i,folds,native.recapAccents));

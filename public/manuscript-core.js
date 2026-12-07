@@ -4,10 +4,15 @@ export const displaySpaces=s=>String(s??'').replace(/\u2800/g,' ');
 const clean=s=>displaySpaces(s).trim();
 const decode=s=>s.replace(/&(?:amp|lt|gt|quot|apos|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'"})[x]);
 // Local display effects derived exclusively from the header weather attribute.
+export function headerStarfall(value){
+ const s=displaySpaces(value).normalize('NFC').toLowerCase().slice(0,1000);
+ return s.split(/[·;,\n]/u).some(part=>!/(?:^|\s)(?:без|нет|no|without|not)\s+(?:[а-яёa-z]+\s+){0,2}(?:зв[её]зд|метеор|star|meteor)/iu.test(part)&&/(?:зв[её]здопад[а-яё]*|метеорн[а-яё]*\s+(?:дожд[а-яё]*|поток[а-яё]*)|падающ[а-яё]*\s+зв[её]зд[а-яё]*|зв[её]здн[а-яё]*\s+неб[а-яё]*|млечн[а-яё]*\s+пут[а-яё]*|космическ[а-яё]*\s+пыл[а-яё]*|\bstarfall\b|\bshooting stars?\b|\bfalling stars?\b|\bmeteor showers?\b|\bmeteor showers?\b|\b(?:starlit|starry) sk(?:y|ies)\b|\bcosmic dust\b|\bmilky way\b|🌠)/iu.test(part))
+}
 export function headerWeather(value){
  const s=displaySpaces(value).normalize('NFC').toLowerCase().slice(0,500).trim();
  if(!s||/^(?:[-—–]+|none|unknown|n\/a|нет|неизвестно)$/u.test(s))return '';
  if(/(?:без\s+осадков|осадков\s+нет|без\s+(?:снега|дождя|тумана)|no\s+(?:precipitation|rain|snow|fog)|(?:дождь|снег|ливень|метель)\s+(?:прекратил[а-яё]*|стих[а-яё]*|закончился|закончилась)|(?:rain|snow)\s+(?:has\s+)?stopped)/u.test(s))return '';
+ if(headerStarfall(s))return 'starfall';
  const words=s.match(/[\p{L}\p{M}]+/gu)??[],has=re=>words.some(w=>re.test(w));
  if(has(/^(?:снег[а-яё]*|снеж[а-яё]*|метел[а-яё]*|вьюг[а-яё]*|пург[а-яё]*|snow(?:fall|y|ing|flakes?)?|blizzard|sleet)$/u)||/[❄🌨]/u.test(s))return 'snow';
  if(has(/^(?:дожд[а-яё]*|ливень|ливн[а-яё]*|морос[а-яё]*|гроза|грозов[а-яё]*|rain(?:fall|y|ing)?|drizzle|downpour|thunderstorm|shower[s]?)$/u)||/[🌧⛈]/u.test(s))return 'rain';
