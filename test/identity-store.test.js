@@ -49,3 +49,14 @@ test('global, character, chat and embedded World Info scopes deduplicate without
  const a=await identity.worldInfo({character:character.id,lorebooks:[g.id,c.id,b.id]});assert.deepEqual(a.books.map(x=>x.scope),['global','character','chat','embedded']);assert.equal(a.books.length,4);assert.deepEqual((await identity.get(g.id)).payload,payload);
  const next=await identity.worldInfo({});assert.deepEqual(next.books.map(x=>x.id),[g.id]);assert.equal(a.character.worldInfoIdentity.filename,'A.png');
 });
+test('persona portrait wardrobe swaps without changing identity, facets or locked binding',async t=>{
+ const {identity,stories}=await setup(t);const a=await identity.upload(pixel),b=await identity.upload(Buffer.concat([pixel,Buffer.from('other outfit')]));
+ let p=await identity.save({kind:'persona',name:'Mell',description:'Original',facets:[{name:'Adult',description:'Adult'}],portrait:a.hash,portraitVariants:[b.hash]});
+ const s=await stories.create({title:'Wardrobe',text:'Hi',binding:{persona:p.id,facet:p.facets[0].id,locked:true}});
+ const original=structuredClone(p);p=await identity.save({revision:p.revision,portrait:b.hash},p.id);
+ assert.equal(p.portrait,b.hash);assert.deepEqual(p.portraitVariants,[a.hash]);assert.equal(p.id,original.id);assert.equal(p.description,original.description);assert.deepEqual(p.facets,original.facets);
+ assert.deepEqual((await stories.snapshot(s.id)).identity,s.identity);
+ p=await identity.save({revision:p.revision,portrait:a.hash},p.id);assert.deepEqual(p.portraitVariants,[b.hash]);
+ assert.deepEqual((await identity.list()).items.find(x=>x.id===p.id).portraitVariants,[b.hash]);
+ await assert.rejects(identity.save({revision:p.revision,portraitVariants:['0'.repeat(64)]},p.id));
+});

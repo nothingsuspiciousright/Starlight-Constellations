@@ -63,7 +63,19 @@ async function openPersonas(){
   b.append(portrait,el('span','persona-tarot-name',item.name));if(binding.persona===item.id)b.append(el('span','persona-selected-star','✦'));grid.append(b);
  }if(!grid.children.length)grid.append(el('p','persona-quick-status','Нет подходящих персон.'))}
  filter.oninput=render;const clear=button('Без персоны',()=>choose(null,null));clear.disabled=locked;clear.className='persona-clear';
- personaContent.replaceChildren(status,filter,grid,facetHost,clear);render();
+ const outfits=el('div','persona-quick-outfits'),current=items.find(x=>x.id===binding.persona);
+ if(current?.portraitVariants?.length){
+  outfits.append(el('p','persona-quick-status','✧ Образы · '+current.name));const strip=el('div','persona-wardrobe-grid');
+  for(const hash of [current.portrait,...current.portraitVariants].filter(Boolean)){
+   const tile=button('',async()=>{if(!still()||saving||hash===current.portrait)return;saving=true;for(const b of personaContent.querySelectorAll('button'))b.disabled=true;try{
+    const r=await fetch('/api/identity/'+current.id,{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({revision:current.revision,portrait:hash})});
+    const v=await r.json();if(!r.ok)throw Error(v.error||'Не удалось сменить портрет');
+    document.dispatchEvent(new CustomEvent('starlight:identity-saved',{detail:v}));if(still())closePersonas();
+   }catch(e){if(still()){status.textContent=e.message;for(const b of personaContent.querySelectorAll('button'))b.disabled=locked;for(const b of strip.querySelectorAll('button'))b.disabled=false;saving=false}}});
+   tile.className='persona-outfit';tile.setAttribute('aria-label',hash===current.portrait?'Текущий образ':'Сменить образ');tile.setAttribute('aria-pressed',String(hash===current.portrait));const img=el('img');img.src='/api/identity/asset/'+hash;img.alt='';img.loading='lazy';tile.append(img);if(hash===current.portrait)tile.append(el('span','persona-outfit-star','✦'));strip.append(tile);
+  }outfits.append(strip);
+ }
+ personaContent.replaceChildren(status,outfits,filter,grid,facetHost,clear);render();
  }catch(e){if(still())personaContent.replaceChildren(el('p','persona-quick-status',e.message))}
 }
 personaButton.onclick=()=>personaPopup.hidden?openPersonas():closePersonas();

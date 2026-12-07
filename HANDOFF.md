@@ -131,3 +131,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Real PC inventory: approximately 4.88 GB and 3188 chats. Added streaming content preflight up to 8 GiB, progress/cancel, candidate byte/message counts and conservative free-space estimate. Snapshot remains capped at 512 MiB until resumable large imports; no real multi-GB test yet. Added regression assertions; CI pending.
 
 - Lazy migration preview: independent verified raw copies and catalog; native materialization on explicit first open, stable path-derived story ID, concurrent requests coalesced in one process, bindings/metadata/swipes/inactive Summary preserved. Large lazy snapshots allowed within preflight bounds. Eager API unchanged for small regression fixtures. Full content search, DOM pagination, resumable copy and deferred legacy memory adapter still open. CI pending.
+
+- Persona wardrobe: dedicated portraitVariants asset hashes, retained prior active portrait on swap, profile editor and current-persona quick picker; global appearance of the same persona, not a Facet or story binding. No extra image media automatically selected. Tests added, real UI/CI pending.
