@@ -1,5 +1,5 @@
 import {mountLoreEditor} from './lore-editor.js';
-import {currentStory,bindStory,renameUserHistory,createCharacterStory,createAssistantStory,listAssistantStories,openStory} from './narrative.js';
+import {currentStory,bindStory,renameUserHistory,createCharacterStory,createAssistantStory,listAssistantStories,openStory,openLatestCharacterStory,listCharacterStories,emptyCharacterStory} from './narrative.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 const uid=()=>crypto.randomUUID().replaceAll('-','');
@@ -52,7 +52,7 @@ export function mountIdentity(parent,mode){
   for(const item of catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode)){
    const card=el('article','identity-card'),info=el('div','identity-detail'),avatar=el('div','identity-avatar-wrap');if(item.portrait)avatar.append(image(item.portrait));else {const placeholder=el('div','library-cover',item.kind==='persona'?undefined:'✧');if(item.kind==='persona')placeholder.append(personaGlyph());avatar.append(placeholder)}
    if(mode==='character'&&currentStory()?.identity?.character===item.id){const mark=el('span','identity-active-star','✦');mark.title='Текущая история';mark.setAttribute('aria-label','Персонаж текущей истории');avatar.append(mark)}
-   if(mode==='character'){list.append(characterTile(item.name,avatar,guard(async()=>editor(await api('/'+item.id))),currentStory()?.identity?.character===item.id));continue}
+   if(mode==='character'){const tile=characterTile(item.name,avatar,guard(async()=>{const ticket=++token,valid=()=>ticket===token&&root.isConnected&&parent.closest('dialog')?.open;const record=await api('/'+item.id);if(!valid())return;try{if(!parent.dataset.characterAction&&!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory(record)}catch(e){if(valid()){editor(record);tell('Профиль открыт, история недоступна: '+e.message)}return}if(valid())editor(record)}),currentStory()?.identity?.character===item.id);tile.dataset.characterId=item.id;list.append(tile);continue}
    if(mode==='persona'){const tile=button('',guard(async()=>editor(await api('/'+item.id))));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);info.append(el('span','persona-profile-name',item.name),el('span','muted persona-profile-meta',item.facets.length+' Facets'));if(currentStory()?.identity?.persona===item.id){info.append(el('span','identity-active-label','✦ Привязана к истории'));tile.setAttribute('aria-current','true')}tile.append(avatar,info);list.append(tile);continue}
    card.append(avatar);
    info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(async()=>editor(await api('/'+item.id),mode==='gallery'))));if(mode==='persona'&&currentStory()?.identity?.persona===item.id)info.append(el('p','identity-active-label','✦ Привязана к истории'));card.append(info);list.append(card);
@@ -132,10 +132,13 @@ export function mountIdentity(parent,mode){
   if(item.id)body.append(button('Экспорт JSON',()=>download(item.name,item.kind==='persona'?item:item.payload)));
   if(item.id&&item.kind==='character'&&!galleryOnly){
    const data=item.payload.data||item.payload,greets=[data.first_mes||'',...(data.alternate_greetings||[])].filter(x=>x.trim());
-   const start=el('section','panel-card');start.append(el('h3','','Новая история с персонажем'),el('p','panel-note','Используются сохранённая карточка и выбранное приветствие. Несохранённые правки редактора не включаются.'));
-   const title=field(start,'Название новой истории',item.name+' · история'),choose=select(start,'Выбор вступления',[['','Ввести вручную'],...greets.map((g,i)=>[String(i),'Приветствие '+(i+1)])],greets.length?'0':'');
-   const intro=field(start,'Вступление истории',greets[0]||'',true);choose.onchange=()=>{intro.value=choose.value===''?'':greets[Number(choose.value)]};
-   const make=button('Начать историю',guard(async()=>{make.disabled=true;try{const v=await createCharacterStory(item,title.value,intro.value,()=>root.isConnected&&parent.closest('dialog')?.open);if(v)parent.closest('dialog')?.close()}finally{make.disabled=false}}));make.className='arcana-primary';start.append(make);body.append(start);
+   const start=el('section','panel-card');start.id='character-new-story';start.append(el('h3','','Новая история с персонажем'),el('p','panel-note','Используются сохранённая карточка и выбранное приветствие. Несохранённые правки редактора не включаются.'));
+   const title=field(start,'Название новой истории',item.name+' · история'),choose=select(start,'Выбор вступления',[['','Пустой чат'],['manual','Ввести вручную'],...greets.map((g,i)=>[String(i),'Приветствие '+(i+1)])],'');
+   const intro=field(start,'Вступление истории','',true);intro.parentElement.hidden=true;choose.onchange=()=>{intro.parentElement.hidden=choose.value==='';intro.value=choose.value===''||choose.value==='manual'?'':greets[Number(choose.value)]};
+   const make=button('Начать историю',guard(async()=>{make.disabled=true;try{const v=await createCharacterStory(item,title.value,choose.value===''?'':intro.value,()=>root.isConnected&&parent.closest('dialog')?.open);if(v)parent.closest('dialog')?.close()}finally{make.disabled=false}}));make.className='arcana-primary';start.append(make);body.append(start);
+   const old=el('details','panel-card character-old-stories');old.id='character-old-stories';old.hidden=true;old.append(el('summary','','✧ Выбрать старый чат'));body.insertBefore(old,start);
+   listCharacterStories(item.id).then(stories=>{if(!old.isConnected||!stories.length)return;old.hidden=false;if(requested==='old'){old.open=true;old.scrollIntoView({block:'start'})}for(const s of stories){const b=button(s.title,guard(async()=>{if(await openStory(s.id,null,()=>old.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()}));b.className='character-story-link';old.append(b)}}).catch(e=>{if(old.isConnected)tell(e.message)});
+   const requested=parent.dataset.characterAction;if(requested){delete parent.dataset.characterAction;requestAnimationFrame(()=>{if(!start.isConnected)return;if(requested==='old'&&!old.hidden){old.open=true;old.scrollIntoView({block:'start'})}else start.scrollIntoView({block:'start'})})}
   }
  }
  guard(refresh)();

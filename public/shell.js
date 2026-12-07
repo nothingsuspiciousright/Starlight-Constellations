@@ -5,8 +5,8 @@ import {mountSummary} from './summary.js';
 import {mountObservatory} from './observatory.js';
 import {mountLibrary} from './library.js';
 import {beginLoading} from './loading.js';
-import {openStory,currentStory} from './narrative.js';
-import {mountConnections} from './connections.js';
+import {openStory,currentStory,generateOpening,createCharacterStory} from './narrative.js';
+import {mountConnections,selectedConnection} from './connections.js';
 import {normalizeTheme,themeDocument} from './theme-core.js';
 import {mountIdentity} from './identity.js';
 import {mountRegexStudio} from './regex-studio.js';
@@ -123,4 +123,11 @@ function demo(initial=false){if(document.body.dataset.reader==='open')return;con
 document.addEventListener('starlight:opening',e=>{switchStory(e.detail?.id);$('story-title').textContent='Локальная история';$('story-state').textContent='ЗАГРУЗКА';$('story-subtitle').textContent='First Light · только чтение'});
 document.addEventListener('starlight:opened',e=>{$('story-title').textContent=e.detail.name;$('story-state').textContent=e.detail.working?'РАБОЧАЯ ИСТОРИЯ':'ЧТЕНИЕ';$('story-subtitle').textContent=e.detail.working?'Локальная версия · ручное редактирование':'Исходный JSONL · без изменений'});
 const orbit=$('orbit-menu'),orbitToggle=$('orbit-toggle');function closeOrbit(){orbit.hidden=true;orbitToggle.setAttribute('aria-expanded','false')}orbitToggle.onclick=()=>{orbit.hidden=!orbit.hidden;orbitToggle.setAttribute('aria-expanded',String(!orbit.hidden))};for(const id of ['first','last','jump','cancel','narrative-undo','narrative-redo'])$(id).addEventListener('click',()=>closeOrbit());$('mode').addEventListener('change',closeOrbit);orbit.addEventListener('click',e=>{if(e.target.closest('[data-panel]')){closeOrbit();lastTrigger=orbitToggle}});document.addEventListener('pointerdown',e=>{if(!orbit.hidden&&!orbit.contains(e.target)&&!orbitToggle.contains(e.target))closeOrbit()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!orbit.hidden){closeOrbit();orbitToggle.focus()}});document.addEventListener('starlight:opening',closeOrbit);document.addEventListener('starlight:closed',closeOrbit);
- document.addEventListener('starlight:closed',()=>{switchStory(null);demo()});apply(false);demo(true);
+ function emptyCharacter(character,story=null){const canvas=$('canvas');canvas.style.height='auto';const stage=el('div','character-empty-state'),stars=el('span','epigraph-stars','✧ · ✦ · ✧'),quote=el('span','epigraph-quote','Omnis fabula sub stella incipit'),actions=el('div','character-empty-actions');stage.append(stars,quote,actions);canvas.replaceChildren(stage);if(!story){$('story-title').textContent=character.name;$('story-state').textContent='НОВАЯ ИСТОРИЯ';$('story-subtitle').textContent='Ещё не начата'}
+ const choose=async kind=>{show('character');const host=$('panel-content');host.dataset.characterAction=kind;const limit=performance.now()+3000;while(host.isConnected&&panel.open&&panel.dataset.section==='character'&&performance.now()<limit){const tile=[...host.querySelectorAll('.character-tarot-tile')].find(x=>x.dataset.characterId===character.id);if(tile){tile.click();return}await new Promise(r=>setTimeout(r,50))}delete host.dataset.characterAction};
+ if(story){const star=button('✧',()=>{if(!selectedConnection(story.id)){show('providers');return}generateOpening()});star.className='opening-star';star.title='Сгенерировать первое сообщение';star.setAttribute('aria-label',star.title);actions.append(star)}
+ const newChat=button('Начать новый чат',async()=>{newChat.disabled=true;try{if(story){await choose('new');return}await createCharacterStory(character,character.name+' · история','',()=>stage.isConnected)}catch(e){if(stage.isConnected)newChat.title=e.message;$('status').textContent=e.message}finally{newChat.disabled=false}});actions.append(newChat);
+ fetch('/api/stories').then(r=>r.ok?r.json():{stories:[]}).then(v=>{if(stage.isConnected&&v.stories.some(s=>!s.assistant&&s.id!==story?.id&&s.identity?.character===character.id))actions.append(button('Выбрать старый',()=>choose('old')))}).catch(()=>{});
+ }
+ document.addEventListener('starlight:empty-story',()=>{const story=currentStory();if(story&&!story.messages&&story.identity?.character)emptyCharacter({id:story.identity.character,name:story.title},story)});
+ document.addEventListener('starlight:closed',e=>{switchStory(null);if(e.detail?.character)emptyCharacter(e.detail.character);else demo()});apply(false);demo(true);

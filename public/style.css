@@ -761,3 +761,11 @@ body[data-motion=off] :is(button,input[type=checkbox]):active{scale:1}
 }
 
 :is(#panel,#narrative-dialog,#portrait-dialog):not([open]),:is(#panel,#narrative-dialog,#portrait-dialog):not([open])::backdrop{pointer-events:none}
+
+.character-empty-state{min-height:180px;padding:24px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;color:var(--muted);animation:velvet-veil var(--velvet-surface) var(--velvet-ease) both}.character-empty-actions{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:8px}.character-empty-actions button{background:transparent;border:0;box-shadow:none;padding:5px;font:12px Georgia,serif;color:var(--muted);min-height:30px}.character-empty-actions button:hover{color:var(--ink)}#panel .character-story-link{display:block;width:100%;margin:5px 0;text-align:left;font-size:12px;font-weight:400}
+
+.character-empty-actions .opening-star{font:30px/1 Georgia,serif;width:42px;height:42px;border:1px solid var(--line);border-radius:50%;color:var(--accent);background:color-mix(in srgb,var(--surface) 30%,transparent)}
+
+/* Hidden controls must leave the interaction/accessibility tree immediately. */
+:is(#orbit-menu,#persona-popover,.post-menu)[hidden]{display:none!important;transition:none!important}
+:is(#panel,#narrative-dialog,#portrait-dialog):not([open]){display:none!important;transition:none!important}

@@ -16,9 +16,9 @@ async function open(m){
   if(pairs.length>MAX_ROWS+1)throw Error('Limit: 20,000 messages.');
   send(m,{type:'progress',percent:Math.round(Math.min(f.size,base+bytes.length)/Math.max(1,f.size)*100)});
  }
- if(nonblank)pairs.push([start,f.size]);if(!pairs.length)throw Error('Empty JSONL.');
- if(pairs[0][1]-pairs[0][0]<=MAX_RECORD){try{const first=JSON.parse(decoder.decode(await f.slice(...pairs[0]).arrayBuffer()));if(first&&typeof first==='object'&&!Array.isArray(first)&&!Object.hasOwn(first,'mes')&&(Object.hasOwn(first,'chat_metadata')||Object.hasOwn(first,'user_name')||Object.hasOwn(first,'character_name')))pairs.shift()}catch{/* retain malformed row */}}
- if(!pairs.length||pairs.length>MAX_ROWS)throw Error('No messages or row limit exceeded.');
+ if(nonblank)pairs.push([start,f.size]);if(!pairs.length&&!m.allowEmpty)throw Error('Empty JSONL.');
+ if(pairs.length&&pairs[0][1]-pairs[0][0]<=MAX_RECORD){try{const first=JSON.parse(decoder.decode(await f.slice(...pairs[0]).arrayBuffer()));if(first&&typeof first==='object'&&!Array.isArray(first)&&!Object.hasOwn(first,'mes')&&(Object.hasOwn(first,'chat_metadata')||Object.hasOwn(first,'user_name')||Object.hasOwn(first,'character_name')))pairs.shift()}catch{/* retain malformed row */}}
+ if((!pairs.length&&!m.allowEmpty)||pairs.length>MAX_ROWS)throw Error('No messages or row limit exceeded.');
  const identity=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('starlight-v1:'+f.size+':'+hashes.join(''))));
  if(m.epoch!==generation)return;file=f;offsets=pairs;send(m,{type:'opened',count:pairs.length,name:f.name,identity});
  }catch(e){if(m.epoch===generation)send(m,{type:'error',text:String(e.message||e)})}

@@ -80,3 +80,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 
 - Starlight Velvet phase I: short CSS transitions, panel/popover fades, localized swipe text fade and stable portrait rail reuse, decoded portrait swap, reduced-motion support; no added dependencies. Browser tests added. Previous CI 47738738125 core/Windows passed; browser failed old parent-name tooltip expectation, updated to selected Facet. New CI pending.
 - Original Chronicle language pack verified at 145 MB uncompressed (main 4cbba23d8fb5f75e9aedc7a367a42735bf58f853). Not yet ported; migration gate explicitly tracks licensed lazy local semantic resource pack.
+
+- Character navigation and empty-story package: latest story by updatedAt, profile kept open, explicit empty creation, optional ready-made greetings, opening generation stores only assistant row. Empty screen and epigraph use Omnis fabula sub stella incipit (no period). Mock generation test and browser selection test added, not yet CI verified. P09.8c upstream semantics inspected; timed/group implementation not included in this commit. Velvet previous CI browser failures, immediate hidden-state closure restored.
