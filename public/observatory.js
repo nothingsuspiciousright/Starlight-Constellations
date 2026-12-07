@@ -1,10 +1,11 @@
+import {reasoningBudgetNote} from './reasoning-capabilities.js';
 import {selectedConnection} from './connections.js';
 // Local diagnostics, no background polling or inference.
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('ru-RU'):'—';
-const fields={prompt_tokens:'Вход',completion_tokens:'Выход',total_tokens:'Всего',cached_tokens:'Кеш',cache_creation_tokens:'Создание кеша',reasoning_tokens:'Reasoning',tool_input_tokens:'Tool input'};
+const fields={prompt_tokens:'Вход',completion_tokens:'Выход (по API)',total_tokens:'Всего',cached_tokens:'Кеш',cache_creation_tokens:'Создание кеша',reasoning_tokens:'Reasoning',tool_input_tokens:'Tool input'};
 async function get(path,story){const r=await fetch('/api/observatory'+path+'?story='+encodeURIComponent(story??''),{headers:{'X-Starlight-Import':'1'}});if(!r.ok)throw Error('Observatory · HTTP '+r.status);return r.json()}
 function line(host,key,value){const row=el('div','obs-line');row.append(el('span','',key),el('span','',value));host.append(row)}
 function download(data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='starlight-observatory.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
@@ -42,6 +43,9 @@ function rowCard(row,host){
  const d=el('details','panel-card obs-request');d.append(el('summary','',row.model+' · '+row.cache+' · '+row.status+' · '+new Date(row.startedAt).toLocaleString()));
  line(d,'Протокол / режим',row.protocol+' / '+row.mode);line(d,'Размер payload',fmt(row.payloadBytes)+' B');line(d,'Время',fmt(row.durationMs)+' ms');line(d,'Изображения',fmt(row.mediaCount));
  for(const [k,v] of Object.entries(fields))line(d,v,fmt(row.usage?.[k]));
+ if(row.protocol==='gemini'&&Number.isSafeInteger(row.usage?.completion_tokens))line(d,'Видимый ответ (candidates)',fmt(row.usage.completion_tokens));
+ if(row.protocol==='openai'&&Number.isSafeInteger(row.usage?.reasoning_tokens)&&row.usage.completion_tokens>=row.usage.reasoning_tokens)line(d,'Выход без reasoning (расчёт)',fmt(row.usage.completion_tokens-row.usage.reasoning_tokens));
+ const warning=reasoningBudgetNote(row.model,row.shape?.parameters?.reasoning_effort??row.shape?.parameters?.thinkingLevel,row.budget?.output);if(warning)d.append(el('p','panel-note',warning));
  line(d,'Совпавший префикс',row.prefix?.matched==null?'Нет предыдущего сравнения':fmt(row.prefix.matched)+' / '+fmt(row.prefix.currentUnits)+' блоков');
  line(d,'Байты префикса',fmt(row.prefix?.bytes));
  d.append(el('p','panel-note','Префикс — совпадение сериализованных блоков, не доказательство кеширования. HIT/MISS только по явному usage.'));
@@ -64,7 +68,7 @@ function requestValues(row){
 function currentValues(s,common){
  const p=selectedConnection(s.id),settings={...(s.spectrum??{}),...(!s.assistant?common??{}:{})};
  const v={Модель:p?.model??'ручной режим',Профиль:p?.name??'нет',Протокол:p?.selection?.protocol??'авто / ручной',Пресет:s.assistant?'Assistant':settings.preset??'встроенный',Контекст:settings.context??100000,'Резерв ответа':settings.output??4096,Сообщений:s.messages,Streaming:p?.stream!==false,Usage:p?.usage===true,Media:p?.media===true};
- for(const k of ['temperature','top_p','frequency_penalty','presence_penalty','reasoning'])v[k]=p?.[k]??'не отправляется';
+ for(const k of ['temperature','top_p','frequency_penalty','presence_penalty','reasoning'])v[k]=p?.[k]|| (p?.[k]===0?0:k==='reasoning'?'Auto · Provider Default':'не отправляется');
  return v;
 }
 async function mountComparison(host,story){

@@ -1,3 +1,4 @@
+import {gemini4,reasoningLevels,officialGemini4,reasoningBudgetNote} from './reasoning-capabilities.js';
 // Non-secret profiles in browser; secrets are write-only through the local server.
 const KEY='starlight-connections-v1';
 async function credential(op,id,endpoint,key){const r=await fetch('/api/credentials',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({op,id,endpoint,key})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка хранилища ключей');return v}
@@ -46,8 +47,18 @@ export function mountConnections(parent,story){
   const adapt=field(card,'Разрешить преобразование внутренних system-блоков для native API',profile.adaptSystem===true,'checkbox');
  card.append(el('p','panel-note','Gemini и Anthropic не поддерживают произвольные system-роли внутри истории. Без разрешения несовместимый запрос остановится до отправки; с разрешением такие блоки станут явно помеченным user-текстом. OpenAI-compatible маршрут не меняет роли.'));
  const stream=field(card,'Потоковая генерация',profile.stream!==false,'checkbox'),usage=field(card,'Запрашивать usage в SSE',profile.usage===true,'checkbox'),media=field(card,'Разрешить inline media',profile.media===true,'checkbox');
-  const reasoning=select(card,'Reasoning effort',[['','Не отправлять'],['low','low'],['medium','medium'],['high','high']],profile.reasoning||'');
+  const reasoning=select(card,'Reasoning effort',[['','Auto · Provider Default'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','XHigh']],profile.reasoning||'');
+  const reasoningNote=el('p','panel-note reasoning-note');reasoning.parentElement.after(reasoningNote);
   const numbers={};for(const [k,l] of [['temperature','Temperature'],['top_p','Top P'],['frequency_penalty','Frequency penalty'],['presence_penalty','Presence penalty']]){numbers[k]=field(card,l,profile[k]??'','number');numbers[k].step='0.05';numbers[k].placeholder='По умолчанию провайдера'}
+  function updateReasoning(){
+   const protocol=selection?.protocol??'openai',g=gemini4(model.value),levels=reasoningLevels(model.value,protocol),old=reasoning.value,official=officialGemini4(model.value,selection?.base??endpoint.value);
+   reasoning.replaceChildren();for(const [v,t] of [['','Auto · Provider Default'+(g?' (Google: '+g.defaultLevel+')':'')],...levels.map(x=>[x,x==='xhigh'?'XHigh · Extended Thinking':x[0].toUpperCase()+x.slice(1)])]){const o=el('option','',t);o.value=v;reasoning.append(o)}
+   reasoning.value=levels.includes(old)?old:'';
+   const fallback=old&&!levels.includes(old)?'Предыдущий уровень недоступен для этой модели/маршрута; выбран Auto. ':'';
+   reasoningNote.textContent=fallback+[g&&!official?'Уровни по документации Google; прокси может иметь другие ограничения.':'',reasoningBudgetNote(model.value,reasoning.value),official?'Temperature и Top P не отправляются на официальный Gemini 4.':''].filter(Boolean).join(' ');
+   for(const k of ['temperature','top_p'])numbers[k].disabled=official;
+  }
+  reasoning.onchange=updateReasoning;
   const saveStatus=el('p','panel-note');
   let saving=false;
   async function saveProfile(activate=false){if(saving)return;saving=true;
@@ -80,7 +91,7 @@ export function mountConnections(parent,story){
   const badge=el('p','panel-note model-selection');card.insertBefore(picker,model.parentElement);card.insertBefore(badge,model.parentElement.nextSibling);
   let group='all',limit=60,syncing=false;
   const entry=()=>catalogs[catalogScope(endpoint.value,discovery.value)]??{models:[],pins:[],errors:[]};
-  function showSelection(){badge.textContent=selection?'Выбрано: '+selection.name+' · '+selection.label+' · '+selection.protocol+' · '+selection.base:'Ручной ID · адрес используется без автоматического маршрута'}
+  function showSelection(){updateReasoning();badge.textContent=selection?'Выбрано: '+selection.name+' · '+selection.label+' · '+selection.protocol+' · '+selection.base:'Ручной ID · адрес используется без автоматического маршрута'}
   function invalidate(){selection=null;group='all';limit=60;showSelection();paint()}
   endpoint.addEventListener('input',()=>{invalidate();checkKey()});discovery.onchange=invalidate;
   search.oninput=()=>{limit=60;paint()};

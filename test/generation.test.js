@@ -100,3 +100,22 @@ test('preset utility prompts are action-specific and never saved as user dialogu
  assert.ok(!(await history(n,story)).some(r=>r.is_user&&r.mes.startsWith('Custom ')));
  const invalid=structuredClone(preset);invalid.extensions.starlight_utility_prompts.continue='';await assert.rejects(s.save({name:'Invalid',preset:invalid}),/Utility Prompt/);
 });
+
+test('Gemini 4 reasoning capability mapping, official sampler omission and safe defaults',async()=>{
+ const {gemini4,reasoningLevels}=await import('../public/reasoning-capabilities.js');
+ const {requestShape}=await import('../lib/observatory.js');
+ for(const model of ['gemini-4-carbon','gemini-4-argon','gemini-4-neon','gemini-4-hydrogen']){
+  const g=gemini4(model);assert.equal(g.defaultLevel,g.levels.includes('xhigh')?'high':'medium');
+  const auto=connection({...config,model,reasoning:'auto'});assert.equal(auto.params.reasoning_effort,undefined);
+  for(const reasoning of g.levels){
+   const c=connection({...config,model,reasoning});assert.equal(c.params.reasoning_effort,reasoning);
+   let payload;
+   await requestCompletion({...c,protocol:'gemini',stream:false},[{role:'user',content:'hi'}],5000,signal(),()=>{},async(url,o)=>{payload=JSON.parse(o.body);return Response.json({candidates:[{content:{parts:[{text:'Answer'}]},finishReason:'STOP'}],usageMetadata:{candidatesTokenCount:20,thoughtsTokenCount:100,totalTokenCount:150}})});
+   assert.equal(payload.generationConfig.thinkingConfig.thinkingLevel,reasoning);assert.equal(requestShape(payload,'gemini').parameters.thinkingLevel,reasoning);
+  }
+  if(!g.levels.includes('xhigh'))assert.throws(()=>connection({...config,model,reasoning:'xhigh'}),/unsupported/);
+ }
+ assert.equal(gemini4('google/gemini-4-neon-europapa').name,'neon');assert.deepEqual(reasoningLevels('gemini-2.5-pro','gemini'),[]);
+ const direct=connection({...config,endpoint:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-4-neon',temperature:1,top_p:1,reasoning:'xhigh'});assert.equal(direct.params.temperature,undefined);assert.equal(direct.params.top_p,undefined);assert.equal(direct.params.reasoning_effort,'xhigh');
+ const proxy=connection({...config,model:'gemini-4-neon',temperature:1,top_p:1,reasoning:'xhigh'});assert.equal(proxy.params.temperature,1);
+});
