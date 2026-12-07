@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compile,defaultPreset,presetBlocks,normalizeSettings,promptRegex} from '../lib/spectrum-core.js';
-import {createSpectrum} from '../lib/spectrum-store.js';
+import {createSpectrum,compilerRow} from '../lib/spectrum-store.js';
+import {emptyMemory,inspectNavigator} from '../lib/memory-core.js';
+import {eligibleOrigin} from '../public/narrative-magic-core.js';
+import {compileAssistant} from '../lib/spectrum-core.js';
 import {createNarrative} from '../lib/narrative-store.js';
 import {createLibrary} from '../lib/library-store.js';
 import {createIdentity} from '../lib/identity-store.js';
@@ -64,4 +67,24 @@ test('preset revision cache does not keep obsolete rules or mutated caller data'
  const two=await s.get(original.id);assert(two.preset.prompts.length>0);assert(s.revisionCacheStats().hits>0);
  const updated=await s.save({name:'Updated preset',preset:two.preset,revision:two.revision},original.id);
  assert.equal((await s.get(original.id)).revision,updated.revision);assert.equal((await s.get(original.id)).name,'Updated preset');
+});
+
+test('compiler row projection preserves RP, memory, lore names and assistant semantics while dropping unused variants',()=>{
+ const ref=i=>({id:'row'+i,hash:'hash'+i});
+ const source=[
+  {mes:'<ru>Found a silver key.</ru><en>Key found.</en>',name:'Ada',is_user:false,_memoryRef:ref(0),swipes:['Discarded alternative '+('x'.repeat(500000))],swipe_info:[{extra:{reasoning:'unused '+('y'.repeat(500000))}}]},
+  {mes:'Not in context',is_user:true,extra:{excludeFromContext:true},_memoryRef:ref(1)},
+  {mes:'Also excluded',extra:{exclude_from_context:true},_memoryRef:ref(2)},
+  {mes:'System note',is_system:true,_memoryRef:ref(3)},
+  {mes:'Hidden opening flag',is_hidden:true,_memoryRef:ref(4)},
+  {mes:'Current scene',name:'Noah',is_user:true,_memoryRef:ref(5)}
+ ];
+ const projected=source.map(compilerRow);
+ assert.equal(projected[0].mes,source[0].mes);assert.deepEqual(projected[0]._memoryRef,source[0]._memoryRef);assert(!Object.hasOwn(projected[0],'swipes'));assert(!Object.hasOwn(projected[0],'swipe_info'));assert(Buffer.byteLength(JSON.stringify(projected))<2000);
+ const memory={...emptyMemory(),mode:'chronicle',recent:1,budget:16000,facts:[{id:'key',kind:'genesis',hidden:true,knows:['Ada'],scope:'current',text:'Narrator key record',quote:'Found a silver key.',source:ref(0)}],volumes:[{id:'v1',title:'First',source:[ref(0)],from:1,to:1,text:'Ada found a key.'}]};
+ const input={memory,preset:defaultPreset(),settings:{context:48000,output:4096,loreNames:true,recapOnly:true,recapDepth:0},draft:'Next'};
+ assert.deepEqual(compile({...input,rows:projected}),compile({...input,rows:source}));
+ assert.deepEqual(inspectNavigator(memory,projected,'silver key'),inspectNavigator(memory,source,'silver key'));
+ for(const mode of ['opening','send','regenerate','continue']){assert.equal(eligibleOrigin(projected,mode),eligibleOrigin(source,mode));assert.equal(eligibleOrigin([projected[4]],mode),eligibleOrigin([source[4]],mode))}
+ const assistant=[...source,{mes:'Welcome only',extra:{assistant_welcome:true}}];assert.deepEqual(compileAssistant(assistant.map(compilerRow),'Draft',input.settings),compileAssistant(assistant,'Draft',input.settings));
 });
