@@ -25,7 +25,6 @@ const groups=[
  ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['character','♙','Персонажи'],['persona','✧','Персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
  ['Повествование',[['memory','◈','Chronicle · Anima'],['summary','▱','Summary · Palimpest'],['arcana','♧','Arcana & Origin']]],
  ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['backup','▣','Backup Manager'],['migration','⇥','Migration Studio'],['settings','⚙','Настройки']]]];
-const plannedSections=new Set();
 const catalog={
  library:['Celestial Library','Все истории, персонажи, коллекции и ветки в одном пространстве.',[['Истории','Недавние истории','Избранное','Коллекции','Импорт библиотеки']]],
  search:['Scene Finder','Локальный поиск по фразам во всех историях, включая архивные.',[['Область поиска','Текущий чат','Чаты персонажа','Вся библиотека'],['Фильтры','Точная фраза','Повествование / recap','Автор сообщения','Группировка веток']]],
@@ -37,12 +36,11 @@ const catalog={
  summary:['Summary · Palimpest','Every story deserves to be remembered. · Изолированная книга памяти.',[]],
  palimpest:['Palimpest','Ручная книга памяти с черновиками, версиями и явным применением.',[['Memory Book','Активная книга','Черновик','История версий','Импорт / экспорт'],['Генерация','Профиль API','Свой промпт','Checkpoint / Resume']]],
  arcana:['Arcana & Diverse Origin','Колода судьбы и творческие варианты первого ответа.',[['Arcana Fate Deck','Одна карта','Две карты','Три карты','Auto-Fate'],['Diverse Origin','Opening lenses','Environment angles','Цикл / сброс']]],
- orbits:['Narrative Orbits','Визуальное дерево сюжетных веток и закладки.',[['История','Начало','Ветки','Тома и эпохи','Закладки']]],
  prompt:['Prompt Engine','Управление блоками и проверяемая компиляция запроса.',[['Prompt Manager','System','Persona / Facets','Lore','Memory','History','Author’s Note'],['Контроль','Бюджет контекста','Порядок и глубина','Payload preview','Импорт пресета']]],
  regex:['Regex & Macros','Независимые конвейеры отображения и контекста.',[]],
  providers:['Connection Profiles','OpenAI-compatible API · локальные профили · запрос только по действию пользователя.',[['Провайдеры','OpenAI-compatible','Gemini','Anthropic','Custom proxy'],['Генерация','Модель','Context / Output','Sampling','Reasoning','Streaming / Inline media']]],
  observatory:['Observatory','Контекст, usage, кеш и фактические запросы.',[['Контекст','Token Counter','Recap Savings','Last request','Gemini Cache / Prefix Guardian']]],
- atmosphere:['Celestial Atmosphere','Общий визуальный и аудиодвижок будущих сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
+ atmosphere:['Celestial Atmosphere','Погода, звуки и атмосфера сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
  luminance:['Luminance','Маленькие удобства для больших историй.',[['Коллекции','Lunar Bookmarks','Quote Garden','Margin Notes','Reading Ribbon'],['Инструменты','Draft Keeper','Clean Copy']]],
  backup:['Backup Manager','',[]],
  migration:['Migration Studio','Перенос библиотеки SillyTavern, проверка целостности и переключение хранилищ.',[]],
@@ -118,7 +116,7 @@ function appearance(){
  section('Геометрия');range('Верхний фейд чата','edgeFadeTop',0,80,1,' px');range('Нижний фейд чата','edgeFadeBottom',0,80,1,' px');range('Ширина истории','width',420,1200,20,' px');range('Внутренний отступ','pad',8,30,1,' px');range('Скругления','radius',0,20,1,' px');range('Промежуток между сообщениями','gap',4,24,1,' px');range('Высота поля ввода','composerHeight',36,80,2,' px');toggle('Аватары сообщений','avatars');range('Размер аватара','avatarSize',28,96,2,' px');choice('Аватар на телефоне','mobilePortraitLayout',[['header','Рядом с хедером · широкий текст'],['center','По центру сверху'],['side','Слева вдоль сообщения']]);section('Цвета');toggle('Своя палитра','customColors');for(const [k,l] of [['textColor','Текст'],['accentColor','Акцент'],['surfaceColor','Панели и сообщения']]){const wrap=el('label','setting',l),i=el('input');i.type='color';i.value=prefs[k];i.oninput=()=>{prefs[k]=i.value;apply()};wrap.append(i);content.append(wrap)}section('Буквица и звёзды');toggle('Буквица первого сообщения','drop');choice('Шрифт буквицы','dropFont',fonts);range('Размер буквицы','dropSize',2,4.5,.1,' em');const col=el('label','setting','Цвет буквицы');const color=el('input');color.type='color';color.value=prefs.dropColor;color.oninput=()=>{prefs.dropColor=color.value;apply()};col.append(color);content.append(col);toggle('Созвездие на полях','ornaments');toggle('Мерцание','motion');
  content.append(button('Восстановить тему',()=>{prefs={...defaults};apply();show('appearance',false)}));
 }
-function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('span','tag','ДОСТУПНО СЕЙЧАС'),el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
+function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
 let selectedCharacter=null;
 const panelTrail=[];let panelDescriptor=null,returningPanel=false;
 function backPanel(){
@@ -130,9 +128,9 @@ function show(id,remember=true,diagnostic=null){
  finishPanelReorder();
  if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id;
  if(!panel.open)panelTrail.length=0;else if(switching&&!returningPanel&&panelDescriptor){panelTrail.push({...panelDescriptor,scroll:content.scrollTop});if(panelTrail.length>12)panelTrail.shift()}panelDescriptor={id,diagnostic};
- content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':plannedSections.has(id)?'CONSTELLATIONS · PREVIEW':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id][0];$('panel-title').title=$('panel-title').textContent;
+ content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id][0];$('panel-title').title=$('panel-title').textContent;
  if(id==='appearance')appearance();else{
- const data=catalog[id];if(data[1])note(data[1]);
+ 
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id,id==='character'?{...(diagnostic??{}),selectedCharacterId:currentStory()?.identity?.character??selectedCharacter?.id??null}:{});
  if(id==='regex'){mountRegexStudio(content,diagnostic);mountVariables(content);mountQuickReplies(content,currentStory)}
@@ -147,8 +145,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='luminance')mountStoryLuminance(content,()=>panel.close());
  if(id==='atmosphere'){mountSoundscape(content);mountAtmosphere(content)}
  if(id==='arcana')mountMagic(content,currentStory(),()=>panel.close());
- if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]')}
- for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary','search','luminance','atmosphere','arcana'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t));if(id==='settings'&&t==='Резервные копии'){card.append(el('span','tag','BAT / CLI'),el('p','panel-note','Локальное копирование и восстановление через Backup-Starlight.bat и Restore-Starlight.bat. Встроенная панель ещё в разработке.'))}else card.append(el('span','tag','В разработке'));grid.append(card)}content.append(grid)}
+ if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]')}
  if(id==='settings'){mountWorkspace(content);mountQuickReplyToggle(content);mountUpdater(content);mountLinguisticInstall(content)}
  }
  if(!panel.open)panel.showModal();content.scrollTop=0;

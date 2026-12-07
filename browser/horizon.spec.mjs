@@ -1,3 +1,4 @@
+import {seedFixtures,closePanels} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const settings=page=>page.getByRole('button',{name:'Оформление',exact:true}).click();
 const close=page=>page.getByRole('button',{name:'Закрыть меню',exact:true}).click();
@@ -6,23 +7,23 @@ test('Horizon and desktop workspace, Astral Orbit and portable profiles',async({
  await page.locator('#orbit-toggle').click();await expect(page.locator('#orbit-menu')).toBeVisible();
  await page.locator('#orbit-menu').getByRole('button',{name:'Референсы'}).click();await expect(page.locator('#panel-title')).toHaveText('Celestial Gallery');await close(page);
  await settings(page);await page.getByLabel('Рабочее пространство').selectOption('workspace');await expect(page.locator('body')).toHaveAttribute('data-layout','workspace');
- await page.getByRole('slider',{name:'Промежуток между сообщениями'}).fill('18');await page.getByLabel('Название темы',{exact:true}).fill('Silver custom');await page.getByRole('button',{name:'Сохранить профиль',exact:true}).click();
- await page.getByLabel('Рабочее пространство').selectOption('horizon');await page.getByLabel('Сохранённые темы').selectOption({label:'Silver custom'});await page.getByRole('button',{name:'Применить профиль',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-layout','workspace');
+ await page.getByRole('slider',{name:'Промежуток между сообщениями'}).fill('18');await page.getByLabel('Название темы',{exact:true}).fill('Silver custom');await page.getByRole('button',{name:'Сохранить как новую',exact:true}).click();
+ await page.getByLabel('Рабочее пространство').selectOption('horizon');await page.getByLabel('Сохранённые темы').selectOption({label:'Silver custom'});await page.getByRole('button',{name:'Применить',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-layout','workspace');
  await page.getByLabel('Импорт темы',{exact:true}).setInputFiles({name:'theme.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:1,type:'starlight-theme',theme:{layout:'horizon',size:21,gap:16}}))});
  await expect(page.locator('body')).toHaveAttribute('data-layout','horizon');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--prose-size').trim())).toBe('21px');
  await close(page);await page.reload();await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--message-gap').trim())).toBe('16px');
 });
 test('Grimoire covers, actual message portraits and independent story appearance',async({page})=>{
- await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.goto('/');await page.locator('.mobile-menu').click();await seedFixtures(page);
  await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');
  const card=page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})});
  await expect(card.locator('.grimoire-cover-image')).toBeVisible();await card.getByRole('button',{name:'Открыть рабочую историю'}).click();
  await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
- await settings(page);await page.getByRole('button',{name:'Отдельная тема для этой истории',exact:true}).click();
+ await settings(page);await page.getByRole('button',{name:'Для этого чата',exact:true}).click();
  await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');await close(page);
  await page.locator('#cancel').click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
  await page.locator('.mobile-menu').click();await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('body')).toHaveAttribute('data-background','forest');await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
- await settings(page);await page.getByRole('button',{name:'Вернуться к общей теме',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
+ await settings(page);await page.getByRole('button',{name:'Для всех чатов',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
 });
 for(const width of [320,360,390,430])test('Horizon narrow orbit and keyboard geometry '+width,async({page})=>{
  await page.setViewportSize({width,height:720});await page.goto('/');await page.locator('#orbit-toggle').click();await expect(page.locator('#orbit-menu')).toBeVisible();expect(await page.locator('#orbit-menu').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0})).toBeTruthy();
@@ -30,7 +31,7 @@ for(const width of [320,360,390,430])test('Horizon narrow orbit and keyboard geo
 });
 
 test('mobile polish: clean composer and tarot ornaments',async({page})=>{
- await page.setViewportSize({width:390,height:720});await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.setViewportSize({width:390,height:720});await page.goto('/');await page.locator('.mobile-menu').click();await seedFixtures(page);
  await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Театр стеклянных звёзд');
  await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Театр стеклянных звёзд',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
  const card=page.locator('.message[data-id="0"] .tarot-card');await expect(card).toBeVisible();
@@ -43,8 +44,7 @@ test('mobile polish: clean composer and tarot ornaments',async({page})=>{
 });
 
 test('chat portrait opens uncropped original and closes',async({page})=>{
- await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
- await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.goto('/');await page.locator('.mobile-menu').click();await seedFixtures(page);
  await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');
  await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
  const card=page.locator('.message[data-id="0"] .tarot-card');await card.click();await expect(page.locator('#portrait-dialog')).toBeVisible();
@@ -85,7 +85,7 @@ test('glass new-story action and fitted title stay stable during busy state',asy
  const before=await name.evaluate(e=>({font:getComputedStyle(e).fontSize,height:e.offsetHeight,width:e.offsetWidth}));
  await button.evaluate(e=>e.disabled=true);
  expect(await name.evaluate(e=>({font:getComputedStyle(e).fontSize,height:e.offsetHeight,width:e.offsetWidth}))).toEqual(before);
- await expect(name).toHaveCSS('text-overflow','clip');
+ await expect(name).toHaveCSS('text-overflow','ellipsis');
 });
 
 test('shared Astral Toggles preserve native checkbox state in appearance and connections',async({page})=>{

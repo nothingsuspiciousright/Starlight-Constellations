@@ -347,6 +347,7 @@ const server=createServer(async(req,res)=>{
      }catch(e){if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Spectrum failed',e.code||e.name);json(res,500,{error:'Local compiler error'})}}return;
     }
     if(url.pathname==='/api/demo/seed'){
+      if(process.env.STARLIGHT_TEST_FIXTURES!=='1'){json(res,404,{error:'Not found'});return}
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'){json(res,403,{error:'Local same-origin request required'});return}
       req.resume();try{json(res,200,await seedDemo())}catch(e){console.error('Demo seed failed',e.code||e.name);json(res,500,{error:'Не удалось заполнить демонстрацию. Повторный запуск пропустит уже созданные записи.'})}return;
     }

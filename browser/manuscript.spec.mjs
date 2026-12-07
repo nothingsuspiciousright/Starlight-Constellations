@@ -1,3 +1,4 @@
+import {seedFixtures,closePanels} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const raw='<mobile_header location="Маяк" time="Полночь" weather="Дождь" />\n<ru>Ночь⠀тиха.\n\n**Свет**.\n[LOCATION CHANGE - Берег]\n<svg onload=alert(1)>literal</svg></ru>\n[CURRENT POSES AND PHYSICAL CONTACT]\nСтоит у двери.\n[/CURRENT POSES AND PHYSICAL CONTACT]\n<en><details closed><summary>recap</summary>They arrived.</details></en>';
 async function open(page){await page.goto('/');await page.locator('#file').setInputFiles({name:'manuscript.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes:raw,extra:{reasoning:'Existing reasoning'}})+'\n'+JSON.stringify({mes:'Another message'}))});await expect(page.locator('.message[data-id="0"]')).toBeVisible()}
@@ -20,10 +21,9 @@ test('display regex does not change raw view',async({page})=>{
 
 test('demo library seed is repeatable and opens formatted working story',async({page})=>{
  await page.goto('/');await page.locator('.mobile-menu:visible, #desktop-nav button:has-text("Библиотека"):visible').first().click();
- await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
- await expect(page.locator('.library-import-report')).toContainText('Демо готово: 3 рабочих историй');
- const card=page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})});
- await expect(card).toHaveCount(1);const seed=page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true});await seed.click();await expect(seed).toBeEnabled();await expect(page.locator('.library-import-report')).toContainText('Демо готово: 3 рабочих историй');await expect(card).toHaveCount(1);
+ await seedFixtures(page);
+ await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');const card=page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})});
+ await expect(card).toHaveCount(1);await seedFixtures(page);await expect(card).toHaveCount(1);
  await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('#jump')).toBeEnabled();await page.locator('#orbit-toggle').click();await page.locator('#first').click();await expect(page.locator('.message[data-id="0"] .manuscript-header')).toContainText('СЕРЕБРЯНЫЙ МАЯК');
 });
 
