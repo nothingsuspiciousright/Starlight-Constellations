@@ -244,3 +244,34 @@ test('blocked compiler exposes actual local reasons without sending or committin
  await assert.rejects(generate({story:story.id,revision:0,connection:config,draft:'Hello'},signal(),()=>{}),e=>e.status===422&&e.message.includes('Unsupported macro: example')&&e.message.includes('Mandatory layers exceed context budget')&&!e.message.includes(config.key));
  assert.equal(calls,0);assert.equal((await n.snapshot(story.id)).revision,0);
 });
+
+test('neutral imported preset preserves exact compiled OpenAI wire payload',async t=>{
+ const {id,n,s,story}=await setup(t);
+ const block=(identifier,content,extra={})=>({identifier,name:identifier,role:'system',content,enabled:true,...extra});
+ const prompts=[
+  block('main','{{// Fixture comment}}{{setvar::setting::library}}Location: {{getvar::setting}}.'),
+  block('style','Keep the narration in past tense.'),
+  block('chatHistory','',{marker:true}),
+  block('post','Keep established names unchanged.'),
+  block('disabled','This disabled block must not appear.',{enabled:false})
+ ];
+ const preset={prompts,prompt_order:[{character_id:100001,order:prompts.map(p=>({identifier:p.identifier,enabled:p.enabled}))}]};
+ const record=await s.save({name:'Neutral wire fixture',preset});
+ await s.saveShared({settings:{preset:record.id,context:10000,output:512}});
+ const expected={model:'mock-model',messages:[
+  {role:'system',content:'Location: library.'},
+  {role:'system',content:'Keep the narration in past tense.'},
+  {role:'assistant',content:'Opening'},
+  {role:'user',content:'The librarian opened a book.'},
+  {role:'system',content:'Keep established names unchanged.'}
+ ],max_tokens:512,stream:true,stream_options:{include_usage:true}};
+ let calls=0;
+ const generate=createGeneration(n,s,id,async(url,o)=>{
+  calls++;
+  assert.equal(url.href,'https://example.invalid/v1/chat/completions');
+  assert.deepEqual(JSON.parse(o.body),expected);
+  return success();
+ });
+ await generate({story:story.id,revision:story.revision,connection:{...config,promptPostProcessing:'none'},draft:'The librarian opened a book.'},signal(),()=>{});
+ assert.equal(calls,1);
+});
