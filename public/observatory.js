@@ -1,5 +1,6 @@
 import {reasoningBudgetNote} from './reasoning-capabilities.js';
 import {selectedConnection} from './connections.js';
+import {contextSavings} from './context-meter-core.js';
 // Local diagnostics, no background polling or inference.
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -9,24 +10,47 @@ const fields={prompt_tokens:'Вход',completion_tokens:'Выход (по API)'
 async function get(path,story){const r=await fetch('/api/observatory'+path+'?story='+encodeURIComponent(story??''),{headers:{'X-Starlight-Import':'1'}});if(!r.ok)throw Error('Observatory · HTTP '+r.status);return r.json()}
 function line(host,key,value){const row=el('div','obs-line');row.append(el('span','',key),el('span','',value));host.append(row)}
 function download(data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='starlight-observatory.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-let current=null,epoch=0,local=null,last=null;
+let current=null,epoch=0,local=null,last=null,orbitRequest=0,orbitState='';
 function paintCounter(){
- const b=local?.budget??last?.budget,caption=$('context-counter'),rail=$('obs-rail-value'),meter=$('obs-rail-meter'),desc=$('obs-rail-detail');
+ const snapshot=local??last,b=snapshot?.budget,caption=$('context-counter'),rail=$('obs-rail-value'),meter=$('obs-rail-meter'),desc=$('obs-rail-detail');
  if(!caption)return;caption.hidden=!current;
- if(!current||!b){caption.textContent='◉ —';rail.textContent='— / —';meter.style.width='0%';desc.textContent=current?'Нет снимка · нажми ◉':'История не открыта';return}
- const ratio=b.context?100*b.estimated/b.context:0,label=local?'Локальная оценка':'Последний запрос';
- caption.textContent='≈'+Math.round(ratio)+'%';caption.title=label+' · '+fmt(b.estimated)+' / '+fmt(b.context)+' · резерв '+fmt(b.output);
+ const label=local?(local.blocked?'Локальный расчёт · запрос заблокирован':'Текущий локальный расчёт'):last?'Последний запрос':'Нет снимка';
+ const ratio=b?.context?100*b.estimated/b.context:0,saved=contextSavings(snapshot?.savings);
+ if(current){
+  const heading=el('span','orbit-context-line'),usage=el('span','orbit-context-value',b?'≈ '+fmt(b.estimated)+' / '+fmt(b.context):'— / —');
+  heading.append(el('span','','Контекст'),usage);
+  const track=el('span','orbit-context-track'),fill=el('span','orbit-context-fill');fill.style.width=Math.max(0,Math.min(100,ratio))+'%';track.append(fill);
+  const savings=el('span','orbit-context-line');savings.append(el('span','','Экономия'),el('span','orbit-context-saved',saved===null?'—':saved<0?'−'+fmt(-saved)+' t':'≈ '+fmt(saved)+' t'));
+  const state=el('span','orbit-context-state',orbitState||label);
+  caption.replaceChildren(heading,track,savings,state);
+  caption.title=label+' · вход без резерва ответа · экономия рекапов, prompt regex и подтверждённого архива; не provider cache. Нажми для деталей.';
+ }
+ if(!current||!b){rail.textContent='— / —';meter.style.width='0%';desc.textContent=current?'Нет снимка · нажми ◉':'История не открыта';return}
  rail.textContent='≈'+fmt(b.estimated)+' / '+fmt(b.context);meter.style.width=Math.max(0,Math.min(100,ratio))+'%';desc.textContent=label+' · резерв '+fmt(b.output)+(last?' · '+last.cache:'');
 }
 export async function observeStory(story,force=false){
  const same=current?.id===story?.id&&current?.revision===story?.revision;
- if(same&&!force)return;current=story;local=null;last=null;const n=++epoch;paintCounter();
+ if(same&&!force)return;current=story;local=null;last=null;orbitState='';orbitRequest++;const n=++epoch;paintCounter();
  if(!story)return;
- try{const data=await get('',story.id);if(n!==epoch)return;last=data.latest;paintCounter()}catch{}
+ try{const data=await get('',story.id);if(n!==epoch)return;last=data.rows?.find(r=>['send','regenerate','continue','opening'].includes(r.mode))??null;paintCounter()}catch{}
 }
 export function observePreview(v){
  if(!current||v.versions?.story!==current.id||v.versions?.revision!==current.revision)return;
- local={budget:v.budget,savings:v.savings,revision:current.revision};paintCounter();
+ local={budget:v.budget,savings:v.savings,blocked:v.blocked===true,revision:current.revision};orbitState='';paintCounter();
+}
+// Calculate only on opening Orbit, not on every keystroke or scroll.
+ // Compiler preview is local and never sends a provider request.
+export async function refreshOrbitContext(){
+ if(!current)return;
+ const story=current,n=epoch,ticket=++orbitRequest;
+ if($('narrative-draft')?.disabled){orbitState='Расчёт после завершения операции';paintCounter();return}
+ orbitState='Локальный расчёт…';paintCounter();
+ try{
+  const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??''})});
+  const v=await response.json();if(n!==epoch||ticket!==orbitRequest)return;
+  if(!response.ok||v.versions?.story!==story.id||v.versions?.revision!==story.revision)throw Error(v.error||'Снимок недоступен');
+  observePreview(v);
+ }catch{if(n===epoch&&ticket===orbitRequest){local=null;orbitState=last?'Последний запрос · расчёт недоступен':'Расчёт недоступен';paintCounter()}}
 }
 function budgetCard(host,b,s,title){
  const card=el('section','panel-card');card.append(el('h3','',title));

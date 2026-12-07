@@ -28,3 +28,11 @@ test('request shape persists only allowlisted parameter and role metadata',async
  const a=await o.begin({config,story:'a'.repeat(32),revision:0,mode:'regenerate',preview:{budget:{estimated:20}},mediaCount:0},JSON.stringify({max_tokens:8000,temperature:0,top_p:.9,unknown:'PRIVATE',messages:[{role:'system',content:'PRIVATE'},{role:'user',content:'hi'}]}));
  assert.equal(a.shape.parameters.temperature,0);assert.equal(a.shape.parameters.max_tokens,8000);assert.equal(a.shape.last,'user');assert.equal(a.shape.roles.system,1);assert(!JSON.stringify(a.shape).includes('PRIVATE'));assert(!JSON.stringify(a.shape).includes('SECRET'));
 });
+
+test('compact context meter counts only disjoint allocated savings and never invents unknown archive savings',async()=>{
+ const {contextSavings}=await import('../public/context-meter-core.js');
+ assert.equal(contextSavings({whole:{recap:9999},allocated:{recap:200,regex:-10},archive:{estimated:500}}),690);
+ assert.equal(contextSavings({allocated:{recap:0,regex:-20},archive:null}),-20);
+ assert.equal(contextSavings({allocated:{recap:20,regex:10},archive:{estimated:null}}),null);
+ assert.equal(contextSavings(null),null);
+});
