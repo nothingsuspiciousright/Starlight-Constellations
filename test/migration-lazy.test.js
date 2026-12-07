@@ -46,7 +46,8 @@ test('lazy copy resumes verified files after cancellation, repairs damaged cache
  const cache=join(active+'.migrations','.resume-'+fingerprint);
  const children=await readdir(active+'.migrations');assert.deepEqual(children,['.resume-'+fingerprint]);
  // A damaged checkpoint must never be treated as valid or injected into a story.
- const damaged=join(cache,'characters','A.json');await writeFile(damaged,'invalid');
+ const saved=await readdir(join(cache,'chats','A'));assert.equal(saved.length,2);
+ const damaged=join(cache,'chats','A',saved[0]);await writeFile(damaged,'invalid');
  const resumed=await createMigrationSnapshot(active,opts);
  assert.equal(resumed.stats.copied,4);assert.equal(resumed.stats.reusedCopies,1);assert.equal(resumed.stats.lazyStories,3);assert.equal(resumed.stats.characters,1);
  assert.equal(await readFile(join(resumed.root,'migration-sources','characters','A.json'),'utf8'),'{"name":"A","description":"D"}');
