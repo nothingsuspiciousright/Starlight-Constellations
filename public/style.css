@@ -1251,3 +1251,17 @@ body[data-incognito="on"][data-incognito-chat="on"] .tarot-card{overflow:hidden}
 
 /* Compact monochrome book icon: same slot as other masthead actions. */
 .masthead .header-actions>#book-toggle{display:grid;place-items:center;width:32px!important;min-width:32px!important;max-width:32px!important;padding:0!important;flex:0 0 32px;background:transparent;border-color:transparent;box-shadow:none}.masthead .header-actions>#book-toggle svg{width:19px;height:19px;display:block;flex:none;opacity:.82}.masthead .header-actions>#book-toggle[aria-pressed=true] svg{opacity:1;filter:drop-shadow(0 0 3px currentColor)}.masthead .header-actions>#book-toggle:focus:not(:focus-visible){outline:none}.masthead .header-actions>#book-toggle:focus-visible{outline:1px solid var(--accent);outline-offset:-2px}@media(max-width:760px){.masthead .header-actions>#book-toggle{width:26px!important;min-width:26px!important;max-width:26px!important;flex-basis:26px}.masthead .header-actions>#book-toggle svg{width:17px;height:17px}}@media(max-width:350px){.masthead .header-actions>#book-toggle{width:22px!important;min-width:22px!important;max-width:22px!important;flex-basis:22px}.masthead .header-actions>#book-toggle svg{width:16px;height:16px}}
+
+/* Silver touch feedback: no focus rectangle or filled tile for icon/menu actions. */
+button{-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active{scale:1!important;outline:none!important;text-shadow:0 0 8px color-mix(in srgb,var(--accent) 85%,transparent);box-shadow:none!important}
+body :is(.masthead,.post-actions,.composer-line,.composer-tools,#orbit-menu,#desktop-nav,#persona-popover,#quick-replies-popover) button:not(:disabled):is(:hover,:active,:focus,[aria-pressed=true],[aria-expanded=true]),body #panel button:is(.icon-button,.arcana-action,.regex-action):not(:disabled):is(:hover,:active,:focus,[aria-pressed=true],[aria-expanded=true]){
+ color:var(--ink)!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important;outline:none!important;text-shadow:0 0 8px color-mix(in srgb,var(--accent) 70%,transparent)!important
+}
+body :is(.masthead,.post-actions,.composer-line,.composer-tools,#orbit-menu,#desktop-nav,#persona-popover,#quick-replies-popover) button:not(:disabled):is(:hover,:active,:focus,[aria-pressed=true],[aria-expanded=true]) svg,body #panel button:is(.icon-button,.arcana-action,.regex-action):not(:disabled):is(:hover,:active,:focus,[aria-pressed=true],[aria-expanded=true]) svg{filter:drop-shadow(0 0 3px currentColor)}
+body :is(.masthead,.post-actions,.composer-line,.composer-tools,#orbit-menu,#desktop-nav,#persona-popover,#quick-replies-popover) button:not(:disabled):focus-visible,body #panel button:is(.icon-button,.arcana-action,.regex-action):focus-visible{text-shadow:0 0 4px var(--accent),0 0 10px var(--accent)!important}
+body #panel .panel-card button:not(:disabled):active,body #panel .library-bar button:not(:disabled):active{background:transparent!important;box-shadow:none!important}
+body .masthead .header-actions>#book-toggle:focus-visible{outline:none}
+@media(hover:none){button:not(:disabled):hover{-webkit-tap-highlight-color:transparent}}
+/* Keep reorder insertion outlines and actual editable-field focus. */
+body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1px solid var(--accent)!important}
