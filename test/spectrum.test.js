@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compile,defaultPreset,presetBlocks,normalizeSettings,promptRegex} from '../lib/spectrum-core.js';
+import {compile,defaultPreset,presetBlocks,normalizeSettings,promptRegex,macro} from '../lib/spectrum-core.js';
 import {createSpectrum,compilerRow} from '../lib/spectrum-store.js';
 import {emptyMemory,inspectNavigator} from '../lib/memory-core.js';
 import {eligibleOrigin} from '../public/narrative-magic-core.js';
@@ -106,4 +106,19 @@ test('optional Sola modules may be disabled and dialogue-example macros resolve 
  const input={preset,rows,character:{payload:{data:{name:'Star',mes_example:'<START>\nStar: Good evening.'}}}};
  const result=compile(input);assert.equal(result.blocked,false);assert.deepEqual(result.warnings,[]);assert.deepEqual(result.messages.slice(0,3).map(m=>m.content),['BeforeAfter','<START>\nStar: Good evening.','<START>\nStar: Good evening.']);
  const empty=compile({...input,character:null});assert.equal(empty.blocked,false);assert.equal(empty.messages[0].content,'BeforeAfter');
+});
+
+test('Macros 2 syntax: nested names, scoped arguments, shorthand and lazy fallback',()=>{
+ const warnings=new Set(),vars=new Map(),env={user:'Mira',char:'Star'},persistent={chat:new Map(),global:new Map([['setting','night']]),allowWrite:false};
+ const run=s=>macro(s,env,warnings,'fixture',vars,0,persistent);
+ assert.equal(run('{{ setvar greeting }}\n  Hello {{user}}!\n{{ /setvar }}{{getvar greeting}}'),'Hello Mira!');
+ assert.equal(run('{{#setvar code}}\n  x\n{{/setvar}}{{getvar::code}}'),'\n  x\n');
+ assert.equal(run('{{setvar::{{char}}_mood::calm}}{{getvar::{{char}}_mood}}'),'calm');
+ assert.equal(run('{{.score = 2}}{{.score++}} {{.score += 4}}{{.score >= 7}}'),'3 true');
+ assert.equal(run('{{.missing ?? Guest}}|{{$setting}}|{{.score || {{unknown}}}}'),'Guest|night|7');
+ assert.equal(run('{{if .score > 5}}yes{{else}}{{unknown}}{{/if}}'),'yes');
+ assert.equal(run('{{ reverse }}\n  Moon\n{{ /reverse }}{{space::2}}{{newline:1}}'),'nooM  \n');
+ assert.equal(run('\\{\\{literal\\}\\} <USER>'),'{{literal}} Mira');
+ assert.equal(warnings.size,0);
+ assert.equal(run('{{$setting = day}}'),'{{$setting = day}}');assert.equal(persistent.global.get('setting'),'night');assert.ok([...warnings].some(w=>w.includes('transaction')));
 });
