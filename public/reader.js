@@ -27,7 +27,7 @@ let epigraph=null;
 function positionNodes(){for(const [id,n] of nodes)n.style.top=rowTop(id)+'px';if(epigraph)epigraph.style.top=-origin+'px'}
 function showEpigraph(show){
  if(!show){epigraph?.remove();epigraph=null;return}
- if(!epigraph){epigraph=textEl('div','story-epigraph','');epigraph.setAttribute('role','note');epigraph.append(textEl('span','epigraph-stars','✧ · ✦ · ✧'),textEl('span','epigraph-quote','Omnis fabula a scintilla incipit.'));canvas.append(epigraph)}
+ if(!epigraph){epigraph=textEl('div','story-epigraph','');epigraph.setAttribute('role','note');epigraph.append(textEl('span','epigraph-stars','✧ · ✦ · ✧'),textEl('span','epigraph-quote','Omnis fabula sub stella incipit.'));canvas.append(epigraph)}
  epigraph.style.top=-origin+'px';
 }
 function place(top){
