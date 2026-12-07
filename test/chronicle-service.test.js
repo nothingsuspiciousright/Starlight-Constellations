@@ -14,8 +14,8 @@ test('Chronicle frozen stream, interruption, restart, backup and explicit draft 
  const act=async action=>{v=await n.mutate(id,{revision:v.revision,op:'memory',action});return (await n.memory(id)).memory};
  await act({type:'settings',mode:'chronicle',recent:1,budget:16000});
  const m=await act({type:'volume-draft',from:1,to:2,title:'Test volume'});
- const requests=[],mock=async(url,o)=>{requests.push(JSON.parse(o.body));if(requests.length===1)return new Response('data: '+JSON.stringify({choices:[{delta:{content:'Partial'}}]})+'\n\n',{headers:{'content-type':'text/event-stream'}});return Response.json({model:'new-model',choices:[{message:{content:' continued'},finish_reason:'stop'}]})};
- const body={story:id,revision:v.revision,draftId:m.draft.id,context:10000,maxOutput:1000,prompt:'Frozen instruction',connection:{endpoint:'https://example.test/v1',key:'fixture',model:'first-model',stream:true}};
+ const requests=[],mock=async(url,o)=>{const p=JSON.parse(o.body);requests.push(p);assert.equal(p.verbosity,undefined);assert.equal(p.tools,undefined);if(requests.length===1)return new Response('data: '+JSON.stringify({choices:[{delta:{content:'Partial'}}]})+'\n\n',{headers:{'content-type':'text/event-stream'}});return Response.json({model:'new-model',choices:[{message:{content:' continued'},finish_reason:'stop'}]})};
+ const body={story:id,revision:v.revision,draftId:m.draft.id,context:10000,maxOutput:1000,prompt:'Frozen instruction',connection:{endpoint:'https://example.test/v1',key:'fixture',model:'gpt-5',stream:true,verbosity:'high',webSearch:true,media:true,requestReasoning:true}};
  let c=createChronicleService(data,n,null,mock);
  await assert.rejects(c.generate({...body,op:'start'},new AbortController().signal,()=>{}));
  let state=await c.status(id);assert.equal(state.job.text,'Partial');assert.equal(state.job.status,'interrupted');assert.equal((await n.memory(id)).memory.volumes.length,0);

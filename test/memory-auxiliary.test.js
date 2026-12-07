@@ -4,7 +4,7 @@ import {buildAuxiliaryInput,createMemoryAuxiliary} from '../lib/memory-auxiliary
 const ref={id:'a',hash:'h'};
 const draft={id:'d',source:[ref]};
 const narrative={snapshot:async()=>({id:'s',revision:4,messages:2,rowIds:['a','b']}),memory:async()=>({memory:{recent:1,draft,summaryDraft:draft}}),async *contextRows(){yield {mes:'<ru>LONG BODY</ru><en>SHORT RECAP</en>',_memoryRef:ref};yield {mes:'PROTECTED SECRET',_memoryRef:{id:'b',hash:'j'}}}};
-const body={story:'s',revision:4,kind:'summary',draftId:'d',context:10000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',model:'test-model',key:'test-key'}};
+const body={story:'s',revision:4,kind:'summary',draftId:'d',context:10000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',model:'gpt-5',key:'test-key',verbosity:'high',webSearch:true,media:true,requestReasoning:true}};
 test('auxiliary uses exact selected source, excludes protected tail, and rejects invalid budgets',async()=>{
  const x=await buildAuxiliaryInput(narrative,body);assert.match(x.messages[1].content,/SHORT RECAP/);assert.doesNotMatch(x.messages[1].content,/LONG BODY|PROTECTED SECRET/);
  await assert.rejects(buildAuxiliaryInput(narrative,{...body,revision:3}),e=>e.status===409);
@@ -12,6 +12,6 @@ test('auxiliary uses exact selected source, excludes protected tail, and rejects
 });
 test('auxiliary provider returns review text without any narrative writes',async()=>{
  let calls=0;
- const generate=createMemoryAuxiliary(narrative,null,async(url,options)=>{calls++;const payload=JSON.parse(options.body);assert.equal(payload.stream,false);assert.equal(payload.max_tokens,1000);return Response.json({model:'test-model',choices:[{message:{content:'REVIEW TEXT'},finish_reason:'stop'}],usage:{prompt_tokens:100,completion_tokens:10}})});
+ const generate=createMemoryAuxiliary(narrative,null,async(url,options)=>{calls++;const payload=JSON.parse(options.body);assert.equal(payload.stream,false);assert.equal(payload.verbosity,undefined);assert.equal(payload.tools,undefined);assert.equal(payload.max_tokens,1000);return Response.json({model:'test-model',choices:[{message:{content:'REVIEW TEXT'},finish_reason:'stop'}],usage:{prompt_tokens:100,completion_tokens:10}})});
  const r=await generate(body,new AbortController().signal);assert.equal(r.text,'REVIEW TEXT');assert.equal(r.draftId,'d');assert.equal(calls,1);
 });

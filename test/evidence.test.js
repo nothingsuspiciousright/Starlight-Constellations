@@ -19,10 +19,10 @@ test('isolated extraction retains evidence omitted from recap, rejects invented 
  const x=await setup(t,['<ru>The key was buried.</ru><en>They went home.</en>','Noah entered.']);
  let requests=0;
  const service=createEvidenceService(x.n,null,async(url,o)=>{
-  requests++;const p=JSON.parse(o.body);assert.match(p.messages[1].content,/The key was buried/);assert.match(p.messages[1].content,/They went home/);
+  requests++;const p=JSON.parse(o.body);assert.equal(p.verbosity,undefined);assert.equal(p.tools,undefined);assert.match(p.messages[1].content,/The key was buried/);assert.match(p.messages[1].content,/They went home/);
   return Response.json({choices:[{message:{content:JSON.stringify({items:[candidate(1,'The key was buried.','The key is buried',{category:'secret',knows:[]}),candidate(2,'Nonexistent quote','False fact')],questions:[{message:2,text:'Who saw Noah enter?'}]})},finish_reason:'stop'}]});
  });
- const body={story:x.id,revision:x.revision,from:1,to:2,context:10000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'fixture',stream:false}};
+ const body={story:x.id,revision:x.revision,from:1,to:2,context:10000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'gpt-5',stream:false,verbosity:'high',webSearch:true,media:true,requestReasoning:true}};
  const result=await service(body,new AbortController().signal);assert.equal(requests,1);await x.refresh();assert.equal(x.revision,result.revision);
  let m=(await x.n.memory(x.id)).memory;assert.equal(m.facts.length,0);assert.equal(m.candidates.length,1);assert.equal(m.questions.length,1);assert.equal(m.evidenceReport.results[1].status,'rejected');assert.equal(m.candidates[0].hidden,true);
  await x.act({type:'evidence-config',genesis:true,anima:false});

@@ -22,8 +22,8 @@ test('frozen Summary interruption, resume, explicit Apply and next reviewed batc
  s=await n.mutate(s.id,{revision:s.revision,op:'append',role:'user',text:'USER TURN'});
  s=await n.mutate(s.id,{revision:s.revision,op:'append',text:'ORIGINAL FALLBACK'});
  let requests=[];
- const mock=async(url,o)=>{const p=JSON.parse(o.body);requests.push(p);if(requests.length===1)return new Response('data: '+JSON.stringify({choices:[{delta:{content:'Partial book'}}]})+'\n\n',{headers:{'content-type':'text/event-stream'}});return Response.json({model:'fixture',choices:[{message:{content:' continued'},finish_reason:'stop'}]})};
- const api=createSummaryService(root,n,null,null,mock),body={story:s.id,revision:s.revision,context:10000,maxOutput:1000,prompt:'ORIGINAL SKELETON',connection:{endpoint:'https://example.test/v1',key:'fixture',model:'fixture',stream:true}};
+ const mock=async(url,o)=>{const p=JSON.parse(o.body);requests.push(p);assert.equal(p.verbosity,undefined);assert.equal(p.tools,undefined);if(requests.length===1)return new Response('data: '+JSON.stringify({choices:[{delta:{content:'Partial book'}}]})+'\n\n',{headers:{'content-type':'text/event-stream'}});return Response.json({model:'fixture',choices:[{message:{content:' continued'},finish_reason:'stop'}]})};
+ const api=createSummaryService(root,n,null,null,mock),body={story:s.id,revision:s.revision,context:10000,maxOutput:1000,prompt:'ORIGINAL SKELETON',connection:{endpoint:'https://example.test/v1',key:'fixture',model:'gpt-5',stream:true,verbosity:'high',webSearch:true,media:true,requestReasoning:true}};
  await assert.rejects(api.generate({...body,op:'start'},new AbortController().signal,()=>{}));
  let state=await api.status(s.id);assert.equal(state.job.text,'Partial book');assert.equal(state.job.status,'interrupted');assert.equal((await n.memory(s.id)).memory.summary,null);
  const reopened=createSummaryService(root,n,null,null,mock);

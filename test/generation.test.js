@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {connection,requestCompletion,createGeneration} from '../lib/generation.js';
+import {connection,auxiliaryConnection,requestCompletion,createGeneration} from '../lib/generation.js';
 import {createLibrary} from '../lib/library-store.js';
 import {createNarrative} from '../lib/narrative-store.js';
 import {createIdentity} from '../lib/identity-store.js';
@@ -131,3 +131,16 @@ test('provider options are opt-in and route-specific, Claude auto search returns
  const gem={...connection(config),protocol:'gemini',model:'gemini-4-neon',stream:false,imageQuality:'medium',requestReasoning:true,params:{reasoning_effort:'high'}};
  await requestCompletion(gem,[{role:'user',content:[{type:'text',text:'hi'},{type:'image_url',image_url:{url:'data:image/png;base64,AAAA'}}]}],100,signal(),()=>{},async(url,o)=>{const p=JSON.parse(o.body);assert.deepEqual(p.generationConfig.thinkingConfig,{thinkingLevel:'high',includeThoughts:true});assert.equal(p.generationConfig.mediaResolution,'MEDIA_RESOLUTION_MEDIUM');assert.equal(p.tools,undefined);return Response.json({candidates:[{content:{parts:[{text:'Answer'}]},finishReason:'STOP'}]})});
 });
+
+ test('auxiliary connection strips optional tools and presentation fields even from an explicit profile',async()=>{
+ const claude={...config,model:'claude-opus-4-6',endpoint:'https://example.invalid/v1',selection:{id:'claude-opus-4-6',base:'https://example.invalid/v1',protocol:'anthropic'},webSearch:true,media:true};
+ assert.equal(connection(claude).webSearch,true);
+ const isolated=auxiliaryConnection(claude,{stream:false,webSearch:true,media:true});
+ assert.equal(isolated.webSearch,false);assert.equal(isolated.media,false);assert.equal(isolated.stream,false);
+ await requestCompletion(isolated,[{role:'user',content:'Summarize supplied source.'}],100,signal(),()=>{},async(url,o)=>{const p=JSON.parse(o.body);assert.equal(p.tools,undefined);return Response.json({content:[{type:'text',text:'Book'}],stop_reason:'end_turn'})});
+ const gem={...config,model:'gemini-4-neon',endpoint:'https://example.invalid/v1beta',selection:{id:'gemini-4-neon',base:'https://example.invalid/v1beta',protocol:'gemini'},requestReasoning:true,imageQuality:'high',reasoning:'high',media:true};
+ assert.equal(connection(gem).requestReasoning,true);
+ const g=auxiliaryConnection(gem,{stream:false});assert.equal(g.requestReasoning,false);assert.equal(g.imageQuality,'');assert.equal(g.params.reasoning_effort,'high');
+ await requestCompletion(g,[{role:'user',content:'Source'}],100,signal(),()=>{},async(url,o)=>{const p=JSON.parse(o.body);assert.equal(p.generationConfig.thinkingConfig.thinkingLevel,'high');assert.equal(p.generationConfig.thinkingConfig.includeThoughts,undefined);assert.equal(p.generationConfig.mediaResolution,undefined);return Response.json({candidates:[{content:{parts:[{text:'Book'}]},finishReason:'STOP'}]})});
+ const gpt={...config,model:'gpt-5',verbosity:'high',imageQuality:'high'};assert.equal(connection(gpt).params.verbosity,'high');assert.equal(auxiliaryConnection(gpt).params.verbosity,undefined);assert.equal(auxiliaryConnection(gpt).imageQuality,'');
+ });
