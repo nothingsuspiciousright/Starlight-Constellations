@@ -1,13 +1,13 @@
 import {syncSoundscapeScene} from './soundscape.js';
 import {syncOriginalWeather} from './original-weather.js';
-import {prefixHeights,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange} from './reader-core.js';
+import {HeightIndex,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
 import {streamProjection,cleanCopy} from './manuscript-core.js';
 import {createDisplayPipeline} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
-let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
+let worker,epoch=0,count=0,heights=[],prefix=new HeightIndex([]),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
 const EPIGRAPH=72,ESTIMATE=520,KEY='starlight-position-v1';
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
 let scrollIdle=0,liveFrame=0,readingWindow=null,messageGap=12;
@@ -118,7 +118,7 @@ function showRegexNotice(refs){regexNoticeRefs.push(...refs);regexNotice.textCon
 regexNotice.onclick=()=>{const refs=regexNoticeRefs.slice();clearRegexNotice();document.dispatchEvent(new CustomEvent('starlight:regex-diagnostic',{detail:{refs}}))};
 const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;if(!liveRow(row.id)&&value!==row.text)replaceRow(row.id,row);schedule()},(message,refs)=>{if(refs?.length){showRegexNotice(refs);return}status.classList.remove('quiet-status');status.textContent=message});
 let signature='',identity='',saveTimer=0,started=0,firstText=false,origin=0,segment=null,restore=null,width=0,resizeFrame=0;
-const freshMetrics=()=>({indexMs:null,firstMs:null,firstAfterIndexMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0});
+const freshMetrics=()=>({indexMs:null,firstMs:null,firstAfterIndexMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,heightUpdates:0,longTasks:0,maxLongTask:0});
 let metrics=freshMetrics();
 let perfObserver;
 try{perfObserver=new PerformanceObserver(list=>{if(!count&&!worker)return;for(const e of list.getEntries()){if(e.startTime<started)continue;metrics.longTasks++;metrics.maxLongTask=Math.max(metrics.maxLongTask,e.duration)}});perfObserver.observe({type:'longtask',buffered:false})}catch{}
@@ -138,9 +138,9 @@ function replaceRow(id,row,force=false){const old=nodes.get(id);if(!old)return;i
  if(old.dataset.temporary!=='true'&&old.dataset.chosen!==next.dataset.chosen){for(const x of next.children)if(!x.matches('.heading,.tarot-rail,.swipes'))x.classList.add('velvet-swipe-ink')}
  const a=old.querySelector(':scope > .live-content');if(a&&old.dataset.temporary==='true'){const parts=[...next.children].filter(x=>!x.matches('.heading,.tarot-rail,.swipes'));const temp=textEl('div','live-content','');temp.append(...parts);reconcileStream(a,temp,{final:true});for(const x of [...a.children])next.insertBefore(x,next.querySelector('.swipes'));}observer.unobserve(old);pendingSizes.delete(id);old.replaceWith(next);nodes.set(id,next);observer.observe(next)}
 function remove(id){if(eraseSelection?.row.id===id)clearErase();if(marginTarget?.row===id)closeMargin();const n=nodes.get(id);if(n){observer.unobserve(n);n.remove();nodes.delete(id)}pendingSizes.delete(id)}
-const rowTop=id=>prefix[id]-origin+(id===0?EPIGRAPH:0);
+const rowTop=id=>prefix.at(id)-origin+(id===0?EPIGRAPH:0);
 let epigraph=null;
-function positionNodes(){for(const [id,n] of nodes)n.style.top=rowTop(id)+'px';if(epigraph)epigraph.style.top=-origin+'px'}
+function positionNodes(){for(const [id,n] of nodes){const top=rowTop(id)+'px';if(n.style.top!==top)n.style.top=top}if(epigraph){const top=-origin+'px';if(epigraph.style.top!==top)epigraph.style.top=top}}
 function showEpigraph(show){
  if(!show){epigraph?.remove();epigraph=null;return}
  if(!epigraph){epigraph=textEl('div','story-epigraph','');epigraph.setAttribute('role','note');epigraph.append(textEl('span','epigraph-stars','✧ · ✦ · ✧'),textEl('span','epigraph-quote','Omnis fabula sub stella incipit'));canvas.append(epigraph)}
@@ -169,10 +169,9 @@ function applySizes(){
  sizeFrame=0;if(!count||!pendingSizes.size)return;
  const a=captureAnchor(prefix,logicalTop()),follow=!restore&&((!!live||tailHold)&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2);let changed=false;
  const restored=restore&&pendingSizes.has(restore.id)?restore:null;
- for(const [id,h] of pendingSizes){if(id<count&&heights[id]!==h){heights[id]=h;changed=true}}
+ for(const [id,h] of pendingSizes){if(id>=0&&id<count&&heights[id]!==h){prefix.add(id,h-heights[id]);heights[id]=h;metrics.heightUpdates++;changed=true}}
  pendingSizes.clear();
  if(restored)restore=null;
- if(changed)prefix=prefixHeights(heights);
  if(changed||restored){place(follow?tailTop():anchorTop(prefix,restored??a));positionNodes();schedule()}
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()})}
@@ -262,7 +261,7 @@ function makeRow(row){
  decorateMarks(el,row);return el;
 }
 // Transient rows share the virtual reader's height index, never the source cache.
-function tailTop(){return Math.max(0,(prefix[count]||0)-view.clientHeight)}
+function tailTop(){return Math.max(0,(prefix.at(count)||0)-view.clientHeight)}
 function nearTail(){return logicalTop()>=tailTop()-100}
 function liveRow(id){
  if(!live)return null;
@@ -279,7 +278,7 @@ export function beginLive(kind,draft,model){
  const anchor=captureAnchor(prefix,logicalTop()),oldHeights=heights;
  live={kind,draft,model,text:'',failure:'',date:new Date().toISOString(),base:cache.get(sourceCount-1),anchor,originalHeights:oldHeights.slice(),folds:new Set()};
  count=sourceCount+(kind==='opening'?1:kind==='send'?2:0);heights=new Float64Array(count);heights.set(oldHeights);if(kind==='send'){heights[sourceCount]=140+(sourceCount===0?EPIGRAPH:0);heights[sourceCount+1]=160}else if(kind==='opening'){heights[0]=160+EPIGRAPH}else{heights[count-1]=160;remove(count-1)}
- prefix=prefixHeights(heights);restore=null;signature='';$('number').max=count;place(tailTop());positionNodes();schedule();return true;
+ prefix=new HeightIndex(heights);restore=null;signature='';$('number').max=count;place(tailTop());positionNodes();schedule();return true;
 }
 export function updateLive(text,model,failure=''){
  if(!live)return;const nextModel=model||live.model;if(live.text===text&&live.model===nextModel&&live.failure===failure)return;live.text=text;live.model=nextModel;live.failure=failure;
@@ -291,7 +290,7 @@ export function patchHistory(delta,options={}){
  if(!working||!worker||delta.reload||working.id!==delta.story.id||!Array.isArray(delta.rows))return false;
  const added=delta.rows.reduce((s,x)=>s+x.raw.length*2,0);if(patchBytes+added>16*1024*1024)return false;patchBytes+=added;const anchor=captureAnchor(prefix,logicalTop()),follow=nearTail(),old=heights,wasLive=live;const parsed=delta.rows.map(x=>[x.index,readerRow(x.raw,x.index)]);
  cancelAnimationFrame(liveFrame);liveFrame=0;live=null;tailHold=follow;sourceCount=count=delta.story.messages;const previousPreset=working.preset;working={...working,...options};if(previousPreset!==working.preset)configureDisplay();else if(old.length!==count&&display.depthSensitive()){display.reset();for(const row of cache.values())delete row.displayText;}request++;pending.clear();readingWindow=null;signature='';worker.postMessage({type:'patch',epoch,request,rows:delta.rows});
- heights=new Float64Array(count).fill(ESTIMATE);heights.set(old.subarray(0,Math.min(old.length,count)));if(count&&!old.length)heights[0]+=EPIGRAPH;if(count)canvas.querySelector('.character-empty-state')?.remove();for(const id of ['first','last','number','jump'])$(id).disabled=!count;prefix=prefixHeights(heights);restore=null;$('number').max=count;
+ heights=new Float64Array(count).fill(ESTIMATE);heights.set(old.subarray(0,Math.min(old.length,count)));if(count&&!old.length)heights[0]+=EPIGRAPH;if(count)canvas.querySelector('.character-empty-state')?.remove();for(const id of ['first','last','number','jump'])$(id).disabled=!count;prefix=new HeightIndex(heights);restore=null;$('number').max=count;
  for(const [id,row] of parsed){selected.delete(id);cache.set(id,row);replaceRow(id,row)}
  for(const [id,node] of nodes){if(id>=count){remove(id);continue}if(node.dataset.temporary==='true'&&cache.has(id))replaceRow(id,cache.get(id));if(options.portraits){const row=cache.get(id);if(row&&node.dataset.temporary!=='true')updatePortrait(nodes.get(id),row)}}
  if(wasLive&&wasLive.kind==='send'&&count>=2){for(const id of [count-2,count-1])if(cache.has(id)&&nodes.has(id)&&nodes.get(id).dataset.temporary==='true')replaceRow(id,cache.get(id))}
@@ -300,7 +299,7 @@ export function patchHistory(delta,options={}){
 export function liveAnchor(fallback){return live&&sourceCount>0&&!nearTail()?Math.min(sourceCount-1,rowAt(prefix,logicalTop())):fallback}
 export function discardLive(restorePosition=true){
  if(!live)return;cancelAnimationFrame(liveFrame);liveFrame=0;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===sourceCount-1&&s.kind!=='send')remove(id);
- count=sourceCount;const next=heights.slice(0,count);if(count&&s.kind!=='send'&&s.kind!=='opening')next[count-1]=s.originalHeights[count-1];heights=next;prefix=prefixHeights(heights);signature='';restore=null;$('number').max=count;
+ count=sourceCount;const next=heights.slice(0,count);if(count&&s.kind!=='send'&&s.kind!=='opening')next[count-1]=s.originalHeights[count-1];heights=next;prefix=new HeightIndex(heights);signature='';restore=null;$('number').max=count;
  if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
 }
 // Right advances (or uses the terminal regeneration control); left goes back.
@@ -323,7 +322,7 @@ function syncHeaderWeather(){
 function render(){
  if(!count){syncHeaderWeather();syncSoundscapeScene([]);return}
  place(logicalTop());
- const top=logicalTop();view.dataset.fadeTop=top>2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix[count]-2?'on':'off';const [a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
+ const top=logicalTop();view.dataset.fadeTop=top>2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix.at(count)-2?'on':'off';const [a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
  // The navigation indicator may show the last row at the true bottom even
  // when several short messages fit on screen. The physical anchor stays real.
  const position=top>=tailTop()-2&&(tailTop()>0||tailHold)?count-1:anchor;
@@ -373,12 +372,12 @@ function reset(){
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.reset();
  for(const node of nodes.values())observer.unobserve(node);
  nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
- epigraph=null;view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new Float64Array(1);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
+ epigraph=null;view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new HeightIndex([]);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
  for(const id of ['first','last','number','jump'])$(id).disabled=true;
  $('position').textContent='0 / 0';$('diagnostic').textContent='Reader idle';
 }
 function jump(id){
- if(!count)return;restore=null;id=Math.max(0,Math.min(count-1,id));tailHold=id===count-1;place(tailHold?tailTop():prefix[id]+1);schedule();
+ if(!count)return;restore=null;id=Math.max(0,Math.min(count-1,id));tailHold=id===count-1;place(tailHold?tailTop():prefix.at(id)+1);schedule();
 }
 export function openHistory(f,options=null){
  if(!(f instanceof File))return;
@@ -389,7 +388,7 @@ export function openHistory(f,options=null){
   if(m.epoch!==epoch)return;
   if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
   if(m.type==='opened'){
-   sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);if(count)heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);width=view.clientWidth;messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;metrics.indexMs=Math.round(performance.now()-started);
+   sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);if(count)heights[0]+=EPIGRAPH;prefix=new HeightIndex(heights);width=view.clientWidth;messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;metrics.indexMs=Math.round(performance.now()-started);
    status.classList.add('quiet-status');status.textContent=m.name+' · '+count+' сообщений · '+(working?'рабочая история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
    for(const id of ['first','last','number','jump'])$(id).disabled=!count;
    if(!count){document.dispatchEvent(new Event('starlight:empty-story'));return}
@@ -410,7 +409,7 @@ function reflow(){
  messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;
  if(!count)return;const follow=!restore&&(tailHold&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2),a=restore??captureAnchor(prefix,logicalTop());
  for(const id of nodes.keys())remove(id);
- pendingSizes.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);if(follow){tailHold=true;place(tailTop());schedule()}else restoreAnchor(a);
+ pendingSizes.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=new HeightIndex(heights);if(follow){tailHold=true;place(tailTop());schedule()}else restoreAnchor(a);
 }
 window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(!count)return;if(view.clientWidth!==width){width=view.clientWidth;reflow()}else{place(tailHold?tailTop():logicalTop());schedule()}})});
 $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);
@@ -424,7 +423,7 @@ document.addEventListener('starlight:display-rules',configureDisplay);
 export function closeHistory(character=null){save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').hidden=true;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent=character?'Новая история · '+character.name:'История закрыта. Исходный файл не изменён.';document.dispatchEvent(new CustomEvent('starlight:closed',{detail:{character}}))}
 $('cancel').onclick=()=>closeHistory();
 window.addEventListener('pagehide',save);
-function diagnosticReport(){return {version:'0.4.0-dev.4',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
+function diagnosticReport(){return {version:'0.4.0-dev.4',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix.at(count)||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='starlight-reader-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

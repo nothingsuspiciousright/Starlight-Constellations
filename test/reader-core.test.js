@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {prefixHeights,rowAt,windowFor,storyText,parseMessage} from '../public/reader-core.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage} from '../public/reader-core.js';
 for(const n of [300,1000,3000,10000])test('bounded window '+n,()=>{const p=prefixHeights(Array.from({length:n},(_,i)=>160+(i%11)*97));for(const i of [0,Math.floor(n/2),n-1]){assert.equal(rowAt(p,p[i]),i);const [a,b]=windowFor(p,p[i],800);assert(a<=i&&i<b&&b-a<=40)}});
 test('story and raw',()=>{assert.equal(storyText('<ru>Привет</ru><en>Hello</en>','story'),'Привет');assert.equal(storyText('<ru>x</ru>','raw'),'<ru>x</ru>')});
 test('swipes',()=>{assert.equal(parseMessage('{"mes":"b","swipes":["a","b"],"swipe_id":1}',7).swipes.length,2)});
@@ -9,4 +9,18 @@ test('cartographer time belongs to selected swipe and imports legacy timings',()
  assert.equal(parseMessage(JSON.stringify({...m,is_user:true}),0).generationMs,null);
  assert.equal(parseMessage(JSON.stringify({mes:'old',gen_started:'2025-01-01T00:00:00Z',gen_finished:'2025-01-01T00:00:07Z'}),0).generationMs,7000);
  assert.equal(parseMessage(JSON.stringify({mes:'manual'}),0).generationMs,null);
+});
+
+for(const n of [0,1,300,1000,3000,10000,20000])test('incremental height index matches dense geometry '+n,()=>{
+ const heights=Float64Array.from({length:n},(_,i)=>56+(i*137)%3200),index=new HeightIndex(heights);
+ const compare=()=>{
+  const dense=prefixHeights(heights);assert.equal(index.length,dense.length);assert.equal(index.at(n),dense[n]);
+  for(const i of [0,Math.floor(n/2),Math.max(0,n-1),n])assert.equal(index.at(i),dense[i]);
+  for(const y of [-1,0,dense[Math.floor(n/2)]??0,(dense[n]||0)-1,(dense[n]||0)+100,Math.floor((dense[n]||0)*.63)]){
+   assert.equal(rowAt(index,y),rowAt(dense,y));assert.deepEqual(windowFor(index,y,800),windowFor(dense,y,800));assert.deepEqual(scrollSegment(index,800,y),scrollSegment(dense,800,y));const a=captureAnchor(dense,y);assert.deepEqual(captureAnchor(index,y),a);assert.equal(anchorTop(index,a),anchorTop(dense,a));
+  }
+ };
+ compare();
+ for(let k=0;k<100&&n;k++){const id=(k*7919)%n,next=56+(k*503)%9000;index.add(id,next-heights[id]);heights[id]=next;if(k%10===0)compare()}
+ compare();
 });

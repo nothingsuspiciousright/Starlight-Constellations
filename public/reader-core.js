@@ -1,7 +1,19 @@
 import {safeReferences} from './provider-options.js';
 export function prefixHeights(heights){const p=new Float64Array(heights.length+1);for(let i=0;i<heights.length;i++)p[i+1]=p[i]+heights[i];return p}
 
-export function rowAt(prefix,y){if(prefix.length<=1)return 0;let l=0,r=prefix.length-1;while(l+1<r){const m=(l+r)>>>1;if(prefix[m]<=y)l=m;else r=m}return l}
+// Fenwick index for measured row heights. Full build O(n), point changes and
+// offset lookup O(log n), with the same boundary semantics as a dense prefix.
+export class HeightIndex{
+ constructor(heights){
+  this.length=heights.length+1;this.tree=new Float64Array(this.length);
+  for(let i=1;i<this.length;i++){this.tree[i]+=heights[i-1];const parent=i+(i&-i);if(parent<this.length)this.tree[parent]+=this.tree[i]}
+  this.topBit=1;while(this.topBit*2<this.length)this.topBit*=2;
+ }
+ at(i){let sum=0;for(let j=i;j>0;j-=j&-j)sum+=this.tree[j];return sum}
+ add(id,delta){if(!Number.isInteger(id)||id<0||id>=this.length-1||!Number.isFinite(delta))throw Error('Invalid height update');for(let j=id+1;j<this.length;j+=j&-j)this.tree[j]+=delta}
+ rowAt(y){let i=0,sum=0;for(let bit=this.topBit;bit;bit>>=1){const j=i+bit;if(j<this.length&&sum+this.tree[j]<=y){i=j;sum+=this.tree[j]}}return Math.max(0,Math.min(this.length-2,i))}
+}
+export function rowAt(prefix,y){if(prefix.length<=1)return 0;if(prefix instanceof HeightIndex)return prefix.rowAt(y);let l=0,r=prefix.length-1;while(l+1<r){const m=(l+r)>>>1;if(prefix[m]<=y)l=m;else r=m}return l}
 
 // Visible rows take precedence over overscan. The cap is soft only if the
 // physical viewport itself contains more rows than the ordinary budget.
@@ -20,7 +32,7 @@ export function windowFor(prefix,top,viewport,overscan=900,cap=40){
 export function scrollSegment(prefix,viewport,top,previousOrigin=0,limit=2000000){
  const n=prefix.length-1,view=Math.max(1,viewport);
  // The last row need not align at the top. Never manufacture scrollable space after it.
- const maxTop=n?Math.max(0,prefix[n]-view):0;
+ const maxTop=n?Math.max(0,prefix.at(n)-view):0;
  const span=Math.min(maxTop,limit),maxOrigin=maxTop-span;
  const y=Math.max(0,Math.min(maxTop,Number(top)||0));
  let origin=Math.max(0,Math.min(maxOrigin,Math.round(previousOrigin)||0));
@@ -56,8 +68,8 @@ export function trimCache(cache,keep,maxRows=96,maxBytes=16*1024*1024){
  for(const [id,row] of cache){if(cache.size<=maxRows&&bytes<=maxBytes)break;if(keep.has(id))continue;bytes-=cost(row);cache.delete(id)}
  return bytes;
 }
-export function captureAnchor(prefix,top){const id=rowAt(prefix,top);return {id,offset:Math.max(0,top-(prefix[id]||0))}}
-export function anchorTop(prefix,a){if(prefix.length<=1)return 0;const id=Math.max(0,Math.min(prefix.length-2,Math.trunc(a.id)||0));return prefix[id]+Math.min(Math.max(0,Number(a.offset)||0),Math.max(0,prefix[id+1]-prefix[id]-1))}
+export function captureAnchor(prefix,top){const id=rowAt(prefix,top);return {id,offset:Math.max(0,top-(prefix.at(id)||0))}}
+export function anchorTop(prefix,a){if(prefix.length<=1)return 0;const id=Math.max(0,Math.min(prefix.length-2,Math.trunc(a.id)||0));return prefix.at(id)+Math.min(Math.max(0,Number(a.offset)||0),Math.max(0,prefix.at(id+1)-prefix.at(id)-1))}
 
 export function readerRow(raw,id,variant){
  const parsed=parseMessage(raw,id,variant),valid=parsed.swipes.flatMap((s,i)=>typeof s==='string'?[i]:[]);
