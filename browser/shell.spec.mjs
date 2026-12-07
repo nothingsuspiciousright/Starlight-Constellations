@@ -66,3 +66,15 @@ test('browser session pin blocks stale API writes and reads but permits restart 
  const probe=await page.request.get('/api/migration/libraries',{headers});expect(probe.status()).toBe(200);
  const missing=await page.request.post('/api/stories',{headers:{'Sec-Fetch-Dest':'empty','X-Starlight-Import':'1','Content-Type':'application/json',Origin:new URL(page.url()).origin},data:{title:'Old unpinned tab',assistant:true}});expect(missing.status()).toBe(409);
 });
+
+test('control atlas does not label functional panels as mockups',async({page})=>{
+ await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
+ const panel=page.locator('#panel-content');
+ for(const key of ['library','search','character','persona','gallery','lore','memory','summary','prompt','providers','observatory','appearance','migration']){
+  const tile=panel.locator('[data-section-key="'+key+'"]');await expect(tile).toBeVisible();await expect(tile.locator('small')).toHaveCount(0);
+ }
+ for(const key of ['arcana','orbits','atmosphere','luminance'])await expect(panel.locator('[data-section-key="'+key+'"] small')).toHaveText('В разработке');
+ await expect(panel.locator('[data-section-key="regex"] small')).toHaveText('Макросы · в разработке');
+ await expect(panel.getByText('BAT / CLI',{exact:true})).toBeVisible();
+ await panel.locator('[data-section-key="search"]').click();await expect(page.locator('#panel-kicker')).toHaveText('STARLIGHT CONSTELLATIONS');
+});
