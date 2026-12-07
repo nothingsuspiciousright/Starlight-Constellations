@@ -46,3 +46,11 @@ test('oversized mandatory evidence and summary are not silently cut; optional re
  const f=fixture(300);f.memory.facts[0].text='PRIVATE_SENTINEL '+('important '.repeat(1200));f.memory.summary.text='SUMMARY_SENTINEL '+('overview '.repeat(800));
  const p=compile({...f,settings:{context:4096,output:1024}});assert(p.blocked);assert(p.messages.some(m=>m.content.includes('PRIVATE_SENTINEL')));assert(p.messages.some(m=>m.content.includes('SUMMARY_SENTINEL')));assert.equal(p.budget.layers.recall,0);assert.equal(Object.values(p.budget.layers).reduce((a,b)=>a+b,0),p.budget.estimated);
 });
+
+test('verified archive skips irrelevant oversized prompt regex input while invalid archive restores it',()=>{
+ const f=fixture(300);f.rows[0].mes='x'.repeat(520000);const rules={enabled:true,rules:[{id:'r',scriptName:'Tail transform',findRegex:'/Recap/g',replaceString:'Memory',placement:[2],promptOnly:true,markdownOnly:false,disabled:false}]};
+ const p=compile({...f,globalRegex:rules,settings:{context:100000,output:4096,regex:true,recapOnly:false}});
+ assert(!p.blocked,p.warnings.join('; '));assert.equal(p.savings.archivedRowsSkipped,f.end);assert(!p.warnings.some(x=>x.includes('oversized record')));assert(!p.trace.some(x=>x.source==='history:0'));assert(p.messages.some(x=>x.content.includes('Memory 298')));
+ const changed={...f,rows:[{...f.rows[0],_memoryRef:{id:'r0',hash:'changed'}},...f.rows.slice(1)]};const q=compile({...changed,globalRegex:rules,settings:{context:100000,output:4096,regex:true,recapOnly:false}});assert(q.blocked);assert.equal(q.memory.integrity.fallbackRequired,40);assert.equal(q.savings.archivedRowsSkipped,f.end-40);
+});
+test('token estimator preserves UTF-8 accounting for Cyrillic, emoji and isolated surrogates',()=>{for(const s of ['','plain text','Звёзды⠀над морем','🌙✧','\\ud800','\\udc00'])assert.equal(estimate(s),Math.ceil(new TextEncoder().encode(s).length/3)+6)});
