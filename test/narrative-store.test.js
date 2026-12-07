@@ -86,3 +86,13 @@ test('ordered prefetch does not hide corruption or leak rejection when consumer 
  const seen=[];await assert.rejects(async()=>{for await(const row of story.contextRows(v.id,v.revision))seen.push(row.mes)},/Object checksum mismatch/);
  assert.deepEqual(seen,['Record 0','Record 1','Record 2']);
 });
+
+test('revision cache never aliases caller state or masks changed files',async t=>{
+ const {story,data}=await setup(t);let v=await story.create({title:'Cache',text:'First'});const id=v.id;
+ const first=await story.snapshot(id);first.rowIds[0]='changed by caller';
+ const again=await story.snapshot(id);assert.notEqual(again.rowIds[0],first.rowIds[0]);assert(story.revisionCacheStats().hits>0);
+ v=await story.mutate(id,{revision:v.revision,op:'append',text:'Second'});assert.equal((await story.snapshot(id)).messages,2);assert.equal((await story.snapshot(id,0)).messages,1);
+ const path=join(data,'stories',id,'0000000000.json');await writeFile(path,'invalid JSON after cache warm');
+ await assert.rejects(story.snapshot(id,0),SyntaxError);
+ assert.equal((await story.snapshot(id)).messages,2);
+});

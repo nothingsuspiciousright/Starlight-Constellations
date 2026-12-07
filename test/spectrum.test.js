@@ -55,3 +55,13 @@ test('inline setvar and nested values are request-local; malformed blocks warn',
 test('recap savings are signed and allocated separately from whole history',()=>{const preset=defaultPreset();const rows=[{mes:'<ru>'+('Old narrative '.repeat(1600))+'</ru><en>Old recap '+('memory '.repeat(900))+'</en>'},{is_user:true,mes:'New question'},{mes:'<ru>'+('Recent narrative '.repeat(50))+'</ru><en>Recent recap</en>'},{is_user:true,mes:'Newest'}];const a=compile({preset,rows,settings:{recapOnly:true,recapDepth:0,context:2048,output:512}});assert(a.savings.whole.recap>a.savings.allocated.recap);assert(a.savings.whole.recap>0);assert(a.budget.dropped>0);assert.equal(a.savings.allocated.original-a.savings.allocated.final,a.savings.allocated.recap+a.savings.allocated.regex);});
 
 test('Facet name is the active user macro; Original retains parent persona name',()=>{const input={preset:{prompts:[p('name','{{user}}'),p('personaDescription','',{marker:true}),p('chatHistory','',{marker:true})]},rows,persona:{name:'Mell',description:'Original description',facets:[{id:'g',name:'Gretel',description:'Facet description'}]}};const a=compile({...input,facet:'g'}),b=compile(input);assert.equal(a.messages[0].content,'Gretel');assert.equal(a.messages[1].content,'Facet description');assert.equal(b.messages[0].content,'Mell');assert.equal(b.messages[1].content,'Original description');});
+
+test('preset revision cache does not keep obsolete rules or mutated caller data',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-preset-cache-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const identity=createIdentity(root),s=createSpectrum(root,createNarrative(root,createLibrary(root),identity),identity);
+ const original=await s.save({name:'Cached preset',preset:defaultPreset()});
+ const one=await s.get(original.id);one.preset.prompts.length=0;
+ const two=await s.get(original.id);assert(two.preset.prompts.length>0);assert(s.revisionCacheStats().hits>0);
+ const updated=await s.save({name:'Updated preset',preset:two.preset,revision:two.revision},original.id);
+ assert.equal((await s.get(original.id)).revision,updated.revision);assert.equal((await s.get(original.id)).name,'Updated preset');
+});
