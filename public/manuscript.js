@@ -63,7 +63,7 @@ export function renderManuscript(article,row,mode,folds,config){
  let prose=body,added=false;function attach(){if(!prose.isConnected&&!article.contains(prose)){article.append(prose);added=true}}
  if(row.reasoning&&mode!=='book'){if(native.reasoning)article.append(details('reasoning',row.reasoning,"ORACLE'S REVERIE",row.id+':'+row.chosen,'extra',folds));else article.append(el('div','native-plain',row.reasoning))}
  for(const [i,p] of parts.entries()){
-  if(p.kind==='prose'){attach();markdown(prose,p.text,drop,native.dialogue&&row.role==='assistant');continue}
+  if(p.kind==='prose'){attach();markdown(prose,p.text,drop,native.dialogue&&['assistant','user'].includes(row.role));continue}
   if(p.kind==='transition'&&!native.transition){attach();prose.append(el('p','native-plain','['+p.text+']'));continue}
   if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),at=p.text.indexOf(' · ');if(at>=0){label.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else label.textContent=p.text;divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
   if(p.kind==='paper'&&!native.paper){attach();prose.append(el('p','native-plain',p.label));markdown(prose,p.text);continue}

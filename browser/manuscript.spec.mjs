@@ -58,3 +58,16 @@ test('italic thoughts keep inner quotation marks while actual dialogue remains h
  const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body p em')).toHaveText(thought);await expect(row.locator('.celestial-whisper')).toHaveCount(1);await expect(row.locator('.celestial-whisper')).toHaveText('«Да, конечно».');await expect(row.locator('.celestial-whisper em')).toHaveText('конечно');
  await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
 });
+
+test('Celestial Whisper formats persona speech as well as narrator speech without changing source',async({page})=>{
+ await page.goto('/');
+ const user='"Разбежался. Сам и пришивай!" Мелл скрестила руки. *Это же «чудо».*',assistant='<ru>Он ответил: «Как скажешь».</ru>';
+ await page.locator('#file').setInputFiles({name:'persona-dialogue.jsonl',mimeType:'application/json',buffer:Buffer.from([{name:'Мелл',is_user:true,mes:user},{name:'Narrator',is_user:false,mes:assistant}].map(r=>JSON.stringify(r)).join('\n'))});
+ const first=page.locator('.message[data-id="0"]'),second=page.locator('.message[data-id="1"]');
+ await expect(first.locator('.celestial-whisper')).toHaveCount(1);
+ await expect(first.locator('.celestial-whisper')).toContainText('"Разбежался. Сам и пришивай!"');
+ await expect(first.locator('.body p em')).toHaveText('Это же «чудо».');
+ await expect(second.locator('.celestial-whisper')).toHaveText('«Как скажешь».');
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');
+ await expect(first.locator('.body')).toHaveText(user);await expect(first.locator('.celestial-whisper')).toHaveCount(0);
+});

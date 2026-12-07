@@ -219,3 +219,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Mobile portrait composition: default header-only two-column layout (portrait vertically centered next to first scene header and title, prose full card width), fallback float for raw/streaming/no opening header, optional centered-top and classic side modes in Appearance. Desktop untouched; existing size and metadata retained; no manuscript reparenting. Added geometry regression, actual device acceptance pending.
 
 - Mobile portrait gutter correction: equal left inset and portrait-to-heading gap using one responsive value (8–10px), applies to classic side and header modes without reducing portrait size, centered mode unchanged. Browser geometry regression added; real-device visual check pending.
+
+- Celestial Whisper now applies to persona/user narrative as well as narrator/assistant narrative in RP. Raw and standalone assistant modes unchanged, Markdown thought protection retained. Added browser regression for straight quotes and italic inner quotation marks in user messages. CI pending.
