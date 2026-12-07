@@ -92,7 +92,7 @@
 
 - [ ] Send, Stop, Regenerate, Continue, swipe previous/next/new, редактирование и удаление сообщений, включая исторические; понятная политика downstream invalidation памяти при изменениях.
 - [ ] Создание ветки с любого сообщения/свайпа, клонирование, переименование и удаление чатов; родительские ссылки и источник ветвления.
-- [ ] Branch map (Narrative Orbits): визуальное дерево с прямым переходом к сцене; не придумывать ancestry для импортированных данных, если оно неизвестно (P1).
+- [ ] Optional/deferred (owner 2026-12-07): Branch map (Narrative Orbits). Not a beta requirement. Preserve branch ancestry and direct navigation; do not invent unknown ancestry.
 - [ ] Impersonate, отправка от имени персонажа, explicit author selection; не путать отображаемое имя с API role (P1).
 - [ ] Скрытие сообщения из контекста отдельно от визуального скрытия; copy/clean copy, reply-to, закладки и черновики (P1).
 - [ ] Undo/Redo или восстановление удалённого/изменённого из журнала; подтверждение необратимых действий (P1).

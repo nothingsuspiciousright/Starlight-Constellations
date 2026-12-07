@@ -112,7 +112,7 @@ test('character definition Markdown preview preserves source on save and reopen'
  await page.goto('/');await panel(page,'Персонажи');await page.getByRole('button',{name:'＋ Персонаж',exact:true}).click();
  const name='Markdown '+randomUUID(),source='# Origin\n\n**Silver** and *mist*\n- Star\n> Quote';await page.getByLabel('Имя персонажа').fill(name);await page.getByLabel('Описание',{exact:true}).fill(source);
  const field=page.locator('.definition-editor').filter({has:page.getByLabel('Описание',{exact:true})});await field.getByRole('button',{name:'✧ Предпросмотр'}).click();await expect(field.locator('.definition-preview h1')).toHaveText('Origin');await expect(field.locator('.definition-preview strong')).toHaveText('Silver');
- await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await page.locator('.identity-card').filter({hasText:name}).click();await expect(page.getByLabel('Описание',{exact:true})).toHaveValue(source);
+ await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await page.locator('#character-defs').click();await expect(page.getByLabel('Описание',{exact:true})).toHaveValue(source);
 });
 
 test('character catalog icon toolbar, filters, favorites and alphabetical sorting',async({page})=>{

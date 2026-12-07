@@ -185,7 +185,7 @@
 - [ ] ID02 Character/world dossiers и lorebook editor, портреты NPC, локации/предметы, tags/collections, private notes, совместимость карточек и лорбуков.
 - [ ] ID03 Celestial Gallery full: Portrait/Gallery/References, thumbnails, fullscreen, labels/tags, reorder/multiselect, pins per persona/facet/chat/branch/active lore/next turn; quality/count limits, byte budget, explicit send permission, dedup, media backup/import/export, incognito preview. No accidental cross-facet media.
 - [ ] ID04 Scene Finder full: current/character/all scope, role/story/recap filters, RU morphology, exact phrase rank, exact-copy grouping, streamed results, incremental index, direct random access и проверка на сотнях чатов.
-- [ ] ID05 Narrative Orbits: визуальное дерево веток и переходы к исходным сценам; bookmarks/chapters/Chronicle volumes/epochs в Reader.
+- [ ] ID05 Bookmarks/chapters/Chronicle volumes/epochs в Reader, переходы к исходным сценам. Визуальное дерево Narrative Orbits исключено из обязательного scope по решению автора (2026-12-07); обычные ветки и provenance сохраняются.
 - [ ] ID06 Quick Replies и нужное подмножество slash/STscript, local/global variables, command permissions, import/export; не обещать полную совместимость без audit.
 - [ ] ID07 Arcana full UI: серебряная колода, 44 значения, manual/auto spreads, one-turn preview, optional 3D animation, reduced motion.
 - [ ] ID08 Atmosphere shared lifecycle: scene-event bus, один ограниченный visual layer, один procedural audio mixer; off/idle/background pause, ручные эффекты независимы от auto.
@@ -197,6 +197,8 @@
 - [ ] ID14 Observatory full: provider/cache/prefix/quota, tokens & recap savings, last request, model/per-message stats, context breakdown, export metadata without secrets.
 - [ ] ID15 Appearance Studio full: независимый background blur/backdrop blur, surface opacity, палитра текста/реплик/цитат/курсива/акцентов, UI/prose/dialogue/recap/header fonts, letter/line spacing, padding/margins/gaps, avatar/icon/composer/header sizes, layout density, shadows/borders/radii, ornaments/motion, local fonts/assets, drop cap controls, light/dark, global/per-chat + mobile/desktop profiles, live preview, reset/cancel, import/export, advanced custom CSS.
 - [ ] ID16 Luminance: Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, collections, reply-to/reactions, сохранение позиции и звуки завершения; общие функции не дублируются.
+- [ ] ID16a Luminance · Quick Erase: выделить слово, предложение или произвольный фрагмент сообщения в Reader и удалить через компактное действие с Undo. Проверять revision, активный swipe и однозначное соответствие исходному тексту. При неоднозначном display regex/HTML открыть безопасный inline-редактор; не угадывать позиции. Не трогать исходный импорт и другие варианты. Инвалидировать зависимую память по текущему контракту. Проверить touch selection и desktop.
+- [ ] ID16b Luminance · Inline Edit: редактировать сообщение прямо в его карточке вместо отдельного окна. Авторазмер поля, сохранить/отменить и Undo, без прыжка скролла или потери черновика при виртуализации; исходная разметка доступна, preview отделён от raw. Сохранение через revision-checked native edit, активный swipe, исходники не перезаписывать. Проверить мобильную клавиатуру, длинные сообщения, изменение рекапа и конфликт ревизии.
 - [ ] ID17 Workspace settings, module API, notification engine, performance monitor, доступность, локализация RU/EN по приоритетным поверхностям; выключенные модули не потребляют ресурсы постоянным polling.
 - [ ] ID18 Полный совместный regression suite: все 15 механик, отдельное выключение, взаимодействия, migration/export, repeat G1 performance с визуальными/аудиоэффектами, большие галереи.
 
@@ -243,7 +245,7 @@
 - Deferred: image generation, TTS/STT, web search, Live2D/3D avatars, mandatory embeddings, редко используемые API. Не добавлять до согласования.
 - Никакой миграции живой библиотеки до успешных copy/round-trip/restore tests.
 
-**Next action:** P09.4 Chronicle Automation, then Genesis/Anima and semantic memory (P09.5–P09.7), compatibility (P09.8), migration (P09.9), before Narrative Magic; preserve all remaining device, migration and compatibility gates. No work on main until verification.
+**Next action (2026-12-07):** Stability Release: green core/browser/Windows/scale CI; real first-message swipe, shared RP settings and Utility Prompts acceptance; finish real migration checks. Then P10 Narrative Magic, P11 Luminance & Atmosphere (including Quick Erase and Inline Edit), P12 Beta. Narrative Orbits visualization is optional and deferred by owner; no loss of normal branch functionality. No work on main until verification.
 
 **Scope decision (2026-12-06):** native SillyTavern-style group chats are not required. Do not implement group roster, bot turn selection or mute controls. Preserve ordinary multi-NPC storytelling and branch grouping in Scene Finder. Detect unsupported group archives at import, report them, and leave originals untouched; no silent omission or conversion.
 

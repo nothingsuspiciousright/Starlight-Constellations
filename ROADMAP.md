@@ -29,7 +29,7 @@ Owner-confirmed continuation after the previous development chat. The canonical 
 | Chronicle · Linguistic Intelligence | Phase I implemented; validation pending | Audit existing Chronicle linguistic resources, morphology, semantic relations and retrieval; port licensed resources with lazy local loading, bounded memory, multilingual tests and explicit fallbacks. |
 | P09.9 — Migration Studio | Preflight started | Copy-based import of chats/swipes, characters, personas, media/background images, presets, regex, lorebooks, API profiles and Chronicle/Genesis/Anima/Identity Registry/Summary. Owner excludes themes, custom CSS, appearance preferences and all other extension data. Read-only file inventory first; transactional import and full compatibility pending. |
 | P10 — Narrative Magic | Planned | Arcana Fate Deck, Diverse Origin, Corvus, Mens Sana and remaining approved native narrative mechanics; preserve all earlier requirements. |
-| P11 — Luminance & Atmosphere | Planned | Scene Finder, Narrative Orbits, Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, reply-to, reactions, sounds, weather and all previously approved native quality-of-life features. |
+| P11 — Luminance & Atmosphere | Planned | Scene Finder, Quick Erase, Inline Edit, Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, reply-to, reactions, sounds, weather and all previously approved native quality-of-life features. |
 | P12 — Constellations Beta | Planned | Integrated testing, security, recovery, Android/Termux and Windows performance, migration and compatibility gates, final transition readiness. |
 
 ### Resume checkpoint

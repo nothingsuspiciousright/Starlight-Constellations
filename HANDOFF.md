@@ -178,3 +178,8 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Character catalog update: three icon controls, search and sorting (card edits, story activity, chat counts and alphabet), favorite/empty filters, persistent native favorites. Stats include lazy stories without materializing. Tests added; check CI before closing. Favorite toggles create identity revisions and thus update card modification date.
 
 - Utility Prompts: dedicated preset extension `starlight_utility_prompts` with First Opening, Opening Swipe, Continue. Actual RP compilation uses these only for the corresponding generation mode; normal swipes unchanged. Built-in defaults view-only, named presets editable/reset/exportable. Assistant continue and auxiliary memory prompts separate. New tests pending CI.
+
+## Stability checkpoint (2026-12-07)
+- Actual PC migration: 3154 stories, 4133 verified files. Real opening swipe HTTP 400 traced to missing conversational turn; fixed with action-only prompt, user confirmation pending. Universal connection/shared RP settings, Request Comparison and Utility Prompts implemented.
+- CI 47771715300: migration-scale passed; core/Windows fail because backup inventory rejects presets/shared-rp.json; browser fails on old per-story connection expectation and Markdown reopen test using pre-navigation UI semantics. This commit allows the exact shared file in backups and corrects tests to new approved UI contract. Existing backup/restore test asserts shared settings roundtrip; full CI of this fix pending.
+- Owner scope: Narrative Orbits visualization no longer required, keep branch functionality. P11 Luminance adds Quick Erase and Inline Edit in message cards. Do not mix new reader behavior into stability patch.

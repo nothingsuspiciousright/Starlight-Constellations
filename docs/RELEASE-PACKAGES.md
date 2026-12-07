@@ -14,7 +14,7 @@ Owner request 2026-12-06: deliver coherent functional packages rather than frequ
 | P08 Observatory | Counter, Recap Savings, Gemini Cache diagnostics, Prefix Guardian, exact payload inspection, usage, quota | Distinguish estimates/provider usage; no extra paid requests or credential leaks. |
 | P09 Memory Era | Chronicle, Genesis, Anima, Palimpest, tomes/epochs, bilingual entities, secrets, provenance, memory budget and migration | Test missing recaps, alternate timelines, source coverage, permissions and dedup. |
 | P10 Narrative Magic | Arcana Fate Deck, Diverse Origin, Corvus | One-turn/first-turn constraints, state isolation, optional visuals/audio and retry policy. |
-| P11 Luminance & Atmosphere | Full Scene Finder (including message-level AND and branch grouping), bookmarks/orbits, Quick Replies/slash, Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, reply/reactions, weather/audio, Incognito and panel order | All native mechanics covered, no idle resource churn; test real device. |
+| P11 Luminance & Atmosphere | Full Scene Finder (including message-level AND and branch grouping), bookmarks, Quick Erase, Inline Edit, Quick Replies/slash, Golden Swipe, Quote Garden, Margin Notes, Draft Keeper, Reading Ribbon, Clean Copy, reply/reactions, weather/audio, Incognito and panel order | All native mechanics covered, no idle resource churn; test real device. |
 | P12 Constellations Beta | Full import/export/migration, security, backups, compatibility, integrated tests, Android/Termux and Windows performance, installer/docs | All core/native gates with evidence or explicitly agreed exceptions. |
 
 No ST-style group chats. Multiple NPCs within one ordinary story remain supported. Mobile first; routine manual testing on Windows, real Android gates remain mandatory. No migration of live ST data.
@@ -57,3 +57,5 @@ P09.8a v0.5.0-dev.8: first native Regex Studio and shared prompt/display project
 P09.8b v0.5.0-dev.9: first detailed World Info editor and native stateless activation expansion; regex visual refinements and universal thin scrollbars. CI pending. Full ST behavioral and round-trip parity remains an acceptance gate.
 
 P09.8c — native stateful World Info, inclusion groups, explicit identity filter mapping and global/character/chat/embedded scopes. Transactional timer semantics intentionally differ from ST's mutation at scan time. Remaining exact parity tests and migration work tracked in TODO. CI pending.
+
+Owner scope update 2026-12-07: visual Narrative Orbits is optional/deferred; branching and provenance stay. Stability Release precedes P10. Quick Erase and Inline Edit belong to P11 (TODO ID16a/b).
