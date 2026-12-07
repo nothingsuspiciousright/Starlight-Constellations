@@ -695,3 +695,29 @@ body[data-reader="open"] #viewport{overscroll-behavior-y:none}
 @media(max-width:380px){#panel .regex-list .regex-row{gap:2px}#panel .regex-list .regex-row button.regex-action{flex-basis:22px;width:22px}}
 
 #panel .regex-rows::-webkit-scrollbar,#panel .lore-rows::-webkit-scrollbar,#panel textarea::-webkit-scrollbar{width:3px;height:3px}
+
+/* Celestial persona fallback: a thin circled star. */
+.persona-star-glyph{display:inline-block;width:1em;height:1em;flex-shrink:0;vertical-align:-.1em;background:currentColor;opacity:.85;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='white' stroke-width='1.25'/%3E%3Cpath d='M16 5.5Q17.5 14.5 26.5 16Q17.5 17.5 16 26.5Q14.5 17.5 5.5 16Q14.5 14.5 16 5.5Z' fill='white'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
+#quick-persona>.persona-star-glyph{width:26px;height:26px;opacity:.8}
+.persona-tarot-art>.persona-star-glyph,.library-cover>.persona-star-glyph,.identity-hero-frame>.persona-star-glyph{width:42%;height:auto;aspect-ratio:1;max-width:48px;color:var(--accent)}
+.horizon-nav .persona-star-glyph{width:21px;height:21px}
+#orbit-menu .arcana-action>.persona-star-glyph{width:20px;height:20px}
+.nav-item .persona-star-glyph{width:19px;height:19px}
+.panel-grid .persona-star-glyph{width:15px;height:15px;margin-right:5px}
+#panel .identity-create-actions.character-create-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0 12px}
+#panel .character-create-actions>button,#panel .persona-create-actions>button{min-width:0;min-height:34px;height:34px;padding:4px 8px;white-space:nowrap;font-size:12px;line-height:1.2}
+#panel .persona-create-actions>button{width:auto;flex:0 0 auto;align-self:start}
+#panel .character-create-actions>.visually-file-only{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#panel .identity-character-grid{gap:12px 8px;align-items:start}
+#panel .identity-character-grid>button.character-tarot-tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;width:100%;min-width:0;min-height:0;padding:0;margin:0;border:0;background:transparent;box-shadow:none;border-radius:6px;font-weight:400}
+#panel .identity-character-grid>button.character-tarot-tile:is(:hover,:active,:focus-visible){background:transparent;box-shadow:none;border:0}
+#panel .identity-character-grid>button.character-tarot-tile:focus-visible,#panel button.persona-profile-tile:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+#panel .character-tarot-tile .identity-avatar-wrap{width:100%;height:auto;max-width:148px;aspect-ratio:var(--portrait-ratio,120/186);position:relative;padding:4px;box-sizing:border-box;overflow:hidden;border-radius:6px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
+#panel .character-tarot-tile .identity-avatar-wrap::after{content:"";position:absolute;inset:0;background:var(--tarot-frame) center/100% 100% no-repeat;pointer-events:none}
+#panel .character-tarot-tile .identity-avatar-wrap>:is(.identity-portrait,.library-cover){border:0;border-radius:4px;min-height:0}
+#panel .character-tarot-tile .character-tarot-name{display:block;max-width:100%;font-size:12px;font-weight:400;line-height:1.3;color:var(--ink);text-align:center;white-space:normal;overflow-wrap:anywhere}
+#panel .character-tarot-tile .identity-active-star{z-index:1;right:5px;top:5px}
+#panel button.persona-profile-tile{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;width:100%;text-align:left;white-space:normal;min-height:0;padding:7px;background:color-mix(in srgb,var(--ink) 2%,transparent);box-shadow:none}
+#panel .persona-profile-tile .identity-detail{display:grid;gap:4px}
+#panel .persona-profile-name{font:400 14px/1.3 Georgia,serif;overflow-wrap:anywhere}
+#panel .persona-profile-meta,#panel .persona-profile-tile .identity-active-label{font-size:10px;font-weight:400}

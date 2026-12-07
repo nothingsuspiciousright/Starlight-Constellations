@@ -67,3 +67,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Verified P09.7 CI 47734848203 and silver loader CI 47734414997 all jobs passed. Regex engine capture and escaped macro smoke assertions passed in JS runtime; P09.8a full suite remains pending.
 
 - P09.8a CI 47735806555 passed. P09.8b first World Info increment adds detailed paginated editor and basic stateless scan/recursion/placement support, preserves untouched raw fields; unsupported state remains explicit. Owner requested two-line regex names, neat icon buttons, separate current preset area, and universally thin silver scrollbars; included. CI pending; full WI parity and device tests remain open.
+
+- Owner catalogue polish: character cards use existing tarot frame and name only, click opens profile/Assistant, two compact creation/import buttons. Personas open via card itself, compact creation, circled-star placeholder and navigation icon; existing portraits untouched. P09.8b CI 47736928911 passed. Catalogue hotfix CI pending.

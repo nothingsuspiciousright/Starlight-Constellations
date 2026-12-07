@@ -31,7 +31,7 @@ function paintPersonaButton(){
  personaButton.title=name+(active?.identity?.locked?' · закреплена':'')+' · быстрый выбор';
  const key=JSON.stringify([name,hash??null,!!active?.identity?.locked]);if(key===paintedPersona){if(!active)closePersonas();return}paintedPersona=key;
  personaButton.replaceChildren();
- if(hash&&/^[a-f0-9]{64}$/.test(hash)){const img=el('img');img.src='/api/identity/asset/'+hash;img.alt='';personaButton.append(img)}else personaButton.append(el('span','','♧'));
+ if(hash&&/^[a-f0-9]{64}$/.test(hash)){const img=el('img');img.src='/api/identity/asset/'+hash;img.alt='';personaButton.append(img)}else personaButton.append(el('span','persona-star-glyph'));
  if(active?.identity?.locked)personaButton.append(el('span','persona-lock-mark','✦'));
  if(!active)closePersonas();
 }
@@ -53,7 +53,7 @@ async function openPersonas(){
  }
  function render(){grid.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();for(const item of items.filter(x=>!q||x.name.toLocaleLowerCase().includes(q))){
   const b=button('',()=>showFacets(item));b.className='persona-tarot';b.title=item.name;b.setAttribute('aria-label','Выбрать персону '+item.name);b.setAttribute('aria-pressed',String(binding.persona===item.id));b.disabled=locked;
-  const portrait=el('span','persona-tarot-art');if(item.portrait&&/^[a-f0-9]{64}$/.test(item.portrait)){const img=el('img');img.src='/api/identity/asset/'+item.portrait;img.alt='';img.loading='lazy';img.decoding='async';portrait.append(img)}else portrait.append(el('span','','✧'));
+  const portrait=el('span','persona-tarot-art');if(item.portrait&&/^[a-f0-9]{64}$/.test(item.portrait)){const img=el('img');img.src='/api/identity/asset/'+item.portrait;img.alt='';img.loading='lazy';img.decoding='async';portrait.append(img)}else portrait.append(el('span','persona-star-glyph'));
   b.append(portrait,el('span','persona-tarot-name',item.name));if(binding.persona===item.id)b.append(el('span','persona-selected-star','✦'));grid.append(b);
  }if(!grid.children.length)grid.append(el('p','persona-quick-status','Нет подходящих персон.'))}
  filter.oninput=render;const clear=button('Без персоны',()=>choose(null,null));clear.disabled=locked;clear.className='persona-clear';

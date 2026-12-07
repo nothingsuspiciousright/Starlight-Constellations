@@ -8,7 +8,7 @@ test('native persona facets, character and lore binding',async({page})=>{
  await panel(page,'Персоны');await page.getByRole('button',{name:'＋ Персона',exact:true}).click();
  await page.getByLabel('Имя персоны').fill('Mell '+unique);await page.getByLabel('Original · описание').fill('Original');await page.getByRole('button',{name:'＋ Facet',exact:true}).click();await page.getByLabel('Название Facet').fill('Adult');await page.getByLabel('Описание Facet').fill('Adult description');
  await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await expect(page.locator('.identity-card').filter({hasText:'Mell '+unique})).toBeVisible();
- await page.locator('.identity-card').filter({hasText:'Mell '+unique}).getByRole('button',{name:'Открыть',exact:true}).click();await page.getByLabel('Персона',{exact:true}).selectOption({label:'Mell '+unique});await page.getByLabel('Воплощение Facet').selectOption({label:'Adult'});await page.getByLabel('Закрепить персону (Persona Lock)').check();
+ await page.locator('.identity-card').filter({hasText:'Mell '+unique}).click();await page.getByLabel('Персона',{exact:true}).selectOption({label:'Mell '+unique});await page.getByLabel('Воплощение Facet').selectOption({label:'Adult'});await page.getByLabel('Закрепить персону (Persona Lock)').check();
  await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('Персона',{exact:true})).toBeDisabled();await expect(page.getByLabel('Воплощение Facet')).toHaveValue(/^[a-f0-9]{32}$/);
  await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Лорбуки');await page.getByRole('button',{name:'＋ Лорбук'}).click();await page.getByLabel('Название лорбука').fill('World '+unique);await page.getByRole('button',{name:'＋ Запись',exact:true}).click();await page.getByLabel('Ключевые слова').fill('moon, star');await page.getByLabel('Содержание записи').fill('A secret island');await page.getByRole('button',{name:'Сохранить запись'}).click();
  await expect(page.locator('.identity-card').filter({hasText:'World '+unique})).toBeVisible();await page.getByLabel('World '+unique,{exact:true}).check();await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('World '+unique,{exact:true})).toBeChecked();
@@ -61,7 +61,7 @@ test('quick persona picker binds facet without losing draft and respects lock',a
  await page.getByLabel('Имя персоны').fill(name);await page.getByRole('button',{name:'＋ Facet',exact:true}).click();await page.getByLabel('Название Facet').fill('Adult');await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await expect(page.locator('.identity-card').filter({hasText:name})).toBeVisible();await page.getByRole('button',{name:'Закрыть меню'}).click();
  await page.locator('#narrative-draft').fill('Keep this draft');await page.getByRole('button',{name:'Быстрый выбор персоны',exact:true}).click();await page.getByRole('searchbox',{name:'Поиск персоны'}).fill(name);await page.getByRole('button',{name:'Выбрать персону '+name,exact:true}).click();await page.locator('#persona-popover').getByRole('button',{name:'Adult',exact:true}).click();
  await expect(page.locator('#persona-popover')).toBeHidden();await expect(page.locator('#quick-persona')).toHaveAttribute('title',new RegExp(name));await expect(page.locator('#narrative-draft')).toHaveValue('Keep this draft');
- await panel(page,'Персоны');await page.locator('.identity-card').filter({hasText:name}).getByRole('button',{name:'Открыть',exact:true}).click();await expect(page.getByLabel('Персона',{exact:true})).toHaveValue(/^[a-f0-9]{32}$/);await expect(page.getByLabel('Воплощение Facet')).toHaveValue(/^[a-f0-9]{32}$/);await page.getByLabel('Закрепить персону (Persona Lock)').check();await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('Персона',{exact:true})).toBeDisabled();await page.getByRole('button',{name:'Закрыть меню'}).click();
+ await panel(page,'Персоны');await page.locator('.identity-card').filter({hasText:name}).click();await expect(page.getByLabel('Персона',{exact:true})).toHaveValue(/^[a-f0-9]{32}$/);await expect(page.getByLabel('Воплощение Facet')).toHaveValue(/^[a-f0-9]{32}$/);await page.getByLabel('Закрепить персону (Persona Lock)').check();await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('Персона',{exact:true})).toBeDisabled();await page.getByRole('button',{name:'Закрыть меню'}).click();
  await page.locator('#quick-persona').click();await expect(page.locator('#persona-popover')).toContainText('Персона закреплена');await expect(page.locator('#persona-popover').getByRole('button',{name:'Без персоны'})).toBeDisabled();await page.keyboard.press('Escape');await expect(page.locator('#persona-popover')).toBeHidden();
 });
 
@@ -69,10 +69,10 @@ test('persona creation and catalog actions are compact and separated on narrow s
  await page.setViewportSize({width:320,height:740});await page.goto('/');
  await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
  await expect(page.locator('.library-import-report')).toContainText('Демо готово');await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');
- const add=page.getByRole('button',{name:'＋ Персона',exact:true}),list=page.locator('.identity-list'),open=list.getByRole('button',{name:'Открыть',exact:true}).first();
+ const add=page.getByRole('button',{name:'＋ Персона',exact:true}),list=page.locator('.identity-list'),open=list.locator('button.persona-profile-tile').first();
  await expect(add).toBeVisible();await expect(open).toBeVisible();
  const a=await add.boundingBox(),b=await list.boundingBox(),c=await open.boundingBox();
- expect(a.y+a.height).toBeLessThanOrEqual(b.y-6);expect(a.height).toBeLessThanOrEqual(38);expect(c.height).toBeLessThanOrEqual(38);
+ expect(a.y+a.height).toBeLessThanOrEqual(b.y-6);expect(a.height).toBeLessThanOrEqual(38);expect(c.height).toBeGreaterThan(0);await expect(list.getByRole('button',{name:'Открыть',exact:true})).toHaveCount(0);
  await expect.poll(()=>page.locator('.identity-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
 });
 
@@ -82,4 +82,15 @@ test('character catalogue is a multi-column grid on narrow screens',async({page}
  const grid=page.locator('.identity-character-grid');await expect(grid.locator('.identity-card').first()).toBeVisible();
  await expect.poll(()=>grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBeGreaterThan(1);
  await expect.poll(()=>grid.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+});
+
+test('minimal character cards and persona fallback use native click targets',async({page})=>{
+ await page.setViewportSize({width:390,height:740});await page.goto('/');await panel(page,'Персонажи');
+ const grid=page.locator('.identity-character-grid'),tile=grid.getByRole('button',{name:'Открыть Assistant',exact:true});
+ await expect(tile).toBeVisible();await expect(tile.locator('.character-tarot-name')).toHaveText('Assistant');await expect(tile.locator('button,p,.identity-detail')).toHaveCount(0);
+ const add=page.getByRole('button',{name:'＋ Персонаж',exact:true}),imp=page.getByRole('button',{name:'Импорт карточки JSON / PNG',exact:true});
+ const a=await add.boundingBox(),b=await imp.boundingBox();expect(Math.abs(a.y-b.y)).toBeLessThan(2);expect(a.height).toBeLessThanOrEqual(38);
+ await tile.click();await expect(page.getByLabel('Название чата')).toBeVisible();
+ await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');
+ await page.getByRole('button',{name:'＋ Персона',exact:true}).click();await expect(page.locator('.identity-hero-frame .persona-star-glyph')).toBeVisible();
 });
