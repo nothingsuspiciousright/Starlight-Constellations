@@ -46,6 +46,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node scripts/accept-migration-switch.mjs
       - run: node scripts/stress-migration.mjs --backup
       - if: contains(github.event.head_commit.message, '[migration-scale]')
         run: node scripts/stress-migration.mjs --large

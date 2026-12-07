@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
+const exec=promisify(execFile);
 import {createLibrarySelection} from '../lib/library-selection.js';
 import {makeBackup,restoreBackup} from '../lib/library-backup.js';
 test('committed sibling selection persists and can return without merging; backup includes lazy originals',async t=>{
@@ -15,6 +19,9 @@ test('committed sibling selection persists and can return without merging; backu
  const s=await createLibrarySelection(base);assert.equal((await s.current()).id,'original');assert.equal((await s.list()).entries.length,2);
  await assert.rejects(s.select('../escape','original'));await assert.rejects(s.select(id,'bad'));
  await s.select(id,'original');const next=await createLibrarySelection(base);assert.equal((await next.current()).id,id);
- const backup=join(tmp,'backup'),restored=join(tmp,'restored');await makeBackup(root,backup);await restoreBackup(backup,restored);assert.equal(await readFile(join(restored,'migration-sources/chats/A/one.jsonl'),'utf8'),'{"mes":"old chat"}\n');assert.equal(await readFile(join(restored,'migration-lazy.json'),'utf8'),await readFile(join(root,'migration-lazy.json'),'utf8'));
+ const backup=join(tmp,'backup'),restored=join(tmp,'restored');
+ const cli=fileURLToPath(new URL('../scripts/library-backup.mjs',import.meta.url));
+ const result=await exec(process.execPath,[cli,'backup','',backup],{env:{...process.env,STARLIGHT_DATA:base,STARLIGHT_LIBRARY_BASE_ONLY:'0'},timeout:30000,windowsHide:true});
+ assert.match(result.stdout,/Backing up library:/);assert.equal(await readFile(join(backup,'migration-sources/chats/A/one.jsonl'),'utf8'),'{"mes":"old chat"}\n');await restoreBackup(backup,restored);assert.equal(await readFile(join(restored,'migration-sources/chats/A/one.jsonl'),'utf8'),'{"mes":"old chat"}\n');assert.equal(await readFile(join(restored,'migration-lazy.json'),'utf8'),await readFile(join(root,'migration-lazy.json'),'utf8'));
  await next.select('original',id);assert.equal((await next.current()).id,'original');assert.equal(await readFile(join(base,'sentinel'),'utf8'),'old');
 });
