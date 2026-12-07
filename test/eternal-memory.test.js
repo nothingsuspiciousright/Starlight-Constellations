@@ -29,3 +29,5 @@ test('hierarchy does not duplicate overlapping epoch memberships or pretend gaps
  const hits=[{id:'1',volume:'a',score:4},{id:'2',volume:'b',score:3},{id:'3',volume:'c',score:2},{id:'4',volume:null,score:1}];
  const h=navigatorHierarchy(accepted,epochs,hits);assert.deepEqual(h.issues,[{volume:'b',reason:'ambiguous-epoch-membership'}]);assert.equal(h.groups.flatMap(g=>g.volumes.flatMap(v=>v.hits)).length,4);assert.equal(h.groups.find(g=>g.id==='unassigned').volumes.find(v=>v.id==='b').from,10);
 });
+
+test('editing unrelated candidate fields cannot silently rebind stale supporting source',async()=>{const state=emptyMemory();await evidenceAction(state,{type:'evidence-batch',from:1,to:2,items:[item]},refs,read);const c=state.candidates[0];const stale=[{...ref(0),hash:'changed'},...refs.slice(1)];const {support,...edit}=item;await assert.rejects(evidenceAction(state,{...edit,type:'evidence-edit',id:c.id},stale,read));assert.equal(state.candidates[0].support[0].source.hash,ref(0).hash)});
