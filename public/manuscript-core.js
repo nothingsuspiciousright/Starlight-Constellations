@@ -3,6 +3,22 @@ const transitions=new Set(['TIMESKIP','DATE CHANGE','TIME OF DAY CHANGE','WEATHE
 export const displaySpaces=s=>String(s??'').replace(/\u2800/g,' ');
 const clean=s=>displaySpaces(s).trim();
 const decode=s=>s.replace(/&(?:amp|lt|gt|quot|apos|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'"})[x]);
+// Local display effects derived exclusively from the header weather attribute.
+export function headerWeather(value){
+ const s=displaySpaces(value).normalize('NFC').toLowerCase().slice(0,500).trim();
+ if(!s||/^(?:[-—–]+|none|unknown|n\/a|нет|неизвестно)$/u.test(s))return '';
+ if(/(?:без\s+осадков|осадков\s+нет|без\s+(?:снега|дождя|тумана)|no\s+(?:precipitation|rain|snow|fog)|(?:дождь|снег|ливень|метель)\s+(?:прекратил[а-яё]*|стих[а-яё]*|закончился|закончилась)|(?:rain|snow)\s+(?:has\s+)?stopped)/u.test(s))return '';
+ const words=s.match(/[\p{L}\p{M}]+/gu)??[],has=re=>words.some(w=>re.test(w));
+ if(has(/^(?:снег[а-яё]*|снеж[а-яё]*|метел[а-яё]*|вьюг[а-яё]*|пург[а-яё]*|snow(?:fall|y|ing|flakes?)?|blizzard|sleet)$/u)||/[❄🌨]/u.test(s))return 'snow';
+ if(has(/^(?:дожд[а-яё]*|ливень|ливн[а-яё]*|морос[а-яё]*|гроза|грозов[а-яё]*|rain(?:fall|y|ing)?|drizzle|downpour|thunderstorm|shower[s]?)$/u)||/[🌧⛈]/u.test(s))return 'rain';
+ if(has(/^(?:туман[а-яё]*|дымк[а-яё]*|дым|мгл[а-яё]*|fog(?:gy)?|mist(?:y)?|haze|smoke|smoky)$/u)||s.includes('🌫'))return 'fog';
+ if(has(/^(?:светляч[а-яё]*|светляк[а-яё]*|firefl(?:y|ies))$/u))return 'fireflies';
+ if(has(/^(?:сакур[а-яё]*|sakura)$/u))return 'petals';
+ if(has(/^(?:листопад[а-яё]*|момидзи|momiji)$/u)||s.includes('🍁'))return 'leaves';
+ if(has(/^(?:пепел|пепл[а-яё]*|угольк[а-яё]*|ember[s]?|ash)$/u))return 'embers';
+ if(has(/^(?:солнечн[а-яё]*|sunbeam[s]?|sunlight|sunny)$/u)||s.includes('☀'))return 'sun';
+ return '';
+}
 export function headerFields(s){
  const out=[];for(const m of s.matchAll(/([a-zA-Z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))out.push([m[1],decode(m[2]??m[3])]);return out;
 }

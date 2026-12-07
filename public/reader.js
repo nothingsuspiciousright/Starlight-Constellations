@@ -190,8 +190,16 @@ export function discardLive(restorePosition=true){
  if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
 }
 document.addEventListener('starlight:swipe-state',()=>{for(const node of nodes.values())node.refreshSwipes?.()});
+let activeWeather=null;
+function syncHeaderWeather(){
+ const latest=nodes.get(count-1),headers=latest?.querySelectorAll('.manuscript-header'),header=headers?.[headers.length-1];
+ const next=header&&[...header.classList].some(c=>c.startsWith('header-weather-'))?header:null;
+ if(activeWeather===next)return;
+ activeWeather?.removeAttribute('data-weather-active');activeWeather=next;
+ activeWeather?.setAttribute('data-weather-active','true');
+}
 function render(){
- if(!count)return;
+ if(!count){syncHeaderWeather();return}
  place(logicalTop());
  const top=logicalTop();view.dataset.fadeTop=top>2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix[count]-2?'on':'off';const [a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
  // The navigation indicator may show the last row at the true bottom even
@@ -213,6 +221,7 @@ function render(){
   }
   if(!temporary&&!working?.assistant&&mode.value!=='raw'){row.displayDepth=count-id-1;row.displayEnv={char:working?.names?.assistant??row.name,user:working?.names?.user??'You'};display.enqueue(row)}
  }
+ syncHeaderWeather();
  if(more)schedule();
  // Keep the DOM in logical reading order, including after reverse scrolling.
  if(epigraph&&canvas.firstElementChild!==epigraph)canvas.prepend(epigraph);
@@ -235,6 +244,7 @@ function render(){
  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
 }
 function reset(){
+ activeWeather?.removeAttribute('data-weather-active');activeWeather=null;
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.reset();
  for(const node of nodes.values())observer.unobserve(node);

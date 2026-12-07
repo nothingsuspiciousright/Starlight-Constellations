@@ -28,3 +28,16 @@ test('demo library seed is repeatable and opens formatted working story',async({
 });
 
 test('recap transitions retain native silver chips even with bold labels',async({page})=>{await page.goto('/');const mes='<ru>Тихо.</ru><en><details><summary>recap</summary>**[LOCATION CHANGE — Pier]** (**TIME OF DAY CHANGE:** Evening) (CORE ITEM: key) [ordinary]</details></en>';await page.locator('#file').setInputFiles({name:'recap.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});const recap=page.locator('.message .manuscript-recap');await recap.locator('summary').click();await expect(recap.locator('.st-recap-bracket')).toHaveCount(3);await expect(recap.locator('.st-recap-bracket').first()).toHaveText('[LOCATION CHANGE — Pier]');await expect(recap.locator('.st-recap-bracket').first()).toHaveCSS('border-top-style','solid');await expect(recap).toContainText('[ordinary]')});
+
+test('weather animates only the last message header and the home prologue',async({page})=>{
+ await page.goto('/');const demo=page.locator('.demo-winter-header');await expect(demo).toHaveAttribute('data-weather-active','true');
+ const animation=locator=>locator.evaluate(n=>getComputedStyle(n,'::before').animationName);
+ await expect.poll(()=>animation(demo)).toBe('header-snow');
+ const rows=[{mes:'<mobile_header location="Garden" weather="Snow" /><ru>Snow.</ru>'},{mes:'<mobile_header location="Pier" weather="Дождь" /><ru>Rain.</ru>'}];
+ await page.locator('#file').setInputFiles({name:'weather.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
+ await page.locator('#last').click();const last=page.locator('.message[data-id="1"] .manuscript-header');
+ await expect(last).toHaveAttribute('data-weather-active','true');await expect.poll(()=>animation(last)).toBe('header-rain');
+ await expect(page.locator('.message[data-id="0"] [data-weather-active]')).toHaveCount(0);await expect(page.locator('#canvas [data-weather-active]')).toHaveCount(1);
+ await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(()=>animation(last)).toBe('none');
+ await page.locator('#cancel').click();await expect(demo).toHaveAttribute('data-weather-active','true');
+});

@@ -892,3 +892,25 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 body[data-theme=light] :is(.message,.demo-message) .manuscript-recap .st-recap-bracket{color:var(--ink);background:#8882;border-color:#8886;text-shadow:none}
 
 .panel-grid .atlas-section-label{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}.panel-grid .atlas-section-label .persona-star-glyph{margin:0}
+
+
+/* Celestial Atmosphere: local, silver weather. No particle DOM, canvas, or
+   global animation loop. Only the current header receives these two layers. */
+.scene-header[data-weather-active="true"]{position:relative;overflow:hidden;isolation:isolate}
+.scene-header[data-weather-active="true"]::before,.scene-header[data-weather-active="true"]::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:.6;background-repeat:repeat;animation-timing-function:linear;animation-iteration-count:infinite}
+.scene-header.header-weather-snow[data-weather-active="true"]::before{background-image:radial-gradient(circle at 13px 15px,#fff9 0 1px,transparent 1.8px),radial-gradient(circle at 54px 43px,#fffc 0 1.2px,transparent 2.4px),radial-gradient(circle at 33px 76px,#fff8 0 .7px,transparent 1.6px);background-size:83px 97px;animation-name:header-snow;animation-duration:12s}
+.scene-header.header-weather-snow[data-weather-active="true"]::after{background-image:radial-gradient(circle at 31px 18px,#fff8 0 1.5px,transparent 3px),radial-gradient(circle at 79px 58px,#fff7 0 1px,transparent 2px);background-size:113px 127px;animation-name:header-snow-near;animation-duration:8s;opacity:.5}
+@keyframes header-snow{to{background-position:83px 194px}}
+@keyframes header-snow-near{to{background-position:-113px 254px}}
+.scene-header.header-weather-rain[data-weather-active="true"]::before{background-image:repeating-linear-gradient(110deg,transparent 0 20px,#dce1e54a 21px,transparent 23px 47px);background-size:47px 90px;animation-name:header-rain;animation-duration:.9s;mask-image:repeating-linear-gradient(0deg,#000 0 16px,transparent 16px 51px)}
+.scene-header.header-weather-rain[data-weather-active="true"]::after{background-image:repeating-linear-gradient(110deg,transparent 0 32px,#e6e6e533 33px,transparent 34px 67px);background-size:67px 120px;animation-name:header-rain;animation-duration:1.4s;mask-image:repeating-linear-gradient(0deg,transparent 0 23px,#000 23px 45px,transparent 45px 70px)}
+@keyframes header-rain{to{background-position:-47px 180px}}
+.scene-header.header-weather-fog[data-weather-active="true"]::before{inset:-25%;background:radial-gradient(ellipse at 30% 70%,#d1d1d14d,transparent 57%),radial-gradient(ellipse at 70% 40%,#fff2,transparent 55%);animation:header-mist 14s ease-in-out infinite alternate}
+@keyframes header-mist{to{transform:translateX(20%) scale(1.13);opacity:.28}}
+.scene-header.header-weather-fireflies[data-weather-active="true"]::before,.scene-header.header-weather-embers[data-weather-active="true"]::before{background-image:radial-gradient(circle at 24px 23px,#fff 0 .8px,#eee5 1px,transparent 4px),radial-gradient(circle at 64px 67px,#fff9 0 1px,transparent 3px);background-size:103px 91px;animation:header-glimmers 9s ease-in-out infinite alternate}
+@keyframes header-glimmers{to{background-position:45px -91px;opacity:.18}}
+.scene-header.header-weather-petals[data-weather-active="true"]::before,.scene-header.header-weather-leaves[data-weather-active="true"]::before{background-image:radial-gradient(ellipse at 18px 22px,#e5e5e577 0 2px,transparent 4px),radial-gradient(ellipse at 70px 61px,#e5e5e544 0 2px,transparent 4px);background-size:119px 103px;animation:header-snow 14s linear infinite}
+.scene-header.header-weather-sun[data-weather-active="true"]::before{inset:-25%;background:linear-gradient(125deg,transparent 18%,#f0f0f022 29%,transparent 42%,#eee1 53%,transparent 68%);animation:header-mist 12s ease-in-out infinite alternate}
+body[data-theme="light"] .scene-header[data-weather-active="true"]::before,body[data-theme="light"] .scene-header[data-weather-active="true"]::after{filter:brightness(.55);opacity:.3}
+body[data-motion="off"] .scene-header[data-weather-active="true"]::before,body[data-motion="off"] .scene-header[data-weather-active="true"]::after,body[data-reading="book"] .scene-header[data-weather-active="true"]::before,body[data-reading="book"] .scene-header[data-weather-active="true"]::after{display:none;animation:none}
+@media(prefers-reduced-motion:reduce){.scene-header[data-weather-active="true"]::before,.scene-header[data-weather-active="true"]::after{display:none;animation:none}}

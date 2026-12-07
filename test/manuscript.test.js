@@ -52,3 +52,8 @@ test('recap highlights survive Markdown splits, parentheses and transition bound
  assert.ok(t.some(x=>x.kind==='strong'&&x.text==='normal'));
  assert.ok(t.some(x=>x.kind==='text'&&x.text.includes('[ordinary]')));
 });
+
+test('header weather is bilingual and conservative for absent or stopped effects',async()=>{
+ const {headerWeather}=await import('../public/manuscript-core.js');
+ for(const [text,kind] of [['🌨 Снег, мокрые хлопья','snow'],['Тихий снегопад','snow'],['Blizzard','snow'],['Ливень','rain'],['Rain','rain'],['Густой туман','fog'],['Fireflies','fireflies'],['Сакура','petals'],['Листопад','leaves'],['Ash','embers'],['Sunbeams','sun'],['Дождь прекратился',''],['Без снега',''],['—',''],['Облачно',''],['brain','']])assert.equal(headerWeather(text),kind,text);
+});
