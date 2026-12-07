@@ -3,6 +3,7 @@ import {discoverModels} from './lib/model-catalog.js';
 import {createObservatory} from './lib/observatory.js';
 import {createGeneration} from './lib/generation.js';
 import {createMemoryAuxiliary} from './lib/memory-auxiliary.js';
+import {createSummaryService} from './lib/summary-service.js';
 import {createSpectrum} from './lib/spectrum-store.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
 import {createIdentity,pngCard} from './lib/identity-store.js';
@@ -15,7 +16,7 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
 const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
@@ -24,6 +25,7 @@ const spectrum=createSpectrum(root,narrative,identity);
 const observatory=createObservatory(root);
 const generate=createGeneration(narrative,spectrum,identity,fetch,observatory);
 const generateMemory=createMemoryAuxiliary(narrative,observatory);
+const summaries=createSummaryService(root,narrative,identity,observatory);
 const seedDemo=createDemoSeeder(library,identity,narrative);
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 createServer(async(req,res)=>{
@@ -58,6 +60,26 @@ createServer(async(req,res)=>{
       const controller=new AbortController();res.on('close',()=>controller.abort());const timer=setTimeout(()=>controller.abort(),30000);
       try{json(res,200,await discoverModels(await credentials.resolve(body),controller.signal))}finally{clearTimeout(timer)}
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:'Model catalog unavailable'})}return;
+    }
+    if(url.pathname==='/api/summary'){
+     const controller=new AbortController();let timer;
+     try{
+      if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      if(req.method==='GET'){json(res,200,await summaries.status(url.searchParams.get('story')));return}
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
+      if(['start','resume','continue-active','test'].includes(body.op)){
+       res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(new Error('Timeout')),600000);
+       const config=await credentials.resolve(body.connection);
+       if(body.op==='test'){json(res,200,await summaries.testConnection({...body,connection:config},controller.signal));return}
+       res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
+       const emit=e=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(e)+'\n')};
+       await summaries.generate({...body,connection:config},controller.signal,emit);if(!res.destroyed)res.end();
+      }else json(res,200,await summaries.mutate(body));
+     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Summary stopped or timed out':'Summary operation failed';if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message})+'\n');res.end()}}
+     finally{clearTimeout(timer)}return;
     }
     if(url.pathname==='/api/memory/generate'){
      const controller=new AbortController();let timer;

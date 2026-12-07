@@ -34,7 +34,7 @@ export function mountIdentity(parent,mode){
    createActions.append(button('＋ Лорбук',()=>editor({kind:'lorebook',name:'Новый лорбук',payload:{entries:{}}})));body.append(createActions);
    fileInput(body,'Импорт лорбука JSON','.json,application/json',guard(async([f])=>{if(f.size>8*1024*1024)throw Error('Файл слишком большой');await api('',{kind:'lorebook',name:f.name.replace(/\.json$/i,''),payload:JSON.parse(await f.text())});await refresh()}));
   }
-  const list=el('div','identity-list');body.append(list);
+  const list=el('div','identity-list'+(mode==='character'?' identity-character-grid':''));body.append(list);
   if(mode==='character'){
    const card=el('article','identity-card assistant-card'),avatar=el('div','identity-avatar-wrap'),art=el('div','library-cover','✧'),info=el('div','identity-detail');
    avatar.append(art);if(currentStory()?.assistant)avatar.append(el('span','identity-active-star','✦'));

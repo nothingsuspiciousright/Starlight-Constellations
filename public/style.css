@@ -564,3 +564,20 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 .story-epigraph{position:absolute;left:8px;right:8px;height:72px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;pointer-events:none;color:var(--muted);text-align:center;user-select:none}
 .epigraph-stars{font:12px Georgia,serif;letter-spacing:.35em;color:var(--accent);opacity:.8}
 .epigraph-quote{font:italic 13px/1.35 Georgia,serif;letter-spacing:.045em}
+
+/* Native character portrait grid. Personas and lore retain their previous layout. */
+#panel .identity-character-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,108px),1fr));align-items:stretch;gap:8px}
+#panel .identity-character-grid>.identity-card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:7px;gap:6px;min-width:0}
+#panel .identity-character-grid .identity-avatar-wrap{width:100%;height:auto;max-width:148px;aspect-ratio:var(--portrait-ratio,120/186);align-self:center}
+#panel .identity-character-grid .identity-detail{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;flex:1}
+#panel .identity-character-grid .identity-detail h3{font-size:13px;line-height:1.3;margin:0;overflow-wrap:anywhere}
+#panel .identity-character-grid .identity-detail p{font-size:10px;margin:0}
+#panel .identity-character-grid .identity-detail button{margin-top:auto;width:100%;white-space:normal;min-height:36px;font-size:11px}
+#panel .identity-character-grid .identity-active-star{right:1px;top:2px}
+@media(min-width:341px) and (max-width:500px){#panel .identity-character-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#panel .identity-character-grid>.identity-card{padding:5px}}
+@media(max-width:340px){#panel .identity-character-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#panel .summary-native .summary-stats{font-size:11px;color:var(--muted);margin:3px 0 7px}
+#panel .summary-native .summary-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#panel .summary-native .summary-actions>button{flex:1 1 auto}
+#panel .summary-native textarea{resize:vertical;min-height:95px;line-height:1.45}
+#panel .summary-native details{margin-top:7px}

@@ -1,6 +1,7 @@
 // Native UI preview. Planned capabilities are deliberately not wired to fake backends.
 import {mountSpectrum} from './spectrum.js';
 import {mountMemory} from './memory.js';
+import {mountSummary} from './summary.js';
 import {mountObservatory} from './observatory.js';
 import {mountLibrary} from './library.js';
 import {openStory,currentStory} from './narrative.js';
@@ -11,7 +12,7 @@ import {mountDisplayRules} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const groups=[
  ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['character','♙','Персонажи'],['persona','♧','Персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
- ['Повествование',[['memory','◈','Chronicle · Anima'],['palimpest','▱','Palimpest'],['summary','≋','Summary'],['arcana','♧','Arcana & Origin'],['orbits','⌘','Narrative Orbits']]],
+ ['Повествование',[['memory','◈','Chronicle · Anima'],['summary','▱','Summary · Palimpest'],['arcana','♧','Arcana & Origin'],['orbits','⌘','Narrative Orbits']]],
  ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['settings','⚙','Настройки']]]];
 const catalog={
  library:['Celestial Library','Все истории, персонажи, коллекции и ветки в одном пространстве.',[['Истории','Недавние истории','Избранное','Коллекции','Импорт библиотеки']]],
@@ -21,7 +22,7 @@ const catalog={
  gallery:['Celestial Gallery','Локальные портреты и визуальные референсы, отдельно от отправки модели.',[['Галерея','Portrait','Gallery','References'],['Отправка модели','Inline media','Pin to prompt','Качество / бюджет','Предпросмотр вложений']]],
  lore:['Silver Lorebooks','Мир, места, NPC, предметы и правила активации.',[['Каталог','Глобальные','Персонажные','Чатовые'],['Записи','Ключевые слова','Приоритет / глубина','Портреты','Activation trace']]],
  memory:['Chronicle · Anima · Genesis','Структурированная память, текущее состояние и проверяемые источники.',[['Chronicle','Тома и эпохи','Капсулы','Stable Memory','Deep Archive'],['Anima','Состояние сцены','Отношения','Обязательства'],['Genesis','Evidence','Кандидаты','Секреты и границы знаний']]],
- summary:['Summary','Отдельное краткое содержание истории, черновики и версии.',[]],
+ summary:['Summary · Palimpest','Every story deserves to be remembered. · Изолированная книга памяти.',[]],
  palimpest:['Palimpest','Ручная книга памяти с черновиками, версиями и явным применением.',[['Memory Book','Активная книга','Черновик','История версий','Импорт / экспорт'],['Генерация','Профиль API','Свой промпт','Checkpoint / Resume']]],
  arcana:['Arcana & Diverse Origin','Колода судьбы и творческие варианты первого ответа.',[['Arcana Fate Deck','Одна карта','Две карты','Три карты','Auto-Fate'],['Diverse Origin','Opening lenses','Environment angles','Цикл / сброс']]],
  orbits:['Narrative Orbits','Визуальное дерево сюжетных веток и закладки.',[['История','Начало','Ветки','Тома и эпохи','Закладки']]],
@@ -105,10 +106,11 @@ function show(id,remember=true){
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id);
  if(id==='regex')mountDisplayRules(content);
  if(id==='prompt')mountSpectrum(content);
- if(id==='memory'||id==='palimpest'||id==='summary')mountMemory(content,id);
+ if(id==='memory'||id==='palimpest')mountMemory(content,id);
+ if(id==='summary')mountSummary(content,()=>show('providers',false),()=>show('palimpest',false));
  if(id==='providers')mountConnections(content,currentStory());
  if(id==='observatory'){mountObservatory(content,currentStory());realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
- if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(glyph+'  '+label,()=>show(key,false));b.append(el('small','',key==='appearance'?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
+ if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(glyph+'  '+label,()=>show(key,false));b.append(el('small','',['appearance','summary','memory'].includes(key)?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
  for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
  }
  if(!panel.open)panel.showModal();content.scrollTop=0;

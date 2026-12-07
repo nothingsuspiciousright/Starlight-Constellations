@@ -37,3 +37,7 @@ P07 v0.3.0-dev.1: First Generation OpenAI-compatible adapter and preview, atomic
 P08 v0.4.0-dev.1: Observatory, numeric audit and payload inspection, passive caching, allocated savings, compact Prompt Manager. CI pending. P09 Memory Era follows verification.
 
 P09.1 v0.5.0-dev.1: local review-first memory foundation, exact source hashes, protected tail, manual archives and evidence, shared budget and archive savings. See MEMORY-ERA.md; full P09 scope remains open, CI pending.
+
+P09.2 v0.5.0-dev.2: native Summary overlay, explicit isolated auxiliary draft requests and chronology-correct archive placement; CI 47727308217 all jobs passed. P09 remains open.
+
+P09.3 v0.5.0-dev.3: independent native Palimpest workflow, rolling source snapshots, server-side checkpoint/resume and injection settings, responsive character catalogue; CI pending. Full P09 semantic graph and migration remain open.

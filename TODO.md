@@ -11,19 +11,35 @@
 - [x] F00.3 Синтетические проверки окон на 300/1000/3000/10000 записей (27 проверок базовой логики); конфигурация CI.
 - [x] F00.4 Roadmap, технический roadmap, 11 core requirements, 15 обязательных нативных механик.
 - [x] F00.5 Оригинальный CSS-референс с авторством, Appearance Studio, Opening Drop Cap.
-- [ ] F00.6 Проверить актуальный CI и воспроизводимый локальный запуск; зафиксировать реальное состояние тестов, а не предполагать green.
+- [x] F00.6 Актуальный CI и воспроизводимый Windows smoke проверены: P09.2, run 47727308217, core/browser/windows-smoke — success (2026-12-07). Реальный Android отдельно FL13/BE05.
 - [ ] F00.7 Создать регрессионные фикстуры без личных данных и единый формат test reports.
 - [ ] F00.8 Уточнить ADR по границам Reader/Storage/Prompt/Provider/Modules/UI, форматам ревизий, модели угроз; не выбирать тяжёлый стек до измерений.
 
-**Важно:** готов только read-only прототип; реальные Android FPS, память, стабильность прокрутки, полная совместимость и миграция ещё не доказаны.
+**Текущее состояние (2026-12-07):** функциональная dev-реализация до P09.2, включая рабочие истории, генерацию и память. Реальные Android FPS, recovery/large-history gates, полная совместимость и миграция ещё не доказаны.
 
 ## Functional release packages
 
 [Release packages P01–P12](docs/RELEASE-PACKAGES.md) — owner-approved delivery cadence: coherent feature releases instead of mini updates. All original task IDs and acceptance gates remain in force.
 
-## Current checkpoint
+## Current checkpoint — 2026-12-07
 
-See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next action. v0.0.2-dev.3 adds reproducible browser benchmark, Windows startup smoke and stale swipe guard. dev.2 core CI passed; browser install failed on Ubuntu 26.04, so browser tests did not execute. dev.3 core/Windows smoke passed and 19/20 browser scenarios passed; benchmark skipped after mobile 10k regression. dev.4 adds native UI shell and partial Appearance Studio preview, fixes scroll rounding; new CI pending. FL01–FL12 remain subject to acceptance evidence. Windows launchers and fixture generator available on dev branch.
+**Active branch:** `dev/first-light-0.0.2`. Latest fully verified implementation: P09.2 / v0.5.0-dev.2, commit [04d6cb1](https://github.com/nothingsuspiciousright/Starlight-Constellations/commit/04d6cb1c27f4446cca04f522e45cb61589760f02), [CI 47727308217](https://github.com/nothingsuspiciousright/Starlight-Constellations/actions/runs/47727308217): core, browser, Windows smoke all successful. Main unchanged. See [HANDOFF.md](HANDOFF.md).
+
+### Выполненные функциональные подзадачи (не закрывают расширенные acceptance gates)
+
+- [x] P01: immutable JSONL imports, SHA dedup, metadata search/filter/sort, original export, offline backup/restore. P01 CI 47702043337 and owner smoke.
+- [x] P02: working-story IDs and immutable revision manifests, manual edit/delete/append, persistent swipes, clone/branch, undo/redo, draft autosave. Current tests pass; large-history recovery and migration gates open.
+- [x] P03: separate character/persona catalogs, JSON/PNG card import, alternate greetings, Facets and persona lock, local portrait/gallery, lorebook editor/import/export, background picker. Current CI passes; full ST parity/pinned identities open.
+- [x] P04: safe formatted reader, RU/EN, mobile_header, statblocks, transitions, reasoning, Markdown subset, Display Regex worker, book/raw modes, demo fixtures. P04 CI 47704996676.
+- [x] P05: Horizon/desktop layouts, Silver Grimoire library, Appearance Studio settings/profiles, native portraits, Astral Orbit, mobile desktop preview and BAT launch/update. CI and owner PC preview; real device review open.
+- [x] P06: Spectrum import/editor, prompt block ordering/roles/depth, macro and regex subsets, Author’s Note, lore activation subset, context allocator, prompt preview/export. CI 47709675829 and owner Sola preview; unsupported ST syntax remains explicit.
+- [x] P07: saved connections, local server credentials, model discovery, OpenAI/Gemini/Anthropic adapters, send/stop/regenerate/continue, explicit inline media, native streamed reader, per-chat profile binding, Assistant isolated chat. Current CI passes; real provider matrix open.
+- [x] P08: context counter, recap/regex savings, local request ledger and provider usage/cache states, prefix/payload inspection; compact glass controls, quick persona picker, portrait hero, revision delta reader, stream fade, epigraph. P08 CI 47721552973 and subsequent green CI; exact tokenizer/explicit cache/real Android open.
+- [x] P09.1: local Chronicle volumes/epochs, review-first memory drafts, source hash checks, missing recap fallback, evidence candidates, bilingual registry, memory budget and archive savings. CI 47725785925.
+- [x] P09.2: independent Summary overlay, explicit auxiliary drafts for three memory surfaces, archive chronology regression, separate archive savings. CI 47727308217.
+- [x] P09.3 implementation: independent Summary · Palimpest panel, injection settings, rolling budget, persisted job checkpoints/resume, responsive character grid; CI for this package pending.
+
+**Legend:** checked = specific shipped and/or verified subtask; unchecked original IDs below retain their broader acceptance criteria. No G1–G6 gate closed merely because CI is green.
 
 ## UI shell preview (owner-approved parallel visual track)
 
@@ -38,7 +54,7 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 
 Зависимости: F00.6–F00.8. Цель: надёжное непрерывное чтение всей истории, прежде чем создавать библиотеку или добавлять генерацию. C01/C02/C11.
 
-- [ ] FL01 Browser integration harness: запуск сервера, загрузка JSONL, навигация, DOM и worker assertions.
+- [x] FL01 Browser integration harness: Playwright, запуск сервера, JSONL, навигация, DOM/worker assertions; текущий CI зелёный. Полный G1 отдельно.
 - [ ] FL02 Фикстуры UTF-8/RU/EN/U+2800, CRLF, BOM, пустые строки, заголовок и без него, неизвестные поля, malformed records, крупные сообщения, варианты свайпов; явная диагностика ошибок, оригинал неизменён.
 - [ ] FL03 Протокол worker: epoch/request cancellation, приоритет видимого окна, дедупликация запросов, bounded in-flight queue, исключение устаревших результатов при быстрых прыжках и смене файла.
 - [ ] FL04 Стабильный scroll anchor (ID сообщения + смещение внутри), корректировка измеренной высоты без скачков; восстановление после смены ширины/ориентации/шрифта и подгрузки медиа.
@@ -217,7 +233,7 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 - Deferred: image generation, TTS/STT, web search, Live2D/3D avatars, mandatory embeddings, редко используемые API. Не добавлять до согласования.
 - Никакой миграции живой библиотеки до успешных copy/round-trip/restore tests.
 
-**Next action:** F00.6–F00.8 → FL01–FL13. Первый пакет разработки — First Light v0.0.2, тесты виртуального читателя и реальные измерения. Остальное не потеряно, но ждёт своих зависимостей.
+**Next action:** verify P09.3 CI and then continue semantic memory and automated tomes/epochs; preserve all remaining device, migration and compatibility gates. No work on main until verification.
 
 **Scope decision (2026-12-06):** native SillyTavern-style group chats are not required. Do not implement group roster, bot turn selection or mute controls. Preserve ordinary multi-NPC storytelling and branch grouping in Scene Finder. Detect unsupported group archives at import, report them, and leave originals untouched; no silent omission or conversion.
 
@@ -309,5 +325,13 @@ See [HANDOFF.md](HANDOFF.md) for active branch, actual progress, tests and next 
 
 ## P09.1 implementation checkpoint
 - [x] Local revision-bound memory state and explicit draft/apply; exact source coverage and active swipe hash checks.
-- [x] Local extractive Chronicle, manual Palimpest versioning, individual evidence review, manual bilingual registry and archive budget diagnostics (implementation; CI pending).
+- [x] Local extractive Chronicle, manual Palimpest versioning, individual evidence review, manual bilingual registry and archive budget diagnostics (CI 47725785925 passed).
 - [ ] Complete model-assisted and hierarchical memory, Anima replay, graph and migration acceptance; see docs/MEMORY-ERA.md.
+
+## P09.3 implementation checkpoint — 2026-12-07
+
+- [x] Separate Summary · Palimpest workflow and Summary-only mode; archive state preserved when disabled.
+- [x] Independent profile/micro-preset, editable Summary Prompt, active book/versions/TXT/JSON, role/depth/template/scan configuration.
+- [x] Isolated source snapshot, reviewed prefix boundary, whole-message batches, explicit Apply, persistent streamed draft and resume implementation; regression tests added.
+- [x] Responsive character portrait grid; narrow browser regression added.
+- [ ] P09.3 CI results, real provider interruption/recovery, actual Android visual/performance test, full ST lore/macro parity and migration. Implementation checkboxes above do not mean this acceptance gate passed.

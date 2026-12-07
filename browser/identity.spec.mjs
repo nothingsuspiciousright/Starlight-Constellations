@@ -75,3 +75,11 @@ test('persona creation and catalog actions are compact and separated on narrow s
  expect(a.y+a.height).toBeLessThanOrEqual(b.y-6);expect(a.height).toBeLessThanOrEqual(38);expect(c.height).toBeLessThanOrEqual(38);
  await expect.poll(()=>page.locator('.identity-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
 });
+
+test('character catalogue is a multi-column grid on narrow screens',async({page})=>{
+ await page.setViewportSize({width:390,height:740});await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
+ await expect(page.locator('.library-import-report')).toContainText('Демо готово');await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персонажи');
+ const grid=page.locator('.identity-character-grid');await expect(grid.locator('.identity-card').first()).toBeVisible();
+ await expect.poll(()=>grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBeGreaterThan(1);
+ await expect.poll(()=>grid.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+});
