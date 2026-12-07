@@ -237,7 +237,7 @@ function makeRow(row){
   el.updateLive(row);return el;
  }
  const editing=editFor(row);if(editing&&mode.value!=='book'){renderInline(el,row,editing);decorateMarks(el,row);return el}
- renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text},mode.value,folds,display.features());
+ renderManuscript(el,mode.value==='raw'?row:{...row,text:row.displayText??row.text,richProjection:row.displayText!==undefined&&row.displayText!==row.text},mode.value,folds,display.features());
  const terminal=!!working&&!row.assistantWelcome&&!row.error&&row.role==='assistant'&&row.id===count-1;
  if(row.swipeCount>1||terminal){
   const controls=document.createElement('div');controls.className='swipes';

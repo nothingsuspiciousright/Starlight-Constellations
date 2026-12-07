@@ -1,7 +1,7 @@
 // Optional display projections. No rule ever edits stored messages.
 import {scriptList,nativeSettings} from './regex-core.js';
 const KEY='starlight-display-rules-v1',MAX_TEXT=256000;
-const validate=rules=>{if(!Array.isArray(rules))throw Error('Некорректный список правил');return rules.map(r=>{if(!r||typeof r.pattern!=='string'||typeof r.replacement!=='string'||r.replacement.length>4000||typeof r.flags!=='string'||!/^[gimsuy]*$/.test(r.flags))throw Error('Некорректное правило');new RegExp(r.pattern,r.flags);return {name:String(r.name||'').slice(0,100),pattern:r.pattern,flags:r.flags,replacement:r.replacement,enabled:r.enabled!==false}})};
+const validate=rules=>{if(!Array.isArray(rules))throw Error('Некорректный список правил');return rules.map(r=>{if(!r||typeof r.pattern!=='string'||typeof r.replacement!=='string'||typeof r.flags!=='string'||!/^[gimsuy]*$/.test(r.flags))throw Error('Некорректное правило');new RegExp(r.pattern,r.flags);return {name:String(r.name||'').slice(0,100),pattern:r.pattern,flags:r.flags,replacement:r.replacement,enabled:r.enabled!==false}})};
 function load(){try{return validate(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch{return []}}
 export function createDisplayPipeline(onResult,onError){
  let rules=load(),native=[],scopeEpoch=0,features=nativeSettings(),reported=new Set(),worker=null,active=null,timer=0,queue=[],seen=new WeakSet(),suspended=false;
@@ -18,7 +18,7 @@ export function createDisplayPipeline(onResult,onError){
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 export function mountDisplayRules(parent){
- const root=el('section','panel-card');parent.append(root);root.append(el('h3','','Display Regex · визуальный слой'),el('p','panel-note','Правила применяются только к отображению. Исходник, экспорт и будущий промпт не меняются. HTML не исполняется. При зависании worker останавливается.'));
+ const root=el('section','panel-card');parent.append(root);root.append(el('h3','','Display Regex · визуальный слой'),el('p','panel-note','Правила применяются только к отображению. Исходник, экспорт и будущий промпт не меняются. HTML-оформление изолировано; активный код не исполняется. При зависании worker останавливается.'));
  const list=el('div','identity-options'),status=el('p','panel-note');root.append(list);
  let rules=load();
  function field(card,title,value){const l=el('label','library-field',title),i=el('input');i.value=value;i.setAttribute('aria-label',title);l.append(i);card.append(l);return i}
@@ -27,5 +27,5 @@ export function mountDisplayRules(parent){
   for(const [k,title] of [['name','Название правила'],['pattern','Регулярное выражение'],['flags','Флаги'],['replacement','Замена']]){const i=field(c,title,r[k]);i.oninput=()=>r[k]=i.value}
   c.append(button('Export JSON',()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({scriptName:r.name,findRegex:'/'+r.pattern+'/'+r.flags,replaceString:r.replacement,placement:[1,2],disabled:r.enabled===false,markdownOnly:true,promptOnly:false,trimStrings:[]},null,2)],{type:'application/json'})),a=el('a');a.href=u;a.download='display-regex.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}),button('Убрать правило',()=>{rules.splice(index,1);paint()}),button('↑',()=>{if(index){[rules[index-1],rules[index]]=[rules[index],rules[index-1]];paint()}}));list.append(c)
  }}
- paint();root.append(button('＋ Display Regex',()=>{if(rules.length<30){rules.push({name:'',pattern:'',flags:'g',replacement:'',enabled:true});paint()}}),button('Сохранить display-правила',()=>{try{rules=validate(rules);if(rules.some(r=>!r.pattern))throw Error('Пустой паттерн');localStorage.setItem(KEY,JSON.stringify(rules));document.dispatchEvent(new Event('starlight:display-rules'));status.textContent='Сохранено · только отображение'}catch(e){status.textContent=e.message}}),status);
+ paint();root.append(button('＋ Display Regex',()=>{rules.push({name:'',pattern:'',flags:'g',replacement:'',enabled:true});paint()}),button('Сохранить display-правила',()=>{try{rules=validate(rules);if(rules.some(r=>!r.pattern))throw Error('Пустой паттерн');localStorage.setItem(KEY,JSON.stringify(rules));document.dispatchEvent(new Event('starlight:display-rules'));status.textContent='Сохранено · только отображение'}catch(e){status.textContent=e.message}}),status);
 }

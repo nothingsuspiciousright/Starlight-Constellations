@@ -55,13 +55,13 @@ test('native preset scripts editor and scratch tester preserve imported metadata
  expect(v.preset.extensions.regex_scripts[0].futureField).toEqual({preserve:true});expect(v.preset.extensions.regex_scripts[0].replaceString).toBe('silver star');
 });
 
- test('HTML guard notice dismisses and highlights exact script, not same-name peer',async({page})=>{
- const base={scriptName:'Same display name',replaceString:'<div>unsafe</div>',placement:[2],markdownOnly:true,promptOnly:false,disabled:false};
- await page.route('**/api/regex/global',route=>route.fulfill({json:{revision:0,enabled:true,rules:[{...base,id:'guarded',findRegex:'/guardfixture/g'},{...base,id:'unmatched',findRegex:'/nevermatchfixture/g'}]}}));
- await page.goto('/');await page.locator('#file').setInputFiles({name:'guard.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes:'guardfixture'})+'\n')});
- const notice=page.locator('.regex-compat-notice');await expect(notice).toBeVisible();await expect(notice).toContainText('Same display name');await expect(page.locator('.message .body')).toHaveText('guardfixture');
- await notice.click();await expect(notice).toBeHidden();await expect(page.locator('#panel')).toHaveAttribute('data-section','regex');const highlighted=page.locator('.regex-diagnostic-target');await expect(highlighted).toHaveCount(1);await expect(highlighted).toHaveAttribute('data-index','0');await expect(highlighted).toContainText('Same display name');
- await page.locator('#panel-close').click();await expect(notice).toBeHidden();await expect(page.locator('.message .body')).toHaveText('guardfixture');
+
+ test('imported display HTML renders isolated cards, styles and SVG without active content',async({page})=>{
+ const rule={id:'rich',scriptName:'Rich card',findRegex:'/guardfixture/g',replaceString:'<style>.fixture-card{color:rgb(12, 34, 56)}body{color:red}</style><details class="fixture-card"><summary>Card</summary><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg><div onclick="window.fixtureExecuted=1" style="background-image:url(https://example.invalid/a)">Inside</div><script>window.fixtureExecuted=1</script><img src="https://example.invalid/b"></details>',placement:[2],markdownOnly:true,promptOnly:false,disabled:false};
+ await page.route('**/api/regex/global',route=>route.fulfill({json:{revision:0,enabled:true,rules:[rule]}}));
+ await page.goto('/');await page.locator('#file').setInputFiles({name:'rich.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes:'guardfixture'})+'\n')});
+ const card=page.locator('.message .imported-markup .fixture-card');await expect(card).toBeVisible();await expect(card).toHaveCSS('color','rgb(12, 34, 56)');await card.locator('summary').click();await expect(card.locator('circle')).toHaveCount(1);await expect(card.locator('div')).toHaveText('Inside');await expect(card.locator('div')).not.toHaveAttribute('onclick',/./);await expect(card.locator('div')).toHaveCSS('background-image','none');await expect(card.locator('script,img')).toHaveCount(0);expect(await page.evaluate(()=>window.fixtureExecuted)).toBeUndefined();await expect(page.locator('.regex-compat-notice')).toBeHidden();
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect(page.locator('.message .body')).toHaveText('guardfixture');
  });
 
 test('utility prompts are editable and persisted as preset extension',async({page})=>{

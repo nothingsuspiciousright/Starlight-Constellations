@@ -1,4 +1,5 @@
 import {safeReferences} from './provider-options.js';
+import {appendImportedMarkup,hasImportedMarkup} from './imported-markup.js';
 import {nativeSettings} from './regex-core.js';
 import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerEffect,headerDisplayField,headerGlitch,legacyInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
@@ -51,37 +52,40 @@ function markdown(host,text,drop,dialogue=false,recap=false){
  }
 }
 const labels={location:'',date:'',time:'',time_of_day:'',weather:'',temperature:'',temp:'',temperature_c:'',temperature_f:'',sensory_palette:'',senses:''};
-function details(kind,text,label,rowId,index,folds,accents=true){
+function details(kind,text,label,rowId,index,folds,accents=true,rich=false){
  const d=el('details','recap manuscript-'+kind),key=rowId+':'+index+':'+kind;
  d.append(el('summary','',label));const content=el('div','fold-content');d.append(content);let rendered=false;
- const fill=()=>{if(!rendered){content.replaceChildren();markdown(content,text,null,false,kind==='recap'&&accents);rendered=true}};
- d.foldSource={text,accents,key};
- d.adoptFold=next=>{const src=next.foldSource;if(!src||src.key!==key)return false;if(text!==src.text||accents!==src.accents){text=src.text;accents=src.accents;d.foldSource={...src};if(d.open){const fresh=el('div','fold-content');markdown(fresh,text,null,false,kind==='recap'&&accents);reconcileStream(content,fresh);rendered=true}else rendered=false}return true};
+ const renderFold=(host)=>{if(!rich||!appendImportedMarkup(host,text,(dst,s)=>markdown(dst,s,null,false,kind==='recap'&&accents),folds,key))markdown(host,text,null,false,kind==='recap'&&accents)};
+ const fill=()=>{if(!rendered){content.replaceChildren();renderFold(content);rendered=true}};
+ d.foldSource={text,accents,key,rich};
+ d.adoptFold=next=>{const src=next.foldSource;if(!src||src.key!==key)return false;if(text!==src.text||accents!==src.accents||rich!==src.rich){text=src.text;accents=src.accents;rich=src.rich;d.foldSource={...src};if(d.open){const fresh=el('div','fold-content');renderFold(fresh);reconcileStream(content,fresh);rendered=true}else rendered=false}return true};
  d.open=folds.has(key);if(d.open)fill();d.addEventListener('toggle',()=>{if(d.open){folds.add(key);if(folds.size>2000)folds.delete(folds.values().next().value);fill()}else folds.delete(key)});return d;
 }
 export function renderManuscript(article,row,mode,folds,config){
  const native=nativeSettings(config);
  const body=el('div','body');if(mode==='raw'){body.textContent=row.text;article.append(body);return}
  if(row.assistant){markdown(body,row.text,null,false);article.append(body);return}
- const {parts,large}=splitMessage(row.text,0,row.temporary===true&&!row.failure),drop={pending:row.id===0&&row.role!=='system'&&document.body.dataset.drop!=='off'};
+ const rich=row.richProjection===true&&mode!=='book';
+ const {parts,large}=splitMessage(row.text,0,row.temporary===true&&!row.failure,rich),drop={pending:row.id===0&&row.role!=='system'&&document.body.dataset.drop!=='off'};
  // Keep .body restricted to narrative for legacy tests/selection. Put metadata beside it,
  // preserving ordering for transitions and in-story paper elements.
  let prose=body,added=false;function attach(){if(!prose.isConnected&&!article.contains(prose)){article.append(prose);added=true}}
+ const renderPart=(host,text,index,d=null,dialogue=false)=>{if(!rich||!appendImportedMarkup(host,text,(dst,s)=>markdown(dst,s,d,dialogue),folds,row.id+':'+row.chosen+':'+index))markdown(host,text,d,dialogue)};
  if(row.reasoning&&mode!=='book'){if(native.reasoning)article.append(details('reasoning',row.reasoning,"ORACLE'S REVERIE",row.id+':'+row.chosen,'extra',folds));else article.append(el('div','native-plain',row.reasoning))}
  for(const [i,p] of parts.entries()){
-  if(p.kind==='prose'){attach();markdown(prose,p.text,drop,native.dialogue&&['assistant','user'].includes(row.role));continue}
+  if(p.kind==='prose'){attach();renderPart(prose,p.text,i,drop,native.dialogue&&['assistant','user'].includes(row.role));continue}
   if(p.kind==='transition'&&!native.transition){attach();prose.append(el('p','native-plain','['+p.text+']'));continue}
   if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),at=p.text.indexOf(' · ');if(at>=0){label.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else label.textContent=p.text;divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
   if(p.kind==='paper'&&!native.paper){attach();prose.append(el('p','native-plain',p.label));markdown(prose,p.text);continue}
-  if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper'+(/^NOTE(?: · |$)/i.test(p.label)?' manuscript-note':''));paper.append(el('div','paper-title','✧ '+p.label));markdown(paper,p.text);prose.append(paper);continue}
+  if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper'+(/^NOTE(?: · |$)/i.test(p.label)?' manuscript-note':''));paper.append(el('div','paper-title','✧ '+p.label));renderPart(paper,p.text,i);prose.append(paper);continue}
   if(mode==='book')continue;
   const feature=p.kind==='stat'?'stat':p.kind;
   if(native[feature]===false){article.append(el('div','native-plain',p.kind==='header'?p.fields.map(([k,v])=>k+': '+v).join('\n'):(p.label?p.label+'\n':'')+p.text));if(added)prose=el('div','body manuscript-continuation');continue}
   if(p.kind==='header'){
    const effect=headerEffect(p.fields);const h=el('div','scene-header manuscript-header'+(effect?' header-weather-'+effect:''));if(headerGlitch(p.fields))h.classList.add('header-glitch');h.append(el('span','','✦'));
    for(const [k,v] of p.fields){const line=el(k==='location'?'strong':'small','header-field');line.textContent=headerDisplayField(k,v);h.append(line)}article.append(h);
-  }else if(p.kind==='stat'){const box=el('section','mini-stat manuscript-stat');box.append(el('div','stat-label','✧ '+p.label));markdown(box,p.text);article.append(box)}
-  else if(p.kind==='recap'||p.kind==='reasoning')article.append(details(p.kind,p.text,p.kind==='recap'?'RECAP':"ORACLE'S REVERIE",row.id+':'+row.chosen,i,folds,native.recapAccents));
+  }else if(p.kind==='stat'){const box=el('section','mini-stat manuscript-stat');box.append(el('div','stat-label','✧ '+p.label));renderPart(box,p.text,i);article.append(box)}
+  else if(p.kind==='recap'||p.kind==='reasoning')article.append(details(p.kind,p.text,p.kind==='recap'?'RECAP':"ORACLE'S REVERIE",row.id+':'+row.chosen,i,folds,native.recapAccents,rich));
   if(added)prose=el('div','body manuscript-continuation');
  }
  if(!added){article.append(body)}
@@ -94,6 +98,7 @@ export function reconcileStream(host,next,{final=false}={}){
  function sync(a,b){
   if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
   if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return}
+  if(a.shadowRoot||b.shadowRoot){a.replaceWith(b);return}
   if(a.className!==b.className||a.classList?.contains('legacy-inline')&&a.getAttribute('style')!==b.getAttribute('style')){a.replaceWith(b);return}
   if(a.tagName==='DETAILS'&&b.foldSource){
    // The saved row must own its real fold key and listener, not the temporary one.

@@ -50,7 +50,7 @@ function bracePaper(lines,start,expected,partial){
  }
  return partial?{name:first[1].toUpperCase(),text:pieces.join('\n'),end:lines.length-1}:null;
 }
-export function splitMessage(source,depth=0,partial=false){
+export function splitMessage(source,depth=0,partial=false,rich=false){
  const s=String(source??'');
  // Bounded rich preview; preserve full raw text in raw mode.
  if(s.length>256000||depth>=4)return {parts:[{kind:'prose',text:s}],large:true};
@@ -85,8 +85,8 @@ export function splitMessage(source,depth=0,partial=false){
   if(m[1]!==undefined){const fields=headerFields(m[1]);if(fields.length)parts.push({kind:'header',fields});else prose(m[0]);continue}
   if(m[4]!==undefined){push('stat',m[4],{label:'CURRENT POSES AND PHYSICAL CONTACT'});continue}
   const tag=m[2].toLowerCase(),body=m[3];
-  if(tag==='ru'){for(const part of splitMessage(body,depth+1,partial).parts)parts.push(part)}
-  else if(tag==='en')push('recap',recapText(body));
+  if(tag==='ru'){for(const part of splitMessage(body,depth+1,partial,rich).parts)parts.push(part)}
+  else if(tag==='en')push('recap',rich&&/<details\b[^>]*(?:class|style)\s*=/i.test(body)?body:recapText(body));
   else if(tag==='statblock'||tag==='sola_easel')push('stat',body,{label:tag==='sola_easel'?'SOLA EASEL':'SCENE STATE'});
   else if(tag==='think'||tag==='reasoning')push('reasoning',body);
   else push('paper',body,{label:tag.toUpperCase()});
