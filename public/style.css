@@ -1214,3 +1214,16 @@ body[data-weather-effects="off"] .scene-header.header-weather-starfall::before,b
  #panel .panel-top h2,#narrative-dialog .panel-top h2{font-size:15px}
  #panel .panel-top #panel-close,#narrative-dialog .panel-top #narrative-close{height:36px;min-height:36px}
 }
+
+/* Reading ribbon hangs from the top seam, not from the portrait or content grid. */
+.message > .reading-ribbon{
+ position:absolute;inset:0 auto auto var(--portrait-gutter,min(var(--pad),10px));
+ z-index:3;width:9px;height:22px;min-width:0;min-height:0;
+ margin:0;padding:0;box-sizing:border-box;grid-area:auto;
+ background:linear-gradient(90deg,#77737f,#c5c0ca,#85808e);
+ clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);
+}
+@media(max-width:760px){
+ .message > .reading-ribbon{left:var(--portrait-gutter,min(var(--pad),6px));height:22px}
+ body[data-avatars="on"]:not([data-reading="book"])[data-mobile-portrait="header"] .message.has-portrait:has(>.heading+.scene-header)>.reading-ribbon{grid-column:auto;grid-row:auto}
+}
