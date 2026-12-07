@@ -96,9 +96,12 @@ export function streamProjection(source){
 }
 export function speechParts(s){
  const out=[];let end=0;
- const re=/\x60[^\x60\n]*\x60|«[^»\n]+»|“[^”\n]+”|„[^“\n]+“|"[^"\n]+"/g;
+ // A complete Markdown span owns its contents: quotation marks inside an
+ // italic thought must never split the span into separate dialogue blocks.
+ // A quotation beginning outside a span still owns its inline formatting.
+ const re=/(\x60[^\x60\n]*\x60|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|~~[^~\n]+~~)|«[^»\n]+»|“[^”\n]+”|„[^“\n]+“|"[^"\n]+"/g;
  for(const hit of s.matchAll(re)){
-  if(hit.index<end||hit[0].startsWith('\x60'))continue;
+  if(hit.index<end||hit[1]!==undefined)continue;
   if(hit.index>end)out.push({kind:'text',text:s.slice(end,hit.index)});
   const close=hit.index+hit[0].length,suffix=/^[\t \u00a0]*[,.!?;:…]+/u.exec(s.slice(close))?.[0]??'';out.push({kind:'speech',text:hit[0]+suffix});end=close+suffix.length;
  }

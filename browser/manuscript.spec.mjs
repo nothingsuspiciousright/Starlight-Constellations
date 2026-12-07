@@ -51,3 +51,10 @@ test('legacy poem renders safely with original raw text retained',async({page})=
  const row=page.locator('.message[data-id="0"]');const verse=row.locator('.legacy-inline');await expect(verse).toHaveCount(1);await expect(verse.locator('br')).toHaveCount(1);await expect(verse).toHaveCSS('opacity','0.85');await expect(verse).toHaveCSS('background-image','none');await expect(row.locator('.body img')).toHaveCount(0);await expect(row.locator('.body')).toContainText('<img');
  await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
 });
+
+test('italic thoughts keep inner quotation marks while actual dialogue remains highlighted',async({page})=>{
+ await page.goto('/');const thought='Ах, какой снег... Это же «чудо»! И «тишина» здесь особенная.',mes='<ru>*'+thought+'* Он сказал: «Да, *конечно*».</ru>';
+ await page.locator('#file').setInputFiles({name:'thoughts.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes,is_user:false}))});
+ const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body p em')).toHaveText(thought);await expect(row.locator('.celestial-whisper')).toHaveCount(1);await expect(row.locator('.celestial-whisper')).toHaveText('«Да, конечно».');await expect(row.locator('.celestial-whisper em')).toHaveText('конечно');
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
+});

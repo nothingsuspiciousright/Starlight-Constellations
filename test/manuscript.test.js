@@ -66,3 +66,14 @@ test('legacy inline markup allows only inert tags and bounded decorative styles'
  assert.deepEqual(legacyStyles('color:url(https://evil);position:fixed;opacity:0;text-shadow:0 0 999px red'),{});
  for(const input of ['<svg onload=alert(1)>','<span onclick="alert(1)">','<img src=x onerror=alert(1)>','<script>alert(1)</script>','\x60<br>\x60'])assert.deepEqual(legacyInlineTokens(input),[{kind:'text',text:input}]);
 });
+
+test('quoted words in Markdown thoughts do not become dialogue blocks',async()=>{
+ const {speechParts,inlineTokens}=await import('../public/manuscript-core.js');
+ for(const thought of ['*Это же «просьба»! Рут «Покорность».*','_He thought: "a request"._','*She thought “yes” and „no“.*','**Quoted «word»**','~~Quoted «word»~~','\x60"literal"\x60']){
+  assert.deepEqual(speechParts(thought),[{kind:'text',text:thought}]);
+  assert.equal(inlineTokens(thought).length,1);
+ }
+ const s='*В мыслях «снег».* Он сказал: «Да, *конечно*». Затем _«тишина»_ и «Нет»!';
+ const parts=speechParts(s);assert.equal(parts.map(p=>p.text).join(''),s);
+ assert.deepEqual(parts.filter(p=>p.kind==='speech').map(p=>p.text),['«Да, *конечно*».','«Нет»!']);
+});
