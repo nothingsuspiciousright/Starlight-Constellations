@@ -15,7 +15,7 @@ export function mountLuminance(parent,{current,locate,changed}){
     const go=button(item.kind==='gold'?'Открыть вариант':'К сообщению',async()=>{go.disabled=true;try{const target=await luminanceRequest({locate:item.id});await locate(target,()=>root.isConnected)}catch(e){status.textContent=e.message}finally{go.disabled=false}});
     const del=button('Убрать',async()=>{del.disabled=true;try{await luminanceRequest({}, {op:'remove',id:item.id});changed(item.story);await load(offset)}catch(e){status.textContent=e.message}finally{del.disabled=false}});actions.append(go,del);
     if(item.kind==='note'){actions.append(button('Править заметку',()=>{if(card.querySelector('textarea'))return;const area=el('textarea','');area.value=item.text;area.maxLength=4000;area.setAttribute('aria-label','Заметка на полях');const save=button('Сохранить заметку',async()=>{save.disabled=true;try{await luminanceRequest({}, {op:'update',id:item.id,text:area.value});changed(item.story);await load(offset)}catch(e){status.textContent=e.message;save.disabled=false}});card.append(area,save)}))}
-    card.append(title,meta,text,actions);list.append(card)}
+    card.append(title,meta);if(item.anchor)card.append(el('p','luminance-anchor','«'+item.anchor.quote+'»'));card.append(text,actions);list.append(card)}
    if(!data.total)list.append(el('p','panel-note','Пока ничего не сохранено.'));
    if(at>0)pager.append(button('‹ Назад',()=>load(Math.max(0,at-40))));if(data.next!==null)pager.append(button('Дальше ›',()=>load(data.next)));
   }catch(e){if(ticket===seq&&root.isConnected)status.textContent=e.message}

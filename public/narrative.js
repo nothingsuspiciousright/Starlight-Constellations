@@ -219,9 +219,9 @@ async function action(op,row,variant){
  const base={op,message};
  if(op==='luminance'){
   const kind=variant?.kind,t=editTicket(row);let text=variant?.text??'';
-  if(kind==='note'){const existing=marksFor(row).find(x=>x.kind==='note'),answer=await ask('Margin Notes · Заметка на полях',{value:existing?.text??'',note:'Личная заметка. Не отправляется модели.'});if(!answer)return false;text=answer.text}
-  if(!t||active?.id!==t.story||active.revision!==t.revision)return false;
-  try{await luminanceRequest({}, {op:'add',kind,story:t.story,message:t.message,revision:t.revision,text});await refreshMarks(t.story);if(kind==='quote'){$('status').classList.remove('quiet-status');$('status').textContent='✧ Цитата сохранена в Quote Garden'}return true}catch(e){$('status').classList.remove('quiet-status');$('status').textContent=e.message;return false}
+  if(kind==='note'&&!variant?.anchor&&!variant?.noteId){const existing=marksFor(row).find(x=>x.kind==='note'&&!x.anchor),answer=await ask('Margin Notes · Заметка на полях',{value:existing?.text??'',note:'Личная заметка. Не отправляется модели.'});if(!answer)return false;text=answer.text}
+  if(!t||active?.id!==t.story||active.revision!==t.revision||variant?.ticket&&(variant.ticket.story!==t.story||variant.ticket.revision!==t.revision||variant.ticket.message!==t.message))return false;
+  try{if(variant?.noteId){if(!marksFor(row).some(x=>x.kind==='note'&&x.id===variant.noteId))return false;await luminanceRequest({}, {op:variant.remove?'remove':'update',id:variant.noteId,text})}else await luminanceRequest({}, {op:'add',kind,story:t.story,message:t.message,revision:t.revision,text,...(variant?.anchor?{anchor:variant.anchor}:{})});await refreshMarks(t.story);if(kind==='quote'){$('status').classList.remove('quiet-status');$('status').textContent='✧ Цитата сохранена в Quote Garden'}return true}catch(e){$('status').classList.remove('quiet-status');$('status').textContent=e.message;return false}
  }
  if(op==='inline-save'){
   const t=variant?.ticket;if(!t||t.story!==a.id||t.revision!==a.revision||t.message!==message)throw Error('История изменилась. Скопируй черновик, отмени редактирование и открой актуальный текст.');

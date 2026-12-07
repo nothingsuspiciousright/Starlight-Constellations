@@ -1029,3 +1029,24 @@ body[data-glitch-effects="on"] .header-glitch[data-header-current="true"]::after
 .atmosphere-glitch-sample{margin:5px 0;padding:10px 12px;border:1px solid var(--line);border-radius:5px}
 body[data-motion="off"] .header-glitch .header-field,body[data-motion="off"] .header-glitch::after,body[data-reading="book"] .header-glitch .header-field,body[data-reading="book"] .header-glitch::after{animation:none!important}
 @media(prefers-reduced-motion:reduce){.header-glitch .header-field,.header-glitch::after{animation:none!important}}
+
+/* Selection instruments and anchored marginalia, silver glass. */
+.selection-tools,.margin-popover{position:fixed;z-index:11000;max-width:calc(100vw - 12px);box-sizing:border-box;color:var(--ink);font:12px/1.35 var(--ui-font);border-radius:7px;filter:drop-shadow(0 3px 8px #0005)}
+.selection-tools[hidden],.margin-popover[hidden],.margin-popover [hidden]{display:none!important}
+.selection-tools{display:flex;align-items:center;gap:4px;padding:0;background:transparent}
+.selection-note,.selection-delete,.margin-popover{background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:7px}
+.selection-note{display:flex;align-items:center;gap:1px;padding:2px;max-width:calc(100vw - 84px)}
+.selection-note input{width:clamp(115px,32vw,215px);min-width:0;height:29px;padding:4px 7px;border:0;background:transparent;color:var(--ink);font:12px var(--ui-font);outline:none}
+.selection-note input:focus{box-shadow:inset 0 -1px var(--line)}
+.selection-note button,.selection-delete{min-height:33px;padding:3px 8px;color:var(--muted);font:11px var(--ui-font)}
+.selection-note button{min-width:25px;padding:2px;border:0;background:transparent}
+.selection-delete{white-space:nowrap;letter-spacing:.02em}
+.margin-anchor{font-style:italic;text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:color-mix(in srgb,var(--ink) 55%,transparent);text-underline-offset:.18em;cursor:pointer}
+.margin-anchor:hover,.margin-anchor:focus-visible{text-decoration-style:solid;text-decoration-color:var(--ink);outline:none}
+.margin-popover{padding:9px 11px;width:max-content;max-width:min(300px,calc(100vw - 12px));white-space:normal}
+.margin-popover-text{font:italic 13px/1.5 var(--prose-font);white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+.margin-popover textarea{width:240px;max-width:100%;min-height:65px;box-sizing:border-box;font:13px/1.4 var(--prose-font);background:transparent;color:var(--ink);resize:vertical}
+.margin-popover-actions{display:flex;justify-content:flex-end;gap:4px;margin-top:5px}
+.margin-popover-actions button{min-height:26px;padding:3px 6px;font-size:10px;background:transparent;border:0;color:var(--muted)}
+.luminance-anchor{font:italic 12px/1.5 var(--prose-font);color:var(--muted);border-left:1px solid var(--line);padding-left:7px;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:760px){.selection-note input,.margin-popover textarea{font-size:16px}.selection-note button,.selection-delete,.margin-popover-actions button{min-height:36px}}
