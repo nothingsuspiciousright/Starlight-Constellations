@@ -5,6 +5,7 @@ import {mountSummary} from './summary.js';
 import {mountObservatory} from './observatory.js';
 import {mountLibrary} from './library.js';
 import {beginLoading} from './loading.js';
+import {mountMigration} from './migration.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {openStory,currentStory,generateOpening,createCharacterStory} from './narrative.js';
 import {mountConnections,selectedConnection} from './connections.js';
@@ -15,7 +16,7 @@ const $=id=>document.getElementById(id);
 const groups=[
  ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['character','♙','Персонажи'],['persona','✧','Персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
  ['Повествование',[['memory','◈','Chronicle · Anima'],['summary','▱','Summary · Palimpest'],['arcana','♧','Arcana & Origin'],['orbits','⌘','Narrative Orbits']]],
- ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['settings','⚙','Настройки']]]];
+ ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['migration','⇥','Migration Studio'],['settings','⚙','Настройки']]]];
 const catalog={
  library:['Celestial Library','Все истории, персонажи, коллекции и ветки в одном пространстве.',[['Истории','Недавние истории','Избранное','Коллекции','Импорт библиотеки']]],
  search:['Scene Finder','Поиск внутри сообщения, по фразам и словоформам. Индекс пока не подключён.',[['Область поиска','Текущий чат','Чаты персонажа','Вся библиотека'],['Фильтры','Точная фраза','Повествование / recap','Автор сообщения','Группировка веток']]],
@@ -34,6 +35,7 @@ const catalog={
  observatory:['Observatory','Контекст, usage, кеш и фактические запросы.',[['Контекст','Token Counter','Recap Savings','Last request','Gemini Cache / Prefix Guardian']]],
  atmosphere:['Celestial Atmosphere','Общий визуальный и аудиодвижок будущих сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
  luminance:['Luminance','Маленькие удобства для больших историй.',[['Коллекции','Golden Swipe','Quote Garden','Margin Notes','Reading Ribbon'],['Инструменты','Draft Keeper','Clean Copy','Reply-to','Реакции']]],
+ migration:['Migration Studio','Безопасный переезд из SillyTavern · предварительная инвентаризация.',[]],
  settings:['Silver Control Atlas','Встроенные подсистемы и настройки Starlight.',[['Рабочее пространство','Incognito','Порядок панелей','Резервные копии']]]};
 const defaults={edgeFade:18,edgeFadeTop:18,edgeFadeBottom:18,layout:'horizon',avatars:true,avatarSize:44,gap:12,customColors:false,textColor:'#e0dedd',accentColor:'#dedbd8',surfaceColor:'#222223',fontWeight:300,uiSize:13,composerHeight:42,backgroundPosition:'center',backgroundScale:'cover',dropFont:'Georgia,serif',theme:'dark',background:'moonlight',chatAlpha:65,font:'system-ui,sans-serif',ui:'system-ui,sans-serif',size:15,leading:1.22,letter:0,width:820,pad:16,alpha:38,blur:0,panelBlur:12,dim:22,radius:9,drop:true,dropSize:3.3,dropColor:'#dedbd8',ornaments:true,motion:true};
 const key='starlight-appearance-v1',localKey='starlight-story-appearance-v1',profileKey='starlight-theme-profiles-v1';
@@ -112,6 +114,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='summary')mountSummary(content,()=>show('providers',false),()=>show('palimpest',false));
  if(id==='providers')mountConnections(content,currentStory());
  if(id==='observatory'){mountObservatory(content,currentStory());realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
+ if(id==='migration')mountMigration(content);
  if(id==='settings'){mountLinguisticInstall(content);section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona')b.prepend(el('span','persona-star-glyph'));b.append(el('small','',['appearance','summary','memory'].includes(key)?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
  for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
  }

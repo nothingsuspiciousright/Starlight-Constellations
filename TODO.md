@@ -457,3 +457,7 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [ ] Actual local dictionary installation/benchmark and original structured ledger migration, Android RSS/latency, extractive hierarchy compaction proof if needed; prepare Migration Studio only after explicit compatibility review.
 
 - [x] Native dictionary installation UI + verified staged local/download path; Git authentication required for private remote; cancellation and old-pack preservation. CI and real Git install pending.
+
+- Owner-approved P09.9 scope: include background images (and verified chat bindings); exclude themes, custom CSS, appearance/UI preferences and data of other extensions. Chronicle/Genesis/Anima/Identity Registry/Summary remain explicitly included. No unsupported group conversion or source writes.
+- [x] P09.9a initial preflight: local read-only directory inventory, profile selection, bounded counts and settings count-only parsing, explicit limitations, cancellable UI. CI pending. No import yet.
+- [ ] P09.9b: manifest and content validation, transactional copy, stable ID/reference mapping, dedup and recovery; Chronicle browser-state export adapter; round-trip and real migration acceptance.
