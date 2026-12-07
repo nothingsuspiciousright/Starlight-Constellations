@@ -864,3 +864,6 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .header-actions .character-defs-button svg{width:17px;height:17px}
 .header-actions .character-defs-button:hover{color:var(--ink)}
 @media(max-width:350px){.header-actions .character-defs-button{width:24px;min-width:24px}.header-actions .character-defs-button svg{width:15px;height:15px}}
+
+/* Pause purely decorative shimmer during scroll, then resume at its old phase. */
+#viewport[data-scrolling=true] :is(.tarot-constellation,.celestial-thread),#viewport[data-scrolling=true] .tarot-card::before{animation-play-state:paused!important}

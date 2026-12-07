@@ -68,3 +68,13 @@ test('Velvet swipe leaves unrelated visible message DOM intact',async({page})=>{
  await expect(row(page,2)).toHaveAttribute('data-velvet-sentinel','preserved');
  await expect(row(page,1)).toHaveAttribute('data-chosen','2');expect(await row(page,1).evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
 });
+
+test('500 long messages keep bounded DOM and restore decorative animation after scroll',async({page})=>{
+ await page.setViewportSize({width:390,height:740});await page.goto('/');
+ const messages=Array.from({length:500},(_,i)=>JSON.stringify({name:'Narrator',mes:'<ru>Scene '+(i+1)+' · '+('Звёзды⠀над⠀морем. '.repeat(180))+'</ru><en>Recap '+(i+1)+'</en>'}));
+ await open(page,Buffer.from(messages.join('\n')));await jump(page,250);
+ await page.locator('#viewport').evaluate(e=>{e.scrollTop+=1200;e.dispatchEvent(new Event('scroll'))});
+ await expect.poll(()=>page.locator('#viewport').getAttribute('data-scrolling')).toBe(null);
+ await jump(page,500);await expect(row(page,500)).toContainText('Scene 500');expect(await page.locator('.message').count()).toBeLessThanOrEqual(40);
+ await jump(page,1);await expect(row(page,1)).toContainText('Scene 1');
+});

@@ -7,6 +7,7 @@ const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
 const EPIGRAPH=72,ESTIMATE=520,KEY='starlight-position-v1';
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
+let scrollIdle=0,liveFrame=0,readingWindow=null,messageGap=12;
 const folds=new Set();
 const regexNotice=document.createElement('button');regexNotice.type='button';regexNotice.className='regex-compat-notice';regexNotice.hidden=true;status.after(regexNotice);let regexNoticeRefs=[];
 function clearRegexNotice(){regexNoticeRefs=[];regexNotice.hidden=true;regexNotice.textContent=''}
@@ -58,8 +59,7 @@ function restoreAnchor(a){
  place(anchorTop(prefix,restore));schedule();
 }
 const observer=new ResizeObserver(entries=>{
- const gap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;
- for(const e of entries){const id=Number(e.target.dataset.id);if(nodes.get(id)!==e.target)continue;pendingSizes.set(id,Math.max(56,Math.ceil(e.target.getBoundingClientRect().height)+gap+(id===0?EPIGRAPH:0)))}
+ for(const e of entries){const id=Number(e.target.dataset.id);if(nodes.get(id)!==e.target)continue;const box=e.borderBoxSize?.[0]??e.borderBoxSize;const h=box?.blockSize??e.target.getBoundingClientRect().height;pendingSizes.set(id,Math.max(56,Math.ceil(h)+messageGap+(id===0?EPIGRAPH:0)))}
  if(!sizeFrame)sizeFrame=requestAnimationFrame(applySizes);
 });
 function applySizes(){
@@ -140,7 +140,7 @@ function makeRow(row){
    next.title=generateNext?(state.busy?'Выполняется запрос':state.connected?'Сгенерировать новый вариант':'Выбери подключение в настройках'):'Следующий вариант';
   };
   el.refreshSwipes=refresh;refresh();
-  const select=i=>{restore=null;selected.set(row.id,row.valid[i]);pending.delete(row.id);cache.delete(row.id);signature='';schedule()};
+  const select=i=>{restore=null;selected.set(row.id,row.valid[i]);pending.delete(row.id);cache.delete(row.id);readingWindow=null;pending.clear();signature='';schedule()};
   prev.onclick=()=>working?working.action('select',row,row.valid[chosen-1]):select(chosen-1);
   next.onclick=()=>generateNext?working?.action('regenerate',row):working?working.action('select',row,row.valid[chosen+1]):select(chosen+1);
   controls.append(prev,label,next);el.append(controls);
@@ -170,13 +170,13 @@ export function beginLive(kind,draft,model){
 export function updateLive(text,model,failure=''){
  if(!live)return;live.text=text;live.model=model||live.model;live.failure=failure;
  const id=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:sourceCount-1,node=nodes.get(id);
- if(node?.updateLive)node.updateLive(liveRow(id));else if(node)remove(id);
- schedule();
+ if(!liveFrame)liveFrame=requestAnimationFrame(()=>{liveFrame=0;if(!live)return;const target=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:sourceCount-1,n=nodes.get(target);if(n?.updateLive)n.updateLive(liveRow(target));else if(n)remove(target);schedule()});
+ if(!node)schedule();
 }
 export function patchHistory(delta,options={}){
  if(!working||!worker||delta.reload||working.id!==delta.story.id||!Array.isArray(delta.rows))return false;
  const added=delta.rows.reduce((s,x)=>s+x.raw.length*2,0);if(patchBytes+added>16*1024*1024)return false;patchBytes+=added;const anchor=captureAnchor(prefix,logicalTop()),follow=nearTail(),old=heights,wasLive=live;const parsed=delta.rows.map(x=>[x.index,readerRow(x.raw,x.index)]);
- live=null;tailHold=follow;sourceCount=count=delta.story.messages;const previousPreset=working.preset;working={...working,...options};if(previousPreset!==working.preset)configureDisplay();else if(old.length!==count&&display.depthSensitive()){display.reset();for(const row of cache.values())delete row.displayText;}request++;pending.clear();signature='';worker.postMessage({type:'patch',epoch,request,rows:delta.rows});
+ cancelAnimationFrame(liveFrame);liveFrame=0;live=null;tailHold=follow;sourceCount=count=delta.story.messages;const previousPreset=working.preset;working={...working,...options};if(previousPreset!==working.preset)configureDisplay();else if(old.length!==count&&display.depthSensitive()){display.reset();for(const row of cache.values())delete row.displayText;}request++;pending.clear();readingWindow=null;signature='';worker.postMessage({type:'patch',epoch,request,rows:delta.rows});
  heights=new Float64Array(count).fill(ESTIMATE);heights.set(old.subarray(0,Math.min(old.length,count)));if(count&&!old.length)heights[0]+=EPIGRAPH;if(count)canvas.querySelector('.character-empty-state')?.remove();for(const id of ['first','last','number','jump'])$(id).disabled=!count;prefix=prefixHeights(heights);restore=null;$('number').max=count;
  for(const [id,row] of parsed){selected.delete(id);cache.set(id,row);replaceRow(id,row)}
  for(const [id,node] of nodes){if(id>=count){remove(id);continue}if(node.dataset.temporary==='true'&&cache.has(id))replaceRow(id,cache.get(id));if(options.portraits){const row=cache.get(id);if(row&&node.dataset.temporary!=='true')updatePortrait(nodes.get(id),row)}}
@@ -185,7 +185,7 @@ export function patchHistory(delta,options={}){
 }
 export function liveAnchor(fallback){return live&&sourceCount>0&&!nearTail()?Math.min(sourceCount-1,rowAt(prefix,logicalTop())):fallback}
 export function discardLive(restorePosition=true){
- if(!live)return;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===sourceCount-1&&s.kind!=='send')remove(id);
+ if(!live)return;cancelAnimationFrame(liveFrame);liveFrame=0;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===sourceCount-1&&s.kind!=='send')remove(id);
  count=sourceCount;const next=heights.slice(0,count);if(count&&s.kind!=='send'&&s.kind!=='opening')next[count-1]=s.originalHeights[count-1];heights=next;prefix=prefixHeights(heights);signature='';restore=null;$('number').max=count;
  if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
 }
@@ -199,32 +199,43 @@ function render(){
  const position=top>=tailTop()-2&&(tailTop()>0||tailHold)?count-1:anchor;
  for(const id of nodes.keys())if(id<a||id>=b)remove(id);
  showEpigraph(a===0);
- const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[];
- for(const id of ids){
-  const temporary=liveRow(id),row=temporary??cache.get(id);if(row&&!temporary&&!working?.assistant&&mode.value!=='raw'){row.displayDepth=count-id-1;row.displayEnv={char:working?.names?.assistant??row.name,user:working?.names?.user??'You'};display.enqueue(row);}if(id<sourceCount&&!cache.has(id)&&(!temporary||live?.kind==='continue'&&!live.base))needed.push({id,variant:selected.get(id)});
-  if(row&&!nodes.has(id)){const node=makeRow(row);node.style.top=rowTop(id)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node)}
+ const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[],visibleEnd=Math.min(count,rowAt(prefix,top+view.clientHeight)+1);
+ const priority=id=>id>=anchor&&id<visibleEnd?0:1;
+ const order=[...ids].sort((x,y)=>priority(x)-priority(y)||Math.abs(x-anchor)-Math.abs(y-anchor));
+ const began=performance.now();let built=0,more=false;
+ for(const id of order){
+  const temporary=liveRow(id),row=temporary??cache.get(id);
+  if(id<sourceCount&&!cache.has(id)&&(!temporary||live?.kind==='continue'&&!live.base))needed.push({id,variant:selected.get(id)});
+  if(!row)continue;
+  if(!nodes.has(id)){
+   if(built&&(performance.now()-began>=6||built>=4)){more=true;continue}
+   const node=makeRow(row);node.style.top=rowTop(id)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node);built++;
+  }
+  if(!temporary&&!working?.assistant&&mode.value!=='raw'){row.displayDepth=count-id-1;row.displayEnv={char:working?.names?.assistant??row.name,user:working?.names?.user??'You'};display.enqueue(row)}
  }
+ if(more)schedule();
  // Keep the DOM in logical reading order, including after reverse scrolling.
  if(epigraph&&canvas.firstElementChild!==epigraph)canvas.prepend(epigraph);
  let nextNode=canvas.firstElementChild;if(epigraph&&nextNode===epigraph)nextNode=epigraph.nextElementSibling;
  for(const id of ids){const n=nodes.get(id);if(!n)continue;if(n!==nextNode)canvas.insertBefore(n,nextNode);nextNode=n.nextElementSibling}
- const next=JSON.stringify([live?.kind??null,ids.map(id=>[id,selected.get(id)])]);
- if(next!==signature){
-  signature=next;pending.clear();const rid=++request;
+ // Keep useful in-flight reads during ordinary scroll. Cancel only if a
+ // jump leaves the requested window behind, or an explicit swipe/patch invalidates it.
+ const overlap=readingWindow&&needed.some(x=>pending.has(x.id));
+ if(needed.length&&(!readingWindow||!overlap)){
+  pending.clear();const rid=++request;readingWindow=rid;
   for(const x of needed)pending.set(x.id,rid);
-  metrics.requests++;
-  worker.postMessage({type:'window',epoch,request:rid,items:needed.sort((x,y)=>Math.abs(x.id-anchor)-Math.abs(y.id-anchor))});
+  metrics.requests++;worker.postMessage({type:'window',epoch,request:rid,items:needed});
  }
  const keep=new Set(ids);if(live&&live.kind!=='send')keep.add(sourceCount-1);const bytes=trimCache(cache,keep);
  metrics.maxDom=Math.max(metrics.maxDom,nodes.size);metrics.maxCache=Math.max(metrics.maxCache,cache.size);metrics.maxBytes=Math.max(metrics.maxBytes,bytes);
- $('position').textContent=(position+1)+' / '+count;
- $('diagnostic').textContent=nodes.size+' DOM · '+cache.size+' cached · '+(bytes/1048576).toFixed(1)+' MiB'+(pending.size?' · loading':'')+(segment?.segmented?' · segmented':'');
+ const label=(position+1)+' / '+count;if($('position').textContent!==label)$('position').textContent=label;
+ const diag=nodes.size+' DOM · '+cache.size+' cached · '+(bytes/1048576).toFixed(1)+' MiB'+(pending.size?' · loading':'')+(segment?.segmented?' · segmented':'');if($('diagnostic').textContent!==diag)$('diagnostic').textContent=diag;
  if(!firstText&&cache.has(anchor)){firstText=true;metrics.firstMs=Math.round(performance.now()-started);metrics.firstAfterIndexMs=Math.max(0,metrics.firstMs-metrics.indexMs);status.textContent+=' · first text '+metrics.firstMs+' ms'}
- if(document.activeElement!==$('number'))$('number').value=position+1;
+ if(document.activeElement!==$('number')&&Number($('number').value)!==position+1)$('number').value=position+1;
  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
 }
 function reset(){
- clearTimeout(saveTimer);cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
+ clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.reset();
  for(const node of nodes.values())observer.unobserve(node);
  nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
@@ -239,12 +250,12 @@ export function openHistory(f,options=null){
  if(!(f instanceof File))return;
  save();epoch++;worker?.terminate();reset();working=options;configureDisplay();initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
- worker.onerror=e=>{status.classList.remove('quiet-status');status.textContent='Ошибка чтения: '+e.message;pending.clear()};
+ worker.onerror=e=>{status.classList.remove('quiet-status');status.textContent='Ошибка чтения: '+e.message;pending.clear();readingWindow=null};
  worker.onmessage=({data:m})=>{
   if(m.epoch!==epoch)return;
   if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
   if(m.type==='opened'){
-   sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);if(count)heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);width=view.clientWidth;metrics.indexMs=Math.round(performance.now()-started);
+   sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);if(count)heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);width=view.clientWidth;messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;metrics.indexMs=Math.round(performance.now()-started);
    status.classList.add('quiet-status');status.textContent=m.name+' · '+count+' сообщений · '+(working?'рабочая история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
    for(const id of ['first','last','number','jump'])$(id).disabled=!count;
    if(!count){document.dispatchEvent(new Event('starlight:empty-story'));return}
@@ -252,15 +263,16 @@ export function openHistory(f,options=null){
    if(initialAnchor!==null){restoreAnchor({id:initialAnchor,offset:0});initialAnchor=null}else if(saved)restoreAnchor(saved);else{place(0);schedule()}return;
   }
   if(m.type==='row'&&m.request===request){const row=m.row;if(pending.get(row.id)!==m.request)return;pending.delete(row.id);cache.delete(row.id);cache.set(row.id,row);if(live&&row.id===sourceCount-1)live.base=row;if(!liveRow(row.id))replaceRow(row.id,row);schedule();return}
-  if(m.type==='done'&&m.request===request){pending.clear();schedule();return}
+  if(m.type==='done'&&m.request===request){pending.clear();readingWindow=null;schedule();return}
   if(m.type==='error'){status.classList.remove('quiet-status');status.textContent=m.text}
  };
  status.classList.remove('quiet-status');status.textContent='Индексирование…';worker.postMessage({type:'open',epoch,file:f,allowEmpty:!!options});
 }
 $('file').addEventListener('change',()=>openHistory($('file').files?.[0]));
-view.addEventListener('scroll',schedule,{passive:true});
+view.addEventListener('scroll',()=>{if(!view.dataset.scrolling)view.dataset.scrolling='true';clearTimeout(scrollIdle);scrollIdle=setTimeout(()=>{delete view.dataset.scrolling;scrollIdle=0},140);schedule()},{passive:true});
 for(const event of ['wheel','touchstart','pointerdown','keydown'])view.addEventListener(event,()=>{restore=null;tailHold=false},{passive:true});
 function reflow(){
+ messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;
  if(!count)return;const follow=!restore&&(tailHold&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2),a=restore??captureAnchor(prefix,logicalTop());
  for(const id of nodes.keys())remove(id);
  pendingSizes.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=prefixHeights(heights);if(follow){tailHold=true;place(tailTop());schedule()}else restoreAnchor(a);
