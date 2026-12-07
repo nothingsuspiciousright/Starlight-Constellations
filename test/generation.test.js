@@ -195,3 +195,16 @@ test('strict mode shapes actual OpenAI and native requests; default does not mod
   const turns=actual.messages??actual.contents;assert.deepEqual(turns.map(t=>t.role),protocol==='openai'?['system','user','assistant','user']:protocol==='gemini'?['user','model','user']:['user','assistant','user']);assert.ok(JSON.stringify(actual).includes('Memory'));assert.ok(JSON.stringify(actual).includes('[Start a new chat]'));
  }
 });
+
+test('native Gemini sends explicit protective thresholds and records them in request diagnostics',async()=>{
+ const {requestShape}=await import('../lib/observatory.js');
+ const categories=['HARM_CATEGORY_HARASSMENT','HARM_CATEGORY_HATE_SPEECH','HARM_CATEGORY_SEXUALLY_EXPLICIT','HARM_CATEGORY_DANGEROUS_CONTENT'];
+ for(const protocol of ['gemini','openai','anthropic']){
+  const c={...connection({...config,stream:false}),protocol,params:{}};
+  await requestCompletion(c,[{role:'user',content:'Hello'}],100,signal(),()=>{},async(url,o)=>{
+   const p=JSON.parse(o.body);
+   if(protocol==='gemini'){assert.deepEqual(p.safetySettings,categories.map(category=>({category,threshold:'BLOCK_MEDIUM_AND_ABOVE'})));assert.deepEqual(requestShape(p,protocol).safetySettings,p.safetySettings)}else assert.equal(p.safetySettings,undefined);
+   return Response.json(protocol==='gemini'?{candidates:[{content:{parts:[{text:'OK'}]},finishReason:'STOP'}]}:protocol==='anthropic'?{content:[{type:'text',text:'OK'}],stop_reason:'end_turn'}:{choices:[{message:{content:'OK'},finish_reason:'stop'}]});
+  });
+ }
+});

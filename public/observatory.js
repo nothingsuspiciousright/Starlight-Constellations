@@ -92,7 +92,7 @@ function tokenizerAudit(host,t,last){
 }
 function rowCard(row,host){
  const d=el('details','panel-card obs-request');d.append(el('summary','',row.model+' · '+row.cache+' · '+row.status+' · '+new Date(row.startedAt).toLocaleString()));
- line(d,'Протокол / режим',row.protocol+' / '+row.mode);if(row.promptPostProcessing)line(d,'Prompt Post-Processing',row.promptPostProcessing);line(d,'Размер payload',fmt(row.payloadBytes)+' B');line(d,'Время',fmt(row.durationMs)+' ms');line(d,'Изображения',fmt(row.mediaCount));
+ line(d,'Протокол / режим',row.protocol+' / '+row.mode);if(row.promptPostProcessing)line(d,'Prompt Post-Processing',row.promptPostProcessing);if(row.protocol==='gemini'){const settings=row.shape?.safetySettings;line(d,'Gemini safetySettings',settings?.length?settings.map(s=>s.category.replace('HARM_CATEGORY_','')+': '+s.threshold).join(' · '):'Не записано');}line(d,'Размер payload',fmt(row.payloadBytes)+' B');line(d,'Время',fmt(row.durationMs)+' ms');line(d,'Изображения',fmt(row.mediaCount));
  for(const [k,v] of Object.entries(fields))line(d,row.protocol==='anthropic'&&k==='prompt_tokens'?'Вход без кеша (API)':v,fmt(row.usage?.[k]));
  if(row.protocol==='anthropic'){const parts=[row.usage?.prompt_tokens,row.usage?.cached_tokens,row.usage?.cache_creation_tokens];const sum=parts.every(n=>Number.isSafeInteger(n)&&n>=0)?parts.reduce((a,b)=>a+b,0):null;line(d,'Полный вход (расчёт)',fmt(Number.isSafeInteger(sum)?sum:null));}
  if(row.protocol==='gemini'&&Number.isSafeInteger(row.usage?.completion_tokens))line(d,'Видимый ответ (candidates)',fmt(row.usage.completion_tokens));
@@ -114,7 +114,7 @@ function compareValues(a,b,host){
 }
 function requestValues(row){
  const shape=row.shape,result={Модель:row.model,Протокол:row.protocol,Режим:row.mode,Результат:row.status,'Контекст (лимит)':row.budget?.context??'не записано','Вход (оценка)':row.budget?.estimated??'не записано','Резерв ответа':row.budget?.output??'не записано','Байты запроса':row.payloadBytes,'Изображения':row.mediaCount};if(row.promptPostProcessing)result['Prompt Post-Processing']=row.promptPostProcessing;
- if(shape){Object.assign(result,shape.parameters,{'Первая роль':shape.first??'нет','Последняя роль':shape.last??'нет','Пустые сообщения':shape.empty,'Соседние одинаковые роли':shape.adjacentSameRole,'Отдельный system':shape.systemInstruction});for(const [k,v] of Object.entries(shape.roles))result['Роль '+k]=v}
+ if(shape){if(shape.safetySettings)result.safetySettings=shape.safetySettings.map(s=>s.category+': '+s.threshold).join(' · ');Object.assign(result,shape.parameters,{'Первая роль':shape.first??'нет','Последняя роль':shape.last??'нет','Пустые сообщения':shape.empty,'Соседние одинаковые роли':shape.adjacentSameRole,'Отдельный system':shape.systemInstruction});for(const [k,v] of Object.entries(shape.roles))result['Роль '+k]=v}
  return result;
 }
 function currentValues(s,common){
