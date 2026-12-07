@@ -51,3 +51,16 @@ test('Stellar Pulse preserves semantic colors despite silver theme and displays 
   await expect.poll(()=>row(id).locator('.model-health-dot').evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(color);
  }
 });
+
+
+test('compact model rows show distinct IDs only and expand health details inline',async({page})=>{
+ await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Модели'}).click();
+ const models=[{id:'neon',name:'neon',route:'',label:'Direct',protocol:'openai',base:'https://pestcore.org/v1',key:'neon'},{id:'carbon',name:'Carbon Display',route:'',label:'Direct',protocol:'openai',base:'https://pestcore.org/v1',key:'carbon'}];
+ await page.route('**/api/models/sync',r=>r.fulfill({json:{models,updatedAt:new Date().toISOString(),errors:[]}}));
+ await page.route('**/api/models/health',r=>r.fulfill({json:{provider:'pestcore',status:'ok',checked:new Date().toISOString(),rows:[{id:'neon',healthy:true,lastStatus:200}],local:[]}}));
+ await page.getByLabel('API Base URL').fill('https://pestcore.org/v1');await page.getByLabel('API ключ').fill('fixture');await page.getByRole('button',{name:'Sync'}).click();
+ const row=page.locator('.model-row').filter({has:page.getByRole('button',{name:'Выбрать neon · Direct',exact:true})});
+ await expect(row.locator('.model-health-code')).toHaveText('HTTP 200');await expect(row.locator('.model-id')).toHaveCount(0);
+ await expect(page.locator('.model-row .model-id')).toHaveText('carbon');
+ const dot=row.getByRole('button',{name:'Статус neon'});await dot.click();await expect(row.locator('.model-health-detail')).toContainText('HTTP 200');await expect(dot).toHaveAttribute('aria-expanded','true');await dot.click();await expect(row.locator('.model-health-detail')).toBeHidden();
+});
