@@ -34,7 +34,14 @@ test('left swipe generates at the end, including first answer; existing swipes s
   expect(response.ok()).toBeTruthy();const saved=await response.json();
   await route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'delta',text:'Generated '+calls})+'\n'+JSON.stringify({type:'saved',story:saved.id,revision:saved.revision})+'\n'});
  });
- const gesture=dx=>row.locator('.body').evaluate((e,dx)=>{const x=195,y=200,opts={pointerId:7,pointerType:'touch',isPrimary:true,bubbles:true};e.dispatchEvent(new PointerEvent('pointerdown',{...opts,clientX:x,clientY:y}));e.dispatchEvent(new PointerEvent('pointermove',{...opts,clientX:x+dx,clientY:y+2}));e.dispatchEvent(new PointerEvent('pointerup',{...opts,clientX:x+dx,clientY:y+2}))},dx);
+ // Use Chromium's native input pipeline rather than dispatching fake PointerEvents.
+ const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ const gesture=async dx=>{
+  const body=row.locator('.body');await body.scrollIntoViewIfNeeded();const b=await body.boundingBox(),v=page.viewportSize();
+  const x=Math.max(110,Math.min(v.width-110,b.x+b.width/2)),y=Math.round(b.y+b.height/2);
+  const send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y])=>({x,y,id:1}))});
+  await send('touchStart',[[x,y]]);await send('touchMove',[[x+dx*.28,y+4]]);await send('touchMove',[[x+dx*.65,y+8]]);await send('touchMove',[[x+dx,y+12]]);await send('touchEnd',[]);
+ };
  await gesture(-95);await expect(row.locator('.body')).toHaveText('Generated 1');await expect(row.locator('.swipes span')).toHaveText('2 / 2');
  await gesture(95);await expect(row.locator('.body')).toHaveText('Opening');
  await gesture(-95);await expect(row.locator('.body')).toHaveText('Generated 1');expect(calls).toBe(1);

@@ -256,7 +256,7 @@ function makeRow(row){
   prev.onclick=()=>working?working.action('select',row,row.valid[chosen-1]):select(chosen-1);
   next.onclick=()=>generateNext?working?.action('regenerate',row):working?working.action('select',row,row.valid[chosen+1]):select(chosen+1);
   controls.append(prev,label,next);el.append(controls);
-  if(total>1||terminal){el.dataset.gestureSwipes='true';el.selectGesture=direction=>{if(!el.isConnected||editFor(row)||working?.swipeState?.(row)?.busy)return;const i=chosen+direction;if(i<0)return;if(i>=total){if(direction===1&&generateNext&&!next.disabled)next.click();return}if(working)void working.action('select',row,row.valid[i]);else select(i)}}
+  if(total>1||terminal){el.dataset.gestureSwipes='true';el.selectGesture=direction=>{if(!el.isConnected||editFor(row)||working?.swipeState?.(row)?.busy)return;const i=chosen+direction;if(i<0)return;if(i>=total){if(direction===1&&generateNext&&working?.swipeState?.(row)?.connected)void working.action('regenerate',row);return}if(working)void working.action('select',row,row.valid[i]);else select(i)}}
  }
  decorateMarks(el,row);return el;
 }
@@ -303,36 +303,49 @@ export function discardLive(restorePosition=true){
  if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
 }
 // Left advances (or regenerates at the terminal row); right goes back.
-// Native pan-y remains enabled. We do not synthesize a gesture after browser cancellation.
+// Track the native touch sequence, not the pointer sequence: Android may
+// cancel pointer events while a finger is still down. Preserve native pan-y.
 let swipeGesture=null,swipeClick=null;
 const swipeExcluded='button,a,input,textarea,select,label,summary,[contenteditable],.post-menu,.inline-editor,.margin-anchor';
 const hasSelection=()=>{const s=document.getSelection();return !!s&&!s.isCollapsed};
 function clearSwipe(){if(swipeGesture)swipeGesture.node.removeAttribute('data-swipe-intent');swipeGesture=null}
-view.addEventListener('pointerdown',e=>{
+function swipeNode(g){
+ const node=nodes.get(g.row);
+ return g.epoch===epoch&&node?.isConnected&&node.dataset.gestureSwipes==='true'&&node.dataset.chosen===g.chosen?node:null;
+}
+function swipeValid(g){return swipeNode(g)&&!hasSelection()&&Math.abs(view.scrollTop-g.scrollTop)<=8&&mode.value!=='book'}
+view.addEventListener('touchstart',e=>{
  swipeClick=null;clearSwipe();
- if(e.pointerType!=='touch'||!e.isPrimary||mode.value==='book'||hasSelection())return;
- const node=e.target.closest?.('.message[data-gesture-swipes]');
- if(!node||e.target.closest(swipeExcluded)||e.clientX<12||e.clientX>innerWidth-12)return;
- swipeGesture={node,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),axis:'pending',scrollTop:view.scrollTop,epoch};
+ if(e.touches.length!==1||mode.value==='book'||hasSelection())return;
+ const t=e.changedTouches[0],node=e.target.closest?.('.message[data-gesture-swipes]');
+ if(!t||!node||e.target.closest(swipeExcluded)||t.clientX<12||t.clientX>innerWidth-12)return;
+ swipeGesture={node,row:Number(node.dataset.id),chosen:node.dataset.chosen,id:t.identifier,x:t.clientX,y:t.clientY,t:performance.now(),axis:'pending',scrollTop:view.scrollTop,epoch};
 },{passive:true});
-window.addEventListener('pointermove',e=>{
- const g=swipeGesture;if(!g||g.id!==e.pointerId)return;
- if(!g.node.isConnected||g.epoch!==epoch||hasSelection()||Math.abs(view.scrollTop-g.scrollTop)>8){clearSwipe();return}
- g.axis=swipeAxis(g.axis,e.clientX-g.x,e.clientY-g.y);
+window.addEventListener('touchstart',e=>{if(e.touches.length!==1)clearSwipe()},{passive:true,capture:true});
+view.addEventListener('touchmove',e=>{
+ const g=swipeGesture;if(!g)return;
+ if(e.touches.length!==1||!swipeValid(g)){clearSwipe();return}
+ const t=Array.from(e.touches).find(t=>t.identifier===g.id);if(!t){clearSwipe();return}
+ g.axis=swipeAxis(g.axis,t.clientX-g.x,t.clientY-g.y);
  if(g.axis==='vertical'){clearSwipe();return}
- if(g.axis==='horizontal')g.node.setAttribute('data-swipe-intent','horizontal');
-},{passive:true,capture:true});
-window.addEventListener('pointercancel',e=>{if(swipeGesture?.id===e.pointerId)clearSwipe()},true);
-window.addEventListener('pointerdown',e=>{if(swipeGesture&&e.pointerType==='touch'&&!e.isPrimary)clearSwipe()},true);
+ if(g.axis==='horizontal'){
+  if(e.cancelable)e.preventDefault();
+  const node=swipeNode(g);if(node!==g.node){g.node.removeAttribute('data-swipe-intent');g.node=node}
+  node.setAttribute('data-swipe-intent','horizontal');
+ }
+},{passive:false,capture:true});
+window.addEventListener('touchcancel',clearSwipe,true);
 window.addEventListener('blur',clearSwipe);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearSwipe()});
-window.addEventListener('pointerup',e=>{
- const g=swipeGesture;if(!g||g.id!==e.pointerId)return;clearSwipe();
- if(!g.node.isConnected||g.epoch!==epoch||hasSelection()||Math.abs(view.scrollTop-g.scrollTop)>8||mode.value==='book')return;
- const direction=swipeDirection(g.axis,e.clientX-g.x,e.clientY-g.y,performance.now()-g.t);
+window.addEventListener('touchend',e=>{
+ const g=swipeGesture;if(!g)return;
+ const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
+ clearSwipe();if(e.touches.length||!swipeValid(g))return;
+ const direction=swipeDirection(g.axis,t.clientX-g.x,t.clientY-g.y,performance.now()-g.t);
  if(!direction)return;
- swipeClick={node:g.node,until:performance.now()+450};g.node.selectGesture?.(direction);
-},true);
+ if(e.cancelable)e.preventDefault();
+ const node=swipeNode(g);swipeClick={node,until:performance.now()+450};node.selectGesture?.(direction);
+},{passive:false,capture:true});
 view.addEventListener('click',e=>{
  const g=swipeClick;if(!g||performance.now()>g.until){swipeClick=null;return}
  if(g.node.contains(e.target)||!g.node.isConnected&&e.pointerType==='touch'){e.preventDefault();e.stopImmediatePropagation();swipeClick=null}
