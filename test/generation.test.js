@@ -144,3 +144,17 @@ test('provider options are opt-in and route-specific, Claude auto search returns
  await requestCompletion(g,[{role:'user',content:'Source'}],100,signal(),()=>{},async(url,o)=>{const p=JSON.parse(o.body);assert.equal(p.generationConfig.thinkingConfig.thinkingLevel,'high');assert.equal(p.generationConfig.thinkingConfig.includeThoughts,undefined);assert.equal(p.generationConfig.mediaResolution,undefined);return Response.json({candidates:[{content:{parts:[{text:'Book'}]},finishReason:'STOP'}]})});
  const gpt={...config,model:'gpt-5',verbosity:'high',imageQuality:'high'};assert.equal(connection(gpt).params.verbosity,'high');assert.equal(auxiliaryConnection(gpt).params.verbosity,undefined);assert.equal(auxiliaryConnection(gpt).imageQuality,'');
  });
+
+test('opt-in terminal trace logs actual provider request, answer and failure without credentials',async t=>{
+ const {id,n,s,story}=await setup(t);const logs=[],key='private-console-key';let calls=0;
+ const generate=createGeneration(n,s,id,async(url,o)=>{calls++;assert.equal(o.headers.Authorization,'Bearer '+key);return calls===1?success():streamResponse([event({choices:[{delta:{content:'Interrupted '+key}}]})])},null,line=>logs.push(line));
+ let v=await generate({story:story.id,revision:story.revision,draft:'Console prompt '+key,connection:{...config,key,consoleTrace:true}},signal(),()=>{});
+ assert(logs.some(x=>x.includes('PROMPT')&&x.includes('Console prompt')));assert(logs.some(x=>x.includes('RESPONSE')&&x.includes('Привет мир')));assert(logs.some(x=>x.includes('SAVED')));assert(!logs.join('').includes(key));
+ logs.length=0;await assert.rejects(generate({story:v.id,revision:v.revision,draft:'Again',connection:{...config,key,consoleTrace:true}},signal(),()=>{}),/before completion/);assert(logs.some(x=>x.includes('ERROR')&&x.includes('Interrupted')));assert(!logs.join('').includes(key));
+ logs.length=0;await assert.rejects(generate({story:v.id,revision:v.revision,draft:'Silent',connection:{...config,key}},signal(),()=>{}));assert.equal(logs.length,0);
+});
+test('terminal trace hides inline images across provider payload shapes',async()=>{
+ const {createConsoleTrace}=await import('../lib/console-trace.js');const logs=[];const trace=createConsoleTrace({enabled:true,key:'test-key',write:x=>logs.push(x)});
+ trace.request(JSON.stringify({messages:[{content:[{image_url:{url:'data:image/png;base64,AAAASECRET'}},{source:{data:'BBBBSECRET'}}]}],contents:[{parts:[{inlineData:{data:'CCCCSECRET'}}]}]}));
+ assert(!/AAAASECRET|BBBBSECRET|CCCCSECRET/.test(logs.join('')));assert.match(logs.join(''),/omitted/);
+});
