@@ -47,3 +47,10 @@ test('settings utility cards stay miniature without affecting other sections',as
  expect(buttons[0].top).toBe(buttons[1].top);expect(buttons[0].height).toBeGreaterThanOrEqual(32);
  expect(await updater.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
 });
+
+test('settings service cards follow all workspace sections',async({page})=>{
+ await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
+ const content=page.locator('#panel-content'),updater=content.locator('.updater-card'),ling=content.locator('.linguistic-pack-card');
+ await expect(updater).toBeAttached();await expect(ling).toBeAttached();
+ expect(await content.evaluate(e=>{const backup=[...e.querySelectorAll('h3')].find(x=>x.textContent==='Резервные копии');const u=e.querySelector('.updater-card'),l=e.querySelector('.linguistic-pack-card');return !!backup&&!!(backup.compareDocumentPosition(u)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(u.compareDocumentPosition(l)&Node.DOCUMENT_POSITION_FOLLOWING)&&e.lastElementChild===l})).toBeTruthy();
+});
