@@ -18,11 +18,12 @@ async function fixture(t){
  await writeFile(join(writer,'server.js'),'// first');await writeFile(join(writer,'package.json'),'{"name":"fixture","version":"1.0.0","engines":{"node":">=22"}}');
  await git(writer,'add','.');await git(writer,'commit','-m','initial');await git(writer,'remote','add','origin',remote);await git(writer,'push','-u','origin','main');await git(root,'clone','-b','main',remote,client);
  const session=await registerUpdaterSession(client);assert.ok(session);t.after(()=>session.close().catch(()=>{}));
- const publish=async(text)=>{await writeFile(join(writer,'server.js'),text);await git(writer,'add','.');await git(writer,'commit','-m','update');await git(writer,'push')};
- return {root,writer,client,session,publish};
+ const startup='\nconsole.log("First Light: http://127.0.0.1:0");setInterval(()=>{},1000);';
+ const publish=async(text,{broken=false}={})=>{await writeFile(join(writer,'server.js'),text+(broken?'':startup));await git(writer,'add','.');await git(writer,'commit','-m','update');await git(writer,'push')};
+ return {root,writer,client,session,publish,startup};
 }
 test('updater only fast-forwards verified current upstream, rejects dirty tree, other sessions and stale target',async t=>{
- const {root,client,session,publish}=await fixture(t);
+ const {root,client,session,publish,startup}=await fixture(t);
  const args=v=>({expected:v.head,target:v.target,session:session.id,pid:process.pid});
  const data=join(root,'user-data');await writeFile(data,'private');
  await publish('// second');
@@ -35,7 +36,7 @@ test('updater only fast-forwards verified current upstream, rejects dirty tree, 
  await publish('// third');await assert.rejects(applyUpdate(client,args(info)),/Upstream or working tree changed/);
  info=await inspectUpdate(client,{fetchRemote:true});assert.equal(info.behind,2);
  const result=await applyUpdate(client,args(info));assert.equal(result.head,info.target);
- assert.equal(await readFile(join(client,'server.js'),'utf8'),'// third');
+ assert.equal(await readFile(join(client,'server.js'),'utf8'),'// third'+startup);
  assert.equal(await readFile(data,'utf8'),'private');assert.equal((await inspectUpdate(client)).available,false);
 });
 test('updater refuses dependency changes before touching checkout',async t=>{
@@ -55,4 +56,18 @@ test('launcher restarts child exactly on update exit code',async t=>{
  await writeFile(join(client,'server.js'),"import {existsSync,writeFileSync} from 'node:fs';const p=process.env.TEST_RESTART_COUNT;if(!existsSync(p)){writeFileSync(p,'first');process.exit(75)}writeFileSync(p,'second');");
  const r=await exec(process.execPath,[join(client,'scripts','launcher.mjs'),'--open'],{cwd:client,env:{...process.env,TEST_RESTART_COUNT:marker},timeout:20000,windowsHide:true});
  assert.match(r.stdout,/Restarting updated Starlight/);assert.equal(await readFile(marker,'utf8'),'second');
+});
+
+test('updater refuses broken candidate syntax and startup without advancing HEAD',async t=>{
+ const {root,client,session,publish}=await fixture(t),data=join(root,'sentinel');await writeFile(data,'untouched');
+ const args=v=>({expected:v.head,target:v.target,session:session.id,pid:process.pid});
+ await publish("const broken = ;",{broken:true});
+ let info=await inspectUpdate(client,{fetchRemote:true});
+ await assert.rejects(applyUpdate(client,args(info)),/syntax check failed/);
+ assert.equal(await git(client,'rev-parse','HEAD'),info.head);
+ await publish("throw Error('startup failure')",{broken:true});
+ info=await inspectUpdate(client,{fetchRemote:true});
+ await assert.rejects(applyUpdate(client,args(info)),/candidate server did not start/);
+ assert.equal(await git(client,'rev-parse','HEAD'),info.head);
+ assert.equal(await readFile(data,'utf8'),'untouched');
 });

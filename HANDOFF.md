@@ -161,3 +161,5 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Audit pass 3: document-pinned server instance for browser API requests, reject stale/missing browser pins except read-only restart probes, explicit reload notice preserving drafts, browser regression. Trusted non-browser clients remain compatible; browser localStorage remains shared, static asset GETs not pinned. CI pending.
 
 - Audit pass 4: unique cross-process owner markers, dead-PID fingerprint-scoped stage cleanup, known partial file cleanup, verified checkpoint reuse. Added real subprocess SIGKILL tests during copying and conversion; no published snapshot before commit; original library/source unchanged. CI pending. Physical Termux kill, low-space and power-loss acceptance not established.
+
+- After startup regression: updater validates exact candidate in detached worktree, checks module syntax, probes server startup using temporary data and PORT=0, rechecks current branch before merge. Regression fixtures reject syntax and runtime startup failures. Also removed redundant negative sentence from winter prologue and corrected poem's final punctuation. CI pending.
