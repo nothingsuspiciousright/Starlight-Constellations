@@ -444,3 +444,5 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 
 - [x] Linguistic Intelligence II implementation: original core vocabulary/precision primitives; fixed phrase and local semantic span search, typed detail ranking, query-local disambiguation; persistent lazy language worker with idle eviction, independent timeout and mocked service regressions. CI pending.
 - [ ] Real resource and original benchmark validation; full Cognition/Resonance/Navigator evidence-level retrieval, explicit relationship direction, quality calibration and performance tests.
+
+- [x] Chronicle auxiliary profile: Use current settings follows active story connection at start/resume, including story overrides, no media; regression added. CI pending.

@@ -1,6 +1,6 @@
 import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
 import {observePreview} from './observatory.js';
-import {auxiliaryProfiles,auxiliaryConnection} from './connections.js';
+import {auxiliaryProfiles,auxiliaryConnection,chronicleConnection,CURRENT_AUX_PROFILE,selectedConnection} from './connections.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 function field(host,label,value='',type='text'){const l=el('label',type==='checkbox'?'setting-toggle':'library-field',label),i=el(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type;if(type==='checkbox')i.checked=!!value;else i.value=value;i.setAttribute('aria-label',label);if(type==='textarea')i.rows=6;l.append(i);host.append(l);return i}
 function select(host,label,options,value){const l=el('label','library-field',label),i=el('select');i.setAttribute('aria-label',label);for(const [v,t] of options){const o=el('option','',t);o.value=v;i.append(o)}i.value=value;l.append(i);host.append(l);return i}
@@ -48,8 +48,11 @@ export function mountMemory(parent,mode){
  function chronicleProfile(host,saved=null){
   const prefKey='starlight-memory-aux:'+story.id+':chronicle';let pref={};try{pref=JSON.parse(localStorage.getItem(prefKey)||'{}')||{}}catch{}
   if(saved)pref=saved;
-  const options=[['','Select profile'],...auxiliaryProfiles().map(p=>[p.id,p.name+' · '+p.model])];if(pref.profile&&!options.some(([id])=>id===pref.profile))options.push([pref.profile,'Missing profile · choose a saved connection']);
+  const options=[['','Select profile'],[CURRENT_AUX_PROFILE,'Use current settings'],...auxiliaryProfiles().map(p=>[p.id,p.name+' · '+p.model])];if(pref.profile&&!options.some(([id])=>id===pref.profile))options.push([pref.profile,'Missing profile · choose a saved connection']);
   const profile=select(host,'Auxiliary API profile',options,pref.profile||'');
+  const activeNote=el('p','panel-note');host.append(activeNote);
+  function updateActive(){const p=selectedConnection(story.id);activeNote.hidden=profile.value!==CURRENT_AUX_PROFILE;activeNote.textContent=p?'Current RP connection · '+p.name+' · '+p.model:'No active RP API connection · select a connection before generating'}
+  profile.addEventListener('change',updateActive);updateActive();
   const maxOutput=field(host,'Max output tokens',pref.maxOutput??8192,'number');maxOutput.min=256;maxOutput.max=32000;
   const advanced=details(host,'Advanced API settings'),context=field(advanced,'Context limit',pref.context??100000,'number'),prompt=field(advanced,'Additional prompt',pref.prompt||'','textarea');context.min=4096;context.max=200000;
   const collect=()=>({profile:profile.value,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value});
@@ -68,9 +71,9 @@ export function mountMemory(parent,mode){
   const generate=op=>run(async()=>{
    if(!local())throw Error('Сначала сохрани правки локального черновика');
    if(!draft||job?.orphan)throw Error('Исходный черновик недоступен');
-   const connection=auxiliaryConnection(profile.value);if(!connection)throw Error('Выбери отдельный профиль');
+   const connection=chronicleConnection(profile.value,story.id);if(!connection)throw Error(profile.value===CURRENT_AUX_PROFILE?'Нет активного API-подключения истории. Выбери подключение.':'Выбери отдельный профиль');
    if(op==='resume'&&job&&result.value!==job.text){const r=await jobAction('edit',{text:result.value});job=r.job}
-   if(!confirm('Отправить отдельный запрос Chronicle выбранной модели?'))return;
+   if(!confirm('Отправить отдельный запрос Chronicle модели '+connection.model+'?'))return;
    savePrefs();const expected={...story};streamController=new AbortController();result.readOnly=true;stop.hidden=false;status.textContent='✧ Генерация тома…';
    try{
     const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({op,story:expected.id,revision:expected.revision,draftId:draft.id,jobId:job?.id,connection,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value})});

@@ -53,3 +53,10 @@ test('saved swipe does not reload unchanged reader rows',async({page})=>{
  await page.locator('.message[data-id="0"]').evaluate(e=>e.dataset.stabilityProbe='preserved');
  await row.getByRole('button',{name:'Предыдущий вариант'}).click();await expect(row.locator('.body')).toHaveText('Second');await expect(page.locator('.message[data-id="0"]')).toHaveAttribute('data-stability-probe','preserved');
 });
+
+ test('Chronicle current settings resolves the active story connection at request time',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'global',name:'Global',endpoint:'https://example.invalid/v1',model:'global-model',media:true},{id:'story',name:'Story',endpoint:'https://example.invalid/v1',model:'story-model',media:true}],selected:'global',stories:{fixture:'story',manual:null}})));
+  await page.goto('/');
+  const result=await page.evaluate(async()=>{const {chronicleConnection,CURRENT_AUX_PROFILE}=await import('/connections.js');return [chronicleConnection(CURRENT_AUX_PROFILE,'fixture'),chronicleConnection(CURRENT_AUX_PROFILE,'another'),chronicleConnection(CURRENT_AUX_PROFILE,'manual'),chronicleConnection('global','fixture')]});
+  expect(result[0].model).toBe('story-model');expect(result[0].media).toBe(false);expect(result[0].key).toBe('');expect(result[1].model).toBe('global-model');expect(result[2]).toBeNull();expect(result[3].model).toBe('global-model');
+ });
