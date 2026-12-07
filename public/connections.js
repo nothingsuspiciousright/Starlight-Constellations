@@ -1,5 +1,6 @@
 import {panelPaint} from './loading.js';
 import {providerOptions} from './provider-options.js';
+import {geminiSafetySettings,geminiSafetyThresholds,geminiSafetyDefault} from './gemini-safety.js';
 import {gemini4,reasoningLevels,officialGemini4,reasoningBudgetNote} from './reasoning-capabilities.js';
 // Non-secret profiles in browser; secrets are write-only through the local server.
 const KEY='starlight-connections-v1';
@@ -59,7 +60,12 @@ export function mountConnections(parent,story){
   const requestReasoning=field(card,'Request model reasoning',profile.requestReasoning===true,'checkbox');
   const verbosity=select(card,'Verbosity',[['','Auto · Provider Default'],['low','Low'],['medium','Medium'],['high','High']],profile.verbosity??'');
   const webSearch=field(card,'Web Search · Auto',profile.webSearch===true,'checkbox'),optionNote=el('p','panel-note');card.append(optionNote);
+  const safetyPanel=el('details','connection-help');safetyPanel.append(el('summary','','Gemini · Safety Settings'),el('p','panel-note','Пороги блокировки native Gemini. Выбор сохраняется в профиле; встроенные ограничения Google остаются активными.'));card.append(safetyPanel);
+  const safetyLabels=['Block most · Low and above','Block some · Medium and above','Block few · High only'];
+  const safetyInputs=geminiSafetySettings(profile.geminiSafety).map(({category,threshold})=>[category,select(safetyPanel,category.replace('HARM_CATEGORY_','').replaceAll('_',' '),geminiSafetyThresholds.map((t,i)=>[t,safetyLabels[i]]),threshold)]);
+  safetyPanel.append(button('Сбросить пороги',()=>{for(const [,input] of safetyInputs)input.value=geminiSafetyDefault}));
   function updateOptions(protocol){
+   safetyPanel.hidden=protocol!=='gemini';for(const [,input] of safetyInputs)input.disabled=protocol!=='gemini';
    const caps=providerOptions(model.value,protocol),old=imageQuality.value;
    imageQuality.replaceChildren();for(const [v,t] of [['','Auto · Provider Default'],...caps.imageQuality.map(x=>[x,x[0].toUpperCase()+x.slice(1)])]){const o=el('option','',t);o.value=v;imageQuality.append(o)}imageQuality.value=caps.imageQuality.includes(old)?old:'';
    imageQuality.disabled=!caps.imageQuality.length;requestReasoning.disabled=!caps.thoughtSummary;if(requestReasoning.disabled)requestReasoning.checked=false;
@@ -84,6 +90,7 @@ export function mountConnections(parent,story){
     const u=new URL(endpoint.value.trim());if(u.username||u.password||u.search||u.hash||!(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))throw Error('Нужен HTTPS или локальный HTTP');
     if(!name.value.trim()||!model.value.trim())throw Error('Укажи название и ID модели');if(!profile.id&&state.profiles.length>=30)throw Error('До 30 профилей');
     const v={id:profile.id??crypto.randomUUID(),name:name.value.trim().slice(0,160),endpoint:u.toString(),model:model.value.trim().slice(0,200),stream:stream.checked,consoleTrace:consoleTrace.checked,usage:usage.checked,keyless:keyless.checked,media:media.checked,reasoning:reasoning.value,imageQuality:imageQuality.value,requestReasoning:requestReasoning.checked,verbosity:verbosity.value,webSearch:webSearch.checked,discoveryMode:discovery.value,adaptSystem:adapt.checked,promptPostProcessing:post.value};
+    v.geminiSafety=Object.fromEntries(safetyInputs.map(([category,input])=>[category,input.value]));
     if(selection&&selection.id===v.model)v.selection={id:selection.id,name:selection.name,route:selection.route,label:selection.label,protocol:selection.protocol,base:selection.base,key:selection.key};
     for(const [k,i] of Object.entries(numbers)){if(i.value==='')continue;const n=Number(i.value),bounds=k==='temperature'?[0,2]:k==='top_p'?[0,1]:[-2,2];if(!Number.isFinite(n)||n<bounds[0]||n>bounds[1])throw Error('Некорректное значение '+k);v[k]=n}
     const profiles=[...state.profiles],existing=profiles.findIndex(p=>p.id===v.id);if(existing<0)profiles.push(v);else profiles[existing]=v;
