@@ -581,3 +581,18 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 #panel .summary-native .summary-actions>button{flex:1 1 auto}
 #panel .summary-native textarea{resize:vertical;min-height:95px;line-height:1.45}
 #panel .summary-native details{margin-top:7px}
+
+/* Sola Chronicle: compact native controls, no new opaque surfaces. */
+#panel .chronicle-native .panel-card{padding:9px 10px;margin:5px 0;background:color-mix(in srgb,var(--ink) 2%,transparent)}
+#panel .chronicle-native .panel-note{margin:5px 0 9px;font-size:11px;line-height:1.45}
+#panel .chronicle-native .library-field{margin:6px 0;gap:4px}
+#panel .chronicle-native .chronicle-dashboard>.library-field:has(input[type=number]),#panel .chronicle-native .chronicle-dashboard>.library-field:has(select){display:grid;grid-template-columns:minmax(0,1fr) minmax(94px,42%);align-items:center;gap:8px}
+#panel .chronicle-native .chronicle-dashboard .library-field input,#panel .chronicle-native .chronicle-dashboard .library-field select{min-width:0;width:100%;min-height:34px}
+#panel .chronicle-native .chronicle-dashboard .setting-toggle{min-height:32px;margin:4px 0}
+#panel .chronicle-native .chronicle-status{border:1px solid var(--line);border-radius:6px;padding:8px 9px;font-size:11px;line-height:1.45;color:var(--ink);background:color-mix(in srgb,var(--ink) 3%,transparent);margin:7px 0}
+#panel .chronicle-native .chronicle-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#panel .chronicle-native .chronicle-actions button{min-width:0;white-space:normal;min-height:36px;font-size:11px;padding:4px}
+#panel .chronicle-native details>summary{cursor:pointer;font-size:12px;color:var(--ink);line-height:1.45;padding:3px 0}
+#panel .chronicle-native input[type=range]{accent-color:var(--accent);width:100%}
+#panel .chronicle-native textarea{min-height:95px;resize:vertical;line-height:1.45}
+@media(max-width:360px){#panel .chronicle-native .chronicle-dashboard>.library-field:has(select){grid-template-columns:1fr}}

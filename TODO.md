@@ -372,3 +372,7 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [x] Editable candidates, independent mixed batch review, source digest checkpoints, proposed bilingual entity/alias registry with explicit approval and no automatic merging.
 - [x] Reviewed Anima current-state replay by explicit slot, old state retained in ledger; non-current/unknown scope and HIDDEN facts never overwritten by latest-value logic; same-source contradictory state blocks compilation. Literal obligation due dates retained.
 - [ ] P09.5 CI, real provider and Android verification; automatic scheduled extraction, richer temporal/reveal/obligation graph, branch inheritance, canonical subject linkage and semantic retrieval remain open (P09.6–P09.7). Exact quotes are provenance, not proof of interpretation/completeness.
+
+### Chronicle native UI refinement
+- [x] Compact original-style Sola Chronicle dashboard, chat switch, recap target, recent tail, auxiliary profile/output before draft, progress/status, Reserve slider, collapsible Foundation/Eternal/Evidence/registry, native silver glass styling. One atomic settings revision. CI pending.
+- [ ] Original Chronicle feature parity: Quick/Balanced/Thorough, Star Echo, original-narrative audit/repair, Process all, semantic navigators and complete import/export. Only expose controls when their behavior is implemented; no fake active switches. Continue P09.6–P09.9.
