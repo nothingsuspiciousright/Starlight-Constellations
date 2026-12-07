@@ -10,3 +10,5 @@ test-results/
 
 /.linguistic-git/
 /.linguistic-previous/
+
+.starlight-data.migrations/

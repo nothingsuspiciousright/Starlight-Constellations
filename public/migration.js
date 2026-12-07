@@ -1,13 +1,14 @@
 import {beginLoading} from './loading.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
-const labels={chats:'Чаты',characters:'Карточки персонажей',personaPortraits:'Аватарки персон',attachments:'Изображения в чатах',files:'Прочие вложения · инвентарь',backgrounds:'Фоны',lorebooks:'Лорбуки',presets:'Пресеты',systemPrompts:'Системные промпты',instruct:'Instruct',contextTemplates:'Шаблоны контекста',reasoning:'Reasoning templates',unsupportedGroupChats:'Групповые чаты · не импортируются',personas:'Персоны',personaDescriptions:'Описания персон',globalRegex:'Глобальные регексы',connectionProfiles:'Профили подключения',proxyProfiles:'Прокси-профили'};
+const labels={chats:'Чаты',characters:'Карточки персонажей',personaPortraits:'Аватарки персон',attachments:'Изображения в чатах',files:'Прочие вложения · инвентарь',backgrounds:'Фоны',lorebooks:'Лорбуки',presets:'Пресеты',systemPrompts:'Системные промпты',instruct:'Instruct',contextTemplates:'Шаблоны контекста',reasoning:'Reasoning templates',chronicleExports:'Экспорты Sola Chronicle',unsupportedGroupChats:'Групповые чаты · не импортируются',personas:'Персоны',personaDescriptions:'Описания персон',globalRegex:'Глобальные регексы',connectionProfiles:'Профили подключения',proxyProfiles:'Прокси-профили'};
 export function mountMigration(host){
- const card=el('section','panel-card migration-card'),note=el('p','panel-note','Выбери папку SillyTavern, data или отдельного пользователя. Только чтение — ничего не импортируется и не изменяется.'),path=el('input'),profile=el('select'),button=el('button','','Проверить библиотеку'),validate=el('button','','Проверить содержимое и хеши'),results=el('div','navigator-results');
- path.placeholder='Путь к папке SillyTavern';path.setAttribute('aria-label','Путь к SillyTavern');profile.hidden=true;profile.setAttribute('aria-label','Профиль SillyTavern');button.type=validate.type='button';card.append(note,path,profile,button,validate,results);host.append(card);
- let busy=false;
- path.addEventListener('input',()=>{profile.hidden=true;profile.replaceChildren();results.replaceChildren()});
+ const card=el('section','panel-card migration-card'),note=el('p','panel-note','Выбери папку SillyTavern, data или отдельного пользователя. Проверка только читает исходник. Перенос создаёт отдельную библиотеку, не меняя ни SillyTavern, ни текущую Starlight.'),path=el('input'),profile=el('select'),button=el('button','','Проверить библиотеку'),validate=el('button','','Проверить содержимое и хеши'),snapshot=el('button','','Создать отдельную библиотеку'),bridge=el('button','','Подключить перенесённые фоны и профили'),results=el('div','navigator-results');
+ path.placeholder='Путь к папке SillyTavern';path.setAttribute('aria-label','Путь к SillyTavern');profile.hidden=true;profile.setAttribute('aria-label','Профиль SillyTavern');button.type=validate.type=snapshot.type=bridge.type='button';snapshot.disabled=true;card.append(note,path,profile,button,validate,snapshot,bridge,results);host.append(card);
+ let busy=false,approved=null;
+ const invalidate=()=>{approved=null;snapshot.disabled=true};
+ path.addEventListener('input',()=>{invalidate();profile.hidden=true;profile.replaceChildren();results.replaceChildren()});profile.onchange=invalidate;
  const run=async(deep)=>{
-  if(busy||!path.value.trim())return;busy=true;button.disabled=validate.disabled=path.disabled=profile.disabled=true;results.replaceChildren();
+  if(busy||!path.value.trim())return;invalidate();busy=true;button.disabled=validate.disabled=path.disabled=profile.disabled=true;results.replaceChildren();
   const loader=beginLoading('✧ Migration Studio',{detail:deep?'Validating formats and SHA-256…':'Scanning source folders…'});
   const controller=new AbortController(),cancel=el('button','','Отменить проверку');cancel.type='button';cancel.onclick=()=>controller.abort();document.getElementById('starlight-loading')?.append(cancel);
   try{
@@ -18,7 +19,7 @@ export function mountMigration(host){
    if(v.settings){results.append(el('h3','','Из settings.json · только количество'));for(const [k,c] of Object.entries(v.settings)){if(typeof c!=='number')continue;const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',String(c)));results.append(row)}}
    else results.append(el('p','panel-note','settings.json: '+(v.settingsPresent?'найден, но не обработан':'не найден')));
    if(v.validation){
-    const m=v.validation;results.append(el('h3','','✧ Манифест · проверка содержимого'));
+    const m=v.validation;if(!v.partial&&!m.limited){approved={source:path.value.trim(),profileName:profile.hidden?'':profile.value,fingerprint:m.fingerprint};snapshot.disabled=false}results.append(el('h3','','✧ Манифест · проверка содержимого'));
     for(const [k,c] of Object.entries(m.counts)){const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',c.candidate+' допустимо · '+c.invalid+' ошибки · '+c.deferred+' отложено'));results.append(row)}
     results.append(el('p','panel-note','Проверено '+m.files+' файлов · '+(m.bytesRead/1e6).toFixed(2)+' МБ прочитано · одинаковое содержимое: '+m.duplicateContent+(m.limited?' · достигнут лимит проверки':'')));
     const details=el('details');details.append(el('summary','','Примеры файлов и диагностика'));for(const row of m.sample){if(row.status!=='candidate'||row.duplicateContent)details.append(el('p','panel-note',row.path+' · '+(row.reason??'одинаковое содержимое; не объединено')))}if(m.sampleTruncated)details.append(el('p','panel-note','Показана только часть файлов; итоговые количества учитывают весь проверенный набор.'));results.append(details);
@@ -31,4 +32,41 @@ export function mountMigration(host){
   }catch(e){if(card.isConnected)results.append(el('p','panel-note',controller.signal.aborted?'Проверка отменена':e.message))}finally{cancel.remove();loader.end();busy=false;button.disabled=validate.disabled=path.disabled=profile.disabled=false}
  };
  button.onclick=()=>run(false);validate.onclick=()=>run(true);
+ snapshot.onclick=async()=>{
+  if(busy||!approved)return;if(!confirm('Создать отдельную библиотеку из проверенного снимка? Нынешняя библиотека и SillyTavern не изменятся. Повреждённые или неподдерживаемые файлы будут перечислены в отчёте.'))return;
+  busy=true;button.disabled=validate.disabled=snapshot.disabled=bridge.disabled=path.disabled=profile.disabled=true;
+  const controller=new AbortController(),loader=beginLoading('✧ Migration Studio',{detail:'Preparing verified snapshot…'}),cancel=el('button','','Отменить перенос');cancel.type='button';cancel.onclick=()=>controller.abort();document.getElementById('starlight-loading')?.append(cancel);
+  const status=el('p','panel-note','Повторная проверка источников…');results.append(status);
+  try{
+   const r=await fetch('/api/migration/snapshot',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({...approved,consent:true})});
+   if(!r.ok)throw Error((await r.json()).error||'Migration failed');
+   const reader=r.body.getReader(),decoder=new TextDecoder();let tail='',done=false;
+   const event=x=>{if(x.phase==='error')throw Error(x.detail);if(x.phase==='ready'){done=true;const v=x.value;status.textContent=v.reused?'Снимок уже существует; без повторного импорта.':'Отдельная библиотека создана.';
+    results.append(el('p','panel-note','Путь новой библиотеки:'),el('code','',v.root));
+    for(const [k,n] of Object.entries(v.stats??{})){const row=el('div','migration-count');row.append(el('span','',labels[k]??k),el('small','',String(n)));results.append(row)}
+    results.append(el('p','panel-note','Замечаний: '+v.issueCount+' · полный список в migration-report.json (до 200 показанных записей). Запусти отдельный экземпляр с STARLIGHT_DATA, указывающим этот путь, и PORT=8788. Затем в Migration Studio подключи фоны и профили. Старый сервер оставь без изменений.'));for(const i of v.issues??[])results.append(el('p','panel-note',(i.path??i.kind)+' · '+i.reason));
+   }else{status.textContent=(x.phase==='copy'?'Копирование':'Конвертация')+' '+x.done+' / '+x.total}};
+   while(true){const {value,done:eof}=await reader.read();if(eof)break;tail+=decoder.decode(value,{stream:true});let i;while((i=tail.indexOf('\n'))>=0){const line=tail.slice(0,i);tail=tail.slice(i+1);if(line.trim())event(JSON.parse(line))}}
+   tail+=decoder.decode();if(tail.trim())event(JSON.parse(tail));if(!done)throw Error('Сервер не подтвердил публикацию снимка');
+  }catch(e){status.textContent=controller.signal.aborted?'Перенос отменён. Если публикация уже произошла, повторная проверка покажет существующий снимок.':e.message}
+  finally{cancel.remove();loader.end();busy=false;button.disabled=validate.disabled=bridge.disabled=path.disabled=profile.disabled=false;snapshot.disabled=!approved}
+ };
+ bridge.onclick=async()=>{
+  if(busy)return;try{
+   const r=await fetch('/api/migration/browser',{headers:{'X-Starlight-Import':'1'}}),v=await r.json();if(!r.ok)throw Error(v.error||'No imported browser data');
+   if(!confirm('Добавить перенесённые фоны и профили в браузер? Существующие записи и выбранное подключение останутся без изменений. Ключи нужно ввести самостоятельно.'))return;
+   const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??f}catch{return f}};
+   const bKey='starlight-backgrounds-v1',cKey='starlight-connections-v1',sKey='starlight-story-appearance-v1';
+   const oldBg=read(bKey,[]),oldCon=read(cKey,{}),oldStories=read(sKey,{});
+   if(!Array.isArray(oldBg)||!oldCon||typeof oldCon!=='object'||Array.isArray(oldCon)||!oldStories||typeof oldStories!=='object'||Array.isArray(oldStories))throw Error('Browser settings need review before import');
+   const backgrounds=[...oldBg],profiles=Array.isArray(oldCon.profiles)?[...oldCon.profiles]:[],stories={...oldStories};
+   let skipped=0;for(const x of v.backgrounds??[]){if(backgrounds.some(y=>y.hash===x.hash))continue;if(backgrounds.length>=100){skipped++;continue}backgrounds.push(x)}
+   for(const x of v.profiles??[]){if(profiles.some(y=>y.id===x.id||y.endpoint===x.endpoint&&y.model===x.model&&y.name===x.name))continue;if(profiles.length>=30){skipped++;continue}profiles.push(x)}
+   for(const [id,hash] of Object.entries(v.storyBackgrounds??{})){if(Object.hasOwn(stories,id))continue;if(Object.keys(stories).length>=100){skipped++;continue}stories[id]={background:hash}}
+   const previous=[bKey,cKey,sKey].map(k=>[k,localStorage.getItem(k)]);
+   try{localStorage.setItem(bKey,JSON.stringify(backgrounds));localStorage.setItem(cKey,JSON.stringify({...oldCon,profiles}));localStorage.setItem(sKey,JSON.stringify(stories))}
+   catch(e){for(const [k,value] of previous){try{if(value===null)localStorage.removeItem(k);else localStorage.setItem(k,value)}catch{}}throw Error('Не удалось сохранить данные браузера; проверь свободное место')}
+   alert('Данные добавлены. Пропущено из-за лимитов: '+skipped+'. Не разрешённых профилей: '+(v.unresolvedProfiles?.length??0)+'. Страница будет обновлена.');location.reload();
+  }catch(e){results.append(el('p','panel-note',e.message))}
+ };
 }

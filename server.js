@@ -1,4 +1,6 @@
 import {scanMigration} from './lib/migration-scan.js';
+import {createMigrationSnapshot} from './lib/migration-copy.js';
+import {join as joinPath} from 'node:path';
 import {createLinguisticInstaller} from './lib/linguistic-installer.js';
 import {createCredentials} from './lib/credentials.js';
 import {discoverModels} from './lib/model-catalog.js';
@@ -38,6 +40,28 @@ const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'applicatio
 createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname==='/api/migration/browser'){
+     try{
+      if(req.method!=='GET'||req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      let value;try{value=JSON.parse(await readFile(joinPath(root,'migration-browser.json'),'utf8'))}catch(e){if(e.code==='ENOENT')throw new LibraryError('No migrated browser data in this library',404);throw e}
+      json(res,200,value);
+     }catch(e){json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Migration browser data unavailable'})}return;
+    }
+    if(url.pathname==='/api/migration/snapshot'){
+     const controller=new AbortController();let timer;
+     try{
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8192)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!b||b.consent!==true)throw new LibraryError('Explicit snapshot consent required');
+      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(),900000);
+      res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
+      const emit=x=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(x)+'\n')};
+      const value=await createMigrationSnapshot(root,{source:b.source,profileName:b.profileName,fingerprint:b.fingerprint,signal:controller.signal,progress:emit});
+      emit({phase:'ready',value});if(!res.destroyed)res.end();
+     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'Migration failed'});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({phase:'error',detail:controller.signal.aborted?'Migration cancelled or timed out':e instanceof LibraryError?e.message:'Migration failed; no snapshot published'})+'\n');res.end()}}
+     finally{clearTimeout(timer)}return;
+    }
     if(url.pathname==='/api/migration/scan'){
      const controller=new AbortController();let timer;
      try{

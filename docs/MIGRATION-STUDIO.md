@@ -1,6 +1,30 @@
-# ✧ Migration Studio · P09.9a
-Owner-approved 2026-12-07: migrate chat records/swipes, characters, personas, portraits, galleries, attachments, background images, lorebooks, presets/prompts, regex/macros, Chronicle/Genesis/Anima/Identity Registry, Summary and API profiles. Secrets require separate explicit handling. Do NOT migrate ST themes, custom CSS, appearance preferences or other extension data. Do not convert group chats automatically.
- 
-Initial preflight: choose ST installation, data or individual user directory. Multiple user directories require explicit selection. Read-only local scan of recognized folders from pinned ST revision 82b64a45c34facbc98ff4b9f33c067d3ccab6a17. Count-only selected settings fields; no secret values or raw settings returned, no secrets.json read. Static symlinks skipped; this preliminary inventory is not a hardened import manifest against concurrent source mutation. Unknown folder layouts, embedded data, browser storage, per-chat metadata, content validation, exact dedup and source signatures are not covered. No file copied or destination altered. Partial/unsupported counts disclosed.
- 
-Next: hashed manifest, source validation, explicit selection, transactional import with recovery and stable cross-reference mapping. Original Chronicle export format sola-chronicle-memory-v1 and browser IndexedDB/checkpoint data require a separate adapter. Preserve original bytes and map reviewed source references without inventing evidence. No live shared writable ST directory.
+# Migration Studio — isolated snapshot preview
+
+This is a dev migration path, not a production-ready live merge. Close SillyTavern and use a separate copy of its user data. In Migration Studio choose the copy, select a profile, run **Проверить содержимое и хеши**, inspect the diagnostics, then **Создать отдельную библиотеку**. The second pass rejects a changed fingerprint (including settings), hashes each copied candidate, and publishes a new data root only after conversion and native original verification. Duplicate source bytes share the immutable original object, but each source path creates an independent working story. A successful repeat returns the same snapshot, without overwriting user edits. Unsupported/invalid files remain in the ST source and are reported; validated unconverted originals remain in migration-sources.
+
+The snapshot is next to the active data root, under <active-root>.migrations/<fingerprint>. It is not selected automatically. Keep the existing instance and open the snapshot on another port:
+
+PowerShell:
+```powershell
+$env:STARLIGHT_DATA = 'PATH FROM MIGRATION REPORT'
+$env:PORT = '8788'
+npm start
+```
+
+Termux:
+```sh
+STARLIGHT_DATA='PATH FROM MIGRATION REPORT' PORT=8788 npm start
+```
+
+Open http://127.0.0.1:8788. In its Migration Studio explicitly add migrated background/profile settings. This uses the new origin's browser storage and does not replace existing browser selections. API keys must be entered manually. To roll back, stop the snapshot instance and return to the original port/data root; do not delete the original. A crash may leave an unpublished .stage-* directory; do not start a server on it. It can be manually removed after confirming no migration is running. No automatic cleanup of unknown directories.
+
+## Memory
+
+The old Chronicle stores state in localStorage/IndexedDB, not only in ST files. In the **copy** of the ST user directory create `Starlight Memory/<character folder>/<chat filename without .jsonl>.json` using the original extension's Export memory for that exact chat. The adapter verifies its main-branch legacy message fingerprints, recap records, nonoverlap and protected tail before converting active volumes. Native Chronicle stays disabled; matching epoch child ranges are grouped, not semantically consolidated. Original structured ledgers, Genesis/Anima checkpoints, identity registry and drafts are preserved in that explicit export, not automatically transformed or activated. Source-signature formats other than the verified main-branch format are deferred; raw originals remain available. Latest per-message ST extra.memory is copied as an inactive manual Summary.
+
+## Known boundaries
+
+- Native mapping uses exact character folder/file, explicit persona/avatar and lorebook references, and a narrow allowlist for connection profiles. Ambiguous names are never guessed. ST field dialects and exact per-chat bindings need real fixture validation.
+- Presets and supported global regex are copied; global rules and mapped story regex disabled pending review. Raw system/instruct/context/reasoning templates and unsupported bindings are not activated.
+- Background images are copied into the asset store; browser bridge registers supported assets and only exact per-story background references. Other attachments are copied as supported image assets but original paths may not resolve in rendered chat. GIF/BMP/AVIF, groups, arbitrary files, themes/CSS, other extension state, and API secrets from settings are excluded/deferred.
+- The preflight limits still apply (512 MiB/20k files); larger real libraries require a future partitioned migration protocol. No claim of full recovery under power loss, complete browser settings rollback, or complete ST parity. Test on copies and keep the original.
