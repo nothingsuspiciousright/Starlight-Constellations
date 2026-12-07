@@ -73,3 +73,11 @@ test('facet wardrobe is independent, inherits parent and retains old portraits w
  const info=(await identity.list()).items.find(x=>x.id===p.id);assert.equal(info.facets[0].portrait,null);assert.deepEqual(info.facets[0].portraitVariants,[b.hash,c.hash]);
  await assert.rejects(identity.save({revision:p.revision,facets:p.facets.map(f=>f.id===facet?{...f,portrait:'0'.repeat(64)}:f)},p.id));
 });
+
+test('character favorites are native metadata, preserve card payload and persist through edits',async t=>{
+ const {identity}=await setup(t);const v=await identity.save({kind:'character',payload:card});assert.equal(v.favorite,false);
+ const fav=await identity.save({revision:v.revision,favorite:true},v.id);assert.equal(fav.favorite,true);assert.deepEqual(fav.payload,card);
+ const next=await identity.save({revision:fav.revision,payload:card},v.id);assert.equal(next.favorite,true);
+ const row=(await identity.list()).items.find(x=>x.id===v.id);assert.equal(row.favorite,true);assert.equal(row.updatedAt,next.updatedAt);
+ await assert.rejects(identity.save({revision:next.revision,favorite:'yes'},v.id));
+});

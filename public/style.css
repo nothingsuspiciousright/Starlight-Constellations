@@ -709,9 +709,9 @@ body[data-reader="open"] #viewport{overscroll-behavior-y:none}
 #panel .persona-create-actions>button{width:auto;flex:0 0 auto;align-self:start}
 #panel .character-create-actions>.visually-file-only{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #panel .identity-character-grid{gap:12px 8px;align-items:start}
-#panel .identity-character-grid>button.character-tarot-tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;width:100%;min-width:0;min-height:0;padding:0;margin:0;border:0;background:transparent;box-shadow:none;border-radius:6px;font-weight:400}
-#panel .identity-character-grid>button.character-tarot-tile:is(:hover,:active,:focus-visible){background:transparent;box-shadow:none;border:0}
-#panel .identity-character-grid>button.character-tarot-tile:focus-visible,#panel button.persona-profile-tile:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+#panel .identity-character-grid button.character-tarot-tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;width:100%;min-width:0;min-height:0;padding:0;margin:0;border:0;background:transparent;box-shadow:none;border-radius:6px;font-weight:400}
+#panel .identity-character-grid button.character-tarot-tile:is(:hover,:active,:focus-visible){background:transparent;box-shadow:none;border:0}
+#panel .identity-character-grid button.character-tarot-tile:focus-visible,#panel button.persona-profile-tile:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
 #panel .character-tarot-tile .identity-avatar-wrap{width:100%;height:auto;max-width:148px;aspect-ratio:var(--portrait-ratio,120/186);position:relative;padding:4px;box-sizing:border-box;overflow:hidden;border-radius:6px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
 #panel .character-tarot-tile .identity-avatar-wrap::after{content:"";position:absolute;inset:0;background:var(--tarot-frame) center/100% 100% no-repeat;pointer-events:none}
 #panel .character-tarot-tile .identity-avatar-wrap>:is(.identity-portrait,.library-cover){border:0;border-radius:4px;min-height:0}
@@ -936,3 +936,14 @@ body[data-theme="light"] .migration-libraries [data-audit="success"]{color:#396c
 .definition-preview{margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:6px;font:14px/1.6 var(--prose-font);overflow-wrap:anywhere;white-space:pre-line}
 .definition-preview p,.definition-preview blockquote,.definition-preview h1,.definition-preview h2,.definition-preview h3,.definition-preview h4{margin:0 0 8px}
 .definition-preview blockquote{border-left:1px solid var(--line);padding-left:10px;color:var(--muted)}
+
+
+/* Compact character catalog controls and per-card favorite state. */
+#panel .identity-create-actions.character-create-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#panel .character-create-actions>button svg{width:18px;height:18px;margin:auto}
+#panel .character-filters{margin:0 0 12px}
+#panel .character-filters[hidden]{display:none!important}
+.character-tile-shell{position:relative;min-width:0;display:grid;justify-items:center;gap:2px}
+#panel .character-tile-shell .character-favorite{position:absolute;top:7px;left:7px;z-index:2;min-height:28px;width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:17px;line-height:1;color:var(--ink);background:color-mix(in srgb,var(--surface) 72%,transparent);border:1px solid var(--line);border-radius:50%;opacity:.65}
+#panel .character-tile-shell .character-favorite[aria-pressed="true"]{opacity:1;color:var(--accent)}
+.character-chat-count{font:10px/1.3 var(--ui-font);color:var(--muted)}

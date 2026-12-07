@@ -114,3 +114,14 @@ test('character definition Markdown preview preserves source on save and reopen'
  const field=page.locator('.definition-editor').filter({has:page.getByLabel('Описание',{exact:true})});await field.getByRole('button',{name:'✧ Предпросмотр'}).click();await expect(field.locator('.definition-preview h1')).toHaveText('Origin');await expect(field.locator('.definition-preview strong')).toHaveText('Silver');
  await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await page.locator('.identity-card').filter({hasText:name}).click();await expect(page.getByLabel('Описание',{exact:true})).toHaveValue(source);
 });
+
+test('character catalog icon toolbar, filters, favorites and alphabetical sorting',async({page})=>{
+ await page.goto('/');const suffix=randomUUID(),names=['Zeta '+suffix,'Alpha '+suffix];const headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ for(const name of names){const r=await page.request.post('/api/identity',{headers,data:{kind:'character',payload:{name}}});expect(r.ok()).toBeTruthy()}
+ await panel(page,'Персонажи');await expect(page.locator('.character-create-actions>button')).toHaveCount(3);
+ await page.getByRole('button',{name:'Сортировка и фильтры'}).click();await page.getByLabel('Поиск по имени').fill(suffix);
+ await page.getByLabel('Сортировка персонажей').selectOption('name');await expect(page.locator('.character-tarot-name')).toHaveText([names[1],names[0]]);
+ await page.getByRole('button',{name:'В избранное: '+names[0],exact:true}).click();await expect(page.getByRole('button',{name:'Убрать из избранного: '+names[0],exact:true})).toBeVisible();
+ await page.getByLabel('Фильтр персонажей').selectOption('favorite');await expect(page.locator('.character-tarot-name')).toHaveText([names[0]]);
+ await page.getByLabel('Фильтр персонажей').selectOption('empty');await expect(page.locator('.character-tarot-name')).toHaveText([names[1],names[0]]);
+});

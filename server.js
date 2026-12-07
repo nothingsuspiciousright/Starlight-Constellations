@@ -308,7 +308,15 @@ const server=createServer(async(req,res)=>{
     if(url.pathname.startsWith('/api/identity')){
      try{
       const p=url.pathname.split('/'),id=p[3],valid=/^[a-f0-9]{32}$/.test(id||'');
-      if(req.method==='GET'&&url.pathname==='/api/identity'){json(res,200,await identity.list());return}
+      if(req.method==='GET'&&url.pathname==='/api/identity'){
+       const result=await identity.list();
+       if(url.searchParams.get('characterStats')==='1'){
+        const data=await narrative.list(),stats=new Map();
+        for(const story of data.stories){const id=story.identity?.character;if(!id)continue;const s=stats.get(id)??{chatCount:0,lastStoryUpdate:null};s.chatCount++;if(story.updatedAt&&(!s.lastStoryUpdate||story.updatedAt>s.lastStoryUpdate))s.lastStoryUpdate=story.updatedAt;stats.set(id,s)}
+        for(const item of result.items)if(item.kind==='character')Object.assign(item,stats.get(item.id)??{chatCount:0,lastStoryUpdate:null});
+        result.storyWarnings=data.warnings;
+       }
+       json(res,200,result);return}
       if(req.method==='GET'&&valid&&p.length===4){json(res,200,await identity.get(id));return}
       if(req.method==='GET'&&p.length===5&&id==='asset'){
        const a=await identity.asset(p[4]);res.writeHead(200,{'Content-Type':a.type,'Content-Length':a.bytes.length,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':'private, max-age=86400'});res.end(a.bytes);return
