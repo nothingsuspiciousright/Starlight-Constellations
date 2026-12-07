@@ -61,3 +61,28 @@ test('explicit user history rename is exact, role and range limited, and undoabl
  const a=rows(await exported(story,id,v.revision));assert.deepEqual(a.map(x=>x.name),['Gretel','Mell','Gretel','Other','Mell']);assert.deepEqual(a.map(x=>x.mes),rows(prior).map(x=>x.mes));assert.deepEqual((await story.snapshot(id)).rowIds,ids);
  v=await story.mutate(id,{revision:v.revision,op:'undo'});assert.equal(await exported(story,id,v.revision),prior);
 });
+
+test('bounded ordered history reads preserve exact original rows and revision isolation',async t=>{
+ const {story,lib}=await setup(t);
+ const records=Array.from({length:33},(_,i)=>JSON.stringify({mes:'Message '+i,is_user:i%2===0,swipes:['Alternative '+i],extra:{fixture:i}}));
+ const header=JSON.stringify({chat_metadata:{fixture:true}});
+ const {entry}=await lib.importStream(Readable.from([Buffer.from([header,...records].join('\n')+'\n')]),'Ordered.jsonl');
+ let v=await story.create({source:entry.id});const id=v.id,rev=v.revision,ids=(await story.snapshot(id)).rowIds;
+ const iterator=story.contextRows(id,rev);const first=await iterator.next();assert.equal(first.value.mes,'Message 0');
+ v=await story.mutate(id,{revision:rev,op:'edit',message:ids[10],text:'Edited later revision'});
+ const read=[first.value];for await(const row of iterator)read.push(row);
+ assert.deepEqual(read.map(r=>r.mes),records.map(r=>JSON.parse(r).mes));assert.deepEqual(read.map(r=>r._memoryRef.id),ids);
+ assert.equal(await exported(story,id,rev),[header,...records].join('\n')+'\n');
+ const fresh=[];for await(const row of story.contextRows(id,v.revision))fresh.push(row);
+ assert.equal(fresh[10].mes,'Edited later revision');assert.notEqual(fresh[10]._memoryRef.hash,read[10]._memoryRef.hash);
+});
+test('ordered prefetch does not hide corruption or leak rejection when consumer stops early',async t=>{
+ const {story,lib,data}=await setup(t);
+ const records=Array.from({length:12},(_,i)=>JSON.stringify({mes:'Record '+i}));
+ const {entry}=await lib.importStream(Readable.from([Buffer.from(records.join('\n')+'\n')]),'Corruption.jsonl');
+ const v=await story.create({source:entry.id}),manifest=JSON.parse(await readFile(join(data,'stories',v.id,'0000000000.json'),'utf8'));
+ await writeFile(join(data,'objects',manifest.rows[3].hash+'.json'),'bad checksum');
+ const short=story.contextRows(v.id,v.revision);assert.equal((await short.next()).value.mes,'Record 0');await short.return();
+ const seen=[];await assert.rejects(async()=>{for await(const row of story.contextRows(v.id,v.revision))seen.push(row.mes)},/Object checksum mismatch/);
+ assert.deepEqual(seen,['Record 0','Record 1','Record 2']);
+});
