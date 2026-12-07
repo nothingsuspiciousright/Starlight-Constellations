@@ -461,3 +461,5 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - Owner-approved P09.9 scope: include background images (and verified chat bindings); exclude themes, custom CSS, appearance/UI preferences and data of other extensions. Chronicle/Genesis/Anima/Identity Registry/Summary remain explicitly included. No unsupported group conversion or source writes.
 - [x] P09.9a initial preflight: local read-only directory inventory, profile selection, bounded counts and settings count-only parsing, explicit limitations, cancellable UI. CI pending. No import yet.
 - [ ] P09.9b: manifest and content validation, transactional copy, stable ID/reference mapping, dedup and recovery; Chronicle browser-state export adapter; round-trip and real migration acceptance.
+
+- [ ] Publish verified 534-file bundle in private dev via `npm run linguistic:vendor -- <local Chronicle path> --publish`; bundled-runtime support and hash checks implemented; connector transfer incomplete. Then test normal updater + real full-pack benchmark.
