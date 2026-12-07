@@ -1,0 +1,22 @@
+// Persistent parent for graceful server restart; works on Windows and Termux.
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {registerUpdaterSession} from '../lib/updater.js';
+const cwd=fileURLToPath(new URL('../',import.meta.url));
+let session,child,stopping=false,first=true;
+try{session=await registerUpdaterSession(cwd)}catch(e){console.error('Starlight launcher:',e.public?e.message:'Could not register launcher');process.exit(1)}
+const stop=signal=>{stopping=true;try{child?.kill(signal)}catch{}};
+process.on('SIGINT',()=>stop('SIGINT'));process.on('SIGTERM',()=>stop('SIGTERM'));
+try{
+ while(!stopping){
+  const args=first?process.argv.slice(2):process.argv.slice(2).filter(x=>x!=='--open'&&x!=='--mobile');first=false;
+  const env={...process.env,STARLIGHT_SUPERVISOR_PID:String(process.pid),STARLIGHT_SUPERVISOR_SESSION:session?.id??''};
+  const result=await new Promise(resolve=>{
+   child=spawn(process.execPath,['server.js',...args],{cwd,env,stdio:'inherit'});
+   child.once('error',()=>resolve({code:1}));child.once('exit',(code,signal)=>resolve({code,signal}));
+  });
+  child=null;if(stopping)break;
+  if(result.code===75&&session){console.log('✧ Restarting updated Starlight…');continue}
+  process.exitCode=result.code??1;break;
+ }
+}finally{await session?.close()}

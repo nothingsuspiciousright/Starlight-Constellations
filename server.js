@@ -1,4 +1,6 @@
 import {scanMigration} from './lib/migration-scan.js';
+import {inspectUpdate,applyUpdate} from './lib/updater.js';
+import {randomUUID} from 'node:crypto';
 import {createMigrationSnapshot} from './lib/migration-copy.js';
 import {join as joinPath} from 'node:path';
 import {createLinguisticInstaller} from './lib/linguistic-installer.js';
@@ -22,7 +24,7 @@ import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import {fileURLToPath} from 'node:url';
 import {createLibrary,LibraryError,MAX_BYTES} from './lib/library-store.js';
-const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/migration.js',['migration.js','text/javascript']],['/linguistic-install.js',['linguistic-install.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/lore-core.js',['lore-core.js','text/javascript']],['/lore-editor.js',['lore-editor.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/regex-core.js',['regex-core.js','text/javascript']],['/regex-studio.js',['regex-studio.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
+const routes=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/reader.js',['reader.js','text/javascript']],['/loading.js',['loading.js','text/javascript']],['/updater.js',['updater.js','text/javascript']],['/migration.js',['migration.js','text/javascript']],['/linguistic-install.js',['linguistic-install.js','text/javascript']],['/reader-worker.js',['reader-worker.js','text/javascript']],['/reader-core.js',['reader-core.js','text/javascript']],['/shell.js',['shell.js','text/javascript']],['/theme-core.js',['theme-core.js','text/javascript']],['/spectrum.js',['spectrum.js','text/javascript']],['/memory.js',['memory.js','text/javascript']],['/summary.js',['summary.js','text/javascript']],['/observatory.js',['observatory.js','text/javascript']],['/connections.js',['connections.js','text/javascript']],['/mobile',['mobile.html','text/html']],['/mobile.css',['mobile.css','text/css']],['/mobile.js',['mobile.js','text/javascript']],['/library.js',['library.js','text/javascript']],['/narrative.js',['narrative.js','text/javascript']],['/identity.js',['identity.js','text/javascript']],['/lore-core.js',['lore-core.js','text/javascript']],['/lore-editor.js',['lore-editor.js','text/javascript']],['/manuscript-core.js',['manuscript-core.js','text/javascript']],['/manuscript.js',['manuscript.js','text/javascript']],['/regex-core.js',['regex-core.js','text/javascript']],['/regex-studio.js',['regex-studio.js','text/javascript']],['/display-regex.js',['display-regex.js','text/javascript']],['/display-regex-worker.js',['display-regex-worker.js','text/javascript']]]);
 const port=Number(process.env.PORT||8787);
 const root=process.env.STARLIGHT_DATA||fileURLToPath(new URL('./.starlight-data/',import.meta.url));
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
@@ -37,9 +39,43 @@ const chronicles=createChronicleService(root,narrative,observatory);
 const extractEvidence=createEvidenceService(narrative,observatory);
 const seedDemo=createDemoSeeder(library,identity,narrative);
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
-createServer(async(req,res)=>{
+const project=fileURLToPath(new URL('./',import.meta.url)),instance=randomUUID();
+const version=JSON.parse(await readFile(new URL('./package.json',import.meta.url),'utf8')).version;
+const supervisorPid=Number(process.env.STARLIGHT_SUPERVISOR_PID),supervisorSession=process.env.STARLIGHT_SUPERVISOR_SESSION;
+const supervised=!!supervisorSession&&supervisorPid===process.ppid;
+let activeRequests=0,updating=false,checking=false,restarting=false;
+function restartUpdatedServer(){if(restarting)return;restarting=true;server.close(()=>process.exit(75));setTimeout(()=>process.exit(75),8000).unref()}
+const server=createServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
+    if(url.pathname==='/api/update/status'||url.pathname==='/api/update/check'||url.pathname==='/api/update/apply'){
+     try{
+      if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      if(url.pathname.endsWith('/status')){
+       if(req.method!=='GET')throw new LibraryError('GET required',405);
+       json(res,200,{instance,version,supervised,updating});return;
+      }
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>4096)throw new LibraryError('Request too large',413);chunks.push(chunk)}
+      let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(updating||checking)throw new LibraryError('Update operation already running',409);
+      if(url.pathname.endsWith('/check')){
+       checking=true;try{json(res,200,{...await inspectUpdate(project,{fetchRemote:true}),version,instance,supervised})}finally{checking=false}return;
+      }
+      if(!supervised)throw new LibraryError('Start Starlight using npm start or the updated BAT launcher',409);
+      if(b?.consent!==true)throw new LibraryError('Explicit update confirmation required');
+      if(activeRequests)throw new LibraryError('An operation is still running. Finish generation, imports or saves and retry.',409);
+      updating=true;
+      try{
+       const value=await applyUpdate(project,{expected:b.expected,target:b.target,session:supervisorSession,pid:supervisorPid});
+       res.once('finish',restartUpdatedServer);res.once('close',restartUpdatedServer);
+       if(!res.destroyed)json(res,200,{...value,instance,restarting:true});else restartUpdatedServer();
+      }catch(e){updating=false;throw e}
+     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:e.public?e.status:500,{error:e instanceof LibraryError||e.public?e.message:'Update unavailable; no forced reset performed'})}return;
+    }
+    if(updating){json(res,503,{error:'Starlight is updating; retry after restart'});return}
+    activeRequests++;
+    try{
     if(url.pathname==='/api/migration/browser'){
      try{
       if(req.method!=='GET'||req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
@@ -283,4 +319,6 @@ createServer(async(req,res)=>{
     if(req.method!=='GET'||!route){res.writeHead(404);res.end('Not found');return}
     try{const data=await readFile(new URL('./public/'+route[0],import.meta.url));res.writeHead(200,{'Content-Type':route[1]+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; worker-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors "+(pathname==='/'?"'self'":"'none'")+"; frame-src 'self'; base-uri 'none'"});res.end(data)}
     catch{res.writeHead(500);res.end('Read error')}
-}).listen(port,'127.0.0.1',()=>{const url='http://127.0.0.1:'+port;console.log('First Light: '+url);if(process.argv.includes('--open')&&process.platform==='win32'){const child=spawn('explorer.exe',[url+(process.argv.includes('--mobile')?'/mobile':'')],{detached:true,stdio:'ignore'});child.on('error',()=>console.log('Open the URL manually.'));child.unref()}});
+    }finally{activeRequests--}
+});
+server.listen(port,'127.0.0.1',()=>{const url='http://127.0.0.1:'+port;console.log('First Light: '+url);if(process.argv.includes('--open')&&process.platform==='win32'){const child=spawn('explorer.exe',[url+(process.argv.includes('--mobile')?'/mobile':'')],{detached:true,stdio:'ignore'});child.on('error',()=>console.log('Open the URL manually.'));child.unref()}});

@@ -6,6 +6,7 @@ import {mountObservatory} from './observatory.js';
 import {mountLibrary} from './library.js';
 import {beginLoading} from './loading.js';
 import {mountMigration} from './migration.js';
+import {mountUpdater} from './updater.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {openStory,currentStory,generateOpening,createCharacterStory} from './narrative.js';
 import {mountConnections,selectedConnection} from './connections.js';
@@ -115,7 +116,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='providers')mountConnections(content,currentStory());
  if(id==='observatory'){mountObservatory(content,currentStory());realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='migration')mountMigration(content);
- if(id==='settings'){mountLinguisticInstall(content);section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona')b.prepend(el('span','persona-star-glyph'));b.append(el('small','',['appearance','summary','memory'].includes(key)?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
+ if(id==='settings'){mountUpdater(content);mountLinguisticInstall(content);section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona')b.prepend(el('span','persona-star-glyph'));b.append(el('small','',['appearance','summary','memory'].includes(key)?'Настройки работают':'Панель / макет'));grid.append(b)}content.append(grid)}
  for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t),el('span','tag','ПЛАН · МАКЕТ'));grid.append(card)}content.append(grid)}
  }
  if(!panel.open)panel.showModal();content.scrollTop=0;

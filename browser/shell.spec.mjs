@@ -19,3 +19,17 @@ test('Velvet has bounded motion and respects reduced motion',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});expect(await b.evaluate(e=>getComputedStyle(e).transitionDuration)).toBe('0s');
  await b.click();await expect(page.locator('#panel')).toBeVisible();await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.locator('#panel')).toBeHidden();
 });
+
+test('native updater checks configured branch and requires explicit confirmation',async({page})=>{
+ let calls=0;
+ await page.route('**/api/update/status',r=>r.fulfill({json:{version:'0.5.0-dev.10',instance:'old',supervised:true,updating:false}}));
+ await page.route('**/api/update/check',r=>{calls++;return r.fulfill({json:{version:'0.5.0-dev.10',instance:'old',supervised:true,branch:'dev/first-light-0.0.2',head:'a'.repeat(40),target:'b'.repeat(40),behind:2,available:true,blocked:null}})});
+ let applied=0;await page.route('**/api/update/apply',r=>{applied++;return r.fulfill({status:409,json:{error:'fixture only'}})});
+ await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
+ await expect(page.getByText('✧ Starlight Updater',{exact:true})).toBeVisible();
+ const apply=page.getByRole('button',{name:'Обновить и перезапустить',exact:true});await expect(apply).toBeDisabled();
+ await page.getByRole('button',{name:'Проверить обновления',exact:true}).click();
+ await expect(apply).toBeEnabled();await expect(page.getByText(/Доступно обновление · 2/)).toBeVisible();expect(calls).toBe(1);
+ page.once('dialog',d=>d.dismiss());await apply.click();expect(applied).toBe(0);
+ page.once('dialog',d=>d.accept());await apply.click();await expect(page.getByText('fixture only')).toBeVisible();expect(applied).toBe(1);
+});

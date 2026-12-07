@@ -67,3 +67,7 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Silver Grimoire & Horizon](docs/SILVER-GRIMOIRE-HORIZON.md) — visual family and appearance profiles.
 - [Spectrum Engine](docs/SPECTRUM-ENGINE.md) — local prompt compilation and preset editor.
 - [First Generation](docs/FIRST-GENERATION.md) — local OpenAI-compatible connection and generation.
+
+## In-app updates
+
+Use **Settings → Starlight Updater** after installing the first updater-enabled release and starting with the revised BAT or `npm start`. See [Updater safety and troubleshooting](docs/UPDATER.md). Updates stay on your current Git tracking branch.
