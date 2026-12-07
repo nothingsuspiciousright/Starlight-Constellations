@@ -60,3 +60,22 @@ test('saved swipe does not reload unchanged reader rows',async({page})=>{
   const result=await page.evaluate(async()=>{const {chronicleConnection,CURRENT_AUX_PROFILE}=await import('/connections.js');return [chronicleConnection(CURRENT_AUX_PROFILE,'fixture'),chronicleConnection(CURRENT_AUX_PROFILE,'another'),chronicleConnection(CURRENT_AUX_PROFILE,'manual'),chronicleConnection('story','fixture')]});
   expect(result[0].model).toBe('global-model');expect(result[0].media).toBe(false);expect(result[0].key).toBe('');expect(result[1].model).toBe('global-model');expect(result[2].model).toBe('global-model');expect(result[3].model).toBe('story-model');
  });
+
+test('Velvet streaming retains latest lazy recap and transfers saved fold ownership',async({page})=>{
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+  const {renderManuscript,reconcileStream}=await import('/manuscript.js');
+  const liveFolds=new Set(),savedFolds=new Set(),host=document.createElement('div');host.className='live-content';document.body.append(host);
+  const make=(text,chosen,folds)=>{const n=document.createElement('div');n.className='live-content';renderManuscript(n,{id:5,role:'assistant',chosen,text},'story',folds);return n};
+  reconcileStream(host,make('<ru>First.</ru><en>Old</en>',0,liveFolds));
+  const first=host.querySelector('details');
+  reconcileStream(host,make('<ru>First. Second.</ru><en>Latest complete recap.</en>',0,liveFolds));
+  const stable=host.querySelector('details')===first;
+  first.open=true;await new Promise(r=>setTimeout(r,60));const latest=first.querySelector('.fold-content').textContent;
+  reconcileStream(host,make('<ru>First. Second.</ru><en>Final saved recap.</en>',1,savedFolds),{final:true});
+  const saved=host.querySelector('details');await new Promise(r=>setTimeout(r,60));
+  const result={stable,latest,final:saved.querySelector('.fold-content').textContent,open:saved.open,replaced:saved!==first,folds:[...savedFolds]};
+  host.remove();return result;
+ });
+ expect(result.stable).toBe(true);expect(result.latest).toBe('Latest complete recap.');expect(result.final).toBe('Final saved recap.');expect(result.open).toBe(true);expect(result.replaced).toBe(true);expect(result.folds.some(x=>x.startsWith('5:1:'))).toBe(true);
+});

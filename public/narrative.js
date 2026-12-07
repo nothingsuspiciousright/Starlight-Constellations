@@ -258,7 +258,8 @@ async function generate(mode,clearCommand=false){
  armChime();const magic=prepareMagic(a,mode);
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
  let saved=null,partial='',shown=0,model=config.model,pendingFrame=0;
- const paint=()=>{pendingFrame=0;if(!valid())return;shown=streamCut(partial,shown,document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches);updateLive(partial.slice(0,shown),model);if(shown<partial.length)pendingFrame=setTimeout(paint,42)};
+ const reducedMotion=()=>document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const paint=()=>{pendingFrame=0;if(!valid())return;shown=streamCut(partial,shown,reducedMotion());updateLive(partial.slice(0,shown),model);if(shown<partial.length)pendingFrame=setTimeout(paint,42)};
  const valid=()=>active?.id===a.id&&serial===ticket;
  try{
   const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,draft:mode==='send'?value:'',connection:config,magic,allowMedia:config.media&&count>0})});
@@ -275,7 +276,7 @@ async function generate(mode,clearCommand=false){
   try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved)throw Error('Ответ не сохранён. Проверь историю перед повтором.');
   finishMagic(a,mode,value,partial,magic);
-  if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
+  if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&!reducedMotion()&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
   if(valid()){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    const adopted=await adoptRevision(a,saved.revision,ticket);const restored=adopted===null?await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id):adopted;if(restored&&active?.id===a.id&&!controller.signal.aborted)playChime();

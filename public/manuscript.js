@@ -51,7 +51,10 @@ const labels={location:'',date:'',time:'',time_of_day:'',weather:'',temperature:
 function details(kind,text,label,rowId,index,folds,accents=true){
  const d=el('details','recap manuscript-'+kind),key=rowId+':'+index+':'+kind;
  d.append(el('summary','',label));const content=el('div','fold-content');d.append(content);let rendered=false;
- const fill=()=>{if(!rendered){markdown(content,text,null,false,kind==='recap'&&accents);rendered=true}};d.open=folds.has(key);if(d.open)fill();d.addEventListener('toggle',()=>{if(d.open){folds.add(key);if(folds.size>2000)folds.delete(folds.values().next().value);fill()}else folds.delete(key)});return d;
+ const fill=()=>{if(!rendered){content.replaceChildren();markdown(content,text,null,false,kind==='recap'&&accents);rendered=true}};
+ d.foldSource={text,accents,key};
+ d.adoptFold=next=>{const src=next.foldSource;if(!src||src.key!==key)return false;if(text!==src.text||accents!==src.accents){text=src.text;accents=src.accents;d.foldSource={...src};if(d.open){const fresh=el('div','fold-content');markdown(fresh,text,null,false,kind==='recap'&&accents);reconcileStream(content,fresh);rendered=true}else rendered=false}return true};
+ d.open=folds.has(key);if(d.open)fill();d.addEventListener('toggle',()=>{if(d.open){folds.add(key);if(folds.size>2000)folds.delete(folds.values().next().value);fill()}else folds.delete(key)});return d;
 }
 export function renderManuscript(article,row,mode,folds,config){
  const native=nativeSettings(config);
@@ -83,20 +86,24 @@ export function renderManuscript(article,row,mode,folds,config){
  if(mode!=='book'&&row.role==='assistant'){const refs=safeReferences(row.references);if(refs.length){const d=el('details','recap celestial-references');d.append(el('summary','','✧ Celestial References · '+refs.length));const list=el('div','fold-content');for(const r of refs){const link=el('a','celestial-reference',r.title||new URL(r.url).hostname);link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';list.append(link)}d.append(list);article.append(d)}}
 }
 
-export function reconcileStream(host,next){
- const motion=()=>document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function reconcileStream(host,next,{final=false}={}){
+ const motion=!final&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  function sync(a,b){
   if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
   if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return}
   if(a.className!==b.className||a.classList?.contains('legacy-inline')&&a.getAttribute('style')!==b.getAttribute('style')){a.replaceWith(b);return}
-  if(a.tagName==='DETAILS'&&!a.open&&a.querySelector('summary')?.textContent===b.querySelector('summary')?.textContent)return;
+  if(a.tagName==='DETAILS'&&b.foldSource){
+   // The saved row must own its real fold key and listener, not the temporary one.
+   if(!final&&a.adoptFold?.(b))return;
+   b.open=a.open;a.replaceWith(b);return;
+  }
   const children=[...a.childNodes],incoming=[...b.childNodes];
   if(incoming.every(x=>x.nodeType===3)&&children.every(x=>x.nodeType===3||x.classList?.contains('stream-ink'))){
    const value=b.textContent,old=a.textContent;if(value===old)return;
-   if(value.startsWith(old)&&motion()&&!a.closest('summary,code,pre,.drop-cap')){
+   if(value.startsWith(old)&&motion&&!a.closest('summary,code,pre,.drop-cap')){
     const tail=el('span','stream-ink',value.slice(old.length));a.append(tail);
-    const settle=()=>{if(tail.isConnected){tail.replaceWith(document.createTextNode(tail.textContent));a.normalize()}};
-    tail.addEventListener('animationend',settle,{once:true});setTimeout(settle,350);return;
+    let timer;const settle=()=>{clearTimeout(timer);if(tail.isConnected){tail.replaceWith(document.createTextNode(tail.textContent));a.normalize()}};
+    tail.addEventListener('animationend',settle,{once:true});timer=setTimeout(settle,350);return;
    }
    a.textContent=value;return
   }
