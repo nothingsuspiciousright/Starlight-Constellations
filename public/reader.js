@@ -248,7 +248,7 @@ function jump(id){
 }
 export function openHistory(f,options=null){
  if(!(f instanceof File))return;
- save();epoch++;worker?.terminate();reset();working=options;configureDisplay();initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').disabled=false;
+ save();epoch++;worker?.terminate();reset();working=options;configureDisplay();initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').hidden=false;$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
  worker.onerror=e=>{status.classList.remove('quiet-status');status.textContent='Ошибка чтения: '+e.message;pending.clear();readingWindow=null};
  worker.onmessage=({data:m})=>{
@@ -286,7 +286,7 @@ mode.addEventListener('change',setMode);$('book-toggle').onclick=()=>{mode.value
 try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw','book'].includes(saved))mode.value=saved}catch{}setMode();
 function configureDisplay(){clearRegexNotice();const target=epoch;display.configure(working?.preset??null).then(ok=>{if(ok&&target===epoch){for(const row of cache.values())delete row.displayText;for(const [id,node] of nodes){const row=liveRow(id)||cache.get(id);if(row&&node.dataset.temporary!=='true')replaceRow(id,row)}schedule()}})}
 document.addEventListener('starlight:display-rules',configureDisplay);
-export function closeHistory(character=null){save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent=character?'Новая история · '+character.name:'История закрыта. Исходный файл не изменён.';document.dispatchEvent(new CustomEvent('starlight:closed',{detail:{character}}))}
+export function closeHistory(character=null){save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').hidden=true;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent=character?'Новая история · '+character.name:'История закрыта. Исходный файл не изменён.';document.dispatchEvent(new CustomEvent('starlight:closed',{detail:{character}}))}
 $('cancel').onclick=()=>closeHistory();
 window.addEventListener('pagehide',save);
 function diagnosticReport(){return {version:'0.4.0-dev.4',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix[count]||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
