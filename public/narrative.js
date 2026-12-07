@@ -263,12 +263,12 @@ async function generate(mode,clearCommand=false){
  const valid=()=>active?.id===a.id&&serial===ticket;
  try{
   const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,draft:mode==='send'?value:'',connection:config,magic,allowMedia:config.media&&count>0})});
-  if(!response.ok||!response.body)throw Error('Локальный HTTP '+response.status);
+  if(!response.ok||!response.body){let detail='';try{const v=await response.json();if(typeof v.error==='string')detail=v.error.slice(0,600)}catch{}throw Error('Локальный HTTP '+response.status+(detail?' · '+detail:''))}
   const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
   const event=line=>{
    const e=JSON.parse(line);
    if(e.type==='error')throw Error(e.message);
-   if(e.type==='saved'){saved=e;return}
+   if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;return}
    if(!valid())return;
    if(e.type==='request'&&e.model)model=e.model;
    if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,42)}
@@ -281,7 +281,12 @@ async function generate(mode,clearCommand=false){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    const adopted=await adoptRevision(a,saved.revision,ticket);const restored=adopted===null?await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id):adopted;if(restored&&active?.id===a.id&&!controller.signal.aborted)playChime();
   }
- }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
+ }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;if(saved){
+   // The server has committed this turn. Never present it as an unsaved retry.
+   if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
+   let restored=false;try{const adopted=await adoptRevision(a,saved.revision,ticket);restored=adopted===null?await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>valid()):adopted}catch{}
+   if(!restored&&valid())updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');
+  }else updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
  finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true)}
 }
 function commandStatus(text){$('status').classList.remove('quiet-status');$('status').textContent=text}

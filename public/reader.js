@@ -114,7 +114,7 @@ function decorateMarks(article,row){
 document.addEventListener('starlight:luminance',()=>{for(const [id,node] of nodes){const row=cache.get(id);if(row&&node.dataset.temporary!=='true')decorateMarks(node,row)}});
 const regexNotice=document.createElement('button');regexNotice.type='button';regexNotice.className='regex-compat-notice';regexNotice.hidden=true;status.after(regexNotice);let regexNoticeRefs=[];
 function clearRegexNotice(){regexNoticeRefs=[];regexNotice.hidden=true;regexNotice.textContent=''}
-function showRegexNotice(refs){regexNoticeRefs.push(...refs);regexNotice.textContent='Native compatibility · HTML display skipped: '+[...new Set(regexNoticeRefs.map(x=>x.name))].join(', ')+' ↗';regexNotice.title='Открыть и подсветить эти регексы';regexNotice.hidden=false;}
+function showRegexNotice(refs){const seen=new Set(regexNoticeRefs.map(x=>JSON.stringify(x)));for(const ref of refs){const key=JSON.stringify(ref);if(!seen.has(key)){seen.add(key);regexNoticeRefs.push(ref)}}regexNotice.textContent='Native compatibility · HTML display skipped: '+[...new Set(regexNoticeRefs.map(x=>x.name))].join(', ')+' ↗';regexNotice.title='Открыть и подсветить эти регексы';regexNotice.hidden=false;}
 regexNotice.onclick=()=>{const refs=regexNoticeRefs.slice();clearRegexNotice();document.dispatchEvent(new CustomEvent('starlight:regex-diagnostic',{detail:{refs}}))};
 const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;if(!liveRow(row.id)&&value!==row.text)replaceRow(row.id,row);schedule()},(message,refs)=>{if(refs?.length){showRegexNotice(refs);return}status.classList.remove('quiet-status');status.textContent=message});
 let signature='',identity='',saveTimer=0,started=0,firstText=false,origin=0,segment=null,restore=null,width=0,resizeFrame=0;
@@ -410,7 +410,7 @@ function reset(){
  clearErase();closeMargin();
  activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);syncSoundscapeScene([]);activeHeader?.removeAttribute('data-header-current');activeHeader=null;
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
- live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.reset();
+ live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.close();clearSwipe();swipeClick=null;
  for(const node of nodes.values())observer.unobserve(node);
  nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
  epigraph=null;view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new HeightIndex([]);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';

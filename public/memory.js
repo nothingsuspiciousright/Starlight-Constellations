@@ -12,17 +12,17 @@ function note(host,t){host.append(el('p','panel-note',t))}
 function download(data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='starlight-memory.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 export function mountMemory(parent,mode){
  const root=el('div','memory-view'+(mode==='memory'?' chronicle-native':'')),status=el('p','library-status'),body=el('div','memory-body');root.append(status,body);parent.append(root);
- let story=currentStory(),busy=false,seq=0,streamController=null;
+ let story=currentStory(),busy=false,seq=0,streamController=null,disposed=false;
  if(!story||story.assistant){note(body,'Открой рабочую RP-историю. Для Assistant сюжетная память не используется.');return}
- const same=()=>root.isConnected&&currentStory()?.id===story.id;
- const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){streamController?.abort();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+ const same=()=>!disposed&&root.isConnected&&currentStory()?.id===story.id;
+ const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){disposed=true;seq++;streamController?.abort();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
  async function load(){
   const n=++seq,headers={'X-Starlight-Import':'1'};
   const r=await fetch('/api/stories/'+story.id+'/memory',{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
   let jobState=null;if(mode==='memory'){try{const j=await fetch('/api/chronicle?story='+story.id,{headers});if(!j.ok)throw Error('Checkpoint · HTTP '+j.status);jobState=await j.json()}catch(e){jobState={error:e.message}}}
   if(!same()||n!==seq)return;if(data.revision!==story.revision||jobState?.revision!==undefined&&jobState.revision!==story.revision)throw Error('История изменилась. Открой панель заново.');paint(data,jobState)
  }
- const run=fn=>async()=>{if(busy)return;busy=true;try{await fn()}catch(e){if(root.isConnected)status.textContent=e.message}finally{busy=false}};
+ const run=fn=>async()=>{if(busy||!same())return;busy=true;try{await fn()}catch(e){if(same())status.textContent=e.name==='AbortError'?'Запрос остановлен':e.message}finally{busy=false}};
  const action=a=>run(async()=>{story=await saveMemory(story,a);if(!same())return;await load();status.textContent='✧ Сохранено'});
  function auxiliary(host,draft,t,kind){
   const aux=details(host,'✧ Вспомогательная модель');
@@ -30,21 +30,21 @@ export function mountMemory(parent,mode){
   const profile=select(aux,'Отдельный профиль',[['','Выбери профиль'],...auxiliaryProfiles().map(p=>[p.id,p.name+' · '+p.model])],pref.profile||'');
   const context=field(aux,'Контекст вспомогательной модели',pref.context??100000,'number'),maxOutput=field(aux,'Макс. output',pref.maxOutput??8192,'number'),prompt=field(aux,'Дополнительный промпт',pref.prompt||'','textarea');
   note(aux,'Только выбранный исходный диапазон, без RP-пресета и медиа. Запрос может расходовать квоту; результат останется в редакторе до явного сохранения и применения.');
-  let controller=null;
+  
   button(aux,'Сгенерировать черновик',run(async()=>{
    const connection=auxiliaryConnection(profile.value);if(!connection)throw Error('Выбери отдельный профиль');
    if(t.value!==draft.text&&!confirm('Заменить несохранённый текст результатом генерации?'))return;
    if(!confirm('Отправить выбранный диапазон вспомогательной модели?'))return;
    const expected={...story};const options={profile:profile.value,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value};
    try{localStorage.setItem(prefKey,JSON.stringify(options))}catch{}
-   controller=new AbortController();status.textContent='✧ Генерация черновика…';
+   streamController=new AbortController();const controller=streamController;status.textContent='✧ Генерация черновика…';
    try{const r=await fetch('/api/memory/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:expected.id,revision:expected.revision,kind,draftId:draft.id,connection,context:options.context,maxOutput:options.maxOutput,prompt:options.prompt})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка вспомогательной генерации');
     if(!same()||currentStory()?.revision!==expected.revision||!t.isConnected)return;
     if(v.draftId!==draft.id||v.revision!==expected.revision)throw Error('Источник изменился');
     t.value=v.text;status.textContent='✧ Результат в редакторе · '+v.model+' · сначала сохрани черновик';
-   }finally{controller=null}
+   }finally{if(streamController===controller)streamController=null}
   }));
-  button(aux,'Остановить',()=>controller?.abort());
+  button(aux,'Остановить',()=>streamController?.abort());
  }
  function chronicleProfile(host,saved=null){
   const prefKey='starlight-memory-aux:'+story.id+':chronicle';let pref={};try{pref=JSON.parse(localStorage.getItem(prefKey)||'{}')||{}}catch{}

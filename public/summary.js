@@ -14,16 +14,16 @@ async function json(url,body){const r=await fetch(url,body===undefined?{headers:
 function section(host,t){const a=el('section','panel-card');a.append(el('h3','',t));host.append(a);return a}
 export function mountSummary(parent,openProfiles,openLegacy){
  const root=el('div','summary-native memory-view'),status=el('p','library-status'),body=el('div','memory-body');root.append(status,body);parent.append(root);
- let story=currentStory(),busy=false,controller=null,prefs=readPrefs(),seq=0;
+ let story=currentStory(),busy=false,controller=null,prefs=readPrefs(),seq=0,disposed=false;
  if(!story||story.assistant){note(body,'Открой рабочую RP-историю.');return}
  if(!Array.isArray(prefs.micro))prefs.micro=[];
- const same=()=>root.isConnected&&currentStory()?.id===story.id;
+ const same=()=>!disposed&&root.isConnected&&currentStory()?.id===story.id;
  const dialog=parent.closest('dialog');
- const observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){controller?.abort();observer.disconnect()}});
+ const observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){disposed=true;seq++;controller?.abort();observer.disconnect()}});
  observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
  function persist(){localStorage.setItem(KEY,JSON.stringify(prefs))}
  function report(t){if(same())status.textContent=t}
- const run=fn=>async()=>{if(busy)return;busy=true;try{await fn()}catch(e){report(e.name==='AbortError'?'✧ Остановлено · сохранённый checkpoint доступен после открытия':e.message)}finally{busy=false}};
+ const run=fn=>async()=>{if(busy||!same())return;busy=true;try{await fn()}catch(e){report(e.name==='AbortError'?'✧ Остановлено · сохранённый checkpoint доступен после открытия':e.message)}finally{busy=false}};
  async function load(){const n=++seq;const [m,s]=await Promise.all([json('/api/stories/'+story.id+'/memory'),json('/api/summary?story='+story.id)]);if(!same()||n!==seq)return;if(m.revision!==s.revision||m.revision!==story.revision)throw Error('История изменилась; открой Summary заново');paint(m.memory,s)}
  const memoryAction=a=>run(async()=>{story=await saveMemory(story,a);if(same()){await load();report('✧ Сохранено')}});
  function paint(m,jobState){
