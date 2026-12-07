@@ -37,3 +37,15 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  migration-scale:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/stress-migration.mjs --backup
+      - if: contains(github.event.head_commit.message, '[migration-scale]')
+        run: node scripts/stress-migration.mjs --large --backup

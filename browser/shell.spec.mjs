@@ -75,6 +75,7 @@ test('control atlas does not label functional panels as mockups',async({page})=>
  }
  for(const key of ['arcana','orbits','atmosphere','luminance'])await expect(panel.locator('[data-section-key="'+key+'"] small')).toHaveText('В разработке');
  await expect(panel.locator('[data-section-key="regex"] small')).toHaveText('Макросы · в разработке');
+ const persona=panel.locator('[data-section-key="persona"] .atlas-section-label');await expect(persona).toHaveCSS('flex-direction','row');await expect(persona).toHaveText('Персоны');
  await expect(panel.getByText('BAT / CLI',{exact:true})).toBeVisible();
  await panel.locator('[data-section-key="search"]').click();await expect(page.locator('#panel-kicker')).toHaveText('STARLIGHT CONSTELLATIONS');
 });

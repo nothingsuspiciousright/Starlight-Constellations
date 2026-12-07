@@ -890,3 +890,5 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 /* Silver recap accents, including Markdown-emphasized transitions. */
 :is(.message,.demo-message) .manuscript-recap .st-recap-bracket{color:#e0e0e0;background:linear-gradient(110deg,#c8c8c824,#b0b0b00e);border-color:#c8c8c84d;padding:1px 5px;text-shadow:0 0 7px #ffffff18;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 body[data-theme=light] :is(.message,.demo-message) .manuscript-recap .st-recap-bracket{color:var(--ink);background:#8882;border-color:#8886;text-shadow:none}
+
+.panel-grid .atlas-section-label{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}.panel-grid .atlas-section-label .persona-star-glyph{margin:0}
