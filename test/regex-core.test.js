@@ -9,7 +9,7 @@ import {compile,defaultPreset} from '../lib/spectrum-core.js';
 const rule=(findRegex,replaceString,extra={})=>({scriptName:'fixture',findRegex,replaceString,placement:[2],disabled:false,trimStrings:[],...extra});
 test('ST JSON single, arrays and settings extraction preserve unknown metadata',()=>{
  const r=rule('/x/g','y',{id:'one',futureField:{hello:true},promptOnly:true});
- assert.deepEqual(importedRules(r),[r]);assert.deepEqual(importedRules([r]),[r]);assert.deepEqual(importedRules({extension_settings:{regex:[r]}}),[r]);assert.throws(()=>importedRules([r,r]),/Duplicate/);
+ assert.deepEqual(importedRules(r),[r]);assert.deepEqual(importedRules([r]),[r]);assert.deepEqual(importedRules({extension_settings:{regex:[r]}}),[r]);assert.deepEqual(importedRules({extensions:{regex_scripts:[r]}}),[r]);assert.deepEqual(importedRules({regex_scripts:[r]}),[r]);assert.throws(()=>importedRules([r,r]),/Duplicate/);
  const p={regex_scripts:[r],extensions:{other:1}};setScriptList(p,[r]);assert.deepEqual(scriptList(p),[r]);assert.equal(p.extensions.other,1);
 });
 test('capture groups, trim strings, depth, escaped macros, modes and trace',()=>{

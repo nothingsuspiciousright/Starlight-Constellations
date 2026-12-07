@@ -52,7 +52,7 @@ test('settings service cards follow all workspace sections',async({page})=>{
  await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
  const content=page.locator('#panel-content'),updater=content.locator('.updater-card'),ling=content.locator('.linguistic-pack-card');
  await expect(updater).toBeAttached();await expect(ling).toBeAttached();
- expect(await content.evaluate(e=>{const backup=[...e.querySelectorAll('h3')].find(x=>x.textContent==='Резервные копии');const u=e.querySelector('.updater-card'),l=e.querySelector('.linguistic-pack-card');return !!backup&&!!(backup.compareDocumentPosition(u)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(u.compareDocumentPosition(l)&Node.DOCUMENT_POSITION_FOLLOWING)&&e.lastElementChild===l})).toBeTruthy();
+ expect(await content.evaluate(e=>{const backup=e.querySelector('[data-section-key="backup"]');const u=e.querySelector('.updater-card'),l=e.querySelector('.linguistic-pack-card');return !!backup&&!!(backup.compareDocumentPosition(u)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(u.compareDocumentPosition(l)&Node.DOCUMENT_POSITION_FOLLOWING)&&e.lastElementChild===l})).toBeTruthy();
 });
 
 test('winter home prologue has eight poem lines and native state, pose and recap blocks',async({page})=>{await page.goto('/');const demo=page.locator('.demo-message');await expect(demo.locator('.demo-author')).toContainText('Ви');await expect(demo.locator('.scene-header')).toContainText('Снегопад',{ignoreCase:true});await expect(demo.locator('.demo-header-time')).toContainText('Пн, 07 | Дек');await expect(demo.locator('.demo-header-temperature')).toContainText('I 19°C');await expect(demo.locator('.demo-header-temperature')).toContainText('O −4°C');await expect(demo.locator('.demo-header-atmosphere')).toContainText('Старая бумага');await expect(demo.locator('.demo-poem > span')).toHaveCount(8);await expect(demo.locator('.demo-poem')).toContainText('Had I the heaven');await expect(demo.locator('.manuscript-stat')).toHaveCount(1);await expect(demo.locator('.manuscript-stat')).toContainText('CURRENT POSES AND PHYSICAL CONTACT');await expect(demo.locator('.recap')).toHaveCount(1);await demo.locator('.recap summary').first().click();const chip=demo.locator('.recap .st-recap-bracket');await expect(chip).toBeVisible();await expect(chip).toHaveText('[WINTER GARDEN · LATE EVENING]');await expect(chip).toHaveCSS('border-top-style','solid');await expect(chip).not.toHaveCSS('background-image','none');await expect(demo.locator('.recap').first()).toContainText('Shadow rested at his feet');});
@@ -70,14 +70,14 @@ test('browser session pin blocks stale API writes and reads but permits restart 
 test('control atlas does not label functional panels as mockups',async({page})=>{
  await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
  const panel=page.locator('#panel-content');
- for(const key of ['library','search','character','persona','gallery','lore','memory','summary','prompt','providers','observatory','appearance','migration','luminance','atmosphere','arcana']){
+ for(const key of ['library','search','character','persona','gallery','lore','memory','summary','prompt','providers','observatory','appearance','migration','luminance','backup','atmosphere','arcana']){
   const tile=panel.locator('[data-section-key="'+key+'"]');await expect(tile).toBeVisible();await expect(tile.locator('small')).toHaveCount(0);
  }
  await expect(panel.locator('[data-section-key="orbits"]')).toHaveCount(0);
 
- await expect(panel.locator('[data-section-key="regex"] small')).toHaveText('Макросы · в разработке');
+ await expect(panel.locator('[data-section-key="regex"] small')).toHaveCount(0);
  const persona=panel.locator('[data-section-key="persona"] .atlas-section-label');await expect(persona).toHaveCSS('flex-direction','row');await expect(persona).toHaveText('Персоны');
- await expect(panel.getByText('BAT / CLI',{exact:true})).toBeVisible();
+ await expect(panel.locator('.backup-manager')).toHaveCount(0);await panel.locator('[data-section-key="backup"]').click();await expect(panel.locator('.backup-manager')).toBeVisible();await page.locator('#panel-close').click();
  await panel.locator('[data-section-key="search"]').click();await expect(page.locator('#panel-kicker')).toHaveText('STARLIGHT CONSTELLATIONS');
 });
 

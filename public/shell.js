@@ -24,7 +24,7 @@ const $=id=>document.getElementById(id);
 const groups=[
  ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['character','♙','Персонажи'],['persona','✧','Персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
  ['Повествование',[['memory','◈','Chronicle · Anima'],['summary','▱','Summary · Palimpest'],['arcana','♧','Arcana & Origin']]],
- ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['migration','⇥','Migration Studio'],['settings','⚙','Настройки']]]];
+ ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['backup','▣','Backup Manager'],['migration','⇥','Migration Studio'],['settings','⚙','Настройки']]]];
 const plannedSections=new Set();
 const catalog={
  library:['Celestial Library','Все истории, персонажи, коллекции и ветки в одном пространстве.',[['Истории','Недавние истории','Избранное','Коллекции','Импорт библиотеки']]],
@@ -44,6 +44,7 @@ const catalog={
  observatory:['Observatory','Контекст, usage, кеш и фактические запросы.',[['Контекст','Token Counter','Recap Savings','Last request','Gemini Cache / Prefix Guardian']]],
  atmosphere:['Celestial Atmosphere','Общий визуальный и аудиодвижок будущих сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
  luminance:['Luminance','Маленькие удобства для больших историй.',[['Коллекции','Lunar Bookmarks','Quote Garden','Margin Notes','Reading Ribbon'],['Инструменты','Draft Keeper','Clean Copy']]],
+ backup:['Backup Manager','',[]],
  migration:['Migration Studio','Перенос библиотеки SillyTavern, проверка целостности и переключение хранилищ.',[]],
  settings:['Silver Control Atlas','Встроенные подсистемы и настройки Starlight.',[]]};
 const defaults={edgeFade:18,edgeFadeTop:18,edgeFadeBottom:18,layout:'horizon',avatars:true,mobilePortraitLayout:'header',avatarSize:matchMedia('(max-width:760px)').matches?72:44,gap:12,customColors:false,textColor:'#e0dedd',accentColor:'#dedbd8',surfaceColor:'#222223',fontWeight:300,uiSize:13,composerHeight:42,backgroundPosition:'center',backgroundScale:'cover',dropFont:'Georgia,serif',theme:'dark',background:'moonlight',chatAlpha:65,font:'system-ui,sans-serif',ui:'system-ui,sans-serif',size:15,leading:1.22,letter:0,width:820,pad:16,alpha:38,blur:0,panelBlur:12,dim:22,radius:9,drop:true,dropSize:3.3,dropColor:'#dedbd8',ornaments:true,motion:true};
@@ -131,7 +132,7 @@ function show(id,remember=true,diagnostic=null){
  if(!panel.open)panelTrail.length=0;else if(switching&&!returningPanel&&panelDescriptor){panelTrail.push({...panelDescriptor,scroll:content.scrollTop});if(panelTrail.length>12)panelTrail.shift()}panelDescriptor={id,diagnostic};
  content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':plannedSections.has(id)?'CONSTELLATIONS · PREVIEW':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id][0];$('panel-title').title=$('panel-title').textContent;
  if(id==='appearance')appearance();else{
- const data=catalog[id];note(data[1]);
+ const data=catalog[id];if(data[1])note(data[1]);
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id,id==='character'?{...(diagnostic??{}),selectedCharacterId:currentStory()?.identity?.character??selectedCharacter?.id??null}:{});
  if(id==='regex'){mountRegexStudio(content,diagnostic);mountVariables(content);mountQuickReplies(content,currentStory)}
@@ -141,11 +142,12 @@ function show(id,remember=true,diagnostic=null){
  if(id==='providers')mountConnections(content,currentStory());
  if(id==='observatory'){mountObservatory(content,currentStory());realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='migration')mountMigration(content);
+ if(id==='backup')mountBackups(content,()=>show('migration',false));
  if(id==='search')mountSceneFinder(content,()=>panel.close());
  if(id==='luminance')mountStoryLuminance(content,()=>panel.close());
  if(id==='atmosphere'){mountSoundscape(content);mountAtmosphere(content)}
  if(id==='arcana')mountMagic(content,currentStory(),()=>panel.close());
- if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]');mountBackups(content,()=>show('migration',false))}
+ if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]')}
  for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary','search','luminance','atmosphere','arcana'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t));if(id==='settings'&&t==='Резервные копии'){card.append(el('span','tag','BAT / CLI'),el('p','panel-note','Локальное копирование и восстановление через Backup-Starlight.bat и Restore-Starlight.bat. Встроенная панель ещё в разработке.'))}else card.append(el('span','tag','В разработке'));grid.append(card)}content.append(grid)}
  if(id==='settings'){mountWorkspace(content);mountQuickReplyToggle(content);mountUpdater(content);mountLinguisticInstall(content)}
  }

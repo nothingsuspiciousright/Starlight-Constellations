@@ -250,6 +250,7 @@ function makeRow(row){
   prev.onclick=()=>working?working.action('select',row,row.valid[chosen-1]):select(chosen-1);
   next.onclick=()=>generateNext?working?.action('regenerate',row):working?working.action('select',row,row.valid[chosen+1]):select(chosen+1);
   controls.append(prev,label,next);el.append(controls);
+  if(total>1){el.dataset.gestureSwipes='true';el.selectGesture=direction=>{if(!el.isConnected||editFor(row)||working?.swipeState?.(row)?.busy)return;const i=chosen+direction;if(i<0||i>=total)return;if(working)void working.action('select',row,row.valid[i]);else select(i)}}
  }
  decorateMarks(el,row);return el;
 }
@@ -295,6 +296,13 @@ export function discardLive(restorePosition=true){
  count=sourceCount;const next=heights.slice(0,count);if(count&&s.kind!=='send'&&s.kind!=='opening')next[count-1]=s.originalHeights[count-1];heights=next;prefix=prefixHeights(heights);signature='';restore=null;$('number').max=count;
  if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
 }
+// One delegated gesture tracker; never generate at the end of the variant list.
+let swipeGesture=null;
+const swipeExcluded='button,a,input,textarea,select,label,summary,[contenteditable],.post-menu,.inline-editor,.tarot-rail,.margin-anchor';
+view.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!e.isPrimary){swipeGesture=null;return}const node=e.target.closest?.('.message[data-gesture-swipes]');if(!node||e.target.closest(swipeExcluded)||!document.getSelection()?.isCollapsed||e.clientX<24||e.clientX>innerWidth-24)return;swipeGesture={node,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()}});
+view.addEventListener('pointermove',e=>{const g=swipeGesture;if(!g||g.id!==e.pointerId)return;const dx=Math.abs(e.clientX-g.x),dy=Math.abs(e.clientY-g.y);if(dy>18&&dy>dx)swipeGesture=null},{passive:true});
+window.addEventListener('pointercancel',e=>{if(swipeGesture?.id===e.pointerId)swipeGesture=null});
+window.addEventListener('pointerup',e=>{const g=swipeGesture;if(!g||g.id!==e.pointerId)return;swipeGesture=null;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(!g.node.isConnected||!document.getSelection()?.isCollapsed||performance.now()-g.t>700||Math.abs(dx)<65||Math.abs(dx)<2*Math.abs(dy))return;g.node.selectGesture?.(dx<0?1:-1)});
 document.addEventListener('starlight:swipe-state',()=>{for(const node of nodes.values())node.refreshSwipes?.()});
 let activeWeather=null,activeHeader=null;
 function syncHeaderWeather(){
