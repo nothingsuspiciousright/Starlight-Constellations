@@ -10,3 +10,8 @@ test('page and cursor traverse all matches without materialization',async()=>{
  const a=await finder.search({query:'свет',role:'user',limit:1});assert.equal(a.hits.length,1);assert.ok(a.next);
  await assert.rejects(finder.search({query:'другая фраза',cursor:a.next}),e=>e.status===409);
 });
+
+ test('search separates recaps from prose and preserves matched case and literal punctuation',async()=>{
+ const story={id:'a',title:'Moon',revision:0,messages:1,updatedAt:'2026-01-01'},n={list:async()=>({stories:[story],warnings:0}),async *searchRows(){yield {index:0,row:{mes:'<ru>Лунный⠀Свет [A+B]</ru><en>Secret Lantern</en>'}}}};
+ const finder=createSceneFinder(n);const p=await finder.search({query:'лунный свет',field:'prose'});assert.equal(p.hits.length,1);const h=p.hits[0];assert.equal(h.snippet.slice(h.highlight.start,h.highlight.start+h.highlight.length),'Лунный Свет');assert.equal((await finder.search({query:'[A+B]',field:'prose'})).hits.length,1);assert.equal((await finder.search({query:'secret',field:'prose'})).hits.length,0);assert.equal((await finder.search({query:'secret',field:'recap'})).hits.length,1);
+ });

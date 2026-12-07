@@ -1,5 +1,6 @@
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait} from './reader.js';
 import {streamCut} from './reader-core.js';
+import {armChime,playChime} from './atmosphere.js';
 import {luminanceRequest,mountLuminance} from './luminance.js';
 import {beginLoading} from './loading.js';
 import {selectedConnection} from './connections.js';
@@ -245,6 +246,7 @@ async function generate(mode){
  const count=a.identity?.media?.length??0;
  if(config.media&&count>0&&!window.confirm('Отправить '+count+' выбранных изображений вместе с контекстом на '+new URL(config.endpoint).host+'?'))return;
  if(!beginLive(mode,value,config.model))return;
+ armChime();
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
  let saved=null,partial='',shown=0,model=config.model,pendingFrame=0;
  const paint=()=>{pendingFrame=0;if(!valid())return;shown=streamCut(partial,shown,document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches);updateLive(partial.slice(0,shown),model);if(shown<partial.length)pendingFrame=setTimeout(paint,42)};
@@ -266,7 +268,7 @@ async function generate(mode){
   if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
   if(valid()){
    if(mode==='send'&&draft.value===value){draft.value='';saveDraft(true)}
-   const adopted=await adoptRevision(a,saved.revision,ticket);if(adopted===null)await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id);
+   const adopted=await adoptRevision(a,saved.revision,ticket);const restored=adopted===null?await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id):adopted;if(restored&&active?.id===a.id&&!controller.signal.aborted)playChime();
   }
  }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
  finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true)}
@@ -320,7 +322,7 @@ export function mountSceneFinder(parent,close){
  function select(label,values){const s=el('select','library-select');s.setAttribute('aria-label',label);for(const [v,t] of values){const o=el('option','',t);o.value=v;s.append(o)}return s}
  const scope=select('Область поиска',[['all','Вся библиотека'],['current','Текущий чат'],['character','Чаты персонажа']]),character=select('Персонаж поиска',[['','Все персонажи']]),persona=select('Персона поиска',[['','Все персоны']]),role=select('Автор сообщения',[['','Все сообщения'],['user','Пользователь'],['assistant','Рассказчик'],['system','Системные']]);
  const current=currentStory();if(!current){scope.options[1].disabled=true;scope.options[2].disabled=true}else if(!current.identity?.character)scope.options[2].disabled=true;
- filters.append(scope,character,persona,role);
+ const field=select('Область текста',[['all','Весь текст'],['prose','Повествование'],['recap','Только рекапы']]);filters.append(scope,character,persona,role,field);if(current)scope.value='current';
  fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).then(v=>{if(!root.isConnected)return;for(const x of v.items.filter(x=>['character','persona'].includes(x.kind))){const o=el('option','',x.name);o.value=x.id;(x.kind==='character'?character:persona).append(o)}}).catch(()=>{});
  let controller=null,cursor=null,request=null,seq=0,pages=[],page=0,total=0,visited=0,errors=0,complete=false;
  const search=button('Найти',()=>start()),stop=button('Остановить',()=>{controller?.abort();stop.disabled=true;status.textContent='Останавливаю поиск…'}),more=button('Показать ещё',()=>advance()),prev=button('‹ Предыдущие',()=>{if(page>0){page--;paint()}}),next=button('Следующие ›',()=>{if(page+1<pages.length){page++;paint()}});
@@ -328,7 +330,8 @@ export function mountSceneFinder(parent,close){
  root.append(query,filters,el('div','library-bar'),status,list,nav);root.children[2].append(search,stop);parent.append(root);
  const dialog=parent.closest('dialog'),cleanup=()=>{seq++;controller?.abort();observer.disconnect();dialog?.removeEventListener('close',cleanup)};
  const observer=new MutationObserver(()=>{if(!root.isConnected)cleanup()});observer.observe(parent,{childList:true,subtree:true});dialog?.addEventListener('close',cleanup,{once:true});
- function paint(){list.replaceChildren();for(const hit of pages[page]??[]){const card=el('article','panel-card scene-hit');card.append(el('h3','',hit.title),el('p','panel-note',(hit.name||hit.role)+' · #'+(hit.index+1)+(hit.lazy?' · архив':'')),el('p','scene-snippet',hit.snippet),button('К сообщению',async()=>{try{const v=await(await api('/'+hit.story)).json();if(v.revision!==hit.revision&&!(hit.lazy&&v.lazy))throw Error('История изменилась. Повтори поиск.');if(await openStory(hit.story,hit.index,()=>root.isConnected&&(!dialog||dialog.open)))close()}catch(e){status.textContent=e.message}}));list.append(card)}
+ function highlightedSnippet(hit){const p=el('p','scene-snippet'),h=hit.highlight;if(h&&Number.isInteger(h.start)&&Number.isInteger(h.length)&&h.start>=0&&h.length>0&&h.start+h.length<=hit.snippet.length)p.append(document.createTextNode(hit.snippet.slice(0,h.start)),el('mark','scene-match',hit.snippet.slice(h.start,h.start+h.length)),document.createTextNode(hit.snippet.slice(h.start+h.length)));else p.textContent=hit.snippet;return p}
+ function paint(){list.replaceChildren();for(const hit of pages[page]??[]){const card=el('article','panel-card scene-hit');card.append(el('h3','',hit.title),el('p','panel-note',(hit.name||hit.role)+' · #'+(hit.index+1)+(hit.lazy?' · архив':'')),highlightedSnippet(hit),button('К сообщению',async()=>{try{const v=await(await api('/'+hit.story)).json();if(v.revision!==hit.revision&&!(hit.lazy&&v.lazy))throw Error('История изменилась. Повтори поиск.');if(await openStory(hit.story,hit.index,()=>root.isConnected&&(!dialog||dialog.open)))close()}catch(e){status.textContent=e.message}}));list.append(card)}
  prev.disabled=page<=0;next.disabled=page+1>=pages.length;more.disabled=!!controller||complete||!request;
  status.textContent='Найдено '+total+' сообщений · проверено '+visited+(errors?' · пропущено повреждённых историй: '+errors:'')+(complete?' · поиск завершён':' · поиск можно продолжить')+(pages.length?' · порция '+(page+1)+'/'+pages.length:'');
  }
@@ -338,6 +341,6 @@ export function mountSceneFinder(parent,close){
   }catch(e){if(ticket===seq&&!c.signal.aborted)failure=e.message}
   finally{if(ticket===seq&&root.isConnected){if(accumulated.length){pages.push(accumulated);page=pages.length-1}controller=null;stop.disabled=true;paint();if(failure)status.textContent=failure+' · ранее найдено '+total;else if(c.signal.aborted)status.textContent='Поиск остановлен · найдено '+total+' · можно продолжить'}}
  }
- function start(){seq++;controller?.abort();controller=null;const q=query.value.trim();if(!q){status.textContent='Введи фразу для поиска';return}request={query:q,role:role.value,character:scope.value==='character'?current?.identity?.character??'':character.value,persona:persona.value,story:scope.value==='current'?current?.id??'':''};cursor=null;pages=[];page=total=visited=errors=0;complete=false;list.replaceChildren();advance()}
+ function start(){seq++;controller?.abort();controller=null;const q=query.value.trim();if(!q){status.textContent='Введи фразу для поиска';return}request={query:q,field:field.value,role:role.value,character:scope.value==='character'?current?.identity?.character??'':character.value,persona:persona.value,story:scope.value==='current'?current?.id??'':''};cursor=null;pages=[];page=total=visited=errors=0;complete=false;list.replaceChildren();advance()}
  query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}};paint();
 }

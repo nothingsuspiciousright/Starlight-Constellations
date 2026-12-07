@@ -29,9 +29,9 @@ export function mountSpectrum(parent){
  const safe=fn=>async(...args)=>{try{await fn(...args)}catch(e){say(e.message)}};
  const live=()=>root.isConnected&&parent.closest('dialog')?.open;
  async function refresh(selected){
-  const n=++loading,[data,shared]=await Promise.all([api(),api('/shared')]);if(!live()||n!==loading)return;catalog=data.items;common=shared.settings;render(selected);
+  const n=++loading,[data,shared]=await Promise.all([api(),api('/shared')]);if(!live()||n!==loading)return;catalog=data.items;common=shared.settings;await render(selected);
  }
- function render(selected){
+ async function render(selected){
   body.replaceChildren();const state={...(story?.spectrum??{}),...(!story?.assistant?common??{}:{})};
   body.append(el('h3','panel-section','✧ Spectrum · Prompt Manager'),el('p','panel-note','Локальная компиляция. Никаких запросов к модели. Импортированные пресеты сохраняются отдельными ревизиями. Инспектор использует последнюю сохранённую ревизию пресета.'));
   const choose=choice(body,'Пресет',[['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])],selected??state.preset??'');
@@ -117,7 +117,7 @@ export function mountSpectrum(parent){
    const rules=mountScriptList(editor,{test:r=>tester.open(r),title:'Preset Scripts',rules:scriptList(preset),enabled:preset.extensions?.starlight_regex_enabled!==false,onChange:(rules,enabled)=>{setScriptList(preset,rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled}}});
    editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost,button('Сохранить пресет',safe(async()=>{commitOrder();collectUtilities();const saved=await api('/'+v.id,{name:name.value,revision:v.revision,preset});document.dispatchEvent(new Event('starlight:display-rules'));await refresh(saved.id);say('Ревизия пресета сохранена')})),button('Экспорт пресета',safe(async()=>{commitOrder();collectUtilities();download(name.value,preset)})));
   }
-  choose.onchange=safe(loadEditor);safe(loadEditor)();
+  choose.onchange=safe(loadEditor);await safe(loadEditor)();
  }
  function showResult(v,host){
   host.replaceChildren();const b=v.budget;host.append(el('h3','',v.blocked?'⚠ Требуется проверка':'✧ Снимок собран'),el('p','panel-note','≈ '+b.estimated+' / '+b.available+' токенов · резерв '+b.output+' · история '+b.kept+' · исключено '+b.dropped),el('p','panel-note','Оценка, не модельный токенизатор. Отправлено провайдеру: нет.'));

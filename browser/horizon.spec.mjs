@@ -21,7 +21,7 @@ test('Grimoire covers, actual message portraits and independent story appearance
  await settings(page);await page.getByRole('button',{name:'Отдельная тема для этой истории',exact:true}).click();
  await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');await close(page);
  await page.locator('#cancel').click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
- await page.locator('.mobile-menu').click();await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('body')).toHaveAttribute('data-background','forest');await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
+ await page.locator('.mobile-menu').click();await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('body')).toHaveAttribute('data-background','forest');await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
  await settings(page);await page.getByRole('button',{name:'Вернуться к общей теме',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
 });
 for(const width of [320,360,390,430])test('Horizon narrow orbit and keyboard geometry '+width,async({page})=>{
@@ -31,6 +31,7 @@ for(const width of [320,360,390,430])test('Horizon narrow orbit and keyboard geo
 
 test('mobile polish: clean composer and tarot ornaments',async({page})=>{
  await page.setViewportSize({width:390,height:720});await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Театр стеклянных звёзд');
  await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Театр стеклянных звёзд',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
  const card=page.locator('.message[data-id="0"] .tarot-card');await expect(card).toBeVisible();
  expect(await card.evaluate(e=>{const r=e.getBoundingClientRect();return Math.abs(r.height/r.width-144/92)<.05})).toBeTruthy();
@@ -44,6 +45,7 @@ test('mobile polish: clean composer and tarot ornaments',async({page})=>{
 test('chat portrait opens uncropped original and closes',async({page})=>{
  await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'✧ Заполнить тестовыми историями',exact:true}).click();
  await expect(page.locator('.library-import-report')).toContainText('Демо готово');
+ await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');
  await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
  const card=page.locator('.message[data-id="0"] .tarot-card');await card.click();await expect(page.locator('#portrait-dialog')).toBeVisible();
  await expect.poll(()=>page.locator('#portrait-full').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);

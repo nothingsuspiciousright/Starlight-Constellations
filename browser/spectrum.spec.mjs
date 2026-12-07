@@ -68,6 +68,7 @@ test('utility prompts are editable and persisted as preset extension',async({pag
  await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();
  const preset={prompts:[{identifier:'main',name:'Main',role:'system',content:'Main',enabled:true}],extensions:{unrelated:'preserve'}};
  await page.getByLabel('Импорт пресета SillyTavern').setInputFiles({name:'Utility-'+randomUUID()+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(preset))});
+ await expect(page.locator('.spectrum-view .library-status')).toContainText('Пресет импортирован');
  await page.locator('.utility-prompts summary').click();await expect(page.getByLabel('Opening Swipe',{exact:true})).toHaveValue(/alternative opening scene/);
  await page.getByLabel('Opening Swipe',{exact:true}).fill('Custom opening swipe');
  await page.getByRole('button',{name:'Сохранить пресет',exact:true}).click();
