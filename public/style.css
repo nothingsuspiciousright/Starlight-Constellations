@@ -947,3 +947,6 @@ body[data-theme="light"] .migration-libraries [data-audit="success"]{color:#396c
 #panel .character-tile-shell .character-favorite{position:absolute;top:7px;left:7px;z-index:2;min-height:28px;width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:17px;line-height:1;color:var(--ink);background:color-mix(in srgb,var(--surface) 72%,transparent);border:1px solid var(--line);border-radius:50%;opacity:.65}
 #panel .character-tile-shell .character-favorite[aria-pressed="true"]{opacity:1;color:var(--accent)}
 .character-chat-count{font:10px/1.3 var(--ui-font);color:var(--muted)}
+
+/* Error dismissal stays a compact icon even with long provider diagnostics. */
+.live-error{align-items:flex-start}.live-error>span{flex:1;min-width:0;overflow-wrap:anywhere}.live-error .live-error-dismiss{flex:0 0 32px;width:32px;min-width:32px;height:32px;min-height:32px;padding:5px;display:grid;place-items:center;background:transparent;border:0;color:var(--muted)}.live-error-dismiss svg{width:17px;height:17px}.live-error-dismiss:hover{color:var(--ink)}

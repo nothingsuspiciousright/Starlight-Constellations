@@ -13,7 +13,7 @@ test('connection profiles and streamed UI, keys not persisted',async({page})=>{
   await route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'request',model:'mock'})+'\n'+JSON.stringify({type:'delta',text:'Partial output'})+'\n'+JSON.stringify({type:'error',message:'Mock interruption'})+'\n'});
  });
  await page.getByLabel('Черновик сообщения').fill('Hello');await page.getByRole('button',{name:'Отправить модели',exact:true}).click();
- await expect(page.locator('#viewport .live-message.assistant')).toBeVisible();await expect(page.locator('#generation-stop svg')).toBeVisible();await expect(page.locator('#generation-preview')).toHaveCount(0);release();await expect(page.locator('#viewport .live-failed .live-error')).toContainText('Mock interruption');await expect(page.locator('#viewport .live-failed .body')).toHaveText('Partial output');await expect(page.getByLabel('Черновик сообщения')).toHaveValue('Hello');
+ await expect(page.locator('#viewport .live-message.assistant')).toBeVisible();await expect(page.locator('#generation-stop svg')).toBeVisible();await expect(page.locator('#generation-preview')).toHaveCount(0);release();await expect(page.locator('#viewport .live-failed .live-error')).toContainText('Mock interruption');await expect(page.getByRole('button',{name:'Закрыть ошибку',exact:true}).locator('svg')).toHaveCount(1);await expect(page.getByRole('button',{name:'Закрыть ошибку',exact:true})).toHaveCSS('width','32px');await expect(page.locator('#viewport .live-failed .body')).toHaveText('Partial output');await expect(page.getByLabel('Черновик сообщения')).toHaveValue('Hello');
  expect(await page.evaluate(()=>localStorage.getItem('starlight-connections-v1'))).not.toContain('"key":');
 });
 
