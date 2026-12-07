@@ -1436,12 +1436,11 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
  @starting-style{#panel[open]{opacity:.88}}
 }
 
-/* Celestial Polish VI · small engraved favorites, generous invisible hit area. */
-#panel .model-row{grid-template-columns:28px minmax(0,1fr) 34px}
-#panel .model-row button.model-pin:not(:disabled){display:grid;place-items:center;width:34px;min-width:34px;height:44px;min-height:44px;padding:0!important;color:var(--muted)!important;border:0!important;background:transparent!important;box-shadow:none!important;flex:none}
-#panel .model-row button.model-pin svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;opacity:.72;pointer-events:none}
-#panel .model-row button.model-pin[aria-pressed=true]{color:var(--ink)!important}
-#panel .model-row button.model-pin[aria-pressed=true] svg{fill:currentColor;fill-opacity:.72;opacity:1}
-#panel .model-row button.model-pin:not(:disabled):is(:hover,:focus-visible) svg{opacity:1;filter:drop-shadow(0 0 3px currentColor)}
-#panel .model-row button.model-pin:active{scale:1;filter:none}
-#panel .model-row button.model-pin:active svg{filter:drop-shadow(0 0 4px currentColor)}
+/* Character favorites only: delicate celestial glyph without a glass plate. */
+#panel .character-tile-shell button.character-favorite{position:absolute;top:4px;left:calc(max(0px,(100% - 148px)/2) + 3px);z-index:2;display:grid;place-items:center;width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#f1f0f2!important;opacity:.65;scale:1}
+#panel .character-tile-shell button.character-favorite svg{display:block;width:14px;height:14px;stroke:currentColor;stroke-width:1.15;stroke-linejoin:round;fill:none;filter:drop-shadow(0 1px 2px #000);pointer-events:none}
+#panel .character-tile-shell button.character-favorite[aria-pressed=true]{opacity:1}
+#panel .character-tile-shell button.character-favorite[aria-pressed=true] svg{fill:currentColor;fill-opacity:.92;filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 3px #fff5)}
+#panel .character-tile-shell button.character-favorite:is(:hover,:active,:focus-visible){background:transparent!important;border:0!important;box-shadow:none!important;opacity:1;scale:1}
+#panel .character-tile-shell button.character-favorite:focus:not(:focus-visible){outline:none!important}
+#panel .character-tile-shell button.character-favorite:focus-visible{outline:1px solid var(--accent)!important;outline-offset:-3px}

@@ -118,7 +118,7 @@ test('character catalog icon toolbar, filters, favorites and alphabetical sortin
  await panel(page,'Персонажи');await expect(page.locator('.character-create-actions>button')).toHaveCount(3);
  await page.getByRole('button',{name:'Сортировка и фильтры'}).click();await page.getByLabel('Поиск по имени').fill(suffix);
  await page.getByLabel('Сортировка персонажей').selectOption('name');await expect(page.locator('.character-tarot-name')).toHaveText([names[1],names[0]]);
- await page.getByRole('button',{name:'В избранное: '+names[0],exact:true}).click();await expect(page.getByRole('button',{name:'Убрать из избранного: '+names[0],exact:true})).toBeVisible();
+ const favorite=page.getByRole('button',{name:'В избранное: '+names[0],exact:true});await expect(favorite).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(favorite).toHaveCSS('border-top-width','0px');await expect(favorite.locator('svg')).toHaveCSS('width','14px');await expect(favorite.locator('svg')).toHaveCSS('fill','none');await favorite.click();const pinned=page.getByRole('button',{name:'Убрать из избранного: '+names[0],exact:true});await expect(pinned).toBeVisible();await expect(pinned.locator('svg')).not.toHaveCSS('fill','none');
  await page.getByLabel('Фильтр персонажей').selectOption('favorite');await expect(page.locator('.character-tarot-name')).toHaveText([names[0]]);
  await page.getByLabel('Фильтр персонажей').selectOption('empty');await expect(page.locator('.character-tarot-name')).toHaveText([names[1],names[0]]);
 });
