@@ -16,7 +16,7 @@ test('native persona facets, character and lore binding',async({page})=>{
 });
 
 test('background picker, opacity and persistent custom image',async({page})=>{
- await page.goto('/');await page.getByRole('button',{name:'Оформление',exact:true}).click();
+ await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();
  await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');
  await page.getByRole('slider',{name:'Непрозрачность сообщений'}).fill('40');
  const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLZkAAAAASUVORK5CYII=','base64');

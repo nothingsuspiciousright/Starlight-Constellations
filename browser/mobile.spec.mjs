@@ -6,7 +6,7 @@ test('mobile preview embeds actual app at selected CSS width and rotates',async(
  await expect(frame.locator('.mobile-nav')).toHaveCount(0);await frame.getByRole('button',{name:'Меню',exact:true}).click();await expect(frame.locator('#panel-title')).toHaveText('Silver Control Atlas');await frame.getByRole('button',{name:'Закрыть меню'}).click();await page.locator('#rotate').click();await expect.poll(()=>page.locator('#app').evaluate(e=>e.contentWindow.innerWidth)).toBe(640);
  await page.locator('#keyboard').click();await expect.poll(()=>page.locator('#app').evaluate(e=>e.contentWindow.innerHeight)).toBeLessThan(320);
  await page.locator('#rotate').click();await page.locator('#keyboard').click();
- await frame.getByRole('button',{name:'Оформление',exact:true}).click();await expect(frame.locator('#panel-title')).toHaveText('Appearance Studio');
+ await frame.locator('#orbit-toggle').click();await frame.locator('#orbit-menu [data-panel="appearance"]').click();await expect(frame.locator('#panel-title')).toHaveText('Appearance Studio');
 });
 
 test('mobile header portrait preserves full prose width and optional centered composition',async({page})=>{

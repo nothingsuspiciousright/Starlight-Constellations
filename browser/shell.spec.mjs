@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('shell navigation, live appearance and saved settings',async({page})=>{
- await page.goto('/');await expect(page.locator('.demo')).toBeVisible();await page.getByRole('button',{name:'Оформление',exact:true}).click();
+ await page.goto('/');await expect(page.locator('.demo')).toBeVisible();await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();
  await expect(page.locator('#panel')).toBeVisible();await expect(page.locator('#panel-title')).toHaveText('Appearance Studio');
  await page.getByLabel('Размер текста',{exact:true}).fill('20');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--prose-size').trim())).toBe('20px');
  await page.getByRole('button',{name:'Закрыть меню'}).click();await page.reload();await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--prose-size').trim())).toBe('20px');
@@ -9,11 +9,11 @@ test('shell navigation, live appearance and saved settings',async({page})=>{
 test('demo stays separate from reader and returns after close',async({page})=>{
  await page.goto('/');const raw=Buffer.from(JSON.stringify({mes:'Actual story'}));await page.locator('#file').setInputFiles({name:'one.jsonl',mimeType:'text/plain',buffer:raw});await expect(page.locator('.message .body')).toHaveText('Actual story');await expect(page.locator('.demo')).toHaveCount(0);await page.locator('#cancel').click();await expect(page.locator('.demo')).toBeVisible();
 });
-for(const width of [320,360,390,430])test('narrow shell '+width,async({page})=>{await page.setViewportSize({width,height:720});await page.goto('/');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await expect(page.locator('.mobile-nav')).toHaveCount(0);await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');await page.getByRole('button',{name:'Закрыть меню'}).click();await page.getByRole('button',{name:'Оформление',exact:true}).click();await expect(page.locator('#panel')).toBeVisible();expect(await page.locator('#panel').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy()});
+for(const width of [320,360,390,430])test('narrow shell '+width,async({page})=>{await page.setViewportSize({width,height:720});await page.goto('/');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await expect(page.locator('.mobile-nav')).toHaveCount(0);await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');await page.getByRole('button',{name:'Закрыть меню'}).click();await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();await expect(page.locator('#panel')).toBeVisible();expect(await page.locator('#panel').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy()});
 
 test('Velvet has bounded motion and respects reduced motion',async({page})=>{
  await page.goto('/');await expect(page.locator('.demo')).toBeVisible();
- const b=page.getByRole('button',{name:'Оформление',exact:true});const duration=await b.evaluate(e=>getComputedStyle(e).transitionDuration);expect(duration).not.toBe('0s');
+ const b=page.locator('.header-actions > button[data-panel="prompt"]');const duration=await b.evaluate(e=>getComputedStyle(e).transitionDuration);expect(duration).not.toBe('0s');
  await b.click();await expect(page.locator('#panel')).toBeVisible();
  await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.locator('#panel')).toBeHidden();
  await page.emulateMedia({reducedMotion:'reduce'});expect(await b.evaluate(e=>getComputedStyle(e).transitionDuration)).toBe('0s');
@@ -129,4 +129,13 @@ test('Velvet reduced motion and asynchronous scroll restoration',async({page})=>
  await page.goto('/');await page.emulateMedia({reducedMotion:'reduce'});await page.locator('.header-actions [data-panel="settings"]').click();
  const result=await page.evaluate(async()=>{const {settleContent,panelPaint,restorePanelPosition}=await import('/loading.js');const host=document.createElement('div');const panel=document.getElementById('panel-content');panel.replaceChildren(host);host.style.height='100px';panel.dataset.velvetScroll='180';restorePanelPosition(panel);const pending=panel.dataset.velvetScroll==='180';const finish=panelPaint(host);host.style.height='2000px';finish();settleContent(host);return {pending,top:panel.scrollTop,restored:!Object.hasOwn(panel.dataset,'velvetScroll'),animations:host.getAnimations().length}});
  expect(result.pending).toBe(true);expect(result.top).toBe(180);expect(result.restored).toBe(true);expect(result.animations).toBe(0);
+});
+
+test('header prioritizes prompts and models; Observatory and Appearance remain in Astral Orbit',async({page})=>{
+ await page.setViewportSize({width:360,height:720});await page.goto('/');const header=page.locator('.header-actions');
+ await expect(header.locator(':scope > button[data-panel="appearance"],:scope > button[data-panel="observatory"]')).toHaveCount(0);
+ await header.locator(':scope > button[data-panel="prompt"]').click();await expect(page.locator('#panel-title')).toHaveText('Prompt Engine');await page.locator('#panel-close').click();
+ await header.locator(':scope > button[data-panel="providers"]').click();await expect(page.locator('#panel-title')).toHaveText('Connection Profiles');await page.locator('#panel-close').click();
+ await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu button.arcana-action[data-panel="observatory"]').click();await expect(page.locator('#panel-title')).toHaveText('Observatory');await page.locator('#panel-close').click();
+ await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();await expect(page.locator('#panel-title')).toHaveText('Appearance Studio');
 });

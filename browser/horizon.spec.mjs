@@ -1,6 +1,6 @@
 import {seedFixtures,closePanels} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
-const settings=page=>page.getByRole('button',{name:'Оформление',exact:true}).click();
+const settings=async page=>{await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click()};
 const close=page=>page.getByRole('button',{name:'Закрыть меню',exact:true}).click();
 async function firstPost(page){await expect(page.locator('#panel')).toBeHidden();await expect(page.locator('body')).toHaveAttribute('data-reader','open');await expect(page.locator('#first')).toBeEnabled();await page.locator('#orbit-toggle').click();await page.locator('#first').click();await expect(page.locator('.message[data-id="0"]')).toBeVisible()}
 test('Horizon and desktop workspace, Astral Orbit and portable profiles',async({page})=>{
