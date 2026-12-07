@@ -98,3 +98,20 @@ export function eraseRange(raw,selected,nodeText,offset,exactRaw=false){
  if(raw.slice(start,end)!==selected||!raw.slice(0,start).concat(raw.slice(end)).trim())return null;
  return {start,end};
 }
+
+// Touch intent: allow a small diagonal lead-in, but never turn a committed
+// vertical scroll into a swipe. All distances are CSS pixels.
+export function swipeAxis(axis,dx,dy){
+ if(axis!=='pending')return axis;
+ const x=Math.abs(dx),y=Math.abs(dy);
+ if(y>=24&&y>=x*1.2)return 'vertical';
+ if(x>=16&&x>=y*1.3)return 'horizontal';
+ return 'pending';
+}
+export function swipeDirection(axis,dx,dy,ms){
+ const x=Math.abs(dx),y=Math.abs(dy);
+ if(axis==='vertical'||ms<0||ms>1600||x<32||x<y*1.35)return 0;
+ const fast=ms<=360&&x/ms>=.22;
+ if(x<48&&!fast)return 0;
+ return dx<0?1:-1;
+}

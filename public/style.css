@@ -1381,3 +1381,7 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
  #panel .lore-row{gap:2px}
  #panel .lore-row button:not(.lore-title){flex-basis:29px;min-height:36px}
 }
+
+/* Gesture feedback without translating or reflowing a virtualized message. */
+.message[data-swipe-intent="horizontal"]{--swipe-feedback:color-mix(in srgb,var(--accent) 15%,transparent)}
+.message[data-swipe-intent="horizontal"] .swipes{filter:drop-shadow(0 0 4px var(--swipe-feedback))}

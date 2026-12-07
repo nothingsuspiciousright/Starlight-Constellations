@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage} from '../public/reader-core.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage,swipeAxis,swipeDirection} from '../public/reader-core.js';
 for(const n of [300,1000,3000,10000])test('bounded window '+n,()=>{const p=prefixHeights(Array.from({length:n},(_,i)=>160+(i%11)*97));for(const i of [0,Math.floor(n/2),n-1]){assert.equal(rowAt(p,p[i]),i);const [a,b]=windowFor(p,p[i],800);assert(a<=i&&i<b&&b-a<=40)}});
 test('story and raw',()=>{assert.equal(storyText('<ru>Привет</ru><en>Hello</en>','story'),'Привет');assert.equal(storyText('<ru>x</ru>','raw'),'<ru>x</ru>')});
 test('swipes',()=>{assert.equal(parseMessage('{"mes":"b","swipes":["a","b"],"swipe_id":1}',7).swipes.length,2)});
@@ -23,4 +23,19 @@ for(const n of [0,1,300,1000,3000,10000,20000])test('incremental height index ma
  compare();
  for(let k=0;k<100&&n;k++){const id=(k*7919)%n,next=56+(k*503)%9000;index.add(id,next-heights[id]);heights[id]=next;if(k%10===0)compare()}
  compare();
+});
+
+test('touch swipe accepts thumb arcs and deliberate slow gestures but not scrolling',()=>{
+ assert.equal(swipeAxis('pending',5,12),'pending');
+ assert.equal(swipeAxis('pending',19,13),'horizontal');
+ assert.equal(swipeAxis('pending',12,30),'vertical');
+ assert.equal(swipeAxis('vertical',100,10),'vertical');
+ assert.equal(swipeDirection('horizontal',-42,15,160),1);
+ assert.equal(swipeDirection('horizontal',58,35,1100),-1);
+ assert.equal(swipeDirection('pending',-52,25,800),1);
+ assert.equal(swipeDirection('vertical',-100,5,300),0);
+ assert.equal(swipeDirection('horizontal',-26,2,90),0);
+ assert.equal(swipeDirection('horizontal',-60,55,250),0);
+ assert.equal(swipeDirection('horizontal',-42,3,900),0);
+ assert.equal(swipeDirection('horizontal',-90,5,1800),0);
 });

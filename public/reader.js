@@ -1,6 +1,6 @@
 import {syncSoundscapeScene} from './soundscape.js';
 import {syncOriginalWeather} from './original-weather.js';
-import {HeightIndex,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange} from './reader-core.js';
+import {HeightIndex,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
 import {streamProjection,cleanCopy} from './manuscript-core.js';
@@ -302,13 +302,41 @@ export function discardLive(restorePosition=true){
  count=sourceCount;const next=heights.slice(0,count);if(count&&s.kind!=='send'&&s.kind!=='opening')next[count-1]=s.originalHeights[count-1];heights=next;prefix=new HeightIndex(heights);signature='';restore=null;$('number').max=count;
  if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
 }
-// Right advances (or uses the terminal regeneration control); left goes back.
-let swipeGesture=null;
-const swipeExcluded='button,a,input,textarea,select,label,summary,[contenteditable],.post-menu,.inline-editor,.tarot-rail,.margin-anchor';
-view.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!e.isPrimary){swipeGesture=null;return}const node=e.target.closest?.('.message[data-gesture-swipes]');if(!node||e.target.closest(swipeExcluded)||!document.getSelection()?.isCollapsed||e.clientX<24||e.clientX>innerWidth-24)return;swipeGesture={node,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()}});
-view.addEventListener('pointermove',e=>{const g=swipeGesture;if(!g||g.id!==e.pointerId)return;const dx=Math.abs(e.clientX-g.x),dy=Math.abs(e.clientY-g.y);if(dy>18&&dy>dx)swipeGesture=null},{passive:true});
-window.addEventListener('pointercancel',e=>{if(swipeGesture?.id===e.pointerId)swipeGesture=null});
-window.addEventListener('pointerup',e=>{const g=swipeGesture;if(!g||g.id!==e.pointerId)return;swipeGesture=null;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(!g.node.isConnected||!document.getSelection()?.isCollapsed||performance.now()-g.t>700||Math.abs(dx)<65||Math.abs(dx)<2*Math.abs(dy))return;g.node.selectGesture?.(dx<0?1:-1)});
+// Left advances (or regenerates at the terminal row); right goes back.
+// Native pan-y remains enabled. We do not synthesize a gesture after browser cancellation.
+let swipeGesture=null,swipeClick=null;
+const swipeExcluded='button,a,input,textarea,select,label,summary,[contenteditable],.post-menu,.inline-editor,.margin-anchor';
+const hasSelection=()=>{const s=document.getSelection();return !!s&&!s.isCollapsed};
+function clearSwipe(){if(swipeGesture)swipeGesture.node.removeAttribute('data-swipe-intent');swipeGesture=null}
+view.addEventListener('pointerdown',e=>{
+ swipeClick=null;clearSwipe();
+ if(e.pointerType!=='touch'||!e.isPrimary||mode.value==='book'||hasSelection())return;
+ const node=e.target.closest?.('.message[data-gesture-swipes]');
+ if(!node||e.target.closest(swipeExcluded)||e.clientX<12||e.clientX>innerWidth-12)return;
+ swipeGesture={node,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),axis:'pending',scrollTop:view.scrollTop,epoch};
+},{passive:true});
+window.addEventListener('pointermove',e=>{
+ const g=swipeGesture;if(!g||g.id!==e.pointerId)return;
+ if(!g.node.isConnected||g.epoch!==epoch||hasSelection()||Math.abs(view.scrollTop-g.scrollTop)>8){clearSwipe();return}
+ g.axis=swipeAxis(g.axis,e.clientX-g.x,e.clientY-g.y);
+ if(g.axis==='vertical'){clearSwipe();return}
+ if(g.axis==='horizontal')g.node.setAttribute('data-swipe-intent','horizontal');
+},{passive:true,capture:true});
+window.addEventListener('pointercancel',e=>{if(swipeGesture?.id===e.pointerId)clearSwipe()},true);
+window.addEventListener('pointerdown',e=>{if(swipeGesture&&e.pointerType==='touch'&&!e.isPrimary)clearSwipe()},true);
+window.addEventListener('blur',clearSwipe);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearSwipe()});
+window.addEventListener('pointerup',e=>{
+ const g=swipeGesture;if(!g||g.id!==e.pointerId)return;clearSwipe();
+ if(!g.node.isConnected||g.epoch!==epoch||hasSelection()||Math.abs(view.scrollTop-g.scrollTop)>8||mode.value==='book')return;
+ const direction=swipeDirection(g.axis,e.clientX-g.x,e.clientY-g.y,performance.now()-g.t);
+ if(!direction)return;
+ swipeClick={node:g.node,until:performance.now()+450};g.node.selectGesture?.(direction);
+},true);
+view.addEventListener('click',e=>{
+ const g=swipeClick;if(!g||performance.now()>g.until){swipeClick=null;return}
+ if(g.node.contains(e.target)||!g.node.isConnected&&e.pointerType==='touch'){e.preventDefault();e.stopImmediatePropagation();swipeClick=null}
+},true);
 document.addEventListener('starlight:swipe-state',()=>{for(const node of nodes.values())node.refreshSwipes?.()});
 let activeWeather=null,activeHeader=null;
 function syncHeaderWeather(){

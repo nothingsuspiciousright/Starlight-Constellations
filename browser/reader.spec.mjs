@@ -84,3 +84,12 @@ test('touch swipe selects only existing variants and ignores vertical movement',
  const gesture=(dx,dy)=>row(page,1).locator('.body').first().evaluate((e,{dx,dy})=>{const x=195,y=200,opts={pointerId:7,pointerType:'touch',isPrimary:true,bubbles:true};e.dispatchEvent(new PointerEvent('pointerdown',{...opts,clientX:x,clientY:y}));e.dispatchEvent(new PointerEvent('pointermove',{...opts,clientX:x+dx,clientY:y+dy}));e.dispatchEvent(new PointerEvent('pointerup',{...opts,clientX:x+dx,clientY:y+dy}))},{dx,dy});
  await gesture(-95,2);await expect(row(page,1)).toContainText('Alternative 1');await gesture(-95,2);await expect(row(page,1)).toContainText('Alternative 1');await gesture(20,110);await expect(row(page,1)).toContainText('Alternative 1');await gesture(95,2);await expect(row(page,1)).toContainText('Scene 1');
 });
+
+test('thumb diagonal swipe tolerates short movement, cancellation and vertical intent',async({page})=>{
+ await page.setViewportSize({width:390,height:740});await page.goto('/');await open(page,fixture(3));await expect(row(page,1)).toContainText('Scene 1');
+ const gesture=(points,cancel=false)=>row(page,1).locator('.body').first().evaluate((e,{points,cancel})=>{const opts={pointerId:9,pointerType:'touch',isPrimary:true,bubbles:true};const send=(type,x,y)=>e.dispatchEvent(new PointerEvent(type,{...opts,clientX:195+x,clientY:200+y}));send('pointerdown',0,0);for(const [x,y] of points)send('pointermove',x,y);send(cancel?'pointercancel':'pointerup',...points.at(-1))},{points,cancel});
+ await gesture([[-8,10],[-22,14],[-55,30]]);await expect(row(page,1)).toContainText('Alternative 1');
+ await gesture([[8,30],[90,34]]);await expect(row(page,1)).toContainText('Alternative 1');
+ await gesture([[70,4]],true);await expect(row(page,1)).toContainText('Alternative 1');
+ await gesture([[20,8],[54,24]]);await expect(row(page,1)).toContainText('Scene 1');
+});
