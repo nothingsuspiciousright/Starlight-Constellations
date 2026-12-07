@@ -47,7 +47,7 @@ test('Sola macro dialect: block variables, trim, active persona and summary',()=
  const input={preset,rows,persona:{name:'Mira',description:'Original',facets:[{id:'a',description:'Active Facet'}]},facet:'a',settings:{summary:'Saved memory'}};
  const a=compile(input);assert.equal(a.blocked,false);assert.equal(a.messages[0].content,'BeforeAfter');assert.equal(a.messages[1].content,'Warm Mira.\nActive Facet\nSaved memory');assert.deepEqual(a,compile(input));
  const b=compile({...input,settings:{}});assert.equal(b.blocked,false);assert.equal(b.messages[1].content,'Warm Mira.\nActive Facet\n');
- const c=compile({preset:{prompts:[p('v','{{getvar::voice}}'),p('chatHistory','',{marker:true})]},rows});assert.equal(c.blocked,true);
+ const c=compile({preset:{prompts:[p('v','{{getvar::voice}}'),p('chatHistory','',{marker:true})]},rows});assert.equal(c.blocked,false);assert.deepEqual(c.warnings,[]);
 });
 test('inline setvar and nested values are request-local; malformed blocks warn',()=>{
  const preset={prompts:[p('a','{{setvar::x::Hello {{user}}}}'),p('b','{{getvar::x}}'),p('chatHistory','',{marker:true})]};
@@ -99,4 +99,11 @@ test('ST condition truthiness and nested branch selection do not evaluate inacti
  const preset={prompts:[p('a','{{setvar::v::original}}{{if off}}{{setvar::v::changed}}{{else}}{{if 0}}wrong{{else}}right{{/if}}{{/if}}'),p('b','{{getvar::v}}'),p('chatHistory','',{marker:true})]};
  const result=compile({preset,rows});assert.equal(result.blocked,false);assert.deepEqual(result.messages.slice(0,2).map(m=>m.content),['right','original']);
  const bad=compile({preset:{prompts:[p('a','{{if true}}unclosed'),p('chatHistory','',{marker:true})]},rows});assert.equal(bad.blocked,true);assert(bad.warnings.some(w=>w.includes('Malformed conditional')));
+});
+
+test('optional Sola modules may be disabled and dialogue-example macros resolve from the character',()=>{
+ const preset={prompts:[p('optional','{{setvar::sola_opt_staccato::Optional text}}',{enabled:false}),p('assembly','Before{{getvar::sola_opt_staccato}}After'),p('examples','{{mesExamples}}'),p('raw','{{mesExamplesRaw}}'),p('chatHistory','',{marker:true})]};
+ const input={preset,rows,character:{payload:{data:{name:'Star',mes_example:'<START>\nStar: Good evening.'}}}};
+ const result=compile(input);assert.equal(result.blocked,false);assert.deepEqual(result.warnings,[]);assert.deepEqual(result.messages.slice(0,3).map(m=>m.content),['BeforeAfter','<START>\nStar: Good evening.','<START>\nStar: Good evening.']);
+ const empty=compile({...input,character:null});assert.equal(empty.blocked,false);assert.equal(empty.messages[0].content,'BeforeAfter');
 });
