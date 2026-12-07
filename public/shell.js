@@ -1,3 +1,4 @@
+import {mountQuickReplies} from './quick-replies.js';
 import {mountVariables} from './variables.js';
 import {mountBackups} from './backup.js';
 import {initWorkspace,mountWorkspace,bindPanelReorder,finishPanelReorder} from './workspace.js';
@@ -37,7 +38,7 @@ const catalog={
  arcana:['Arcana & Diverse Origin','Колода судьбы и творческие варианты первого ответа.',[['Arcana Fate Deck','Одна карта','Две карты','Три карты','Auto-Fate'],['Diverse Origin','Opening lenses','Environment angles','Цикл / сброс']]],
  orbits:['Narrative Orbits','Визуальное дерево сюжетных веток и закладки.',[['История','Начало','Ветки','Тома и эпохи','Закладки']]],
  prompt:['Prompt Engine','Управление блоками и проверяемая компиляция запроса.',[['Prompt Manager','System','Persona / Facets','Lore','Memory','History','Author’s Note'],['Контроль','Бюджет контекста','Порядок и глубина','Payload preview','Импорт пресета']]],
- regex:['Regex & Macros','Независимые конвейеры отображения и контекста.',[['Commands','Quick Replies','Slash-команды']]],
+ regex:['Regex & Macros','Независимые конвейеры отображения и контекста.',[]],
  providers:['Connection Profiles','OpenAI-compatible API · локальные профили · запрос только по действию пользователя.',[['Провайдеры','OpenAI-compatible','Gemini','Anthropic','Custom proxy'],['Генерация','Модель','Context / Output','Sampling','Reasoning','Streaming / Inline media']]],
  observatory:['Observatory','Контекст, usage, кеш и фактические запросы.',[['Контекст','Token Counter','Recap Savings','Last request','Gemini Cache / Prefix Guardian']]],
  atmosphere:['Celestial Atmosphere','Общий визуальный и аудиодвижок будущих сцен.',[['Weather','Дождь','Снег','Туман','Светлячки','Сакура','Лучи','Момидзи','Пепел','Плёнка'],['Soundscape','Микшер','Auto-Audio','Синхронизация погоды'],['Corvus','Mens Sana','Redacted secrets','Визуальные эффекты','Шёпот']]],
@@ -132,7 +133,7 @@ function show(id,remember=true,diagnostic=null){
  const data=catalog[id];note(data[1]);
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id,id==='character'?{...(diagnostic??{}),selectedCharacterId:currentStory()?.identity?.character??selectedCharacter?.id??null}:{});
- if(id==='regex'){mountRegexStudio(content,diagnostic);mountVariables(content)}
+ if(id==='regex'){mountRegexStudio(content,diagnostic);mountVariables(content);mountQuickReplies(content,currentStory)}
  if(id==='prompt')mountSpectrum(content);
  if(id==='memory'||id==='palimpest')mountMemory(content,id);
  if(id==='summary')mountSummary(content,()=>show('providers',false),()=>show('palimpest',false));
@@ -143,7 +144,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='luminance')mountStoryLuminance(content,()=>panel.close());
  if(id==='atmosphere')mountAtmosphere(content);
  if(id==='arcana')mountMagic(content,currentStory(),()=>panel.close());
- if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));else if(key==='regex')b.append(el('small','','Команды · в разработке'));grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]');mountBackups(content,()=>show('migration',false))}
+ if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;if(plannedSections.has(key))b.append(el('small','','В разработке'));grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]');mountBackups(content,()=>show('migration',false))}
  for(const [title,...items] of (['library','character','persona','gallery','lore','prompt','providers','observatory','memory','palimpest','summary','search','luminance','atmosphere','arcana'].includes(id)?[]:data[2])){section(title);const grid=el('div','panel-grid');for(const t of items){const card=el('div','panel-card');card.append(el('h3','',t));if(id==='settings'&&t==='Резервные копии'){card.append(el('span','tag','BAT / CLI'),el('p','panel-note','Локальное копирование и восстановление через Backup-Starlight.bat и Restore-Starlight.bat. Встроенная панель ещё в разработке.'))}else card.append(el('span','tag','В разработке'));grid.append(card)}content.append(grid)}
  if(id==='settings'){mountWorkspace(content);mountUpdater(content);mountLinguisticInstall(content)}
  }
@@ -151,6 +152,7 @@ function show(id,remember=true,diagnostic=null){
  if(switching&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){panelMotion?.cancel();panelMotion=content.animate([{opacity:.55},{opacity:1}],{duration:175,easing:'cubic-bezier(.18,.78,.28,1)'})}
 }
 const nav=$('desktop-nav');function paintDesktopNav(){nav.replaceChildren();for(const [name,items] of groups){const visible=items;if(!visible.length)continue;nav.append(el('div','nav-group',name));for(const [key,glyph,label] of visible){const b=button('',()=>show(key),'nav-item');b.dataset.shortcut=key;b.dataset.shortcutGroup=name;b.append(key==='persona'?el('span','persona-star-glyph'):el('span','',glyph),el('span','',label),el('small','','›'));nav.append(b)}}}paintDesktopNav();initWorkspace();
+document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));
 document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.detail?.refs??[]));
 document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelMotion?.cancel();lastTrigger?.focus?.()});
 function demo(initial=false){if(document.body.dataset.reader==='open')return;selectedCharacter=null;$('character-defs').hidden=true;$('cancel').hidden=true;const loading=initial?beginLoading('Initializing…'):null;$('canvas').style.height='auto';$('canvas').replaceChildren($('demo').content.cloneNode(true));$('story-title').textContent='Silver Grimoire';$('story-subtitle').textContent='Зимний сад';$('story-state').textContent='ГЛАВНАЯ';for(const b of $('canvas').querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);const recent=$('canvas').querySelector('.home-recent');if(recent)mountLinguisticInstall(recent,{compact:true});fetch('/api/stories/page?limit=3').then(r=>r.ok?r.json():{stories:[]}).then(data=>{if(!recent?.isConnected)return;for(const story of data.stories.slice(0,3)){const b=button('✧  '+story.title,async()=>{b.disabled=true;try{await openStory(story.id,null,()=>recent.isConnected)}catch(e){b.textContent=e.message}finally{b.disabled=false}});b.classList.add('home-story-title');recent.append(b)}}).catch(()=>{}).finally(()=>loading?.end())}
