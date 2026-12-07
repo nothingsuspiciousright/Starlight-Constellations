@@ -89,3 +89,18 @@ export function speechParts(s){
  if(end<s.length)out.push({kind:'text',text:s.slice(end)});
  return out;
 }
+
+export function recapInlineTokens(s){
+ const out=[];
+ for(const token of inlineTokens(s.replace(/<\/?q(?:\s[^>]*)?>/gi,''))){
+  if(token.kind!=='text'){out.push(token);continue}
+  let end=0;
+  for(const m of token.text.matchAll(/\[([A-Z][A-Z ]{1,40})(?:\s*[-–—:]\s*[^\]\n]{0,500})?\]/g)){
+   if(!transitions.has(m[1].trim()))continue;
+   if(m.index>end)out.push({kind:'text',text:token.text.slice(end,m.index)});
+   out.push({kind:'bracket',text:m[0]});end=m.index+m[0].length;
+  }
+  if(end<token.text.length)out.push({kind:'text',text:token.text.slice(end)});
+ }
+ return out;
+}

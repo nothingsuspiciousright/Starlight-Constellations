@@ -1,4 +1,4 @@
-import {openHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory} from './reader.js';
+import {openHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait} from './reader.js';
 import {streamCut} from './reader-core.js';
 import {selectedConnection} from './connections.js';
 import {observeStory} from './observatory.js';
@@ -17,10 +17,17 @@ const draft=$('narrative-draft'),tools=$('narrative-tools'),send=$('narrative-se
 const personaButton=$('quick-persona'),personaPopup=$('persona-popover'),personaContent=$('persona-quick-content');
 let personaEpoch=0;
 function closePersonas(){personaEpoch++;personaPopup.hidden=true;personaButton.setAttribute('aria-expanded','false')}
+document.addEventListener('starlight:identity-saved',e=>{
+ const item=e.detail;if(!active||!item?.id)return;
+ if(active.identity?.persona===item.id){activePersona={name:item.name,portrait:item.portrait};refreshIdentityPortrait(active.id,'user',item.portrait);paintPersonaButton()}
+ if(active.identity?.character===item.id)refreshIdentityPortrait(active.id,'assistant',item.portrait);
+});
+let paintedPersona='';
 function paintPersonaButton(){
  personaButton.disabled=!active||busy||active.assistant===true;
  const name=activePersona?.name??'Персона не выбрана',hash=activePersona?.portrait;
  personaButton.title=name+(active?.identity?.locked?' · закреплена':'')+' · быстрый выбор';
+ const key=JSON.stringify([name,hash??null,!!active?.identity?.locked]);if(key===paintedPersona){if(!active)closePersonas();return}paintedPersona=key;
  personaButton.replaceChildren();
  if(hash&&/^[a-f0-9]{64}$/.test(hash)){const img=el('img');img.src='/api/identity/asset/'+hash;img.alt='';personaButton.append(img)}else personaButton.append(el('span','','♧'));
  if(active?.identity?.locked)personaButton.append(el('span','persona-lock-mark','✦'));

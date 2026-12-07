@@ -1,8 +1,8 @@
-import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts} from './manuscript-core.js';
+import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
-function inline(host,text,drop){
- for(const token of inlineTokens(text)){
-  const node=token.kind==='text'?host:el(token.kind);
+function inline(host,text,drop,recap=false){
+ for(const token of (recap?recapInlineTokens(text):inlineTokens(text))){
+  const node=token.kind==='text'?host:token.kind==='bracket'?el('span','st-recap-bracket'):el(token.kind);
   if(drop?.pending&&token.kind!=='code'){
    const m=/\p{L}/u.exec(token.text);
    if(m){node.append(document.createTextNode(token.text.slice(0,m.index)),el('span','drop-cap',m[0]),document.createTextNode(token.text.slice(m.index+m[0].length)));drop.pending=false}
@@ -11,7 +11,7 @@ function inline(host,text,drop){
   if(node!==host)host.append(node);
  }
 }
-function markdown(host,text,drop,dialogue=false){
+function markdown(host,text,drop,dialogue=false,recap=false){
  if(text.length>256000){host.append(el('div','large-prose',displaySpaces(text)));return}
  for(const b of markdownBlocks(text)){
   if(b.kind==='rule'){host.append(el('hr','manuscript-rule'));continue}
@@ -26,14 +26,14 @@ function markdown(host,text,drop,dialogue=false){
    }
   }
   if(dialogue&&b.kind==='quote')n.classList.add('celestial-whisper');
-  inline(n,b.text,b.kind==='paragraph'?drop:null);host.append(n);
+  inline(n,b.text,b.kind==='paragraph'?drop:null,recap);host.append(n);
  }
 }
 const labels={location:'',date:'',time:'',time_of_day:'',weather:'',temperature:'',temp:'',temperature_c:'',temperature_f:'',sensory_palette:'',senses:''};
 function details(kind,text,label,rowId,index,folds){
  const d=el('details','recap manuscript-'+kind),key=rowId+':'+index+':'+kind;
  d.append(el('summary','',label));const content=el('div','fold-content');d.append(content);let rendered=false;
- const fill=()=>{if(!rendered){markdown(content,text);rendered=true}};d.open=folds.has(key);if(d.open)fill();d.addEventListener('toggle',()=>{if(d.open){folds.add(key);if(folds.size>2000)folds.delete(folds.values().next().value);fill()}else folds.delete(key)});return d;
+ const fill=()=>{if(!rendered){markdown(content,text,null,false,kind==='recap');rendered=true}};d.open=folds.has(key);if(d.open)fill();d.addEventListener('toggle',()=>{if(d.open){folds.add(key);if(folds.size>2000)folds.delete(folds.values().next().value);fill()}else folds.delete(key)});return d;
 }
 export function renderManuscript(article,row,mode,folds){
  const body=el('div','body');if(mode==='raw'){body.textContent=row.text;article.append(body);return}

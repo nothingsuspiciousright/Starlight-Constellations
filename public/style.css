@@ -539,3 +539,12 @@ body[data-ornaments=off] #panel button.arcana-primary::after{background-image:no
 /* Single header navigation. No bottom tab bar, keep the mobile home-indicator safe area. */
 .composer{padding-bottom:max(4px,env(safe-area-inset-bottom))}
 #panel-close{flex-shrink:0}
+
+/* Sticky Tarot rail: constrained to its own virtualized message. */
+.tarot-stick{position:sticky;top:calc(var(--fade-top,0px) + 18px);height:var(--tarot-h)}
+.tarot-stick .tarot-constellation{bottom:auto;height:110px}
+#panel .panel-content button.identity-hero-frame{display:grid;place-items:center;min-height:0;padding:5px;border:0;background:transparent;box-shadow:none;border-radius:6px;cursor:pointer}
+#panel .panel-content button.identity-hero-frame:is(:hover,:active){background:transparent;box-shadow:none;border:0}
+.identity-hero-placeholder{font:36px Georgia,serif;color:var(--muted)}
+.message .manuscript-recap q::before,.message .manuscript-recap q::after{content:none!important;display:none!important}
+.message .manuscript-recap .st-recap-bracket{color:color-mix(in srgb,var(--ink) 92%,transparent);background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);border-radius:4px;padding:0 5px;margin:0 1px;font-size:.92em;letter-spacing:.02em;box-decoration-break:clone;-webkit-box-decoration-break:clone}

@@ -61,9 +61,15 @@ $('portrait-close').onclick=()=>portraitDialog.close();
 portraitDialog.addEventListener('click',e=>{if(e.target===portraitDialog||e.target===portraitFull||e.target.classList.contains('portrait-stage'))portraitDialog.close()});
 portraitDialog.addEventListener('close',()=>{portraitFull.removeAttribute('src');$('portrait-original').removeAttribute('href')});
 function updatePortrait(el,row){if(!el)return;const portrait=working?.portraits?.[row.role];const old=el.querySelector(':scope > .tarot-rail');if(old&&old.dataset.hash===portrait||!old&&!portrait)return;old?.remove();el.classList.remove('has-portrait');if(portrait&&/^[a-f0-9]{64}$/.test(portrait)){
- const rail=textEl('div','tarot-rail',''),card=textEl('button','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.type='button';card.setAttribute('aria-label','Открыть портрет '+row.name);card.title='Открыть оригинал портрета';card.onclick=()=>openPortrait(portrait,row.name);card.append(image);rail.append(card);if(row.role==='assistant')rail.append(textEl('div','tarot-constellation celestial-thread',''));rail.dataset.hash=portrait;el.prepend(rail);el.classList.add('has-portrait');
+ const rail=textEl('div','tarot-rail',''),card=textEl('button','tarot-card',''),image=document.createElement('img');image.className='message-portrait';image.alt='';image.src='/api/identity/asset/'+portrait;image.loading='lazy';image.decoding='async';card.type='button';card.setAttribute('aria-label','Открыть портрет '+row.name);card.title='Открыть оригинал портрета';card.onclick=()=>openPortrait(portrait,row.name);card.append(image);const stick=textEl('div','tarot-stick','');stick.append(card);if(row.role==='assistant')stick.append(textEl('div','tarot-constellation celestial-thread',''));rail.append(stick);rail.dataset.hash=portrait;el.prepend(rail);el.classList.add('has-portrait');
  }
 
+}
+export function refreshIdentityPortrait(storyId,role,portrait){
+ if(!working||working.id!==storyId||!['user','assistant'].includes(role))return false;
+ working.portraits={...working.portraits,[role]:portrait??null};
+ for(const [id,node] of nodes){const row=liveRow(id)||cache.get(id);if(row?.role===role)updatePortrait(node,row)}
+ return true;
 }
 function makeRow(row){
  const el=document.createElement('article');el.className='message '+row.role;el.dataset.id=row.id;if(working?.assistant)row={...row,assistant:true};

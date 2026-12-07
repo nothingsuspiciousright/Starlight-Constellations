@@ -32,3 +32,9 @@ test('speech punctuation stays with closing quotation, source text preserved',as
   assert(p.filter(x=>x.kind==='speech').every(x=>/[,.!?;:…]$/.test(x.text)));
  }
 });
+
+test('recap transition chips preserve ordinary brackets and original quotes',async()=>{
+ const {recapInlineTokens}=await import('../public/manuscript-core.js');
+ const t=recapInlineTokens('<q>"Hello"</q> [LOCATION CHANGE - Pier] [ordinary]');
+ assert.deepEqual(t.map(x=>x.kind),['text','bracket','text']);assert.equal(t.map(x=>x.text).join(''),'"Hello" [LOCATION CHANGE - Pier] [ordinary]');
+});
