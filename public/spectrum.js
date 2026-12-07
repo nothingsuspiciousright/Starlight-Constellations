@@ -1,3 +1,4 @@
+import {utilityDefaults,utilityPrompts,utilityKey} from './utility-prompts.js';
 import {currentStory,saveSpectrum} from './narrative.js';
 import {observePreview} from './observatory.js';
 import {mountScriptList,mountInlineRegexTester} from './regex-studio.js';
@@ -8,6 +9,19 @@ async function api(path='',body){const r=await fetch('/api/spectrum'+path,body==
 function field(host,label,value='',type='text'){const l=el('label',type==='checkbox'?'setting-toggle':'library-field',label),i=el(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type;if(type==='checkbox')i.checked=!!value;else i.value=value??'';i.setAttribute('aria-label',label);if(type==='textarea')i.rows=4;l.append(i);host.append(l);return i}
 function choice(host,label,options,value){const l=el('label','library-field',label),s=el('select');s.setAttribute('aria-label',label);for(const [v,t] of options){const o=el('option','',t);o.value=v;s.append(o)}s.value=value??'';l.append(s);host.append(l);return s}
 function download(name,data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function mountUtilityPrompts(host,preset,readonly=false){
+ const panel=el('details','panel-card utility-prompts'),values=utilityPrompts(preset),inputs={};
+ panel.append(el('summary','','✧ Utility Prompts · 3'),el('p','panel-note','Служебные инструкции только для соответствующего действия. Роль user в запросе, не сообщение в истории. Обычный свайп не добавляет utility prompt. Эти поля не входят в порядок модулей. Для Assistant используется отдельное встроенное продолжение.'));
+ const labels={opening:['First Opening','Первое вступление в пустой истории'],openingSwipe:['Opening Swipe','Альтернативное вступление при свайпе без предшествующего диалога'],continue:['Continue','Продолжение последнего ответа']};
+ for(const [key,[label,description]] of Object.entries(labels)){
+  const section=el('section','utility-prompt-entry'),area=field(section,label,values[key],'textarea');area.rows=4;area.maxLength=16000;area.readOnly=readonly;inputs[key]=area;
+  section.append(el('p','panel-note',description));if(!readonly)section.append(button('↺ По умолчанию',()=>{area.value=utilityDefaults[key]}));panel.append(section);
+ }
+ if(readonly)panel.append(el('p','panel-note','Встроенный минимальный пресет только для чтения. Для настройки выбери импортированный или собственный пресет.'));
+ else panel.append(el('p','panel-note','Изменения вступят в силу после «Сохранить пресет».'));
+ host.append(panel);
+ return ()=>{if(readonly)return;const next=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value]));utilityPrompts({extensions:{[utilityKey]:next}});preset.extensions={...preset.extensions,[utilityKey]:{...preset.extensions?.[utilityKey],...next}}};
+}
 export function mountSpectrum(parent){
  const root=el('section','spectrum-view'),status=el('p','library-status'),body=el('div','spectrum-body');root.append(status,body);parent.append(root);
  let story=currentStory(),catalog=[],record=null,loading=0,common=null;
@@ -48,7 +62,7 @@ export function mountSpectrum(parent){
   let editorEpoch=0;
   async function loadEditor(){
    const n=++editorEpoch;editor.replaceChildren();record=null;const id=choose.value;
-   if(!id){order.replaceChildren();const o=el('option','','Стандартный');o.value='100001';order.append(o);editor.append(el('p','panel-note','Встроенный пресет: системный блок, карточка, персона, лор, история и post-history instructions.'));return}
+   if(!id){order.replaceChildren();const o=el('option','','Стандартный');o.value='100001';order.append(o);editor.append(el('p','panel-note','Встроенный пресет: системный блок, карточка, персона, лор, история и post-history instructions.'));mountUtilityPrompts(editor,null,true);return}
    const v=await api('/'+id);if(!live()||n!==editorEpoch)return;record=v;
    const preset=structuredClone(v.preset),orders=Array.isArray(preset.prompt_order)?preset.prompt_order:[];
    const wanted=order.value||state.orderKey||'100001';order.replaceChildren();for(const key of (orders.length?orders.map(x=>String(x.character_id)):['100001'])){const o=el('option','',key);o.value=key;order.append(o)}order.value=[...order.options].some(o=>o.value===wanted)?wanted:[...order.options].some(o=>o.value==='100001')?'100001':order.options[0]?.value;
@@ -98,9 +112,10 @@ export function mountSpectrum(parent){
    const commitOrder=()=>{const rows=entries.map(e=>({identifier:e.p.identifier,enabled:e.enabled}));const o=orders.find(x=>String(x.character_id)===editingOrder);if(o)o.order=rows;else {orders.push({character_id:editingOrder,order:rows});preset.prompt_order=orders};};
    order.onchange=()=>{commitOrder();prepare()};prepare();
    editor.append(button('＋ Блок',()=>{const p={identifier:crypto.randomUUID(),name:'Новый блок',role:'system',content:'',injection_position:0,injection_depth:0,injection_order:100};preset.prompts.push(p);entries.push({p,enabled:true});expanded=p.identifier;search.value='';paint()}));
+   const collectUtilities=mountUtilityPrompts(editor,preset);
    const testHost=el('div'),tester=mountInlineRegexTester(testHost,()=>scriptList(preset));
    const rules=mountScriptList(editor,{test:r=>tester.open(r),title:'Preset Scripts',rules:scriptList(preset),enabled:preset.extensions?.starlight_regex_enabled!==false,onChange:(rules,enabled)=>{setScriptList(preset,rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled}}});
-   editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost,button('Сохранить пресет',safe(async()=>{commitOrder();const saved=await api('/'+v.id,{name:name.value,revision:v.revision,preset});document.dispatchEvent(new Event('starlight:display-rules'));await refresh(saved.id);say('Ревизия пресета сохранена')})),button('Экспорт пресета',()=>download(name.value,preset)));
+   editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost,button('Сохранить пресет',safe(async()=>{commitOrder();collectUtilities();const saved=await api('/'+v.id,{name:name.value,revision:v.revision,preset});document.dispatchEvent(new Event('starlight:display-rules'));await refresh(saved.id);say('Ревизия пресета сохранена')})),button('Экспорт пресета',safe(async()=>{commitOrder();collectUtilities();download(name.value,preset)})));
   }
   choose.onchange=safe(loadEditor);safe(loadEditor)();
  }

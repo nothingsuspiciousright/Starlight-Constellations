@@ -61,3 +61,15 @@ test('native preset scripts editor and scratch tester preserve imported metadata
  await notice.click();await expect(notice).toBeHidden();await expect(page.locator('#panel')).toHaveAttribute('data-section','regex');const highlighted=page.locator('.regex-diagnostic-target');await expect(highlighted).toHaveCount(1);await expect(highlighted).toHaveAttribute('data-index','0');await expect(highlighted).toContainText('Same display name');
  await page.locator('#panel-close').click();await expect(notice).toBeHidden();await expect(page.locator('.message .body')).toHaveText('guardfixture');
  });
+
+test('utility prompts are editable and persisted as preset extension',async({page})=>{
+ await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();
+ const preset={prompts:[{identifier:'main',name:'Main',role:'system',content:'Main',enabled:true}],extensions:{unrelated:'preserve'}};
+ await page.getByLabel('Импорт пресета SillyTavern').setInputFiles({name:'Utility-'+randomUUID()+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(preset))});
+ await page.locator('.utility-prompts summary').click();await expect(page.getByLabel('Opening Swipe',{exact:true})).toHaveValue(/alternative opening scene/);
+ await page.getByLabel('Opening Swipe',{exact:true}).fill('Custom opening swipe');
+ await page.getByRole('button',{name:'Сохранить пресет',exact:true}).click();
+ await expect(page.locator('.spectrum-view .library-status')).toContainText('Ревизия пресета сохранена');
+ await page.locator('.utility-prompts summary').click();await expect(page.getByLabel('Opening Swipe',{exact:true})).toHaveValue('Custom opening swipe');
+ const id=await page.getByLabel('Пресет',{exact:true}).inputValue();const v=await (await page.request.get('/api/spectrum/'+id)).json();expect(v.preset.extensions.starlight_utility_prompts.openingSwipe).toBe('Custom opening swipe');expect(v.preset.extensions.unrelated).toBe('preserve');
+});

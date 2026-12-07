@@ -81,3 +81,22 @@ test('first-message swipe sends an opening instruction and preserves the origina
  const v=await generate({story:story.id,revision:story.revision,connection:config,mode:'regenerate'},signal(),()=>{});
  assert.equal(requests,1);assert.equal(v.messages,1);const rows=await history(n,v);assert.equal(rows.length,1);assert.equal(rows[0].is_user,false);assert.equal(rows[0].swipes.length,2);assert.equal(rows[0].swipes[0],'Original greeting');
 });
+
+test('preset utility prompts are action-specific and never saved as user dialogue',async t=>{
+ const {id,n,s}=await setup(t);const card=await id.save({kind:'character',payload:{name:'Utility Star',description:'Traveler'}});
+ const {defaultPreset}=await import('../lib/spectrum-core.js');const preset=defaultPreset();preset.extensions.starlight_utility_prompts={opening:'Custom opening instruction',openingSwipe:'Custom alternate greeting',continue:'Custom continuation'};
+ const p=await s.save({name:'Utilities',preset});await s.saveShared({settings:{preset:p.id}});
+ let story=await n.create({title:'Utilities',empty:true,binding:{character:card.id}});
+ let outgoing;const generate=createGeneration(n,s,id,async(url,o)=>{outgoing=JSON.parse(o.body);return success()});
+ story=await generate({story:story.id,revision:story.revision,connection:config,mode:'opening'},signal(),()=>{});
+ assert.ok(outgoing.messages.some(m=>m.role==='user'&&m.content==='Custom opening instruction'));assert.equal(story.messages,1);
+ story=await generate({story:story.id,revision:story.revision,connection:config,mode:'regenerate'},signal(),()=>{});
+ assert.ok(outgoing.messages.some(m=>m.role==='user'&&m.content==='Custom alternate greeting'));assert.equal(story.messages,1);
+ story=await generate({story:story.id,revision:story.revision,connection:config,mode:'continue'},signal(),()=>{});
+ assert.ok(outgoing.messages.some(m=>m.role==='user'&&m.content==='Custom continuation'));assert.equal(story.messages,1);
+ story=await generate({story:story.id,revision:story.revision,connection:config,draft:'Hello'},signal(),()=>{});
+ story=await generate({story:story.id,revision:story.revision,connection:config,mode:'regenerate'},signal(),()=>{});
+ assert.ok(!outgoing.messages.some(m=>m.content.startsWith('Custom ')));assert.equal(story.messages,3);
+ assert.ok(!(await history(n,story)).some(r=>r.is_user&&r.mes.startsWith('Custom ')));
+ const invalid=structuredClone(preset);invalid.extensions.starlight_utility_prompts.continue='';await assert.rejects(s.save({name:'Invalid',preset:invalid}),/Utility Prompt/);
+});
