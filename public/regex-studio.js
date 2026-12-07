@@ -65,8 +65,10 @@ export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{}
  paint();return {get:()=>clone(list),enabled:()=>on};
 }
 export function mountRegexStudio(parent,diagnostic=[]){
- const root=el('section','regex-studio'),status=el('p','library-status');parent.append(root);root.append(status);let busy=false,epoch=0,viewedPreset=undefined,focusPending=Array.isArray(diagnostic)&&diagnostic.length>0;
- const safe=fn=>async()=>{if(busy)return;busy=true;try{await fn()}catch(e){status.textContent=e.message}finally{busy=false}};
+ // Ordinary atlas navigation passes null; diagnostic navigation passes refs.
+ diagnostic=Array.isArray(diagnostic)?diagnostic.filter(x=>x&&typeof x==='object'):[];
+ const root=el('section','regex-studio'),status=el('p','library-status');parent.append(root);status.setAttribute('role','status');root.append(status);let busy=false,epoch=0,viewedPreset=undefined,focusPending=Array.isArray(diagnostic)&&diagnostic.length>0;
+ const safe=fn=>async()=>{if(busy)return;busy=true;try{await fn()}catch(e){status.textContent=e.message;status.setAttribute('role','alert')}finally{busy=false}};
  async function paint(){
   const ticket=++epoch,story=currentStory();
   const [g,shared,catalog]=await Promise.all([api('/api/regex/global'),api('/api/spectrum/shared'),api('/api/spectrum')]);
