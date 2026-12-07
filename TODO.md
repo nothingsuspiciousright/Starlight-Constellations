@@ -50,6 +50,11 @@
 - [ ] UI04 Mobile desktop preview: same app at selectable phone viewport sizes, rotation, simulated keyboard, fit/100% scale, BAT launch/update. dev.5 implemented; verification pending.
 - [ ] UI05 Approved visual direction: Silver Grimoire home/library, Celestial Horizon RP, Celestial Manuscript reading, Astral Orbit optional actions, optional desktop workspace. Design implementation remains open; no group chats.
 
+### Migration Studio — визуальная полировка после реальной миграции (2026-12-07)
+
+- [ ] UI-MIG-01: кнопки «Открыть» и «SHA-256» в списке библиотек не должны переноситься на две строки; адаптивная раскладка на узких экранах, при необходимости переносить всю группу действий, а не текст кнопок.
+- [ ] UI-MIG-02: заметный результат проверки целостности — зелёная галочка и текст «SHA-256 совпадает · N файлов» при подтверждённом успехе, в стиле Starlight. Отличимые состояния ошибки, отмены и отсутствующего манифеста; успех только после завершения проверки. Проверить мобильный и desktop UI.
+
 ## 01 — First Light v0.0.2 · Reader hardening — NEXT
 
 Зависимости: F00.6–F00.8. Цель: надёжное непрерывное чтение всей истории, прежде чем создавать библиотеку или добавлять генерацию. C01/C02/C11.
