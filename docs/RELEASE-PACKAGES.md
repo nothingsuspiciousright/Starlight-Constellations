@@ -40,4 +40,6 @@ P09.1 v0.5.0-dev.1: local review-first memory foundation, exact source hashes, p
 
 P09.2 v0.5.0-dev.2: native Summary overlay, explicit isolated auxiliary draft requests and chronology-correct archive placement; CI 47727308217 all jobs passed. P09 remains open.
 
-P09.3 v0.5.0-dev.3: independent native Palimpest workflow, rolling source snapshots, server-side checkpoint/resume and injection settings, responsive character catalogue; CI pending. Full P09 semantic graph and migration remain open.
+P09.3 v0.5.0-dev.3: independent native Palimpest workflow, rolling source snapshots, server-side checkpoint/resume and injection settings, responsive character catalogue; CI 47729330395 passed. Full P09 semantic graph and migration remain open.
+
+Owner clarification 2026-12-07: P09.4–P09.7 complete automation, Genesis/Anima, semantic memory and stabilization. P09.8 Regex/Preset/World Info Compatibility includes full detailed ST lorebook editing and bidirectional file round-trip with equivalent activation; no live synchronization. P09.9 Migration Studio performs staged import from copies before P10. P12 retains final migration, security, compatibility and device gates. See TODO WI01–WI06.

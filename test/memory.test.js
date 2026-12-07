@@ -72,3 +72,35 @@ test('Summary can coexist without double coverage; archive ordering survives a s
  const middle=(await n.snapshot(id)).rowIds[1];v=await n.mutate(id,{revision:v.revision,op:'edit',message:middle,text:'REVISED MIDDLE'});
  p=await s.preview({story:id,revision:v.revision});assert.equal(p.blocked,true);assert(!p.messages.some(x=>x.content.includes('OVERALL SUMMARY')));
 });
+
+test('automatic Chronicle schedules review drafts on append, counts fallback, groups epochs and preserves paused state',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-auto-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root)),id=(await n.create({title:'Automation',text:'<en>First recap</en>'})).id;
+ let v=await n.snapshot(id);
+ const act=async action=>{v=await n.mutate(id,{revision:v.revision,op:'memory',action});return (await n.memory(id)).memory};
+ const append=async(text,role='assistant')=>{v=await n.mutate(id,{revision:v.revision,op:'append',text,role});return (await n.memory(id)).memory};
+ await act({type:'settings',mode:'chronicle',recent:1,budget:16000});
+ let m=await act({type:'chronicle-config',autoPrepare:true,recapsPerVolume:2,autoEpoch:true,volumesPerEpoch:2,reservePercent:48});
+ assert.equal(m.chronicleStatus.state,'waiting');
+ await append('User reply','user');await append('Fallback second');m=await append('Protected user','user');
+ assert.equal(m.draft.from,1);assert.equal(m.draft.to,3);assert.equal(m.draft.fallbacks,1);assert.equal(m.volumes.length,0);
+ m=await act({type:'volume-apply',id:m.draft.id});assert.equal(m.volumes.length,1);
+ await append('<en>Third recap</en>');await append('Another user','user');await append('<en>Fourth recap</en>');m=await append('Tail','user');
+ assert.equal(m.draft.from,4);assert.equal(m.draft.to,7);assert.equal(m.volumes.length,1);
+ m=await act({type:'volume-apply',id:m.draft.id});assert.equal(m.epochs.length,1);assert.equal(m.epochs[0].automatic,true);assert.equal(m.epochs[0].volumes.length,2);
+ await append('<en>Fifth</en>');await append('<en>Sixth</en>');m=await append('Tail again','user');
+ m=await act({type:'volume-discard',id:m.draft.id});assert.equal(m.chronicleStatus.state,'paused');m=await append('New after discard');assert.equal(m.draft,null);
+ m=await act({type:'chronicle-prepare'});assert(m.draft);
+ const old=(await n.snapshot(id)).rowIds[0];v=await n.mutate(id,{revision:v.revision,op:'edit',message:old,text:'Changed first'});
+ m=await act({type:'volume-discard',id:m.draft.id});m=await act({type:'chronicle-prepare'});assert.equal(m.chronicleStatus.state,'stale');assert.equal(m.draft,null);
+});
+
+test('Chronicle reserve is independent of Summary and blocks rather than silently dropping protected history',async()=>{
+ const {compile,defaultPreset}=await import('../lib/spectrum-core.js');
+ const rows=Array.from({length:5},(_,i)=>({mes:'x'.repeat(1500),is_user:i%2===0,_memoryRef:{id:String(i),hash:'h'+i}}));
+ const memory={mode:'chronicle',schema:1,recent:3,chronicleConfig:{reservePercent:48},budget:16000};
+ const p=compile({rows,memory,settings:{context:2048,output:1000},preset:defaultPreset()});
+ assert.equal(p.blocked,true);assert(p.warnings.some(w=>w.includes('Chronicle reserve')));assert.equal(p.budget.chronicleReserve.percent,48);
+ const q=compile({rows,memory:{...memory,mode:'off'},settings:{context:2048,output:1000},preset:defaultPreset()});
+ assert.equal(q.budget.chronicleReserve,null);
+});

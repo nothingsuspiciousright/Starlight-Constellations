@@ -4,6 +4,7 @@ import {createObservatory} from './lib/observatory.js';
 import {createGeneration} from './lib/generation.js';
 import {createMemoryAuxiliary} from './lib/memory-auxiliary.js';
 import {createSummaryService} from './lib/summary-service.js';
+import {createChronicleService} from './lib/chronicle-service.js';
 import {createSpectrum} from './lib/spectrum-store.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
 import {createIdentity,pngCard} from './lib/identity-store.js';
@@ -26,6 +27,7 @@ const observatory=createObservatory(root);
 const generate=createGeneration(narrative,spectrum,identity,fetch,observatory);
 const generateMemory=createMemoryAuxiliary(narrative,observatory);
 const summaries=createSummaryService(root,narrative,identity,observatory);
+const chronicles=createChronicleService(root,narrative,observatory);
 const seedDemo=createDemoSeeder(library,identity,narrative);
 const json=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value))};
 createServer(async(req,res)=>{
@@ -61,24 +63,25 @@ createServer(async(req,res)=>{
       try{json(res,200,await discoverModels(await credentials.resolve(body),controller.signal))}finally{clearTimeout(timer)}
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:'Model catalog unavailable'})}return;
     }
-    if(url.pathname==='/api/summary'){
+    if(url.pathname==='/api/summary'||url.pathname==='/api/chronicle'){
+     const isChronicle=url.pathname==='/api/chronicle',service=isChronicle?chronicles:summaries;
      const controller=new AbortController();let timer;
      try{
       if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
-      if(req.method==='GET'){json(res,200,await summaries.status(url.searchParams.get('story')));return}
+      if(req.method==='GET'){json(res,200,await service.status(url.searchParams.get('story')));return}
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
-      if(['start','resume','continue-active','test'].includes(body.op)){
+      if((isChronicle?['start','resume']:['start','resume','continue-active','test']).includes(body.op)){
        res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(new Error('Timeout')),600000);
        const config=await credentials.resolve(body.connection);
        if(body.op==='test'){json(res,200,await summaries.testConnection({...body,connection:config},controller.signal));return}
        res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
        const emit=e=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(e)+'\n')};
-       await summaries.generate({...body,connection:config},controller.signal,emit);if(!res.destroyed)res.end();
-      }else json(res,200,await summaries.mutate(body));
-     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Summary stopped or timed out':'Summary operation failed';if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message})+'\n');res.end()}}
+       await service.generate({...body,connection:config},controller.signal,emit);if(!res.destroyed)res.end();
+      }else json(res,200,await service.mutate(body));
+     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Memory generation stopped or timed out':'Memory operation failed';if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message})+'\n');res.end()}}
      finally{clearTimeout(timer)}return;
     }
     if(url.pathname==='/api/memory/generate'){

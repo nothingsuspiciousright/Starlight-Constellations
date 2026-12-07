@@ -37,7 +37,7 @@
 - [x] P08: context counter, recap/regex savings, local request ledger and provider usage/cache states, prefix/payload inspection; compact glass controls, quick persona picker, portrait hero, revision delta reader, stream fade, epigraph. P08 CI 47721552973 and subsequent green CI; exact tokenizer/explicit cache/real Android open.
 - [x] P09.1: local Chronicle volumes/epochs, review-first memory drafts, source hash checks, missing recap fallback, evidence candidates, bilingual registry, memory budget and archive savings. CI 47725785925.
 - [x] P09.2: independent Summary overlay, explicit auxiliary drafts for three memory surfaces, archive chronology regression, separate archive savings. CI 47727308217.
-- [x] P09.3 implementation: independent Summary · Palimpest panel, injection settings, rolling budget, persisted job checkpoints/resume, responsive character grid; CI for this package pending.
+- [x] P09.3 implementation: independent Summary · Palimpest panel, injection settings, rolling budget, persisted job checkpoints/resume, responsive character grid; CI 47729330395 passed.
 
 **Legend:** checked = specific shipped and/or verified subtask; unchecked original IDs below retain their broader acceptance criteria. No G1–G6 gate closed merely because CI is green.
 
@@ -233,7 +233,7 @@
 - Deferred: image generation, TTS/STT, web search, Live2D/3D avatars, mandatory embeddings, редко используемые API. Не добавлять до согласования.
 - Никакой миграции живой библиотеки до успешных copy/round-trip/restore tests.
 
-**Next action:** verify P09.3 CI and then continue semantic memory and automated tomes/epochs; preserve all remaining device, migration and compatibility gates. No work on main until verification.
+**Next action:** P09.4 Chronicle Automation, then Genesis/Anima and semantic memory (P09.5–P09.7), compatibility (P09.8), migration (P09.9), before Narrative Magic; preserve all remaining device, migration and compatibility gates. No work on main until verification.
 
 **Scope decision (2026-12-06):** native SillyTavern-style group chats are not required. Do not implement group roster, bot turn selection or mute controls. Preserve ordinary multi-NPC storytelling and branch grouping in Scene Finder. Detect unsupported group archives at import, report them, and leave originals untouched; no silent omission or conversion.
 
@@ -334,4 +334,28 @@
 - [x] Independent profile/micro-preset, editable Summary Prompt, active book/versions/TXT/JSON, role/depth/template/scan configuration.
 - [x] Isolated source snapshot, reviewed prefix boundary, whole-message batches, explicit Apply, persistent streamed draft and resume implementation; regression tests added.
 - [x] Responsive character portrait grid; narrow browser regression added.
-- [ ] P09.3 CI results, real provider interruption/recovery, actual Android visual/performance test, full ST lore/macro parity and migration. Implementation checkboxes above do not mean this acceptance gate passed.
+- [x] P09.3 CI 47729330395 passed.
+- [ ] P09.3 real provider interruption/recovery, actual Android visual/performance test, full ST lore/macro parity and migration. Implementation checkboxes above do not mean this acceptance gate passed.
+
+## P09 compatibility and migration extension — 2026-12-07
+
+Owner clarification: full **bidirectional file-format and behavioral compatibility** with SillyTavern World Info lorebooks. Import from ST, edit natively, export back to ST with all fields and equivalent activation. Not live synchronization, shared writable directories or background watchers. Existing SP05/SP06/ID02/LO03/BE02 acceptance gates remain in force.
+
+- [ ] P09.4 Chronicle Automation: automatic local volume preparation, reserve, protected tail, epochs, independent generation/checkpoints and explicit review.
+- [ ] P09.5 Genesis & Anima: evidence, scene/state extraction, knowledge permissions and bilingual identities.
+- [ ] P09.6 Semantic Memory: Stable Memory, Deep Archive, temporal and causal graph, branch safety.
+- [ ] P09.7 Memory Stabilization: regression fixtures, budgets and recovery.
+- [ ] P09.8 Regex, Preset & World Info Compatibility: working ST preset/regex and detailed lorebook editor and activation parity against a pinned upstream revision.
+  - [ ] WI01 Audit upstream World Info schema and exact matching/position/budget/state semantics; synthetic golden fixtures.
+  - [ ] WI02 Preserve known and unknown JSON fields, IDs, types, order, metadata and extensions during import/edit/export. No silent loss or reinterpretation.
+  - [ ] WI03 Detailed editor: primary/secondary keys, AND/OR/NOT matching, regex, constant/disabled/selective, probability, case/whole-word, scan depth/sources, priority/order, position, depth/role, recursion controls, groups/weights, sticky/cooldown/delay, outlets, budgets and character filters where supported by pinned ST.
+  - [ ] WI04 Runtime activation parity for global, character-linked, chat-linked and embedded lore; preview/activation trace, budget accounting, per-story/branch state isolation and explicit unsupported-field diagnostics.
+  - [ ] WI05 Two-way round-trip ST → Constellations → ST and Constellations → ST → Constellations, including edited and unedited complex entries, unknown-field preservation, valid ST import and equivalent activation on fixed histories. Report any version-specific incompatibilities.
+  - [ ] WI06 Detailed mobile-friendly searchable/filterable entry editor, collapsible advanced settings, bulk operations and per-entry activation inspection. Native-only metadata must not corrupt ST exports.
+- [ ] P09.9 Migration Studio: staged copy-based import of ST chats, personas, cards, portraits/assets, lorebooks, presets, regex, profiles and memory formats; preview, explicit selection, validation, deduplication, rollback, migration report. Never write into live ST directory. Final migration/recovery acceptance remains P12.
+
+### P09.4 implementation checkpoint
+- [x] Automatic local draft planning on saved mutations, fallback for missing recap, review-first, pause/discard, protected tail and stale-source guard.
+- [x] Configurable recap target, automatic epoch grouping of contiguous approved volumes, independent reserve and inspector. Epochs group volumes only; hierarchical compaction remains P09.6.
+- [x] Streaming model draft checkpoints, frozen input, continuation across providers, explicit save to local draft and backup inclusion implemented; mocked regression tests added.
+- [ ] P09.4 CI and actual provider/device validation. Automatic paid generation is not enabled; epochs are groups, not semantic consolidation.

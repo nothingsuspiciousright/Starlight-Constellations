@@ -1,4 +1,4 @@
-import {currentStory,saveMemory} from './narrative.js';
+import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
 import {observePreview} from './observatory.js';
 import {auxiliaryProfiles,auxiliaryConnection} from './connections.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -11,10 +11,16 @@ function note(host,t){host.append(el('p','panel-note',t))}
 function download(data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='starlight-memory.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 export function mountMemory(parent,mode){
  const root=el('div','memory-view'),status=el('p','library-status'),body=el('div','memory-body');root.append(status,body);parent.append(root);
- let story=currentStory(),busy=false,seq=0;
+ let story=currentStory(),busy=false,seq=0,streamController=null;
  if(!story||story.assistant){note(body,'Открой рабочую RP-историю. Для Assistant сюжетная память не используется.');return}
  const same=()=>root.isConnected&&currentStory()?.id===story.id;
- async function load(){const n=++seq;const r=await fetch('/api/stories/'+story.id+'/memory',{headers:{'X-Starlight-Import':'1'}});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();if(!same()||n!==seq)return;if(data.revision!==story.revision)throw Error('История изменилась. Открой панель заново.');paint(data)}
+ const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){streamController?.abort();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+ async function load(){
+  const n=++seq,headers={'X-Starlight-Import':'1'};
+  const r=await fetch('/api/stories/'+story.id+'/memory',{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
+  let jobState=null;if(mode==='memory'){try{const j=await fetch('/api/chronicle?story='+story.id,{headers});if(!j.ok)throw Error('Checkpoint · HTTP '+j.status);jobState=await j.json()}catch(e){jobState={error:e.message}}}
+  if(!same()||n!==seq)return;if(data.revision!==story.revision||jobState?.revision!==undefined&&jobState.revision!==story.revision)throw Error('История изменилась. Открой панель заново.');paint(data,jobState)
+ }
  const run=fn=>async()=>{if(busy)return;busy=true;try{await fn()}catch(e){if(root.isConnected)status.textContent=e.message}finally{busy=false}};
  const action=a=>run(async()=>{story=await saveMemory(story,a);if(!same())return;await load();status.textContent='✧ Сохранено'});
  function auxiliary(host,draft,t,kind){
@@ -39,6 +45,51 @@ export function mountMemory(parent,mode){
   }));
   button(aux,'Остановить',()=>controller?.abort());
  }
+ function chronicleGenerator(host,draft,t,jobState){
+  const aux=details(host,'✧ Вспомогательная модель · потоковый черновик');let job=jobState?.job??null;aux.open=!!job;
+  if(jobState?.error){note(aux,jobState.error);button(aux,'Проверить снова',run(load));return}
+  const prefKey='starlight-memory-aux:'+story.id+':chronicle';let pref={};try{pref=JSON.parse(localStorage.getItem(prefKey)||'{}')||{}}catch{}
+  const profile=select(aux,'Отдельный профиль',[['','Выбери профиль'],...auxiliaryProfiles().map(p=>[p.id,p.name+' · '+p.model])],pref.profile||'');
+  const context=field(aux,'Контекст вспомогательной модели',pref.context??100000,'number'),maxOutput=field(aux,'Макс. output',pref.maxOutput??8192,'number'),prompt=field(aux,'Дополнительный промпт',pref.prompt||'','textarea');
+  context.min=4096;context.max=200000;maxOutput.min=256;maxOutput.max=32000;
+  const savePrefs=()=>{localStorage.setItem(prefKey,JSON.stringify({profile:profile.value,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value}))};
+  for(const field of [profile,context,maxOutput,prompt])field.onchange=()=>{try{savePrefs()}catch(e){status.textContent=e.message}};
+  note(aux,'Независимый запрос без RP-пресета и медиа. При стриминге checkpoint сохраняется примерно каждые 12 секунд поступления текста. Continue использует тот же источник и промпт, провайдера можно сменить. Активный архив не меняется.');
+  const result=field(aux,'Результат генерации',job?.text??'','textarea'),meta=el('p','panel-note');aux.append(meta);
+  const local=()=>!t||t.value===draft.text;
+  async function jobAction(op,extra={}){if(!job)throw Error('Нет сохранённой генерации');const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({op,story:story.id,revision:story.revision,jobId:job.id,...extra})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка Chronicle');return v}
+  function show(v){job=v;result.value=v?.text??'';meta.textContent=v?'#'+v.from+'–'+v.to+' · '+(v.orphan?'⚠ исходный черновик изменён · ': '')+(v.finish??v.status)+' · '+v.text.length+' символов': 'Готово к отдельному запросу';result.readOnly=!!streamController;}
+  const generate=op=>run(async()=>{
+   if(!local())throw Error('Сначала сохрани правки локального черновика');
+   if(!draft||job?.orphan)throw Error('Исходный черновик недоступен');
+   const connection=auxiliaryConnection(profile.value);if(!connection)throw Error('Выбери отдельный профиль');
+   if(op==='resume'&&job&&result.value!==job.text){const r=await jobAction('edit',{text:result.value});job=r.job}
+   if(!confirm('Отправить отдельный запрос Chronicle выбранной модели?'))return;
+   savePrefs();const expected={...story};streamController=new AbortController();result.readOnly=true;stop.hidden=false;status.textContent='✧ Генерация тома…';
+   try{
+    const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({op,story:expected.id,revision:expected.revision,draftId:draft.id,jobId:job?.id,connection,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value})});
+    if(!r.ok){const v=await r.json();throw Error(v.error||'Ошибка Chronicle')}
+    const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',error=null,saved=false;
+    try{for(;;){const {value,done}=await reader.read();buffer+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);if(!line)continue;const e=JSON.parse(line);
+     if(!same()||currentStory()?.revision!==expected.revision){streamController.abort();return}
+     if(e.type==='job'||e.type==='saved'){show(e.job);if(e.type==='saved')saved=true}else if(e.type==='text'){result.value=e.text;meta.textContent='✧ Получено '+e.text.length+' символов'}else if(e.type==='error')error=e.message;
+    }if(done)break}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+    if(error)throw Error(error);status.textContent=saved?'✧ Генерация сохранена · проверь и сохрани в том':'Поток закрыт · проверь checkpoint';
+   }finally{streamController=null;result.readOnly=false;stop.hidden=true;if(same()&&currentStory()?.revision===expected.revision&&(!dialog||dialog.open)){try{await load()}catch{}}}
+  });
+  const start=button(aux,'Сгенерировать черновик',generate('start')),resume=button(aux,'Continue from cutoff',generate('resume')),stop=button(aux,'Stop & keep draft',()=>streamController?.abort());stop.hidden=true;
+  const edit=button(aux,'Сохранить правки результата',run(async()=>{show((await jobAction('edit',{text:result.value})).job);status.textContent='✧ Checkpoint сохранён'}));
+  const commit=button(aux,'Сохранить результат в черновик тома',run(async()=>{
+   if(!local())throw Error('Сначала сохрани правки локального черновика');
+   if(result.value!==job?.text){show((await jobAction('edit',{text:result.value})).job)}
+   if(!confirm('Заменить текст локального черновика? Активный архив не изменится.'))return;
+   const expected={...story},r=await jobAction('commit');story=await adoptMemoryRevision(expected,r.revision);if(same()){await load();status.textContent='✧ Сохранено в черновик тома · осталось проверить и применить'}
+  }));
+  const exportBtn=button(aux,'Экспорт результата',()=>download({story:story.id,job:{...job,text:result.value}}));
+  const discard=button(aux,'Закрыть сохранённую генерацию',run(async()=>{if(!confirm('Удалить этот checkpoint? Существующий черновик тома и архив останутся.'))return;await jobAction('discard');await load()}));
+  start.disabled=!!job||!draft||!!jobState?.busy;resume.disabled=!job||job.orphan||!draft||!!jobState?.busy;edit.disabled=!job||!!jobState?.busy;commit.disabled=!job||job.orphan||!!jobState?.busy;discard.disabled=!job||!!jobState?.busy;exportBtn.disabled=!job;
+  if(jobState?.busy)button(aux,'Обновить статус',run(load));show(job);
+ }
  function renderSummary(data,s){
   const settings=section(body,'✧ Summary · отдельная память истории');
   const enabled=field(settings,'Включить Summary',s.summaryEnabled,'checkbox');
@@ -56,18 +107,30 @@ export function mountMemory(parent,mode){
   for(const v of s.summaryVersions){const a=details(body,'Предыдущий Summary · '+v.approvedAt);note(a,v.text);button(a,'Восстановить',action({type:'summary-restore',id:v.id}))}
   button(body,'Экспорт памяти JSON',()=>download(data));
  }
- function paint(data){
+ function paint(data,jobState){
   const s=data.memory;body.replaceChildren();note(body,story.title+' · '+data.messages+' сообщений · ревизия '+data.revision);if(mode==='summary'){renderSummary(data,s);return}
   const settings=section(body,'✧ Источник памяти');const source=select(settings,'Режим',[['off','Выключена'],['chronicle','Chronicle'],['palimpest','Palimpest']],s.mode),recent=field(settings,'Защищённые последние сообщения',s.recent,'number'),budget=field(settings,'Бюджет памяти (оценка)',s.budget,'number');
   note(settings,'Только один архивный источник. Нативный Summary может работать отдельно. Старый ручной Summary в Prompt Engine необходимо отключить самостоятельно, если активируется нативная память.');button(settings,'Сохранить настройки',()=>action({type:'settings',mode:source.value,recent:Number(recent.value),budget:Number(budget.value)})());
   button(settings,'Проверить бюджет и источники',run(async()=>{const r=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка компиляции');if(!same())return;observePreview(v);const a=v.savings?.archive;status.textContent=(v.blocked?'⚠ Требуется проверка · ':'✧ Снимок собран · ')+(a?'Архив: '+a.covered+' сообщений · экономия ≈ '+(a.estimated??'не подтверждена')+' · пропущено '+a.skipped+' · '+a.notes.join(' '):'Память выключена')+' · '+(v.warnings??[]).join(' · ')}));
-  const isBook=mode==='palimpest',create=section(body,isBook?'Palimpest · черновик':'Chronicle · новый том');
+  const isBook=mode==='palimpest';
+  if(!isBook){
+   const cfg=s.chronicleConfig??{},auto=details(body,'✧ Chronicle Automation');auto.open=true;
+   const enabled=field(auto,'Автоматически готовить локальный черновик',cfg.autoPrepare===true,'checkbox'),recaps=field(auto,'Рекапов на том',cfg.recapsPerVolume??20,'number'),autoEpoch=field(auto,'Автоматически группировать эпохи',cfg.autoEpoch===true,'checkbox'),perEpoch=field(auto,'Томов на эпоху',cfg.volumesPerEpoch??5,'number'),reserve=field(auto,'Reserve истории (%)',cfg.reservePercent??0,'number');
+   recaps.min=1;recaps.max=200;perEpoch.min=2;perEpoch.max=100;reserve.min=0;reserve.max=90;
+   note(auto,'20 или 40 рекапов — на твой выбор. Обычный ответ без рекапа считается одним источником; пользовательские реплики сохраняются в диапазоне. Reserve — доля доступного входного контекста после резерва ответа; 0 отключает ограничение. Для привычной игры можно поставить 48%. Автоматизация локальная, без платных вызовов. Применение только после проверки.');
+   button(auto,'Сохранить автоматизацию',()=>action({type:'chronicle-config',autoPrepare:enabled.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value)})());
+   const p=s.chronicleStatus;let label='Проверь доступные источники.';
+   if(s.mode!=='chronicle')label='Chronicle выключена.';else if(s.draft)label='✦ Черновик ожидает проверки · #'+s.draft.from+'–'+s.draft.to;else if(p?.state==='waiting')label='Ожидаем ещё '+Math.max(0,p.target-p.count)+' · '+p.count+'/'+p.target+' готово · '+p.protected+' последних сообщений защищены';else if(p?.state==='stale')label='⚠ '+p.stale+' том(ов) с изменённым источником. Сначала пересмотри или убери их.';else if(p?.state==='paused')label='Подготовка приостановлена после закрытия черновика.';else if(p?.state==='error'||p?.state==='limit')label='⚠ '+(p.message??'Достигнут предел диапазона или количества томов.');
+   note(auto,label);button(auto,'Проверить и подготовить следующий том',action({type:'chronicle-prepare'})).disabled=s.mode!=='chronicle'||!!s.draft;
+  }
+  const create=section(body,isBook?'Palimpest · черновик':'Chronicle · новый том');
   const from=field(create,'Первое сообщение',1,'number'),to=field(create,'Последнее сообщение',Math.max(1,data.messages-s.recent),'number'),title=field(create,'Название',isBook?'Memory Book':'Том '+(s.volumes.length+1));
   note(create,'Локальная упаковка рекапов. Если рекапа нет, используется исходное сообщение. Никаких запросов к провайдеру. Черновик не применяется автоматически.');
   const manual=isBook?field(create,'Текст книги (необязательно)','', 'textarea'):null;
-  button(create,'Подготовить черновик',()=>action({type:isBook?'book-draft':'volume-draft',from:Number(from.value),to:Number(to.value),title:title.value,text:manual?.value})());
+  button(create,'Подготовить черновик',()=>action({type:isBook?'book-draft':'volume-draft',from:Number(from.value),to:Number(to.value),title:title.value,text:manual?.value})()).disabled=!isBook&&!!s.draft;
   const draft=isBook?s.bookDraft:s.draft;
-  if(draft){const d=section(body,'✦ Черновик · '+draft.title);note(d,'#'+draft.from+'–'+draft.to+' · без рекапа: '+draft.fallbacks);const t=field(d,'Текст черновика',draft.text,'textarea');auxiliary(d,draft,t,isBook?'palimpest':'chronicle');button(d,'Сохранить черновик',()=>action({type:isBook?'book-edit':'draft-edit',id:draft.id,text:t.value})());button(d,'Применить сохранённый черновик',()=>{if(t.value!==draft.text){status.textContent='Сначала сохрани правки черновика';return}if(confirm('Применить этот проверенный текст? Исходные сообщения не будут удалены.'))action({type:isBook?'book-apply':'volume-apply',id:draft.id})()})}
+  if(draft){const d=section(body,'✦ Черновик · '+draft.title);note(d,'#'+draft.from+'–'+draft.to+' · без рекапа: '+draft.fallbacks);const t=field(d,'Текст черновика',draft.text,'textarea');if(isBook)auxiliary(d,draft,t,'palimpest');else chronicleGenerator(d,draft,t,jobState);button(d,'Сохранить черновик',()=>action({type:isBook?'book-edit':'draft-edit',id:draft.id,text:t.value})());button(d,'Применить сохранённый черновик',()=>{if(t.value!==draft.text){status.textContent='Сначала сохрани правки черновика';return}if(!isBook&&jobState?.job?.draftId===draft.id){status.textContent='Сначала сохрани или закрой генерацию тома';return}if(draft.finish&&!['stop','STOP','end_turn','stop_sequence','done'].includes(draft.finish)&&!confirm('Генерация могла быть неполной. Продолжить применение?'))return;if(confirm('Применить этот проверенный текст? Исходные сообщения не будут удалены.'))action({type:isBook?'book-apply':'volume-apply',id:draft.id})()});if(!isBook)button(d,'Закрыть черновик',()=>{if(confirm('Закрыть черновик и приостановить автоматическую подготовку?'))action({type:'volume-discard',id:draft.id})()})}
+  if(!isBook&&!draft&&jobState?.job)chronicleGenerator(body,null,null,jobState);
   if(isBook){if(s.book){const c=details(body,'Активная книга · '+s.book.title);note(c,s.book.text)}for(const b of s.bookVersions){const c=details(body,'Версия · '+b.title+' · '+b.approvedAt);note(c,b.text);button(c,'Восстановить версию',action({type:'book-restore',id:b.id}))}}
   else{
    const archive=section(body,'Тома · '+s.volumes.length);for(const v of s.volumes){const c=details(archive,v.title+' · #'+v.from+'–'+v.to);note(c,v.text);button(c,'Убрать из активного архива',()=>{if(confirm('Убрать том? Оригинальные сообщения сохранены.'))action({type:'volume-remove',id:v.id})()})}
