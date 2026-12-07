@@ -5,3 +5,5 @@ export const geminiSafetyDefault='BLOCK_MEDIUM_AND_ABOVE';
 export function geminiSafetySettings(value){
  return geminiSafetyCategories.map(category=>({category,threshold:geminiSafetyThresholds.includes(value?.[category])?value[category]:geminiSafetyDefault}));
 }
+
+export function geminiSafetyPolicy(value){return Object.fromEntries(geminiSafetySettings(value).map(({category,threshold})=>[category,threshold]));}

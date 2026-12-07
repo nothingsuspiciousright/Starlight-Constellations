@@ -94,3 +94,20 @@ for(const interrupted of [false,true])test('confirmed saved response recovers fr
  await page.route('**/api/generate',async route=>{calls++;const b=route.request().postDataJSON(),origin=new URL(route.request().url()).origin,current=await(await page.request.get(origin+'/api/stories/'+b.story)).json();const response=await page.request.post(origin+'/api/stories/'+b.story,{headers:{Origin:origin,'X-Starlight-Import':'1','Content-Type':'application/json'},data:{revision:b.revision,op:'alternate',message:current.rowIds[0],text:'Committed once'}});expect(response.ok()).toBeTruthy();const saved=await response.json();await route.fulfill({contentType:'application/x-ndjson',body:[{type:'delta',text:'Committed once'},{type:'saved',story:saved.id,revision:saved.revision},...(interrupted?[{type:'error',message:'Transport interrupted after commit'}]:[])].map(x=>JSON.stringify(x)).join('\n')+'\n'})});
  await row.getByRole('button',{name:'Сгенерировать новый вариант'}).click();await expect(row.locator('.body')).toHaveText('Committed once');await expect(row.locator('.swipes span')).toHaveText('2 / 2');await expect(page.locator('.live-failed')).toHaveCount(0);expect(calls).toBe(1);
 });
+
+test('global Gemini safety settings survive reload and apply to all profiles',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(()=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'one',name:'One',endpoint:'https://example.invalid/v1',model:'one',keyless:true,geminiSafety:{HARM_CATEGORY_HARASSMENT:'BLOCK_ONLY_HIGH'}},{id:'two',name:'Two',endpoint:'https://example.invalid/v1',model:'two',keyless:true}],selected:'one',stories:{}})));
+ await page.reload();
+ async function mount(){await page.evaluate(async()=>{const {mountConnections}=await import('/connections.js');const host=document.createElement('div');host.id='safety-fixture';document.body.append(host);mountConnections(host,null)});return page.locator('#safety-fixture')}
+ let host=await mount();await host.getByText('Gemini · Safety Settings',{exact:true}).click();
+ await host.getByLabel('HARASSMENT',{exact:true}).selectOption('BLOCK_LOW_AND_ABOVE');
+ await host.getByRole('button',{name:'Сохранить настройки Gemini',exact:true}).click();
+ await expect(host.getByText('Общие настройки Gemini сохранены.')).toBeVisible();
+ await page.reload();host=await mount();await host.getByText('Gemini · Safety Settings',{exact:true}).click();
+ await expect(host.getByLabel('HARASSMENT',{exact:true})).toHaveValue('BLOCK_LOW_AND_ABOVE');
+ const policies=await page.evaluate(async()=>{const c=await import('/connections.js');return [c.selectedConnection(),c.auxiliaryConnection('two'),c.chronicleConnection(c.CURRENT_AUX_PROFILE),c.chronicleConnection('one')].map(p=>p.geminiSafety)});
+ expect(policies.every(p=>p.HARM_CATEGORY_HARASSMENT==='BLOCK_LOW_AND_ABOVE')).toBeTruthy();
+ await host.getByRole('button',{name:'Сбросить пороги Gemini',exact:true}).click();
+ await expect(host.getByLabel('HARASSMENT',{exact:true})).toHaveValue('BLOCK_MEDIUM_AND_ABOVE');
+});
