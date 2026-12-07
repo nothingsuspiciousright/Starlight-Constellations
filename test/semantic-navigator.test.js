@@ -39,3 +39,17 @@ test('automatic navigator only changes optional volume ranking; original text an
  const state={...emptyMemory(),mode:'chronicle',recent:1,budget:16000,volumes:[v],capsules:[{volume:v.id,signature:volumeSignature(v),text:'An encounter.',pins:[]}],stableConfig:{enabled:true,recallBudget:4000,maxRecall:3},facts:[{id:'h',kind:'genesis',hidden:true,knows:[],text:'Narrator-only evidence',quote:'The guard',source:ref(0)}]};
  const before=JSON.stringify(state),p=projectMemory(state,rows,'','Ключ от замка двери');assert.equal(JSON.stringify(state),before);assert(p.blocks.some(x=>x.content.includes('HIDDEN · KNOWS: NOBODY')));assert(p.optional.some(x=>x.content.includes(text)));assert(!p.optional.some(x=>x.content.includes('cognition:')));assert.equal(p.stable.navigator.matches>=1,true);
 });
+
+test('automatic direction never reverses participants or falls back on ambiguous aliases',()=>{
+ const v0=vol(0,'Ada trusted Noah.'),v1=vol(1,'Noah trusted Ada.'),accepted=[{v:v0,start:0,end:1},{v:v1,start:1,end:2}],rows=[row(0,v0.text),row(1,v1.text)];
+ const facts=verifiedNavigatorFacts([{id:'forward',kind:'genesis',category:'relationship',scope:'current',text:'Ada → Noah: trust',quote:v0.text,source:ref(0)},{id:'reverse',kind:'genesis',category:'relationship',scope:'current',text:'Noah → Ada: trust',quote:v1.text,source:ref(1)}],rows);
+ const n=searchNavigator({accepted,facts,entities,query:'Ada → Noah: trust',manual:false});assert.deepEqual(n.hits.map(h=>h.id),['fact:forward']);
+ const amb=searchNavigator({accepted,facts,entities:[...entities,{...entities[0],id:'other'}],query:'Ada → Noah: trust',manual:false});assert.equal(amb.hits.length,0);assert.match(amb.direction,/ambiguous/);
+});
+test('dream and alternate evidence stays available to author but cannot alone trigger automatic recall',()=>{
+ const accepted=[{v:vol(0,'Unrelated archive passage.'),start:0,end:1}];const rows=[row(0,'A dream of a brass key behind the oak door.')];
+ for(const scope of ['dream','alternate','flashback','meanwhile','interlude']){
+  const facts=verifiedNavigatorFacts([{id:scope,kind:'genesis',scope,text:rows[0].mes,quote:rows[0].mes,source:ref(0)}],rows);
+  const args={accepted,facts,query:'brass key oak door'};assert(searchNavigator({...args,scope}).hits.some(h=>h.id==='fact:'+scope));assert(!searchNavigator({...args,manual:false}).hits.some(h=>h.id==='fact:'+scope));
+ }
+});
