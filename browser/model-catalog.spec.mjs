@@ -31,4 +31,9 @@ test('connection survives panel reopen, refresh, scope change and route selectio
  await page.getByRole('button',{name:'Сохранить и использовать',exact:true}).click();await expect(page.locator('.connection-save-status')).toContainText('сохранён и активен');
  await page.reload();await open();await expect(page.getByLabel('ID модели')).toHaveValue('carbon-test');await expect(page.getByLabel('Temperature',{exact:true})).toHaveValue('0');await expect(page.getByLabel('Top P',{exact:true})).toHaveValue('0.95');await expect(page.getByLabel('API ключ')).toHaveValue('');
  await expect(page.locator('.model-selection')).toContainText('Carbon Test');await expect(page.locator('.credential-status')).toContainText('Ключ сохранён');
+ await expect(page.getByRole('button',{name:'Очистить ключ',exact:true})).toHaveCount(0);
+ const save=page.getByRole('button',{name:'Сохранить подключение',exact:true}),use=page.getByRole('button',{name:'Сохранить и использовать',exact:true}),remove=page.getByRole('button',{name:'Удалить профиль',exact:true});
+ const a=await save.boundingBox(),b=await use.boundingBox();expect(Math.abs(a.width-b.width)).toBeLessThan(2);expect(Math.abs(a.height-b.height)).toBeLessThan(2);
+ page.once('dialog',d=>d.dismiss());await remove.click();await expect(page.locator('.credential-status')).toContainText('Ключ сохранён');await expect(page.getByLabel('ID модели')).toHaveValue('carbon-test');
+
 });

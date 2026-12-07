@@ -72,7 +72,7 @@ export function mountConnections(parent,story){
    }catch(e){say(e.message);saveStatus.textContent=e.message}finally{saving=false}
   }
   saveStatus.className='panel-note connection-save-status';saveStatus.setAttribute('role','status');
-  card.append(button('Сохранить подключение',()=>saveProfile()),button('Сохранить и использовать',()=>saveProfile(true)),saveStatus);
+  const actions=el('div','connection-save-actions');actions.append(button('Сохранить подключение',()=>saveProfile()),button('Сохранить и использовать',()=>saveProfile(true)));card.append(actions,saveStatus);
   // Model picker is bounded to 60 mounted rows. Pins are scoped by origin and route.
   const picker=el('section','model-picker'),head=el('div','model-picker-head'),title=el('h3','','✧ Models'),count=el('span','model-count','0'),sync=button('↻ Sync',syncCatalog),manual=button('＋ ID',()=>{selection=null;model.value='';showSelection();model.focus()});head.append(title,count,sync,manual);picker.append(head);
   const search=el('input');search.type='search';search.placeholder='Поиск модели…';search.setAttribute('aria-label','Поиск моделей');picker.append(search);
@@ -114,7 +114,7 @@ export function mountConnections(parent,story){
    }catch(e){if(root.isConnected)say(e.message)}finally{syncing=false;sync.disabled=false;if(root.isConnected)paint()}
   }
   showSelection();paint();
-  if(profile.id)card.append(button('Очистить ключ',async()=>{try{await credential('clear',profile.id);key.value='';await checkKey();say('Ключ удалён с устройства')}catch(e){say(e.message)}}),button('Удалить профиль',async()=>{try{await credential('clear',profile.id);const stories={...state.stories};for(const k of Object.keys(stories))if(stories[k]===profile.id)stories[k]=null;persist({...state,profiles:state.profiles.filter(p=>p.id!==profile.id),selected:state.selected===profile.id?null:state.selected,lastEdited:state.lastEdited===profile.id?null:state.lastEdited,stories});render('');say('Профиль удалён')}catch(e){say(e.message)}}));
+  if(profile.id){const remove=button('Удалить профиль',async()=>{if(saving||!confirm('Удалить профиль «'+profile.name+'» вместе с его сохранённым API-ключом?'))return;saving=true;remove.disabled=true;try{await credential('clear',profile.id);const stories={...state.stories};for(const k of Object.keys(stories))if(stories[k]===profile.id)stories[k]=null;persist({...state,profiles:state.profiles.filter(p=>p.id!==profile.id),selected:state.selected===profile.id?null:state.selected,lastEdited:state.lastEdited===profile.id?null:state.lastEdited,stories});render('');say('Профиль удалён')}catch(e){say(e.message)}finally{saving=false;remove.disabled=false}});const danger=el('div','connection-delete-actions');danger.append(remove);card.append(danger)}
  }
  render();
 }
