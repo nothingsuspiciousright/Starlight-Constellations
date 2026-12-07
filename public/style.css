@@ -1470,3 +1470,11 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 #panel .identity-character-grid .character-tile-shell button.character-favorite{
  top:calc(var(--character-card-inset) + 1px);left:max(var(--character-card-inset),calc((100% - var(--character-portrait-max))/2));
 }
+
+/* Character catalog bulk actions: one quiet icon row. */
+#panel .character-bulk-icons{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;margin:4px 0 8px}
+#panel .character-bulk-icons>button{display:flex;justify-content:center;align-items:center;gap:3px;flex:0 0 auto;min-width:36px;width:auto;height:36px;min-height:36px!important;margin:0!important;padding:0 7px!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted);border-radius:4px}
+#panel .character-bulk-icons>button svg{width:18px;height:18px;display:block;flex:none}
+#panel .character-bulk-icons>button:not(:disabled):is(:hover,:active,[aria-pressed=true]){color:var(--ink);filter:drop-shadow(0 0 3px currentColor);scale:1}
+#panel .character-bulk-icons>button:focus-visible{outline:1px solid var(--accent)}
+#panel .character-bulk-icons .bulk-count{font-size:10px;font-variant-numeric:tabular-nums}
