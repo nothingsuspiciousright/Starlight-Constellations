@@ -30,10 +30,14 @@ test('fingerprints require exact direction and unique confirmed participants',()
  assert.equal(searchNavigator({facts:[f],entities:[...entities,{...entities[0],id:'other'}],query:q}).hits.length,0);
 });
 test('motif constellations use distinct current sources and confirmed participants only',()=>{
- const a={...parent,resonance:{motifs:[motif]}};
- const b={...parent,id:'b',message:2,sourceNumber:2,source:ref(2),resonance:{motifs:[{...motif,refs:[2]}]}};
+ const a={...parent,text:'Ada showed Noah a silver pocket watch.',quote:'Ada showed Noah a silver pocket watch.',resonance:{motifs:[motif]}};
+ const b={...a,id:'b',message:2,sourceNumber:2,source:ref(2),resonance:{motifs:[{...motif,refs:[2]}]}};
  // b has the same motif and can be found directly, but grouping must not use a dream or same source.
- const x=mnemonicSignals([a,b],reg,'silver pocket watch');assert(x.get('f').some(h=>h.family==='motif'));assert(x.get('b').some(h=>h.family==='motif'));
+ const x=mnemonicSignals([a,b],reg,'silver pocket watch');assert(x.get('f').some(h=>h.family==='motif'));assert(x.get('b').some(h=>h.family==='motif'));assert(x.get('f').some(h=>h.family==='constellation'));assert(x.get('b').some(h=>h.family==='constellation'));
+ const dream=mnemonicSignals([a,{...b,scope:'dream'}],reg,'silver pocket watch');assert(!dream.get('f').some(h=>h.family==='constellation'));
+ const same=mnemonicSignals([a,{...b,source:a.source}],reg,'silver pocket watch');assert(!same.get('f').some(h=>h.family==='constellation'));
+ const unbound=mnemonicSignals([a,{...b,text:parent.text,quote:parent.quote}],reg,'silver pocket watch');assert(!unbound.get('f').some(h=>h.family==='constellation'));
+ const different=mnemonicSignals([a,{...b,text:'Ada showed Bram a silver pocket watch.',quote:'Ada showed Bram a silver pocket watch.',resonance:{motifs:[{...motif,participants:['Ada','Bram'],refs:[2]}]}}],{exact:n=>n==='Bram'?'bram':reg.exact(n)},'silver pocket watch');assert(!different.get('f').some(h=>h.family==='constellation'));
  const hidden={...b,hidden:true,knows:['Ada']};assert(!mnemonicSignals([a,hidden],reg,'silver pocket watch',{manual:false}).has('b'));
  const out=mnemonicSignals([{...a,resonance:{motifs:[motif]}}],reg,'silver pocket watch');assert(!out.get('f').some(h=>h.family==='constellation'));
 });
