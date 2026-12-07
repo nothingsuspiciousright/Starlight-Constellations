@@ -779,3 +779,8 @@ body[data-motion=off] :is(button,input[type=checkbox]):active{scale:1}
 body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .message.has-portrait{min-height:0}
 .post-meta>.cartographer-meta{display:inline-flex;flex-direction:row;gap:4px}
 @media(max-width:350px){.cartographer-meta{font-size:9px}}
+
+/* Native compatibility notice · actionable, separate from ordinary reader status. */
+.regex-compat-notice{display:block;flex-shrink:0;text-align:left;width:100%;padding:5px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:10px;overflow-wrap:anywhere;white-space:normal;cursor:pointer}
+.regex-compat-notice[hidden]{display:none!important}.regex-compat-notice:hover,.regex-compat-notice:focus-visible{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+#panel .regex-diagnostic-target{border:1px solid color-mix(in srgb,var(--ink) 70%,transparent);box-shadow:inset 2px 0 0 var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent);scroll-margin:12px}

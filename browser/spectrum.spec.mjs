@@ -52,3 +52,12 @@ test('native preset scripts editor and scratch tester preserve imported metadata
  const id=await page.getByLabel('Пресет',{exact:true}).inputValue();const res=await page.request.get('/api/spectrum/'+id);const v=await res.json();
  expect(v.preset.extensions.regex_scripts[0].futureField).toEqual({preserve:true});expect(v.preset.extensions.regex_scripts[0].replaceString).toBe('silver star');
 });
+
+ test('HTML guard notice dismisses and highlights exact script, not same-name peer',async({page})=>{
+ const base={scriptName:'Same display name',replaceString:'<div>unsafe</div>',placement:[2],markdownOnly:true,promptOnly:false,disabled:false};
+ await page.route('**/api/regex/global',route=>route.fulfill({json:{revision:0,enabled:true,rules:[{...base,id:'guarded',findRegex:'/guardfixture/g'},{...base,id:'unmatched',findRegex:'/nevermatchfixture/g'}]}}));
+ await page.goto('/');await page.locator('#file').setInputFiles({name:'guard.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes:'guardfixture'})+'\n')});
+ const notice=page.locator('.regex-compat-notice');await expect(notice).toBeVisible();await expect(notice).toContainText('Same display name');await expect(page.locator('.message .body')).toHaveText('guardfixture');
+ await notice.click();await expect(notice).toBeHidden();await expect(page.locator('#panel')).toHaveAttribute('data-section','regex');const highlighted=page.locator('.regex-diagnostic-target');await expect(highlighted).toHaveCount(1);await expect(highlighted).toHaveAttribute('data-index','0');await expect(highlighted).toContainText('Same display name');
+ await page.locator('#panel-close').click();await expect(notice).toBeHidden();await expect(page.locator('.message .body')).toHaveText('guardfixture');
+ });

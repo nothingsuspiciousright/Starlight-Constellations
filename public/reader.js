@@ -8,7 +8,11 @@ let worker,epoch=0,count=0,heights=[],prefix=new Float64Array(1),frame=0,request
 const EPIGRAPH=72,ESTIMATE=520,KEY='starlight-position-v1';
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
 const folds=new Set();
-const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;if(!liveRow(row.id)&&value!==row.text)replaceRow(row.id,row);schedule()},message=>{status.classList.remove('quiet-status');status.textContent=message});
+const regexNotice=document.createElement('button');regexNotice.type='button';regexNotice.className='regex-compat-notice';regexNotice.hidden=true;status.after(regexNotice);let regexNoticeRefs=[];
+function clearRegexNotice(){regexNoticeRefs=[];regexNotice.hidden=true;regexNotice.textContent=''}
+function showRegexNotice(refs){regexNoticeRefs.push(...refs);regexNotice.textContent='Native compatibility · HTML display skipped: '+[...new Set(regexNoticeRefs.map(x=>x.name))].join(', ')+' ↗';regexNotice.title='Открыть и подсветить эти регексы';regexNotice.hidden=false;}
+regexNotice.onclick=()=>{const refs=regexNoticeRefs.slice();clearRegexNotice();document.dispatchEvent(new CustomEvent('starlight:regex-diagnostic',{detail:{refs}}))};
+const display=createDisplayPipeline((row,value)=>{if(cache.get(row.id)!==row)return;row.displayText=value;if(!liveRow(row.id)&&value!==row.text)replaceRow(row.id,row);schedule()},(message,refs)=>{if(refs?.length){showRegexNotice(refs);return}status.classList.remove('quiet-status');status.textContent=message});
 let signature='',identity='',saveTimer=0,started=0,firstText=false,origin=0,segment=null,restore=null,width=0,resizeFrame=0;
 const freshMetrics=()=>({indexMs:null,firstMs:null,firstAfterIndexMs:null,maxDom:0,maxCache:0,maxBytes:0,requests:0,longTasks:0,maxLongTask:0});
 let metrics=freshMetrics();
@@ -221,7 +225,7 @@ function render(){
 }
 function reset(){
  clearTimeout(saveTimer);cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
- live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();display.reset();
+ live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.reset();
  for(const node of nodes.values())observer.unobserve(node);
  nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
  epigraph=null;view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new Float64Array(1);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
@@ -268,7 +272,7 @@ $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()}
 function setMode(){document.body.dataset.reading=mode.value==='book'?'book':'normal';$('book-toggle').setAttribute('aria-pressed',String(mode.value==='book'));$('book-toggle').textContent=mode.value==='book'?'Выйти из книги':'Книга';try{localStorage.setItem('starlight-reading-mode',mode.value)}catch{}reflow()}
 mode.addEventListener('change',setMode);$('book-toggle').onclick=()=>{mode.value=mode.value==='book'?'story':'book';setMode()};
 try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw','book'].includes(saved))mode.value=saved}catch{}setMode();
-function configureDisplay(){const target=epoch;display.configure(working?.preset??null).then(ok=>{if(ok&&target===epoch){for(const row of cache.values())delete row.displayText;for(const [id,node] of nodes){const row=liveRow(id)||cache.get(id);if(row&&node.dataset.temporary!=='true')replaceRow(id,row)}schedule()}})}
+function configureDisplay(){clearRegexNotice();const target=epoch;display.configure(working?.preset??null).then(ok=>{if(ok&&target===epoch){for(const row of cache.values())delete row.displayText;for(const [id,node] of nodes){const row=liveRow(id)||cache.get(id);if(row&&node.dataset.temporary!=='true')replaceRow(id,row)}schedule()}})}
 document.addEventListener('starlight:display-rules',configureDisplay);
 export function closeHistory(character=null){save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent=character?'Новая история · '+character.name:'История закрыта. Исходный файл не изменён.';document.dispatchEvent(new CustomEvent('starlight:closed',{detail:{character}}))}
 $('cancel').onclick=()=>closeHistory();

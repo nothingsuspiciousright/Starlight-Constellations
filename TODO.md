@@ -434,3 +434,6 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - Character filters distinguish unknown imported tag mapping from explicitly verified empty tags; missing filename/tag mapping blocks rather than guesses. Previous empty-chat CI 47741288219 completed successfully.
 
 - [x] Cartographer marginalia below portraits: one-based message number and actual API response duration in seconds on two lines, handwritten local font stack, subdued ink. Per-swipe timing, legacy ST timestamps, unknown/manual durations omitted; no external fonts. Tests added; CI pending.
+
+- [x] P09.8c follow-up: embedded card extension alias projection and dialect-preserving edit fixture; clickable dismissible HTML guard opens Regex Studio and highlights affected exact scope/ID (index fallback for ID-less rules), legacy support. No script disable or history edit. Regression added; CI pending.
+- [ ] Recheck desktop library import/read failure from CI 47742710168; clear pending search debounce on read/work click, cause not independently reproduced. Do not mark full ST parity or device gates complete.

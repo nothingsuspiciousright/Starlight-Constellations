@@ -25,8 +25,8 @@ function tester(parent,getRules){
  return {open(rule){d.open=true;if(rule){getRules=()=>[rule];status.textContent='Testing '+(rule.scriptName??'script')};d.scrollIntoView({block:'nearest'})},all(fn){getRules=fn;d.open=true;status.textContent='Testing current chain'}};
 }
 export function mountInlineRegexTester(parent,getRules){return tester(parent,getRules)}
-export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{},transfer=null,test=null}){
- let list=clone(rules),on=enabled,expanded=-1,menu=-1,drag=null;
+export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{},transfer=null,test=null,focusRefs=[]}){
+ let list=clone(rules),on=enabled,expanded=-1,menu=-1,drag=null;const highlighted=new Set(list.filter((r,i)=>focusRefs.some(ref=>ref.id!=null?r.id===ref.id:ref.index===i&&ref.name===String(r.scriptName??'Unnamed script'))));
  const root=el('details','panel-card regex-list');root.open=true;const heading=el('summary',''),body=el('div','regex-list-body'),tools=el('div','regex-tools'),status=el('p','panel-note'),rows=el('div','regex-rows');root.append(heading,body);body.append(tools,status,rows);parent.append(root);
  const toggle=field(tools,'Enable scope',on,'checkbox'),search=field(tools,'Find scripts','','search');toggle.onchange=()=>{on=toggle.checked;notify();paint()};search.oninput=()=>paint();
  function notify(){onChange(clone(list),on)}
@@ -37,13 +37,13 @@ export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{}
   const placements=el('div','regex-placements');host.append(placements);const known=[1,2,3,5,6],picks=known.map((v,j)=>[v,field(placements,['User input','AI output','Slash command','World Info','Reasoning'][j],r.placement?.includes(v),'checkbox')]);
   const md=field(host,'Display Only',r.markdownOnly,'checkbox'),pr=field(host,'Prompt Only',r.promptOnly,'checkbox'),edit=field(host,'Run On Edit',r.runOnEdit,'checkbox'),sub=select(host,'Substitute Regex',[['0','None'],['1','Raw'],['2','Escaped']],String(r.substituteRegex??0)),min=field(host,'Min depth',r.minDepth??'','number'),max=field(host,'Max depth',r.maxDepth??'','number');
   const collect=()=>({...r,scriptName:name.value,findRegex:find.value,replaceString:replace.value,trimStrings:trim.value?trim.value.split('\n'):[],placement:[...(r.placement??[]).filter(v=>!known.includes(v)),...picks.filter(([,c])=>c.checked).map(([v])=>v)],markdownOnly:md.checked,promptOnly:pr.checked,runOnEdit:edit.checked,substituteRegex:Number(sub.value),minDepth:min.value===''?null:Number(min.value),maxDepth:max.value===''?null:Number(max.value)});
-  host.append(button('Apply script edits',safe(()=>{const v=collect();validateRules([v]);list[i]=v;expanded=-1;notify();paint()})),button('Test this script',()=>test?.(collect())));
+  host.append(button('Apply script edits',safe(()=>{const v=collect();validateRules([v]);if(highlighted.delete(r))highlighted.add(v);list[i]=v;expanded=-1;notify();paint()})),button('Test this script',()=>test?.(collect())));
  }
  function paint(){
   heading.textContent=title+' · '+list.length+' scripts';rows.replaceChildren();const q=search.value.toLowerCase();
   for(const [i,r] of list.entries()){
    if(q&&!String(r.scriptName??'').toLowerCase().includes(q))continue;
-   const box=el('div','regex-script'+(r.disabled?' regex-disabled':'')),row=el('div','regex-row');box.dataset.index=i;rows.append(box);box.append(row);
+   const box=el('div','regex-script'+(r.disabled?' regex-disabled':'')),row=el('div','regex-row');box.dataset.index=i;if(highlighted.has(r)){box.classList.add('regex-diagnostic-target');box.setAttribute('aria-description','HTML compatibility warning')}rows.append(box);box.append(row);
    const grip=button('⠿',()=>{},'Reorder '+(r.scriptName??i));grip.className='prompt-grip';grip.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();move(i,i+(e.key==='ArrowUp'?-1:1))}};
    grip.onpointerdown=e=>{if(e.button!==0||!e.isPrimary)return;drag={i,y:e.clientY};grip.setPointerCapture(e.pointerId)};
    grip.onpointerup=e=>{const d=drag;drag=null;if(!d||Math.abs(e.clientY-d.y)<6)return;const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.regex-script');if(hit&&rows.contains(hit))move(i,Number(hit.dataset.index))};grip.onpointercancel=()=>drag=null;
@@ -61,8 +61,8 @@ export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{}
  tools.append(button('＋ Script',()=>{if(list.length>=200)return;list.push(sampleRule());expanded=list.length-1;search.value='';notify();paint()}),button('Export all JSON',()=>download(title,list)));
  paint();return {get:()=>clone(list),enabled:()=>on};
 }
-export function mountRegexStudio(parent){
- const root=el('section','regex-studio'),status=el('p','library-status');parent.append(root);root.append(status);let busy=false,epoch=0;
+export function mountRegexStudio(parent,diagnostic=[]){
+ const root=el('section','regex-studio'),status=el('p','library-status');parent.append(root);root.append(status);let busy=false,epoch=0,focusPending=Array.isArray(diagnostic)&&diagnostic.length>0;
  const safe=fn=>async()=>{if(busy)return;busy=true;try{await fn()}catch(e){status.textContent=e.message}finally{busy=false}};
  async function paint(){
   const ticket=++epoch,story=currentStory(),presetId=story?.spectrum?.preset??null;
@@ -89,12 +89,13 @@ export function mountRegexStudio(parent){
   const built=el('details','panel-card regex-list');built.open=true;built.append(el('summary','','✧ Native Scripts · Constellations'),el('p','panel-note','Built-in rendering only · independent of imported scripts. Off = plain readable content. HTML compatibility guard always protects display.'));root.append(built);
   const flags=nativeSettings(g.native),controls=nativeFeatures.map(([k,title])=>[k,field(built,title,flags[k],'checkbox')]);
   built.append(button('Save native scripts',safe(async()=>{if(gs&&JSON.stringify(gs.get())!==JSON.stringify(g.rules)||ps&&JSON.stringify(ps.get())!==JSON.stringify(scriptList(p.preset)))throw Error('Save edited scripts first');await api('/api/regex/global',{revision:g.revision,rules:g.rules,enabled:g.enabled,native:Object.fromEntries(controls.map(([k,n])=>[k,n.checked]))});changed();await paint();status.textContent='Native formatting saved'})));
-  gs=mountScriptList(root,{title:'Global Scripts',rules:g.rules,enabled:g.enabled!==false,test,transfer:p?{copyLabel:'Copy to current preset',moveLabel:'Move to current preset',run:(...args)=>doTransfer(true,...args)}:null});
+  gs=mountScriptList(root,{title:'Global Scripts',rules:g.rules,focusRefs:diagnostic.filter(x=>x.scope==='global'),enabled:g.enabled!==false,test,transfer:p?{copyLabel:'Copy to current preset',moveLabel:'Move to current preset',run:(...args)=>doTransfer(true,...args)}:null});
   root.append(button('Save global scripts',safe(async()=>{await saveGlobal(gs.get(),gs.enabled());changed();await paint();status.textContent='Global scripts saved'})));
-  if(p){ps=mountScriptList(root,{title:'Preset Scripts · '+p.name,rules:scriptList(p.preset),enabled:p.preset.extensions?.starlight_regex_enabled!==false,test,transfer:{copyLabel:'Copy to global',moveLabel:'Move to global',run:(...args)=>doTransfer(false,...args)}});root.append(button('Save preset scripts',safe(async()=>{await savePreset(ps.get(),ps.enabled());changed();await paint();status.textContent='Preset scripts saved'})))}else{const empty=el('details','panel-card regex-list');empty.open=true;empty.append(el('summary','','Preset Scripts · '+(story?'Built-in preset':'No active story')+' · 0 scripts'),el('p','panel-note','Select a saved preset in Prompt Engine and save the story settings to show its rules here.'));root.append(empty)}
+  if(p){ps=mountScriptList(root,{title:'Preset Scripts · '+p.name,rules:scriptList(p.preset),focusRefs:diagnostic.filter(x=>x.scope==='preset'),enabled:p.preset.extensions?.starlight_regex_enabled!==false,test,transfer:{copyLabel:'Copy to global',moveLabel:'Move to global',run:(...args)=>doTransfer(false,...args)}});root.append(button('Save preset scripts',safe(async()=>{await savePreset(ps.get(),ps.enabled());changed();await paint();status.textContent='Preset scripts saved'})))}else{const empty=el('details','panel-card regex-list');empty.open=true;empty.append(el('summary','','Preset Scripts · '+(story?'Built-in preset':'No active story')+' · 0 scripts'),el('p','panel-note','Select a saved preset in Prompt Engine and save the story settings to show its rules here.'));root.append(empty)}
   root.append(button('Test active chain',()=>testerView.all(all)),testing);
-  const legacy=el('details','panel-card');legacy.append(el('summary','','Legacy local display rules'));root.append(legacy);mountDisplayRules(legacy);
+  const legacy=el('details','panel-card');legacy.append(el('summary','','Legacy local display rules'));root.append(legacy);mountDisplayRules(legacy);for(const ref of diagnostic.filter(x=>x.scope==='legacy')){const target=[...legacy.querySelectorAll('.legacy-regex-script')].find(x=>Number(x.dataset.regexIndex)===ref.index);if(target){legacy.open=true;target.classList.add('regex-diagnostic-target')}}
   legacy.append(button('Import legacy into globals',safe(async()=>{let old;try{old=JSON.parse(localStorage.getItem('starlight-display-rules-v1')||'[]')}catch{throw Error('Invalid legacy rules')};if(!old.length)throw Error('No legacy rules');if(JSON.stringify(gs.get())!==JSON.stringify(g.rules)||gs.enabled()!==(g.enabled!==false))throw Error('Save global edits first');if(!confirm('Copy legacy rules to server globals? Local originals will be retained as a disabled migration backup.'))return;const mapped=old.map(r=>({...sampleRule(),scriptName:r.name,findRegex:'/'+r.pattern+'/'+r.flags,replaceString:r.replacement,disabled:r.enabled===false,markdownOnly:true,promptOnly:false,placement:[1,2]}));await saveGlobal([...g.rules,...mapped],gs.enabled());localStorage.setItem('starlight-display-rules-v1-backup',JSON.stringify(old));localStorage.removeItem('starlight-display-rules-v1');changed();await paint();status.textContent='Legacy rules migrated; local backup retained'})));
+  if(focusPending){focusPending=false;const targets=root.querySelectorAll('.regex-diagnostic-target');status.textContent=targets.length?targets.length+' scripts highlighted · HTML display compatibility':'Referenced scripts are no longer in the active scopes';const target=targets[0];if(target)requestAnimationFrame(()=>{if(target.isConnected)target.scrollIntoView({block:'center',behavior:'instant'})})}
  }
  safe(paint)();
 }

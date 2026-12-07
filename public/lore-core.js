@@ -5,12 +5,17 @@ export const positions=[[0,'Before Character'],[1,'After Character'],[2,'Before 
 export const secondaryModes=[[0,'AND ANY'],[1,'NOT ALL'],[2,'NOT ANY'],[3,'AND ALL']];
 export const scanFields=[['matchPersonaDescription','Persona Description'],['matchCharacterDescription','Character Description'],['matchCharacterPersonality','Character Personality'],['matchCharacterDepthPrompt','Character Depth Prompt'],['matchScenario','Scenario'],['matchCreatorNotes','Creator Notes']];
 export const unsupportedEntry=e=>[...(e.vectorized?['vectorized']:[]),...(e.automationId?['automationId']:[])];
+// Character-card embedded lore uses a different, snake_case extension dialect.
+const cardAliases={excludeRecursion:'exclude_recursion',preventRecursion:'prevent_recursion',delayUntilRecursion:'delay_until_recursion',outletName:'outlet_name',groupOverride:'group_override',groupWeight:'group_weight',scanDepth:'scan_depth',caseSensitive:'case_sensitive',matchWholeWords:'match_whole_words',useGroupScoring:'use_group_scoring',automationId:'automation_id',matchPersonaDescription:'match_persona_description',matchCharacterDescription:'match_character_description',matchCharacterPersonality:'match_character_personality',matchCharacterDepthPrompt:'match_character_depth_prompt',matchScenario:'match_scenario',matchCreatorNotes:'match_creator_notes',ignoreBudget:'ignore_budget',characterFilter:'character_filter'};
+const cardEntry=e=>Array.isArray(e.keys)&&!Object.hasOwn(e,'key');
 export function entryView(raw){
  const e=raw??{},x=e.extensions??{},d={...entryDefaults(),...x,...e};
  d.key=Array.isArray(e.key??e.keys)?(e.key??e.keys):[];d.keysecondary=Array.isArray(e.keysecondary??e.secondary_keys)?(e.keysecondary??e.secondary_keys):[];
+ for(const [k,alias] of Object.entries(cardAliases))if(!Object.hasOwn(e,k)&&!Object.hasOwn(x,k)&&Object.hasOwn(x,alias))d[k]=x[alias];
+ if(cardEntry(e)&&!Object.hasOwn(e,'selective')&&!Object.hasOwn(x,'selective'))d.selective=false;
  d.comment=String(e.comment??e.name??'');d.disable=e.disable??(e.enabled===false);
  d.order=e.order??e.insertion_order??100;
- d.position=typeof e.position==='number'?e.position:typeof x.position==='number'?x.position:e.position==='after_char'?1:0;
+ d.position=typeof e.position==='number'?e.position:typeof x.position==='number'?x.position:e.position==='after_char'||cardEntry(e)&&e.position!=='before_char'?1:0;
  d.role=e.role??x.role??0;d.triggers=Array.isArray(d.triggers)?d.triggers:[];return d;
 }
 // Edit only fields the user touched; aliases are retained in the input dialect.
@@ -21,7 +26,8 @@ export function patchEntry(raw,patch){
   else if(k==='comment'&&!Object.hasOwn(r,'comment')&&Object.hasOwn(r,'name'))r.name=v;
   else if(k==='disable'&&!Object.hasOwn(r,'disable')&&Object.hasOwn(r,'enabled'))r.enabled=!v;
   else if(k==='order'&&!Object.hasOwn(r,'order')&&Object.hasOwn(r,'insertion_order'))r.insertion_order=v;
-  else if(k==='position'&&typeof r.position==='string'&&(v===0||v===1)){r.position=v===0?'before_char':'after_char';if(typeof r.extensions?.position==='number')r.extensions.position=v}
+  else if(k==='position'&&cardEntry(r)){r.position=v===0?'before_char':'after_char';r.extensions={...r.extensions,position:v}}
+  else if(!Object.hasOwn(r,k)&&cardEntry(r)&&Object.hasOwn(cardAliases,k)){const alias=Object.hasOwn(r.extensions??{},k)?k:cardAliases[k];r.extensions={...r.extensions,[alias]:v}}
   else if(!Object.hasOwn(r,k)&&r.extensions&&Object.hasOwn(r.extensions,k))r.extensions[k]=v;
   else r[k]=v;
  }return r;

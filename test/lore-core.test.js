@@ -50,3 +50,10 @@ test('filename and tag filters use exact mapped identity; unresolved mappings bl
  const c=activateLore(books,[],{...normalizeSettings({}),loreCharacter:{filename:'B.png',tagIds:['tag1']}},'seed',new Set());assert.equal(c.active.length,0);
 });
 test('unknown tag mapping is not treated as an empty tag set',()=>{const books=[{id:'b',entries:{0:{constant:true,content:'Lore',characterFilter:{tags:['x'],isExclude:true}}}}],w=new Set();assert.equal(activateLore(books,[],{...normalizeSettings({}),loreCharacter:{filename:'A.png',tagIds:null}},'seed',w).active.length,0);assert.equal(w.size,1);assert.equal(activateLore(books,[],{...normalizeSettings({}),loreCharacter:{filename:'A.png',tagIds:[]}},'seed',new Set()).active.length,1)});
+
+ test('embedded character-card snake_case fields project and edit losslessly',()=>{
+ const raw={id:7,keys:['moon'],secondary_keys:['night'],enabled:true,content:'Lore',insertion_order:4,position:'after_char',extensions:{position:4,scan_depth:2,group_weight:42,group_override:true,match_scenario:true,ignore_budget:true,prevent_recursion:true,custom:{keep:1}}};
+ const v=entryView(raw);assert.equal(v.scanDepth,2);assert.equal(v.groupWeight,42);assert.equal(v.groupOverride,true);assert.equal(v.matchScenario,true);assert.equal(v.ignoreBudget,true);assert.equal(v.preventRecursion,true);assert.equal(v.selective,false);assert.equal(v.position,4);
+ const patched=patchEntry(raw,{scanDepth:3,groupWeight:17,position:0});assert.equal(patched.extensions.scan_depth,3);assert.equal(patched.extensions.group_weight,17);assert.equal(patched.position,'before_char');assert.equal(patched.extensions.position,0);assert.deepEqual(patched.extensions.custom,{keep:1});assert.equal(raw.extensions.scan_depth,2);assert.equal(entryView(patched).scanDepth,3);
+ const run=activateLore([{id:'embedded',entries:[raw]}],[{content:'moon'},{content:'now'}],normalizeSettings({scanDepth:1,loreBudget:0}),'seed',new Set());assert.equal(run.active.length,1);assert.equal(run.active[0].pos,'depth');
+ });

@@ -98,14 +98,14 @@ function appearance(){
  content.append(button('Восстановить тему',()=>{prefs={...defaults};apply();show('appearance',false)}));
 }
 function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('span','tag','ДОСТУПНО СЕЙЧАС'),el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
-function show(id,remember=true){
+function show(id,remember=true,diagnostic=null){
  if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id;
  content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'CONSTELLATIONS · UI PREVIEW';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id][0];
  if(id==='appearance')appearance();else{
  const data=catalog[id];note(data[1]);
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id);
- if(id==='regex')mountRegexStudio(content);
+ if(id==='regex')mountRegexStudio(content,diagnostic);
  if(id==='prompt')mountSpectrum(content);
  if(id==='memory'||id==='palimpest')mountMemory(content,id);
  if(id==='summary')mountSummary(content,()=>show('providers',false),()=>show('palimpest',false));
@@ -118,6 +118,7 @@ function show(id,remember=true){
  if(switching&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){panelMotion?.cancel();panelMotion=content.animate([{opacity:.55},{opacity:1}],{duration:175,easing:'cubic-bezier(.18,.78,.28,1)'})}
 }
 const nav=$('desktop-nav');for(const [name,items] of groups){nav.append(el('div','nav-group',name));for(const [key,glyph,label] of items){const b=button('',()=>show(key),'nav-item');b.append(key==='persona'?el('span','persona-star-glyph'):el('span','',glyph),el('span','',label),el('small','','›'));nav.append(b)}}
+document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.detail?.refs??[]));
 document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=()=>panel.close();panel.addEventListener('click',e=>{if(e.target===panel)panel.close()});panel.addEventListener('close',()=>{panelMotion?.cancel();lastTrigger?.focus?.()});
 function demo(initial=false){if(document.body.dataset.reader==='open')return;const loading=initial?beginLoading('Initializing…'):null;$('canvas').style.height='auto';$('canvas').replaceChildren($('demo').content.cloneNode(true));$('story-title').textContent='Серебряный берег';$('story-subtitle').textContent='Пролог · Иллюстрация будущего интерфейса';$('story-state').textContent='ДЕМОНСТРАЦИЯ';for(const b of $('canvas').querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);const recent=$('canvas').querySelector('.home-recent');fetch('/api/stories').then(r=>r.ok?r.json():{stories:[]}).then(data=>{if(!recent?.isConnected)return;for(const story of data.stories.slice(0,3)){const b=button('✧  '+story.title,async()=>{b.disabled=true;try{await openStory(story.id,null,()=>recent.isConnected)}catch(e){b.textContent=e.message}finally{b.disabled=false}});recent.append(b)}}).catch(()=>{}).finally(()=>loading?.end())}
 document.addEventListener('starlight:opening',e=>{switchStory(e.detail?.id);$('story-title').textContent='Локальная история';$('story-state').textContent='ЗАГРУЗКА';$('story-subtitle').textContent='First Light · только чтение'});
