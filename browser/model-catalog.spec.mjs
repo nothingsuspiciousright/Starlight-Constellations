@@ -37,3 +37,17 @@ test('connection survives panel reopen, refresh, scope change and route selectio
  page.once('dialog',d=>d.dismiss());await remove.click();await expect(page.locator('.credential-status')).toContainText('Ключ сохранён');await expect(page.getByLabel('ID модели')).toHaveValue('carbon-test');
 
 });
+
+
+test('Stellar Pulse preserves semantic colors despite silver theme and displays actual HTTP codes',async({page})=>{
+ await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Модели'}).click();
+ const ids=['available','error','unavailable','unknown'],models=ids.map(id=>({id,name:id,route:'',label:'Direct',protocol:'openai',base:'https://pestcore.org/v1',key:id}));
+ await page.route('**/api/models/sync',route=>route.fulfill({json:{models,updatedAt:new Date().toISOString(),errors:[]}}));
+ await page.route('**/api/models/health',route=>route.fulfill({json:{provider:'pestcore',status:'ok',checked:new Date().toISOString(),rows:[{id:'available',healthy:true,lastStatus:200},{id:'error',healthy:true,lastStatus:503},{id:'unavailable',healthy:false,lastStatus:422}],local:[]}}));
+ await page.getByLabel('API Base URL').fill('https://pestcore.org/v1');await page.getByLabel('API ключ').fill('fixture');await page.getByRole('button',{name:'Sync'}).click();
+ const row=id=>page.locator('.model-row').filter({has:page.getByRole('button',{name:'Выбрать '+id+' · Direct',exact:true})});
+ for(const [id,code,color] of [['available','HTTP 200','rgb(131, 188, 154)'],['error','HTTP 503','rgb(216, 180, 117)'],['unavailable','HTTP 422','rgb(212, 119, 119)'],['unknown','HTTP —','rgb(147, 147, 153)']]){
+  await expect(row(id).locator('.model-health-code')).toHaveText(code);
+  await expect.poll(()=>row(id).locator('.model-health-dot').evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(color);
+ }
+});
