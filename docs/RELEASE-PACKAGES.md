@@ -47,3 +47,5 @@ Owner clarification 2026-12-07: P09.4–P09.7 complete automation, Genesis/Anima
 P09.8 owner refinement: ST-style compact Preset Scripts inside Prompt Engine, central Regex & Macros showing globals and the current active preset, independent scope switches, copy/move both ways, native global ST JSON import/export and a bounded same-engine tester. See TODO RX01–RX06. This is planned scope, not an implemented feature.
 
 P09.5 v0.5.0-dev.5: independent Genesis/Anima, isolated evidence extraction, ASK, candidate edit/review and source checkpoints, bilingual registry proposals and explicit current-state slot replay; CI pending. P09.6 semantic graph and P09.7 validation still open.
+
+P09.6 v0.5.0-dev.6 first increment: reviewed Stable Memory and Deep Archive, local bilingual retrieval, source-bound relation review and opt-in branch inheritance; CI pending. Automatic capsule generation/audit and richer semantic/epoch architecture remain open.

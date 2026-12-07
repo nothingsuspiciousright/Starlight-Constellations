@@ -51,3 +51,7 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 - Owner requested original Sola Chronicle UI. Native dashboard reorganized to compact original-style settings, status/actions, auxiliary profile/output before draft, Foundation reserve slider, Eternal epochs, collapsible Evidence/registry/manual source. Existing storage and review-first behavior preserved. Advanced original-only functions remain TODO, not fake controls. CI pending.
 
 - Shared Chronicle settings: optional global config (existing/new chats inherit unless explicit local override), per-story enable and memory remain isolated, profile reference only (no credentials), offline backup includes shared settings. Effective config used by compilation and scheduling. CI pending.
+
+- P09.6 v0.5.0-dev.6: optional reviewed Stable Memory backbones and full Deep Archive, marked-secret full-volume guard, mandatory hidden records, local bilingual recall, optional budget allocation, reviewed fact links and source-bound branch inheritance. No paid calls, no automatic compression/reveal. CI pending. Remaining: automatic proposals/audit, semantic quality, epoch consolidation, richer graph and stress tests.
+
+- Verified previous Chronicle UI CI 47732527338 and shared configuration CI 47732934534: success. New stable recall tuning follows shared configuration, activation stays per story.

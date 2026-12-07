@@ -371,11 +371,18 @@ Owner clarification: full **bidirectional file-format and behavioral compatibili
 - [x] Independent Genesis and Anima toggles (Summary-only disables both), isolated model-assisted extraction from full selected source rows, strict JSON and exact quote validation, ASK, persistent candidates and reports.
 - [x] Editable candidates, independent mixed batch review, source digest checkpoints, proposed bilingual entity/alias registry with explicit approval and no automatic merging.
 - [x] Reviewed Anima current-state replay by explicit slot, old state retained in ledger; non-current/unknown scope and HIDDEN facts never overwritten by latest-value logic; same-source contradictory state blocks compilation. Literal obligation due dates retained.
-- [ ] P09.5 CI, real provider and Android verification; automatic scheduled extraction, richer temporal/reveal/obligation graph, branch inheritance, canonical subject linkage and semantic retrieval remain open (P09.6–P09.7). Exact quotes are provenance, not proof of interpretation/completeness.
+- [x] P09.5 CI 47732316405 passed.
+- [ ] P09.5 real provider and Android verification; automatic scheduled extraction, richer temporal/reveal/obligation graph, branch inheritance, canonical subject linkage and semantic retrieval remain open (P09.6–P09.7). Exact quotes are provenance, not proof of interpretation/completeness.
 
 ### Chronicle native UI refinement
-- [x] Compact original-style Sola Chronicle dashboard, chat switch, recap target, recent tail, auxiliary profile/output before draft, progress/status, Reserve slider, collapsible Foundation/Eternal/Evidence/registry, native silver glass styling. One atomic settings revision. CI pending.
+- [x] Compact original-style Sola Chronicle dashboard, chat switch, recap target, recent tail, auxiliary profile/output before draft, progress/status, Reserve slider, collapsible Foundation/Eternal/Evidence/registry, native silver glass styling. One atomic settings revision. CI 47732527338 passed.
 - [ ] Original Chronicle feature parity: Quick/Balanced/Thorough, Star Echo, original-narrative audit/repair, Process all, semantic navigators and complete import/export. Only expose controls when their behavior is implemented; no fake active switches. Continue P09.6–P09.9.
 
 ### Shared Chronicle configuration
-- [x] Server-persisted shared settings for existing and new RP chats, explicit per-chat override, shared/local scope, global profile reference and output/context/prompt, backup inclusion. Enable and active memory remain per chat; no mass rewriting of revisions or auto paid requests. CI pending.
+- [x] Server-persisted shared settings for existing and new RP chats, explicit per-chat override, shared/local scope, global profile reference and output/context/prompt, backup inclusion. Enable and active memory remain per chat; no mass rewriting of revisions or auto paid requests. CI 47732934534 passed.
+
+### P09.6 implementation checkpoint
+- [x] Opt-in reviewed per-volume Stable Memory backbones, exact protected excerpts, immutable full Deep Archive, conservative marked-secret full-volume protection and mandatory approved hidden records.
+- [x] Local bilingual cue/unique alias ranking, budgeted optional full-volume recall without displacing allocated history, recall diagnostics; no extra provider requests.
+- [x] Reviewed evidence-linked relations with temporal guards, no automatic reveal or obligation closure; source-bound prefix inheritance of approved memory in opt-in branches, no pending jobs.
+- [ ] P09.6 CI; generated backbone/audit workflow, robust semantic recall beyond local cues, hierarchical epoch compression, richer epistemic/temporal graph, real long-history and device validation. Reviewed backbone does not guarantee semantic completeness. Recall budget and count follow shared/local Chronicle configuration; activation stays per chat.
