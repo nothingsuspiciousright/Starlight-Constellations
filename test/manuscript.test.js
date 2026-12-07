@@ -44,3 +44,11 @@ test('core item markers are display-only recap chips',async()=>{
  const t=recapInlineTokens("A (CORE ITEM: Noah's quartz-lensed folding caliper) B");
  assert.equal(t[1].kind,'bracket');assert.equal(t[1].text,"(CORE ITEM: Noah's quartz-lensed folding caliper)");
 });
+
+test('recap highlights survive Markdown splits, parentheses and transition boundaries',async()=>{
+ const {recapInlineTokens}=await import('../public/manuscript-core.js');
+ const t=recapInlineTokens('**[LOCATION CHANGE — Pier]** (**TIME OF DAY CHANGE:** Evening) [FLASHBACK END] (CORE ITEM: key) [ordinary] **normal**');
+ assert.deepEqual(t.filter(x=>x.kind==='bracket').map(x=>x.text),['[LOCATION CHANGE — Pier]','(TIME OF DAY CHANGE: Evening)','[FLASHBACK END]','(CORE ITEM: key)']);
+ assert.ok(t.some(x=>x.kind==='strong'&&x.text==='normal'));
+ assert.ok(t.some(x=>x.kind==='text'&&x.text.includes('[ordinary]')));
+});

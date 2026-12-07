@@ -91,16 +91,19 @@ export function speechParts(s){
 }
 
 export function recapInlineTokens(s){
- const out=[];
- for(const token of inlineTokens(s.replace(/<\/?q(?:\s[^>]*)?>/gi,''))){
-  if(token.kind!=='text'){out.push(token);continue}
-  let end=0;
-  for(const m of token.text.matchAll(/\[([A-Z][A-Z ]{1,40})(?:\s*[-–—:]\s*[^\]\n]{0,500})?\]|\(CORE ITEM:\s*[^)\n]{1,500}\)/g)){
-   if(m[1]&&!transitions.has(m[1].trim()))continue;
-   if(m.index>end)out.push({kind:'text',text:token.text.slice(end,m.index)});
-   out.push({kind:'bracket',text:m[0]});end=m.index+m[0].length;
-  }
-  if(end<token.text.length)out.push({kind:'text',text:token.text.slice(end)});
+ // Match on the visible text rather than individual Markdown tokens: a model
+ // may bold the whole transition, just its label, or split the tag across styles.
+ const tokens=inlineTokens(displaySpaces(s).replace(/<\/?q(?:\s[^>]*)?>/gi,''));
+ let offset=0;const spans=tokens.map(t=>{const span={...t,start:offset,end:offset+t.text.length};offset=span.end;return span});
+ const plain=tokens.map(t=>t.text).join(''),out=[];let end=0;
+ function emit(from,to){for(const t of spans){if(t.end<=from)continue;if(t.start>=to)break;const text=plain.slice(Math.max(from,t.start),Math.min(to,t.end));if(text)out.push({kind:t.kind,text})}}
+ for(const m of plain.matchAll(/\[[^\]\r\n]{1,550}\]|\([^()\r\n]{1,550}\)/g)){
+  const body=m[0].slice(1,-1).trim();
+  const label=body.split(/\s*[-–—:·]\s*/,1)[0].trim().toUpperCase().replace(/\s+/g,' ');
+  const name=label.replace(/^(?:START|END) /,'').replace(/ (?:START|END)$/,'');
+  if(!transitions.has(name)&&label!=='CORE ITEM')continue;
+  if(spans.some(t=>t.kind==='code'&&t.start<m.index+m[0].length&&t.end>m.index))continue;
+  emit(end,m.index);out.push({kind:'bracket',text:m[0]});end=m.index+m[0].length;
  }
- return out;
+ emit(end,plain.length);return out;
 }
