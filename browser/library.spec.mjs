@@ -43,3 +43,10 @@ test('silver loading follows slow import progress and disappears after failures'
  await expect(loader.locator('#loading-detail')).toContainText('1 / 2');releaseSecond();
  await expect(loader).not.toBeVisible();await expect(page.locator('.library-import-report')).toContainText('Fixture failure');
 });
+
+test('library search immediately invalidates old clickable cards and opens the filtered story',async({page})=>{
+ const title='Search race '+randomUUID();await page.goto('/');await page.locator('.mobile-menu:visible, #desktop-nav button:has-text("Библиотека"):visible').first().click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill(title);await page.locator('#narrative-text').fill('Search race opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Search race opening');await page.locator('.mobile-menu:visible, #desktop-nav button:has-text("Библиотека"):visible').first().click();
+ const card=page.locator('.working-list article').filter({has:page.getByRole('heading',{name:title,exact:true})});await expect(card).toBeVisible();
+ const stale=await page.getByLabel('Поиск в библиотеке').evaluate((input,title)=>{input.value=title;input.dispatchEvent(new Event('input',{bubbles:true}));return document.querySelectorAll('.unified-working article').length},title);expect(stale).toBe(0);
+ await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('#panel')).toBeHidden();await expect(page.locator('.message .body')).toHaveText('Search race opening');
+});

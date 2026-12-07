@@ -49,6 +49,7 @@ test('binding fields are scoped to the current identity section',async({page})=>
 
 test('character catalog marks only the owner of the open story',async({page})=>{
  await page.goto('/');await library(page);await seedFixtures(page);
+ await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Обсерватория зимних комет');
  await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Обсерватория зимних комет',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('.message').first()).toBeVisible();
  await panel(page,'Персонажи');await expect(page.getByText('Привязка к истории',{exact:true})).toHaveCount(0);await expect(page.locator('.identity-active-star')).toHaveCount(1);await expect(page.locator('.identity-card').filter({hasText:'Ной · астроном'}).locator('.identity-active-star')).toBeVisible();
 });
