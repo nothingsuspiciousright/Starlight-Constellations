@@ -5,7 +5,7 @@ import {streamCut} from './reader-core.js';
 import {armChime,playChime} from './atmosphere.js';
 import {switchMagic,prepareMagic,finishMagic} from './narrative-magic.js';
 import {luminanceRequest,mountLuminance} from './luminance.js';
-import {beginLoading} from './loading.js';
+import {beginLoading,settleContent,restorePanelPosition} from './loading.js';
 import {selectedConnection} from './connections.js';
 import {observeStory} from './observatory.js';
 const $=id=>document.getElementById(id);
@@ -66,7 +66,7 @@ async function openPersonas(){
  }
  function showFacets(item){facetHost.replaceChildren();if(!item.facets?.length){choose(item.id,null);return}
   facetHost.append(el('p','persona-quick-status',item.name+' · воплощение'));
-  for(const [id,name] of [[null,'Original'],...item.facets.map(f=>[f.id,f.name])]){const b=button(name,()=>choose(item.id,id));const h=facetPortrait(item,id);if(h){const img=el('img','facet-picker-portrait');img.src='/api/identity/asset/'+h;img.alt='';b.prepend(img)}b.disabled=locked;b.setAttribute('aria-pressed',String(binding.persona===item.id&&(binding.facet??null)===id));facetHost.append(b)}facetHost.scrollIntoView({block:'nearest'});
+  for(const [id,name] of [[null,'Original'],...item.facets.map(f=>[f.id,f.name])]){const b=button(name,()=>choose(item.id,id));const h=facetPortrait(item,id);if(h){const img=el('img','facet-picker-portrait');img.src='/api/identity/asset/'+h;img.alt='';b.prepend(img)}b.disabled=locked;b.setAttribute('aria-pressed',String(binding.persona===item.id&&(binding.facet??null)===id));facetHost.append(b)}settleContent(facetHost);facetHost.scrollIntoView({block:'nearest'});
  }
  function render(){grid.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();for(const item of items.filter(x=>!q||x.name.toLocaleLowerCase().includes(q))){
   const b=button('',()=>showFacets(item));b.className='persona-tarot';b.title=item.name;b.setAttribute('aria-label','Выбрать персону '+item.name);b.setAttribute('aria-pressed',String(binding.persona===item.id));b.disabled=locked;
@@ -92,7 +92,7 @@ async function openPersonas(){
    tile.className='persona-outfit';tile.setAttribute('aria-label',hash===null?'Наследовать портрет персоны':hash===wardrobe.portrait?'Текущий образ':'Сменить образ');tile.setAttribute('aria-pressed',String(hash===(wardrobe.portrait??null)));const display=hash??current.portrait;if(display){const img=el('img');img.src='/api/identity/asset/'+display;img.alt='';img.loading='lazy';tile.append(img)}else tile.append(el('span','','↳'));if(hash===null)tile.append(el('span','facet-inherit-mark','↳'));if(hash===(wardrobe.portrait??null))tile.append(el('span','persona-outfit-star','✦'));strip.append(tile);
   }outfits.append(strip);
  }
- personaContent.replaceChildren(status,outfits,filter,grid,facetHost,clear);render();
+ personaContent.replaceChildren(status,outfits,filter,grid,facetHost,clear);render();settleContent(personaContent);
  }catch(e){if(still())personaContent.replaceChildren(el('p','persona-quick-status',e.message))}
 }
 personaButton.onclick=()=>personaPopup.hidden?openPersonas():closePersonas();
@@ -332,10 +332,10 @@ export function mountStories(parent,close,{query='',sort='recent'}={}){
  const root=el('section','working-list'),status=el('p','library-status','Загрузка рабочих историй…'),list=el('div','working-list');
  const create=button('＋ Новая история',async()=>{const v=await ask('Новая история',{name:'Новая история',value:'',note:'Введи первое сообщение рассказчика.'});if(!v||!root.isConnected)return;try{const created=await(await api('',{...v,role:'assistant'})).json();if(root.isConnected&&await openStory(created.id,0,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}});create.className='arcana-primary';root.append(el('h3','panel-section','✧ Истории'),create,status,list);
  parent.append(root);const pager=el('div','library-bar');root.append(pager);let pageSeq=0;status.setAttribute('role','status');status.setAttribute('aria-atomic','true');status.dataset.state='loading';
- async function loadPage(offset=0){const seq=++pageSeq;status.dataset.state='loading';status.textContent='Загрузка рабочих историй…';try{const data=await(await api('/page?'+new URLSearchParams({query,sort,offset:String(offset),limit:'24'}))).json();if(!root.isConnected||seq!==pageSeq)return;const stories=data.stories;list.replaceChildren();pager.replaceChildren();status.textContent=data.total+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');status.dataset.state=data.warnings?'warning':'ready';if(!stories.length)list.append(el('p','panel-empty',query.trim()?'Ничего не найдено.':'Здесь появятся твои истории. Создай новую или импортируй JSONL.'));
- list.classList.add('grimoire-grid');const cards=await fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}));const byId=new Map(cards.items.map(x=>[x.id,x]));if(!root.isConnected||seq!==pageSeq)return;
+ async function loadPage(offset=0){const seq=++pageSeq;status.dataset.state='loading';status.textContent='Загрузка рабочих историй…';try{const [data,cards]=await Promise.all([api('/page?'+new URLSearchParams({query,sort,offset:String(offset),limit:'24'})).then(r=>r.json()),fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}))]);if(!root.isConnected||seq!==pageSeq)return;const stories=data.stories;list.replaceChildren();pager.replaceChildren();status.textContent=data.total+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');status.dataset.state=data.warnings?'warning':'ready';if(!stories.length)list.append(el('p','panel-empty',query.trim()?'Ничего не найдено.':'Здесь появятся твои истории. Создай новую или импортируй JSONL.'));
+ list.classList.add('grimoire-grid');const byId=new Map((cards.items??[]).map(x=>[x.id,x]));if(!root.isConnected||seq!==pageSeq)return;
  for(const story of stories){const card=el('article','panel-card grimoire-story');card.append(el('div','grimoire-cover','✧'),el('h3','',story.title),el('p','',story.messages+' сообщений · '+(story.lazy?'архив · откроется по запросу':'ревизия '+story.revision)+(story.parent?' · ветка/копия':'')),button('Открыть рабочую историю',async()=>{try{if(await openStory(story.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}}));const portrait=byId.get(story.identity?.character)?.portrait;if(portrait){const image=el('img','grimoire-cover-image');image.src='/api/identity/asset/'+portrait;image.alt='';image.loading='lazy';image.decoding='async';card.querySelector('.grimoire-cover').prepend(image)}if(story.source){const source=el('details','grimoire-source');source.append(el('summary','','Исходник JSONL'));const download=el('a','','Экспорт оригинала');download.href='/api/library/'+story.source+'/original';download.download=story.title+'.jsonl';source.append(download,button('Читать оригинал',async()=>{try{const res=await fetch('/api/library/'+story.source+'/original');if(!res.ok)throw Error('Исходник недоступен');const blob=await res.blob();if(!root.isConnected)return;openHistory(new File([blob],story.title+'.jsonl',{type:'application/json'}));close()}catch(e){status.textContent=e.message}}));card.append(source)}list.append(card)}
- if(offset>0)pager.append(button('‹ Назад',()=>loadPage(Math.max(0,offset-24))));if(data.next!==null)pager.append(button('Дальше ›',()=>loadPage(data.next)));
+ if(offset>0)pager.append(button('‹ Назад',()=>loadPage(Math.max(0,offset-24))));if(data.next!==null)pager.append(button('Дальше ›',()=>loadPage(data.next)));settleContent(list);restorePanelPosition(root.closest('#panel-content'));
  }catch(e){if(root.isConnected&&seq===pageSeq){status.textContent=e.message;status.dataset.state='error'}}}loadPage();
 }
 sync();
@@ -350,11 +350,11 @@ export function mountCharacterChats(parent,characterId,close){
  const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar');root.append(status,list,nav);parent.append(root);let sequence=0;
  const guard=()=>root.isConnected&&(!root.closest('dialog')||root.closest('dialog').open);
  async function load(offset=0){
-  const ticket=++sequence;status.textContent='Загрузка…';nav.replaceChildren();
+  const ticket=++sequence;status.textContent='Загрузка…';list.inert=nav.inert=true;
   try{
    const data=await characterStoriesPage(characterId,offset,24,true);
    if(!guard()||ticket!==sequence)return;
-   list.replaceChildren();status.textContent=data.total?data.total+' · чаты':'Пока нет чатов';
+   list.replaceChildren();nav.replaceChildren();status.textContent=data.total?data.total+' · чаты':'Пока нет чатов';
    for(const s of data.stories){
     const current=currentStory()?.id===s.id,b=button('',async()=>{if(current){close();return}b.disabled=true;try{if(await openStory(s.id,null,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{b.disabled=false}});
     b.className='character-chat-row';
@@ -363,8 +363,8 @@ export function mountCharacterChats(parent,characterId,close){
     const excerpt=s.preview?.text||(!s.messages?'Пустой чат':s.preview?'Нет повествовательного текста':'Предпросмотр недоступен');
     b.append(el('span','character-chat-preview'+(!s.preview?.text?' is-empty':''),excerpt));list.append(b);
    }
-   if(offset>0)nav.append(button('‹ Назад',()=>load(Math.max(0,offset-24))));if(data.next!==null)nav.append(button('Дальше ›',()=>load(data.next)));
-  }catch(e){if(guard()&&ticket===sequence)status.textContent=e.message}
+   if(offset>0)nav.append(button('‹ Назад',()=>load(Math.max(0,offset-24))));if(data.next!==null)nav.append(button('Дальше ›',()=>load(data.next)));settleContent(list);restorePanelPosition(root.closest('#panel-content'));
+  }catch(e){if(guard()&&ticket===sequence)status.textContent=e.message}finally{if(ticket===sequence){list.inert=nav.inert=false}}
  }
  if(characterId)void load();else status.textContent='Персонаж не выбран';
 }

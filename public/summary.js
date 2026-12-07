@@ -1,3 +1,4 @@
+import {panelPaint} from './loading.js';
 import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
 import {auxiliaryProfiles,auxiliaryConnection,selectedConnection} from './connections.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -24,7 +25,7 @@ export function mountSummary(parent,openProfiles,openLegacy){
  function persist(){localStorage.setItem(KEY,JSON.stringify(prefs))}
  function report(t){if(same())status.textContent=t}
  const run=fn=>async()=>{if(busy||!same())return;busy=true;try{await fn()}catch(e){report(e.name==='AbortError'?'✧ Остановлено · сохранённый checkpoint доступен после открытия':e.message)}finally{busy=false}};
- async function load(){const n=++seq;const [m,s]=await Promise.all([json('/api/stories/'+story.id+'/memory'),json('/api/summary?story='+story.id)]);if(!same()||n!==seq)return;if(m.revision!==s.revision||m.revision!==story.revision)throw Error('История изменилась; открой Summary заново');paint(m.memory,s)}
+ async function load(){const n=++seq;const [m,s]=await Promise.all([json('/api/stories/'+story.id+'/memory'),json('/api/summary?story='+story.id)]);if(!same()||n!==seq)return;if(m.revision!==s.revision||m.revision!==story.revision)throw Error('История изменилась; открой Summary заново');const finish=panelPaint(body);paint(m.memory,s);finish()}
  const memoryAction=a=>run(async()=>{story=await saveMemory(story,a);if(same()){await load();report('✧ Сохранено')}});
  function paint(m,jobState){
   body.replaceChildren();let job=jobState.job;const active=m.summary,config=m.summaryConfig??{};

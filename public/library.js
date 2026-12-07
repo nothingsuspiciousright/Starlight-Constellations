@@ -1,5 +1,5 @@
 import {openHistory} from './reader.js';
-import {beginLoading} from './loading.js';
+import {beginLoading,settleContent,restorePanelPosition} from './loading.js';
 import {mountStories,createFromImport} from './narrative.js';
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const btn=(text,action)=>{const e=node('button','',text);e.type='button';e.onclick=action;return e};
@@ -42,7 +42,7 @@ export function mountLibrary(parent,close){
     const verify=btn('Проверить SHA',async()=>{verify.disabled=true;try{await request('/api/library/'+entry.id+'/verify',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:'{}'});tell('SHA-256 совпадает · '+entry.displayTitle,'success')}catch(e){tell(e.message,'error')}finally{verify.disabled=false}});
     const work=btn('Открыть историю',async()=>{clearTimeout(timer);work.disabled=true;try{await createFromImport(entry,()=>visible()&&n===seq,close)}catch(e){if(visible())tell(e.message,'error')}finally{work.disabled=false}});actions.append(work,read,fav,more,archive,verify,save);detail.append(title,meta);if(entry.collection||entry.tags.length)detail.append(node('p','library-tags',[entry.collection,...entry.tags].filter(Boolean).join(' · ')));detail.append(actions);card.append(cover,detail);results.append(card);
    }
-   if(offset>0)pager.append(btn('‹ Назад',()=>load(Math.max(0,offset-24))));if(offset+data.entries.length<data.total)pager.append(btn('Дальше ›',()=>load(offset+24)));
+   if(offset>0)pager.append(btn('‹ Назад',()=>load(Math.max(0,offset-24))));if(offset+data.entries.length<data.total)pager.append(btn('Дальше ›',()=>load(offset+24)));settleContent(results);restorePanelPosition(root.closest('#panel-content'));
   }catch(e){if(n===seq&&root.isConnected&&!controller.signal.aborted)tell(e.message,'error')}finally{if(catalogRequest===controller)catalogRequest=null}
  }
  // Invalidate old cards immediately: a tap during debounce must not begin an

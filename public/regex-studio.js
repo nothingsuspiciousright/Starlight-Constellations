@@ -1,3 +1,4 @@
+import {panelPaint} from './loading.js';
 import {currentStory} from './narrative.js';
 import {scriptList,setScriptList,importedRules,validateRules,nativeFeatures,nativeSettings,effectivePresetId,lastInspectedPreset} from './regex-core.js';
 import {mountDisplayRules} from './display-regex.js';
@@ -79,7 +80,7 @@ export function mountRegexStudio(parent,diagnostic=[]){
   const presetId=viewedPreset;let p=null,presetError=null;
   if(presetId)try{p=await api('/api/spectrum/'+presetId)}catch(e){presetError=e.message}
   if(!root.isConnected||ticket!==epoch)return;
-  root.replaceChildren(status);
+  const finish=panelPaint(root);root.replaceChildren(status);
   const activeName=items.find(x=>x.id===activeId)?.name??(activeId?'Unknown saved preset':'Built-in preset');
   const selector=el('div','regex-preset-picker');selector.append(el('p','panel-note','Active RP preset · '+(story?.assistant?'Assistant mode (RP preset not applied)':activeName)));
   const picker=select(selector,'Inspect preset',[['','Built-in preset'],...items.map(x=>[x.id,x.name+(x.id===activeId?' · active':'')])],presetId??'');root.append(selector);
@@ -131,6 +132,7 @@ export function mountRegexStudio(parent,diagnostic=[]){
   root.append(button(presetId===activeId?'Test active chain':'Test displayed chain',()=>testerView.all(all)),testing);
   const legacy=el('details','panel-card');legacy.append(el('summary','','Legacy local display rules'));root.append(legacy);mountDisplayRules(legacy);for(const ref of diagnostic.filter(x=>x.scope==='legacy')){const target=[...legacy.querySelectorAll('.legacy-regex-script')].find(x=>Number(x.dataset.regexIndex)===ref.index);if(target){legacy.open=true;target.classList.add('regex-diagnostic-target')}}
   legacy.append(button('Import legacy into globals',safe(async()=>{let old;try{old=JSON.parse(localStorage.getItem('starlight-display-rules-v1')||'[]')}catch{throw Error('Invalid legacy rules')};if(!old.length)throw Error('No legacy rules');if(JSON.stringify(gs.get())!==JSON.stringify(g.rules)||gs.enabled()!==(g.enabled!==false))throw Error('Save global edits first');if(!confirm('Copy legacy rules to server globals? Local originals will be retained as a disabled migration backup.'))return;const mapped=old.map(r=>({...sampleRule(),scriptName:r.name,findRegex:'/'+r.pattern+'/'+r.flags,replaceString:r.replacement,disabled:r.enabled===false,markdownOnly:true,promptOnly:false,placement:[1,2]}));await saveGlobal([...g.rules,...mapped],gs.enabled());localStorage.setItem('starlight-display-rules-v1-backup',JSON.stringify(old));localStorage.removeItem('starlight-display-rules-v1');changed();await paint();status.textContent='Legacy rules migrated; local backup retained'})));
+  finish();
   if(focusPending){focusPending=false;const targets=root.querySelectorAll('.regex-diagnostic-target');status.textContent=targets.length?targets.length+' scripts highlighted · HTML display compatibility':'Referenced scripts are no longer in the active scopes';const target=targets[0];if(target)requestAnimationFrame(()=>{if(target.isConnected)target.scrollIntoView({block:'center',behavior:'instant'})})}
  }
  safe(paint)();

@@ -11,7 +11,7 @@ import {mountMemory} from './memory.js';
 import {mountSummary} from './summary.js';
 import {mountObservatory,refreshOrbitContext} from './observatory.js';
 import {mountLibrary} from './library.js';
-import {beginLoading} from './loading.js';
+import {beginLoading,restorePanelPosition} from './loading.js';
 import {mountMigration} from './migration.js';
 import {mountUpdater} from './updater.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
@@ -124,13 +124,13 @@ const panelTrail=[];let panelDescriptor=null,returningPanel=false,panelEpoch=0;
 function backPanel(){
  const nested=content.querySelector('.identity-view');if(nested?.starlightBack?.())return;
  const prior=panelTrail.pop();if(!prior){panel.close();return}
- returningPanel=true;try{show(prior.id,false,prior.diagnostic);const ticket=panelEpoch;requestAnimationFrame(()=>{if(panel.open&&ticket===panelEpoch)content.scrollTop=prior.scroll})}finally{returningPanel=false}
+ returningPanel=true;try{show(prior.id,false,prior.diagnostic);const ticket=panelEpoch;requestAnimationFrame(()=>{if(!panel.open||ticket!==panelEpoch)return;content.dataset.velvetScroll=String(prior.scroll);restorePanelPosition(content);setTimeout(()=>{if(ticket===panelEpoch)delete content.dataset.velvetScroll},2500)})}finally{returningPanel=false}
 }
 function show(id,remember=true,diagnostic=null){
  finishPanelReorder();
  if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id,opening=!panel.open,previousScroll=!opening&&!switching?content.scrollTop:0;panelEpoch++;panelMotion?.cancel();panelMotion=null;
  if(!panel.open)panelTrail.length=0;else if(switching&&!returningPanel&&panelDescriptor){panelTrail.push({...panelDescriptor,scroll:content.scrollTop});if(panelTrail.length>12)panelTrail.shift()}panelDescriptor={id,diagnostic};
- content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id];$('panel-title').title=$('panel-title').textContent;
+ delete content.dataset.velvetScroll;content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id];$('panel-title').title=$('panel-title').textContent;
  if(id==='appearance')appearance();else{
  
  if(id==='library'){mountLibrary(content,()=>panel.close());realCard('First Light reader','Открыть файл только для чтения, не добавляя его в библиотеку.','Открыть JSONL',()=>{panel.close();$('file').click()})}
@@ -152,8 +152,9 @@ function show(id,remember=true,diagnostic=null){
  if(id==='settings'){mountWorkspace(content);mountQuickReplyToggle(content);mountUpdater(content);mountLinguisticInstall(content)}
  }
  if(opening)panel.showModal();content.scrollTop=previousScroll;
- if(switching||opening){$('panel-title').focus({preventScroll:true});if(!['character','persona','gallery','lore'].includes(id)&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof content.animate==='function'){const a=content.animate([{opacity:.88},{opacity:1}],{duration:140,easing:'cubic-bezier(.18,.78,.28,1)'});panelMotion=a;a.onfinish=()=>{if(panelMotion===a)panelMotion=null}}}
+ if(switching||opening){$('panel-title').focus({preventScroll:true});if(!['character','persona','gallery','lore','library','memory','palimpest','summary','regex','observatory','characterChats','luminance','prompt','providers'].includes(id)&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof content.animate==='function'){const a=content.animate([{opacity:.64},{opacity:1}],{duration:180,easing:'cubic-bezier(.18,.78,.28,1)'});panelMotion=a;a.onfinish=()=>{if(panelMotion===a)panelMotion=null}}}
 }
+for(const event of ['pointerdown','wheel','touchstart','keydown'])content.addEventListener(event,()=>{delete content.dataset.velvetScroll},{passive:true});
 const nav=$('desktop-nav');function paintDesktopNav(){nav.replaceChildren();for(const [name,items] of groups){const visible=items;if(!visible.length)continue;nav.append(el('div','nav-group',name));for(const [key,glyph,label] of visible){const b=button('',()=>show(key),'nav-item');b.dataset.shortcut=key;b.dataset.shortcutGroup=name;b.append(key==='persona'?el('span','persona-star-glyph'):el('span','',glyph),el('span','',label),el('small','','›'));nav.append(b)}}}paintDesktopNav();initWorkspace();
 document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));
 document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.detail?.refs??[]));

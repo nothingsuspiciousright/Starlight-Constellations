@@ -1,3 +1,4 @@
+import {panelPaint} from './loading.js';
 import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {observePreview} from './observatory.js';
@@ -20,7 +21,7 @@ export function mountMemory(parent,mode){
   const n=++seq,headers={'X-Starlight-Import':'1'};
   const r=await fetch('/api/stories/'+story.id+'/memory',{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
   let jobState=null;if(mode==='memory'){try{const j=await fetch('/api/chronicle?story='+story.id,{headers});if(!j.ok)throw Error('Checkpoint · HTTP '+j.status);jobState=await j.json()}catch(e){jobState={error:e.message}}}
-  if(!same()||n!==seq)return;if(data.revision!==story.revision||jobState?.revision!==undefined&&jobState.revision!==story.revision)throw Error('История изменилась. Открой панель заново.');paint(data,jobState)
+  if(!same()||n!==seq)return;if(data.revision!==story.revision||jobState?.revision!==undefined&&jobState.revision!==story.revision)throw Error('История изменилась. Открой панель заново.');const finish=panelPaint(body);paint(data,jobState);finish()
  }
  const run=fn=>async()=>{if(busy||!same())return;busy=true;try{await fn()}catch(e){if(same())status.textContent=e.name==='AbortError'?'Запрос остановлен':e.message}finally{busy=false}};
  const action=a=>run(async()=>{story=await saveMemory(story,a);if(!same())return;await load();status.textContent='✧ Сохранено'});

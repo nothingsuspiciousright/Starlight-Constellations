@@ -1506,3 +1506,9 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 /* The catalogue/editor own their scroll restoration. Avoid browser anchor
    corrections when the old screen is replaced with a differently sized one. */
 #panel[data-section="character"] #panel-content{overflow-anchor:none}
+
+/* Velvet II: a stable glass layer and quick, content-only reveals. */
+@media(prefers-reduced-motion:no-preference){body:not([data-motion=off]) #quick-replies-popover:not([hidden]){animation:velvet-veil var(--velvet-settle) var(--velvet-ease) both}}
+@media(pointer:coarse){:is(#orbit-menu,#persona-popover,#quick-replies-popover):not([hidden]){animation:none!important;transition:none!important;opacity:1}:is(#orbit-menu,#persona-popover,#quick-replies-popover):not([hidden])>.arcana-inner{animation:velvet-veil var(--velvet-settle) var(--velvet-ease) both}}
+#panel-content{overflow-anchor:none}
+.spectrum-editor[aria-busy=true],.migration-folder-picker[aria-busy=true]{cursor:progress}

@@ -1,4 +1,4 @@
-import {beginLoading} from './loading.js';
+import {beginLoading,settleContent} from './loading.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const labels={chats:'Чаты',characters:'Карточки персонажей',personaPortraits:'Аватарки персон',attachments:'Изображения в чатах',files:'Прочие вложения · инвентарь',backgrounds:'Фоны',lorebooks:'Лорбуки',presets:'Пресеты',systemPrompts:'Системные промпты',instruct:'Instruct',contextTemplates:'Шаблоны контекста',reasoning:'Reasoning templates',chronicleExports:'Экспорты Sola Chronicle',unsupportedGroupChats:'Групповые чаты · не импортируются',personas:'Персоны',personaDescriptions:'Описания персон',globalRegex:'Глобальные регексы',connectionProfiles:'Профили подключения',proxyProfiles:'Прокси-профили'};
 export function mountMigration(host){
@@ -37,24 +37,24 @@ export function mountMigration(host){
  path.addEventListener('input',()=>{invalidate();profile.hidden=true;profile.replaceChildren();results.replaceChildren()});profile.onchange=invalidate;
  let navigation=0;
  const pickButton=(label,fn)=>{const b=el('button','migration-folder-button',label);b.type='button';b.onclick=fn;return b};
- const closePicker=()=>{navigation++;picker.hidden=true;picker.replaceChildren();browse.setAttribute('aria-expanded','false')};
+ const closePicker=()=>{navigation++;picker.hidden=true;picker.removeAttribute('aria-busy');picker.replaceChildren();browse.setAttribute('aria-expanded','false')};
  function selectFolder(value){if(busy)return;path.value=value;path.dispatchEvent(new Event('input'));closePicker()}
  async function navigate(value=''){
   if(busy)return;const ticket=++navigation;picker.hidden=false;browse.setAttribute('aria-expanded','true');
-  picker.replaceChildren(el('p','panel-note','Открываю папку…'),pickButton('Закрыть',closePicker));
+  if(picker.childElementCount){for(const b of picker.querySelectorAll('button'))if(b.textContent!=='Закрыть')b.disabled=true;picker.setAttribute('aria-busy','true')}else picker.replaceChildren(el('p','panel-note','Открываю папку…'),pickButton('Закрыть',closePicker));
   try{
    const r=await fetch('/api/migration/folders',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({path:value,consent:true})}),v=await r.json();
    if(ticket!==navigation||!card.isConnected)return;if(!r.ok)throw Error(v.error||'Папка недоступна');
    const toolbar=el('div','migration-folder-toolbar');toolbar.append(pickButton('↑ Назад',()=>navigate(v.parent)),pickButton('Закрыть',closePicker));toolbar.firstChild.disabled=!v.parent;
-   picker.replaceChildren(toolbar);
+   picker.removeAttribute('aria-busy');picker.replaceChildren(toolbar);
    const roots=el('div','migration-folder-roots');for(const root of v.roots)roots.append(pickButton(root.label,()=>navigate(root.path)));picker.append(roots);
    if(v.shortcuts.length){picker.append(el('p','panel-note','Найдена SillyTavern'));for(const s of v.shortcuts)picker.append(pickButton('✧ '+s.name+' · '+s.kind,()=>navigate(s.path)))}
    picker.append(el('p','migration-current-path',v.current));
    picker.append(pickButton('✓ Выбрать эту папку'+(v.kind?' · '+v.kind:''),()=>selectFolder(v.current)));
    const list=el('div','migration-folder-list');for(const e of v.entries)list.append(pickButton('▱ '+e.name,()=>navigate(e.path)));picker.append(list);
    if(!v.entries.length)picker.append(el('p','panel-note','Нет доступных вложенных папок'));
-   if(v.limited)picker.append(el('p','panel-note','Список ограничен. При необходимости введи точный путь вручную.'));
-  }catch(e){if(ticket===navigation&&card.isConnected)picker.replaceChildren(el('p','panel-note',e.message),pickButton('Домой',()=>navigate()),pickButton('Закрыть',closePicker))}
+   if(v.limited)picker.append(el('p','panel-note','Список ограничен. При необходимости введи точный путь вручную.'));settleContent(picker);
+  }catch(e){if(ticket===navigation&&card.isConnected){picker.removeAttribute('aria-busy');picker.replaceChildren(el('p','panel-note',e.message),pickButton('Домой',()=>navigate()),pickButton('Закрыть',closePicker))}}
  }
  browse.setAttribute('aria-expanded','false');browse.onclick=()=>picker.hidden?navigate():closePicker();
  const run=async(deep)=>{

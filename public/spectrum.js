@@ -1,3 +1,4 @@
+import {panelPaint,settleContent} from './loading.js';
 import {utilityDefaults,utilityPrompts,utilityKey} from './utility-prompts.js';
 import {currentStory,saveSpectrum} from './narrative.js';
 import {observePreview} from './observatory.js';
@@ -33,7 +34,7 @@ export function mountSpectrum(parent){
   const n=++loading,[data,shared]=await Promise.all([api(),api('/shared')]);if(!live()||n!==loading)return;catalog=data.items;common=shared.settings;await render(selected);
  }
  async function render(selected){
-  body.replaceChildren();const state={...(story?.spectrum??{}),...(!story?.assistant?common??{}:{})};
+  const finish=panelPaint(body);body.replaceChildren();const state={...(story?.spectrum??{}),...(!story?.assistant?common??{}:{})};
   body.append(el('h3','panel-section','✧ Spectrum · Prompt Manager'),el('p','panel-note','Локальная компиляция. Никаких запросов к модели. Импортированные пресеты сохраняются отдельными ревизиями. Инспектор использует последнюю сохранённую ревизию пресета.'));
   const choose=choice(body,'Пресет',[['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])],selected??state.preset??'');
   const file=field(body,'Импорт пресета SillyTavern','','file');file.accept='.json,application/json';
@@ -61,10 +62,13 @@ export function mountSpectrum(parent){
   }else settings.append(el('p','panel-note','Открой рабочую историю для привязки и предпросмотра.'));
   inspect.append(result);
   let editorEpoch=0;
-  async function loadEditor(){
-   const n=++editorEpoch;editor.replaceChildren();record=null;const id=choose.value;rememberInspectedPreset(id);
-   if(!id){order.replaceChildren();const o=el('option','','Стандартный');o.value='100001';order.append(o);editor.append(el('p','panel-note','Встроенный пресет: системный блок, карточка, персона, лор, история и post-history instructions.'));mountUtilityPrompts(editor,null,true);return}
-   const v=await api('/'+id);if(!live()||n!==editorEpoch)return;record=v;
+  async function loadEditor(reveal=true){
+   const n=++editorEpoch;record=null;const id=choose.value;rememberInspectedPreset(id);editor.inert=true;editor.setAttribute('aria-busy','true');order.disabled=true;
+   if(!editor.childElementCount)editor.append(el('p','panel-note','Загрузка пресета…'));
+   const ready=()=>{editor.inert=false;editor.removeAttribute('aria-busy');order.disabled=false;if(reveal)settleContent(editor)};
+   if(!id){editor.replaceChildren();order.onchange=null;order.replaceChildren();const o=el('option','','Стандартный');o.value='100001';order.append(o);editor.append(el('p','panel-note','Встроенный пресет: системный блок, карточка, персона, лор, история и post-history instructions.'));mountUtilityPrompts(editor,null,true);ready();return}
+   let v;try{v=await api('/'+id)}catch(e){if(live()&&editor.isConnected&&n===editorEpoch){editor.replaceChildren(el('p','panel-note',e.message),button('Повторить',()=>void safe(loadEditor)()));order.onchange=null;ready()}return}
+   if(!live()||!editor.isConnected||n!==editorEpoch)return;editor.replaceChildren();record=v;
    const preset=structuredClone(v.preset),orders=Array.isArray(preset.prompt_order)?preset.prompt_order:[];
    const wanted=order.value||state.orderKey||'100001';order.replaceChildren();for(const key of (orders.length?orders.map(x=>String(x.character_id)):['100001'])){const o=el('option','',key);o.value=key;order.append(o)}order.value=[...order.options].some(o=>o.value===wanted)?wanted:[...order.options].some(o=>o.value==='100001')?'100001':order.options[0]?.value;
    const name=field(editor,'Название пресета',v.name),search=field(editor,'Поиск модулей','','search'),overview=el('p','panel-note'),list=el('div','spectrum-blocks');editor.append(overview,list);search.oninput=()=>{list.scrollTop=0;paint()};
@@ -119,8 +123,9 @@ export function mountSpectrum(parent){
    const testHost=el('div'),tester=mountInlineRegexTester(testHost,()=>scriptList(preset));
    const rules=mountScriptList(editor,{test:r=>tester.open(r),title:'Preset Scripts',rules:scriptList(preset),enabled:preset.extensions?.starlight_regex_enabled!==false,onChange:(rules,enabled)=>{setScriptList(preset,rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled}}});
    editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost,button('Сохранить пресет',safe(async()=>{commitOrder();collectUtilities();const saved=await api('/'+v.id,{name:name.value,revision:v.revision,preset});document.dispatchEvent(new Event('starlight:display-rules'));await refresh(saved.id);say('Ревизия пресета сохранена')})),button('Экспорт пресета',safe(async()=>{commitOrder();collectUtilities();download(name.value,preset)})));
+   ready();
   }
-  choose.onchange=safe(loadEditor);await safe(loadEditor)();
+  choose.onchange=safe(()=>loadEditor());await safe(()=>loadEditor(false))();if(editor.isConnected)finish();
  }
  function showResult(v,host){
   host.replaceChildren();const b=v.budget;host.append(el('h3','',v.blocked?'⚠ Требуется проверка':'✧ Снимок собран'),el('p','panel-note','≈ '+b.estimated+' / '+b.available+' токенов · резерв '+b.output+' · история '+b.kept+' · исключено '+b.dropped),el('p','panel-note',(b.method??'Оценка')+' · Отправлено провайдеру: нет.'));

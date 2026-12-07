@@ -124,3 +124,9 @@ test('dictionary status failure offers retry in settings',async({page})=>{
 });
 
 test('closing settings releases mounted panel DOM',async({page})=>{await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('#panel .linguistic-pack-card')).toHaveCount(1);await page.locator('#panel-close').click();await expect(page.locator('#panel .linguistic-pack-card')).toHaveCount(0);await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('#panel .linguistic-pack-card')).toHaveCount(1)});
+
+test('Velvet reduced motion and asynchronous scroll restoration',async({page})=>{
+ await page.goto('/');await page.emulateMedia({reducedMotion:'reduce'});await page.locator('.header-actions [data-panel="settings"]').click();
+ const result=await page.evaluate(async()=>{const {settleContent,panelPaint,restorePanelPosition}=await import('/loading.js');const host=document.createElement('div');const panel=document.getElementById('panel-content');panel.replaceChildren(host);host.style.height='100px';panel.dataset.velvetScroll='180';restorePanelPosition(panel);const pending=panel.dataset.velvetScroll==='180';const finish=panelPaint(host);host.style.height='2000px';finish();settleContent(host);return {pending,top:panel.scrollTop,restored:!Object.hasOwn(panel.dataset,'velvetScroll'),animations:host.getAnimations().length}});
+ expect(result.pending).toBe(true);expect(result.top).toBe(180);expect(result.restored).toBe(true);expect(result.animations).toBe(0);
+});

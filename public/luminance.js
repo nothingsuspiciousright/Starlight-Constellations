@@ -1,3 +1,4 @@
+import {settleContent,restorePanelPosition} from './loading.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,fn)=>{const b=el('button','',text);b.type='button';b.onclick=fn;return b};
 export async function luminanceRequest(query={},body){const r=await fetch('/api/luminance?'+new URLSearchParams(query),{headers:{'X-Starlight-Import':'1',...(body?{'Content-Type':'application/json'}:{})},...(body?{method:'POST',body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw Error(data.error||'Ошибка коллекции');return data}
@@ -10,7 +11,7 @@ export function mountLuminance(parent,{current,locate,changed}){
  const story=current();for(const [v,t] of [['','Вся библиотека'],...(story?[[story.id,'Текущий чат']]:[])]){const o=el('option','',t);o.value=v;scope.append(o)}scope.setAttribute('aria-label','Область коллекции');if(story)scope.value=story.id;
  const buttons=new Map();for(const k of Object.keys(names)){const b=button(icons[k]+' '+names[k],()=>{kind=k;load(0)});buttons.set(k,b);tabs.append(b)}
  filters.append(scope,search);root.append(tabs,filters,status,list,pager);parent.append(root);
- async function load(at=0){const ticket=++seq;offset=at;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===kind));list.replaceChildren();pager.replaceChildren();tell('Загрузка…','loading');
+ async function load(at=0){const ticket=++seq;offset=at;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===kind));list.inert=pager.inert=true;tell('Загрузка…','loading');
   try{const data=await luminanceRequest({kind,story:scope.value,query:search.value,offset:at});if(ticket!==seq||!root.isConnected)return;list.replaceChildren();pager.replaceChildren();tell(data.total+' записей');
    for(const item of data.items){const card=el('article','panel-card luminance-card'),title=el('h3','',icons[item.kind]+' '+item.title),text=el('p','luminance-text',item.text||item.excerpt),meta=el('p','panel-note',item.kind==='gold'?'Вариант '+(item.variant+1):item.kind==='quote'&&item.quoteType==='display'?'Цитата из отображённого текста':'Сохранённый фрагмент'),actions=el('div','library-bar');
     const go=button(item.kind==='gold'?'Открыть вариант':'К сообщению',async()=>{go.disabled=true;try{const target=await luminanceRequest({locate:item.id});await locate(target,()=>root.isConnected)}catch(e){tell(e.message,'error')}finally{go.disabled=false}});
@@ -18,8 +19,8 @@ export function mountLuminance(parent,{current,locate,changed}){
     if(item.kind==='note'){actions.append(button('Править заметку',()=>{if(card.querySelector('textarea'))return;const area=el('textarea','');area.value=item.text;area.maxLength=4000;area.setAttribute('aria-label','Заметка на полях');const save=button('Сохранить заметку',async()=>{save.disabled=true;try{await luminanceRequest({}, {op:'update',id:item.id,text:area.value});changed(item.story);await load(offset)}catch(e){tell(e.message,'error');save.disabled=false}});card.append(area,save)}))}
     card.append(title,meta);if(item.anchor)card.append(el('p','luminance-anchor','«'+item.anchor.quote+'»'));card.append(text,actions);list.append(card)}
    if(!data.total){const empty={moon:'Отмечай любимые моменты закладками в истории.',quote:'Выдели фразу в истории, чтобы сохранить её в Quote Garden.',note:'Здесь будут твои заметки на полях.',ribbon:'Здесь будут сохранённые места чтения.'};list.append(el('p','panel-empty',search.value.trim()?'Ничего не найдено.':empty[kind]??'Пока ничего не сохранено.'))}
-   if(at>0)pager.append(button('‹ Назад',()=>load(Math.max(0,at-40))));if(data.next!==null)pager.append(button('Дальше ›',()=>load(data.next)));
-  }catch(e){if(ticket===seq&&root.isConnected){tell(e.message,'error');list.replaceChildren();pager.replaceChildren();pager.append(button('Повторить',()=>load(at)))}}
+   if(at>0)pager.append(button('‹ Назад',()=>load(Math.max(0,at-40))));if(data.next!==null)pager.append(button('Дальше ›',()=>load(data.next)));settleContent(list);restorePanelPosition(root.closest('#panel-content'));
+  }catch(e){if(ticket===seq&&root.isConnected){tell(e.message,'error');list.replaceChildren();pager.replaceChildren();pager.append(button('Повторить',()=>load(at)))}}finally{if(ticket===seq){list.inert=pager.inert=false}}
  }
- scope.onchange=()=>load(0);search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>load(0),180)};load();
+ scope.onchange=()=>load(0);search.oninput=()=>{clearTimeout(timer);seq++;list.inert=pager.inert=true;timer=setTimeout(()=>{if(root.isConnected)load(0)},180)};load();
 }

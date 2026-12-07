@@ -88,3 +88,13 @@ test('prompt list shows honest character size and retains scroll/focus on expans
  expect(Math.abs(await list.evaluate(e=>e.scrollTop)-before)).toBeLessThanOrEqual(3);
  await row.getByLabel('Текст блока').fill('Привет мир');await expect(row.locator('.prompt-amount')).toHaveText('10 симв.');
 });
+
+test('Velvet keeps the old preset visible but inert during a delayed switch',async({page})=>{
+ await page.goto('/');const headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const make=async(name)=>{const r=await page.request.post('/api/spectrum',{headers,data:{name,preset:{prompts:[{identifier:'main',name,role:'system',content:name,enabled:true}]}}});expect(r.ok()).toBeTruthy();return r.json()};
+ const a=await make('Velvet A '+randomUUID()),b=await make('Velvet B '+randomUUID());
+ await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();const pick=page.getByLabel('Пресет',{exact:true});await pick.selectOption(a.id);await expect(page.getByLabel('Название пресета',{exact:true})).toHaveValue(a.name);
+ let release,requested=false;const gate=new Promise(r=>release=r);await page.route('**/api/spectrum/'+b.id,async route=>{requested=true;await gate;await route.continue()});
+ await pick.selectOption(b.id);try{await expect.poll(()=>requested).toBe(true);await expect(page.locator('.spectrum-editor')).toHaveAttribute('aria-busy','true');await expect(page.locator('.spectrum-editor input[aria-label="Название пресета"]')).toHaveValue(a.name);expect(await page.locator('.spectrum-editor').evaluate(e=>e.inert)).toBe(true)}finally{release()}
+ await expect(page.getByLabel('Название пресета',{exact:true})).toHaveValue(b.name);await expect(page.locator('.spectrum-editor')).not.toHaveAttribute('aria-busy','true');expect(await page.locator('.spectrum-editor').evaluate(e=>e.inert)).toBe(false);
+});
