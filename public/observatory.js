@@ -74,6 +74,19 @@ function budgetCard(host,b,s,title){
  card.append(el('p','panel-note','Положительное число — экономия, отрицательное — увеличение. Экономия уже учтена в оценке; не вычитается повторно.'));
  host.append(card);
 }
+function tokenizerAudit(host,t,last){
+ if(t?.status!=='local-text')return;
+ const card=el('section','panel-card');card.append(el('h3','','✧ Токены · состав запроса'));
+ line(card,'Текст всех блоков',fmt(t.textTokens));line(card,'Токенизатор',t.engine);line(card,'Активная модель',t.model??'—');
+ if(last){line(card,'Вход последнего запроса (API)',fmt(last.usage?.prompt_tokens));line(card,'Модель / дата последнего запроса',last.model+' · '+new Date(last.startedAt).toLocaleString());card.append(el('p','panel-note','Это предыдущий запрос, а не точное измерение текущего снимка. Кеш, служебная упаковка и изменение истории могут влиять на сравнение.'))}
+ const rows=t.blocks??[],details=el('details','panel-card');details.append(el('summary','','Блоки по размеру · '+rows.length));details.open=true;
+ for(const b of [...rows].sort((a,b)=>b.tokens-a.tokens||a.index-b.index)){
+  line(details,'#'+(b.index+1)+' · '+(b.label||b.source)+' · '+(b.role??''),fmt(b.tokens));
+  if(b.duplicateOf!==null&&b.duplicateOf!==undefined)details.append(el('p','panel-note','Повторяет текст блока #'+(b.duplicateOf+1)+'; может быть намеренным.'));
+  if(b.containsLastHistory)details.append(el('p','panel-note','Содержит полный текст последнего сообщения истории. Проверь макрос lastmessage или повторное включение.'));
+ }
+ card.append(details);host.append(card);
+}
 function rowCard(row,host){
  const d=el('details','panel-card obs-request');d.append(el('summary','',row.model+' · '+row.cache+' · '+row.status+' · '+new Date(row.startedAt).toLocaleString()));
  line(d,'Протокол / режим',row.protocol+' / '+row.mode);line(d,'Размер payload',fmt(row.payloadBytes)+' B');line(d,'Время',fmt(row.durationMs)+' ms');line(d,'Изображения',fmt(row.mediaCount));
@@ -133,7 +146,7 @@ export function mountObservatory(parent,story){
  const data=await get('',all?null:story?.id);if(!root.isConnected||n!==seq)return;
  status.textContent='Последние '+data.retained+' записей · максимум 500 на сервере';body.replaceChildren();
  const latest=data.latest;
- if(!all&&local&&current?.id===story?.id)budgetCard(body,local.budget,local.savings,'Текущий локальный снимок');
+ if(!all&&local&&current?.id===story?.id){budgetCard(body,local.budget,local.savings,'Текущий локальный снимок');tokenizerAudit(body,local.tokenization,data.rows.find(r=>['send','regenerate','continue','opening'].includes(r.mode)))}
  budgetCard(body,latest?.budget,latest?.savings,'Последний отправленный запрос');
  if(latest){const card=el('section','panel-card');card.append(el('h3','','✧ Cache · '+latest.cache));line(card,'Модель',latest.model);line(card,'Кешированные токены',fmt(latest.usage?.cached_tokens));line(card,'Вход от провайдера',fmt(latest.usage?.prompt_tokens));line(card,'Всего от провайдера',fmt(latest.usage?.total_tokens));card.append(el('p','panel-note','Отсутствующее usage не означает ноль. Нет автоматического прогрева, повторов или платного explicit cache.'));body.append(card)}
  const totals=el('section','panel-card');totals.append(el('h3','','Token Audit · сохранённый журнал'));
@@ -142,6 +155,6 @@ export function mountObservatory(parent,story){
  body.append(button('Экспорт числового журнала',()=>download(data)));mountComparison(body,story);body.append(el('h3','','История запросов'));for(const row of data.rows)rowCard(row,body);
  }catch(e){if(n===seq)status.textContent=e.message}};
  bar.append(button('↻ Обновить',refresh),button('Все запросы / эта история',()=>{all=!all;refresh()}));
- if(story)bar.append(button('Рассчитать контекст',async()=>{try{const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??''})});const v=await response.json();if(!response.ok)throw Error(v.error||'Ошибка компиляции');observePreview(v);refresh()}catch(e){status.textContent=e.message}}));
+ if(story)bar.append(button('Рассчитать контекст',async()=>{try{const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??'',localTokenizer:true,tokenizerModel:selectedConnection(story.id)?.model??null})});const v=await response.json();if(!response.ok)throw Error(v.error||'Ошибка компиляции');observePreview(v);refresh()}catch(e){status.textContent=e.message}}));
  refresh();
 }

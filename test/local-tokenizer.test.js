@@ -14,3 +14,10 @@ test('SillyTavern model family mapping and local counting cache',async()=>{
  const bad=createLocalTokenizer({loader:async()=>{throw Error('missing')}});
  assert.equal((await bad.measure('gemini-4-carbon',m)).status,'unavailable');
 });
+
+test('audit detects exact duplicate blocks and full history embedded in instructions without exporting text',async()=>{
+ const t=createLocalTokenizer({loader:async()=>({name:'fixture',approximate:true,count:s=>s.length})});
+ const story='Private history '.repeat(12),instruction='Private instruction '.repeat(12),texts=[instruction,instruction,'Repeat: '+story,story];
+ const v=await t.measure('gemini-4-carbon',texts.map(content=>({role:'system',content})),[{source:'preset:a'},{source:'preset:b'},{source:'preset:c'},{source:'history:0'}]);
+ assert.equal(v.blocks[1].duplicateOf,0);assert.equal(v.blocks[2].containsLastHistory,true);assert.equal(v.blocks[3].containsLastHistory,false);assert.equal(v.blocks.reduce((n,b)=>n+b.tokens,0),v.textTokens);assert(!JSON.stringify(v).includes(story));
+});
