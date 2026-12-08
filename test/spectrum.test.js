@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compile,defaultPreset,presetBlocks,normalizeSettings,promptRegex,macro} from '../lib/spectrum-core.js';
+import {compile,defaultPreset,presetBlocks,normalizePresetMarkerRoles,normalizeSettings,promptRegex,macro} from '../lib/spectrum-core.js';
 import {createSpectrum,compilerRow} from '../lib/spectrum-store.js';
 import {emptyMemory,inspectNavigator} from '../lib/memory-core.js';
 import {eligibleOrigin} from '../public/narrative-magic-core.js';
@@ -19,6 +19,24 @@ test('ST order, roles, depth and markers, facet, lore and stable macros',()=>{
  const input={preset,rows,seed:'fixed',character:{payload:{data:{name:'Elias'}}},persona:{name:'Mira',description:'Original',facets:[{id:'facet',name:'Adult',description:'Active description'}]},facet:'facet',books:[{id:'book',payload:{entries:{0:{key:['moon'],content:'Moon lore',position:0},1:{key:['unmatched'],content:'Never'}}}}],settings:{note:{enabled:true,text:'Note',depth:0,role:'assistant'}}};
  const a=compile(input);assert.deepEqual(a,compile(input));assert.equal(a.blocked,false);assert.equal(a.messages[1].content,'Active description');assert.match(a.messages[0].content,/Elias \/ Adult/);assert.equal(a.messages[2].content,'Moon lore');
  assert.deepEqual(a.messages.slice(-3).map(x=>x.content),['Depth','Current answer','Note']);assert.equal(a.messages.at(-3).role,'user');assert.equal(a.lore[1].active,false);assert(!a.messages.some(x=>x.content==='NEVER'));
+});
+test('legacy SillyTavern markers without roles compile identically without rewriting the input',()=>{
+ const ids=['worldInfoBefore','worldInfoAfter','charPersonality','scenario','dialogueExamples','chatHistory','personaDescription'];
+ const canonical=defaultPreset(),legacy=structuredClone(canonical);
+ for(const prompt of legacy.prompts)if(ids.includes(prompt.identifier))delete prompt.role;
+ const original=structuredClone(legacy);
+ const input={rows,seed:'legacy-markers',character:{payload:{data:{name:'Elias',personality:'Curious',scenario:'A garden',mes_example:'An example'}}},persona:{name:'Mira',description:'A traveler'}};
+ const actual=compile({...input,preset:legacy}),expected=compile({...input,preset:canonical});
+ assert.equal(actual.blocked,false);assert.deepEqual(actual,expected);
+ assert.deepEqual(legacy,original);assert.deepEqual(normalizePresetMarkerRoles(legacy),canonical);
+ const invalid=structuredClone(legacy);invalid.prompts.find(p=>p.identifier==='scenario').role='invalid';
+ assert(compile({...input,preset:invalid}).warnings.includes('Invalid prompt role: scenario'));
+ const ordinary=structuredClone(legacy);ordinary.prompts.unshift({identifier:'custom',content:'Ordinary prompt'});
+ assert(compile({...input,preset:ordinary}).warnings.includes('Invalid prompt role: custom'));
+ const unknown=structuredClone(legacy);unknown.prompts.unshift({identifier:'unknown-marker',marker:true});
+ assert(compile({...input,preset:unknown}).warnings.includes('Unknown prompt marker: unknown-marker'));
+ const explicit=structuredClone(legacy);explicit.prompts.find(p=>p.identifier==='scenario').role='user';
+ assert.equal(normalizePresetMarkerRoles(explicit).prompts.find(p=>p.identifier==='scenario').role,'user');
 });
 test('depth-specific prompt regex, display isolation, missing recap and allocation',()=>{
  const preset=defaultPreset();preset.extensions.regex_scripts=[{findRegex:'/Earlier/g',replaceString:'Old',placement:[2],minDepth:2,promptOnly:true},{findRegex:'/Current/g',replaceString:'BAD',placement:[2],markdownOnly:true}];
