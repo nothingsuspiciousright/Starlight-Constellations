@@ -200,3 +200,18 @@ test('identity autosave flushes a facet edit on immediate back and keeps the edi
  await page.locator('#quick-persona').click();await page.getByRole('button',{name:'Без персоны',exact:true}).click();await expect(page.locator('#quick-persona')).toHaveAttribute('title',/^Персона не выбрана/);
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-last-persona-v1')))).toEqual({persona:null,facet:null});
  });
+
+test('character chat import icon creates a separate bound working story from JSONL',async({page})=>{
+ await page.goto('/');await library(page);await seedFixtures(page);await closePanels(page);
+ const data=await (await page.request.get('/api/identity')).json();
+ const character=(data.items??[]).find(x=>x.kind==='character'&&x.name==='Ной · астроном');
+ // Resolve via the catalog if the fixture API returns separate categories.
+ const id=character?.id??await page.evaluate(async()=>{const r=await fetch('/api/identity');const v=await r.json();return (v.items??v.characters??[]).find(x=>x.name==='Ной · астроном')?.id});
+ expect(id).toMatch(/^[a-f0-9]{32}$/);
+ await page.evaluate(async id=>{const {mountCharacterChats}=await import('/narrative.js');const host=document.createElement('div');host.id='test-character-import';document.body.append(host);mountCharacterChats(host,id,()=>host.remove())},id);
+ const name='Imported-'+randomUUID(),raw=JSON.stringify({name:'Narrator',is_user:false,is_system:false,mes:'Imported opening ✧'})+'\n';
+ const icon=page.getByRole('button',{name:'Импорт чата JSONL',exact:true});await expect(icon).toBeVisible();await expect(icon).toHaveText('');
+ const chooser=page.waitForEvent('filechooser');await icon.click();await(await chooser).setFiles({name:name+'.jsonl',mimeType:'application/json',buffer:Buffer.from(raw)});
+ await expect(page.locator('#story-title')).toHaveText(name);await expect(page.locator('.message .body')).toHaveText('Imported opening ✧');
+ const stories=(await(await page.request.get('/api/stories')).json()).stories;expect(stories.find(x=>x.title===name)?.identity?.character).toBe(id);
+});
