@@ -74,7 +74,18 @@ export function mountSpectrum(parent){
    const wanted=order.value||state.orderKey||'100001';order.replaceChildren();for(const key of (orders.length?orders.map(x=>String(x.character_id)):['100001'])){const o=el('option','',key);o.value=key;order.append(o)}order.value=[...order.options].some(o=>o.value===wanted)?wanted:[...order.options].some(o=>o.value==='100001')?'100001':order.options[0]?.value;
    const name=field(editor,'Название пресета',v.name),search=field(editor,'Поиск модулей','','search'),overview=el('p','panel-note'),list=el('div','spectrum-blocks');editor.append(overview,list);search.oninput=()=>{list.scrollTop=0;paint()};
    let entries=[],editingOrder=order.value;
-   function prepare(){editingOrder=order.value;const selectedOrder=orders.find(o=>String(o.character_id)===order.value);const by=new Map(preset.prompts.map(p=>[p.identifier,p]));const seen=new Set();entries=(selectedOrder?.order??preset.prompts.map(p=>({identifier:p.identifier,enabled:p.enabled!==false}))).map(o=>{seen.add(o.identifier);return {p:by.get(o.identifier),enabled:o.enabled!==false}}).filter(x=>x.p);for(const p of preset.prompts)if(!seen.has(p.identifier))entries.push({p,enabled:false});paint()}
+   const tokenBytes=new TextEncoder(),tokenCache=new WeakMap();let tokenTimer=0,tokenEpoch=0,tokenEngine='';
+   const estimateBlock=s=>Math.ceil(tokenBytes.encode(s).length/3);
+   const countBlock=p=>{const cached=tokenCache.get(p);return cached?.text===(p.content??'')?cached.count:estimateBlock(p.content??'')};
+   const labelBlock=p=>p.marker?'—':(tokenCache.get(p)?.text===(p.content??'')&&!tokenCache.get(p)?.approximate?'':'≈')+countBlock(p).toLocaleString('ru-RU')+' t';
+   function updateOverview(){const active=entries.filter(e=>e.enabled),total=active.filter(e=>!e.p.marker).reduce((n,e)=>n+countBlock(e.p),0);overview.textContent=active.length+' / '+entries.length+' активных · ≈'+total.toLocaleString('ru-RU')+' t · изменения сохраняются кнопкой ниже';overview.title='Только тексты активных модулей, до макросов и сборки контекста. '+(tokenEngine||'Приблизительная оценка UTF-8.')}
+   function updateAmounts(){for(const d of list.querySelectorAll('.spectrum-block')){const p=entries[Number(d.dataset.index)]?.p,amount=d.querySelector('.prompt-amount');if(p&&amount){amount.textContent=labelBlock(p);amount.title=p.marker?'Динамический маркер — оценивается после сборки':(tokenCache.get(p)?.text===(p.content??'')&&tokenEngine?tokenEngine:'Приблизительная оценка UTF-8')+' · до раскрытия макросов'}}updateOverview()}
+   function countLater(){clearTimeout(tokenTimer);const ticket=++tokenEpoch,model=selectedConnection(story?.id)?.model;const items=entries.filter(e=>!e.p.marker).map(e=>({p:e.p,text:e.p.content??''}));if(!model||!items.length)return;
+    tokenTimer=setTimeout(async()=>{if(!live()||n!==editorEpoch||ticket!==tokenEpoch)return;
+     try{const result=await api('/tokens',{model,texts:items.map(x=>x.text)});if(!live()||n!==editorEpoch||ticket!==tokenEpoch||model!==selectedConnection(story?.id)?.model)return;if(result.status!=='local-text'||result.counts?.length!==items.length||result.counts.some(x=>!Number.isSafeInteger(x)||x<0))return;tokenEngine=result.engine+(result.approximate?' · приблизительно':'');for(const [i,x] of items.entries())if((x.p.content??'')===x.text)tokenCache.set(x.p,{text:x.text,count:result.counts[i],approximate:result.approximate});updateAmounts()}catch{/* Keep the immediate estimate when the optional local tokenizer is unavailable. */}
+    },400)
+   }
+   function prepare(){editingOrder=order.value;const selectedOrder=orders.find(o=>String(o.character_id)===order.value);const by=new Map(preset.prompts.map(p=>[p.identifier,p]));const seen=new Set();entries=(selectedOrder?.order??preset.prompts.map(p=>({identifier:p.identifier,enabled:p.enabled!==false}))).map(o=>{seen.add(o.identifier);return {p:by.get(o.identifier),enabled:o.enabled!==false}}).filter(x=>x.p);for(const p of preset.prompts)if(!seen.has(p.identifier))entries.push({p,enabled:false});paint();countLater()}
    let expanded=null,drag=null;
    function move(from,to){if(from===to||from<0||to<0||from>=entries.length||to>=entries.length)return;const [item]=entries.splice(from,1);entries.splice(to,0,item);paint();const grip=list.querySelector('[data-prompt-id="'+CSS.escape(item.p.identifier)+'"] .prompt-grip');grip?.focus({preventScroll:true})}
    function beginDrag(event,index,grip){
@@ -95,7 +106,7 @@ export function mountSpectrum(parent){
    }
    function paint(){
     const scrollTop=list.scrollTop,focused=document.activeElement,focusId=list.contains(focused)?focused.closest('.spectrum-block')?.dataset.promptId:null,focusKind=focused?.classList.contains('prompt-row-title')?'title':focused?.classList.contains('prompt-grip')?'grip':null;
-    list.replaceChildren();overview.textContent=entries.filter(e=>e.enabled).length+' / '+entries.length+' активных · изменения сохраняются кнопкой ниже';
+    list.replaceChildren();updateOverview();
     const q=search.value.trim().toLowerCase();
     for(const [i,e] of entries.entries()){
      const p=e.p;if(q&&![p.name,p.identifier,p.role].some(x=>String(x??'').toLowerCase().includes(q)))continue;
@@ -104,8 +115,8 @@ export function mountSpectrum(parent){
      const grip=el('button','prompt-grip','⠿');grip.type='button';grip.title='Перетащить модуль · ↑ ↓ на клавиатуре';grip.setAttribute('aria-label','Переместить '+(p.name||p.identifier));grip.onpointerdown=e=>beginDrag(e,i,grip);grip.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(i,i+(e.key==='ArrowUp'?-1:1))}};
      const up=button('↑',()=>move(i,i-1)),down=button('↓',()=>move(i,i+1));
      up.disabled=!i;down.disabled=i===entries.length-1;up.setAttribute('aria-label','Поднять '+(p.name||p.identifier));down.setAttribute('aria-label','Опустить '+(p.name||p.identifier));
-     toggle.onchange=()=>{e.enabled=toggle.checked;d.classList.toggle('prompt-disabled',!e.enabled);overview.textContent=entries.filter(e=>e.enabled).length+' / '+entries.length+' активных · изменения сохраняются кнопкой ниже'};
-     d.classList.toggle('prompt-disabled',!e.enabled);const amount=el('span','prompt-amount',p.marker?'—':(p.content??'').length.toLocaleString('ru-RU')+' симв.');amount.title='Размер текста в символах; модельные токены — в Prompt Inspector';row.append(grip,title,amount,toggle);d.append(row);list.append(d);
+     toggle.onchange=()=>{e.enabled=toggle.checked;d.classList.toggle('prompt-disabled',!e.enabled);updateOverview()};
+     d.classList.toggle('prompt-disabled',!e.enabled);const amount=el('span','prompt-amount',labelBlock(p));amount.title='Токены текста до раскрытия макросов; точнее — в Prompt Inspector';row.append(grip,title,amount,toggle);d.append(row);list.append(d);
      if(expanded!==p.identifier)continue;
      const detail=el('div','prompt-detail'),orderTools=el('div','prompt-order-tools');orderTools.append(up,down);detail.append(orderTools);d.append(detail);
      const nm=field(detail,'Название блока',p.name??p.identifier);nm.oninput=()=>{p.name=nm.value;title.firstChild.textContent=p.name};
@@ -113,13 +124,13 @@ export function mountSpectrum(parent){
      const pos=choice(detail,'Позиция блока',[['0','В порядке пресета'],['1','В глубине истории']],String(p.injection_position??0));pos.onchange=()=>p.injection_position=Number(pos.value);
      const dep=field(detail,'Глубина блока',p.injection_depth??0,'number');dep.oninput=()=>p.injection_depth=Number(dep.value);
      const pri=field(detail,'Порядок инъекции',p.injection_order??100,'number');pri.oninput=()=>p.injection_order=Number(pri.value);
-     if(!p.marker){const t=field(detail,'Текст блока',p.content??'','textarea');t.rows=9;t.oninput=()=>{p.content=t.value;amount.textContent=t.value.length.toLocaleString('ru-RU')+' симв.'}}else detail.append(el('p','panel-note','Динамический маркер · '+p.identifier));
+     if(!p.marker){const t=field(detail,'Текст блока',p.content??'','textarea');t.rows=9;t.oninput=()=>{p.content=t.value;amount.textContent=labelBlock(p);updateOverview();countLater()}}else detail.append(el('p','panel-note','Динамический маркер · '+p.identifier));
     }
     list.scrollTop=scrollTop;if(focusId&&focusKind){const row=list.querySelector('[data-prompt-id="'+CSS.escape(focusId)+'"]');row?.querySelector(focusKind==='title'?'.prompt-row-title':'.prompt-grip')?.focus({preventScroll:true})}
    }
    const commitOrder=()=>{const rows=entries.map(e=>({identifier:e.p.identifier,enabled:e.enabled}));const o=orders.find(x=>String(x.character_id)===editingOrder);if(o)o.order=rows;else {orders.push({character_id:editingOrder,order:rows});preset.prompt_order=orders};};
    order.onchange=()=>{commitOrder();prepare()};prepare();
-   const addBlock=button('+',()=>{const p={identifier:crypto.randomUUID(),name:'Новый блок',role:'system',content:'',injection_position:0,injection_depth:0,injection_order:100};preset.prompts.push(p);entries.push({p,enabled:true});expanded=p.identifier;search.value='';paint()});addBlock.className='prompt-add-block';addBlock.title='Добавить блок';addBlock.setAttribute('aria-label','Добавить блок');editor.append(addBlock);
+   const addBlock=button('+',()=>{const p={identifier:crypto.randomUUID(),name:'Новый блок',role:'system',content:'',injection_position:0,injection_depth:0,injection_order:100};preset.prompts.push(p);entries.push({p,enabled:true});expanded=p.identifier;search.value='';paint();countLater()});addBlock.className='prompt-add-block';addBlock.title='Добавить блок';addBlock.setAttribute('aria-label','Добавить блок');editor.append(addBlock);
    const collectUtilities=mountUtilityPrompts(editor,preset);
    const testHost=el('div'),tester=mountInlineRegexTester(testHost,()=>scriptList(preset));
    const rules=mountScriptList(editor,{test:r=>tester.open(r),title:'Preset Scripts',rules:scriptList(preset),enabled:preset.extensions?.starlight_regex_enabled!==false,onChange:(rules,enabled)=>{setScriptList(preset,rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled}}});

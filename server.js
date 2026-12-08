@@ -20,6 +20,7 @@ import {createSummaryService} from './lib/summary-service.js';
 import {createChronicleService} from './lib/chronicle-service.js';
 import {createEvidenceService} from './lib/evidence-service.js';
 import {createSpectrum} from './lib/spectrum-store.js';
+import {createLocalTokenizer} from './lib/local-tokenizer.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
 import {createIdentity,pngCard} from './lib/identity-store.js';
 import {createNarrative} from './lib/narrative-store.js';
@@ -46,6 +47,7 @@ const library=createLibrary(root),identity=createIdentity(root),narrative=create
 const sceneFinder=createSceneFinder(narrative),luminance=createLuminance(root,narrative);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
+const promptTokenizer=createLocalTokenizer();let promptCounting=false;
 const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
 const observatory=createObservatory(root);
 const generate=createGeneration(narrative,spectrum,identity,fetch,observatory);
@@ -347,11 +349,19 @@ const server=createServer(async(req,res)=>{
       if(req.method==='GET'&&url.pathname==='/api/spectrum'){json(res,200,await spectrum.list());return}
       if(req.method==='GET'&&url.pathname==='/api/spectrum/shared'){json(res,200,{settings:await spectrum.shared()});return}
       if(req.method==='GET'&&valid&&path.length===4){json(res,200,await spectrum.get(id));return}
-      if(req.method==='POST'&&(url.pathname==='/api/spectrum'||url.pathname==='/api/spectrum/preview'||url.pathname==='/api/spectrum/shared'||valid&&path.length===4)){
+      if(req.method==='POST'&&(url.pathname==='/api/spectrum'||url.pathname==='/api/spectrum/preview'||url.pathname==='/api/spectrum/tokens'||url.pathname==='/api/spectrum/shared'||valid&&path.length===4)){
        if(req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
        let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>8*1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
        let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
        if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid body');
+       if(id==='tokens'){
+        const {model,texts}=body;
+        if(!Array.isArray(texts)||texts.length>512||texts.some(t=>typeof t!=='string')||texts.reduce((n,t)=>n+Buffer.byteLength(t),0)>4*1024*1024)throw new LibraryError('Invalid token-count batch',400);
+        if(promptCounting||typeof model!=='string'||model.length>200){json(res,200,{status:'fallback'});return}
+        promptCounting=true;
+        try{const measured=await promptTokenizer.measure(model,texts.map(content=>({role:'system',content})));json(res,200,measured.status==='local-text'?{status:'local-text',engine:measured.engine,approximate:measured.approximate,counts:measured.blocks.map(x=>x.tokens)}:{status:'fallback'})}finally{promptCounting=false}
+        return;
+       }
        json(res,200,id==='preview'?await spectrum.preview(body):id==='shared'?{settings:await spectrum.saveShared(body)}:await spectrum.save(body,valid?id:null));return;
       }
       json(res,404,{error:'Not found'});
