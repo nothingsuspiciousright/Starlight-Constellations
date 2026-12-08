@@ -915,8 +915,8 @@ body[data-theme=light] :is(.message,.demo-message) .manuscript-recap .st-recap-b
 @keyframes header-rain-near{to{background-position:0 173px}}
 .scene-header.header-weather-fog[data-weather-active="true"]::before{inset:-25%;background:radial-gradient(ellipse at 30% 70%,#d1d1d14d,transparent 57%),radial-gradient(ellipse at 70% 40%,#fff2,transparent 55%);animation:header-mist 14s ease-in-out infinite alternate}
 @keyframes header-mist{to{transform:translateX(20%) scale(1.13);opacity:.28}}
-.scene-header.header-weather-fireflies[data-weather-active="true"]::before,.scene-header.header-weather-embers[data-weather-active="true"]::before{background-image:radial-gradient(circle at 24px 23px,#fff 0 .8px,#eee5 1px,transparent 4px),radial-gradient(circle at 64px 67px,#fff9 0 1px,transparent 3px);background-size:103px 91px;animation:header-glimmers 9s ease-in-out infinite alternate}
-@keyframes header-glimmers{to{background-position:45px -91px;opacity:.18}}
+/* Embers and fireflies are drawn exclusively by original-weather.js. A tiled
+   fallback creates a visible grid whenever a streaming header is reconciled. */
 .scene-header.header-weather-petals[data-weather-active="true"]::before,.scene-header.header-weather-leaves[data-weather-active="true"]::before{background-image:radial-gradient(ellipse at 18px 22px,#e5e5e577 0 2px,transparent 4px),radial-gradient(ellipse at 70px 61px,#e5e5e544 0 2px,transparent 4px);background-size:119px 103px;animation:header-snow 14s linear infinite}
 .scene-header.header-weather-sun[data-weather-active="true"]::before{inset:-25%;background:linear-gradient(125deg,transparent 18%,#f0f0f022 29%,transparent 42%,#eee1 53%,transparent 68%);animation:header-mist 12s ease-in-out infinite alternate}
 body[data-theme="light"] .scene-header[data-weather-active="true"]::before,body[data-theme="light"] .scene-header[data-weather-active="true"]::after{filter:brightness(.55);opacity:.3}

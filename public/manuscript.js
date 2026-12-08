@@ -105,7 +105,9 @@ export function reconcileStream(host,next,{final=false}={}){
    if(!final&&a.adoptFold?.(b))return;
    b.open=a.open;a.replaceWith(b);return;
   }
-  const children=[...a.childNodes],incoming=[...b.childNodes];
+  // The weather renderer owns its layer independently of streamed text.
+  // Reconcile header fields, not the live canvas/particle subtree.
+  const children=[...a.childNodes].filter(x=>!a.classList?.contains('manuscript-header')||!x.classList?.contains('original-weather-layer')),incoming=[...b.childNodes];
   if(incoming.every(x=>x.nodeType===3)&&children.every(x=>x.nodeType===3||x.classList?.contains('stream-ink'))){
    const value=b.textContent,old=a.textContent;if(value===old)return;
    if(value.startsWith(old)&&motion&&!a.closest('summary,code,pre,.drop-cap')){

@@ -72,12 +72,17 @@ let host=null,layer=null,frame=0,resize=null,kind='',smokeSprites=null;
 
 function stop(){cancelAnimationFrame(frame);frame=0;resize?.disconnect();resize=null;layer?.remove();layer=null;kind=''}
 function enabled(){return !document.hidden&&document.body.dataset.weatherEffects!=='off'&&document.body.dataset.motion!=='off'&&document.body.dataset.reading!=='book'&&!matchMedia('(prefers-reduced-motion: reduce)').matches}
-function attach(){stop();if(!host?.isConnected||!enabled())return;kind=[...host.classList].find(c=>c.startsWith('header-weather-'))?.slice('header-weather-'.length)||'';if(!imported.has(kind))return;
+function weatherKind(node){return node?[...node.classList].find(c=>c.startsWith('header-weather-'))?.slice('header-weather-'.length)||'':''}
+function attach(){stop();if(!host?.isConnected||!enabled())return;kind=weatherKind(host);if(!imported.has(kind))return;
  layer=document.createElement('div');layer.className='original-weather-layer';layer.dataset.effect=kind;layer.setAttribute('aria-hidden','true');host.append(layer);
  const mounted=layer;let prior='';function build(){if(layer!==mounted)return;const w=Math.min(900,Math.max(1,host.clientWidth)),h=Math.min(650,Math.max(1,host.clientHeight)),size=w+':'+h;if(size===prior)return;prior=size;cancelAnimationFrame(frame);frame=0;mounted.replaceChildren();mounted.style.setProperty('--weather-travel',h+24+'px');if(['petals','leaves','starfall','snow'].includes(kind)){particles(mounted,kind);return}canvasEffect(mounted,kind,w,h)}
  build();resize=new ResizeObserver(build);resize.observe(host);
 }
-export function syncOriginalWeather(next){if(host===next&&(!layer||layer.isConnected))return;host=next;attach()}
+export function syncOriginalWeather(next){
+ const desired=weatherKind(next),shouldMount=!!next?.isConnected&&enabled()&&imported.has(desired);
+ if(host===next){if(shouldMount&&kind===desired&&layer?.isConnected&&layer.parentNode===next)return;if(!shouldMount&&!layer)return}
+ host=next;attach();
+}
 const mq=matchMedia('(prefers-reduced-motion: reduce)');mq.addEventListener('change',attach);document.addEventListener('visibilitychange',attach);
 new MutationObserver(attach).observe(document.body,{attributes:true,attributeFilter:['data-weather-effects','data-motion','data-reading']});
 function particles(layer,k){const fragment=document.createDocumentFragment(),count=k==='starfall'?8:k==='snow'?22:6;for(let i=0;i<count;i++){if(k==='starfall'){            const star = document.createElement('span');

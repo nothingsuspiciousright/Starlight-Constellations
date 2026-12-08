@@ -390,7 +390,7 @@ function syncHeaderWeather(){
 
  const bounds=view.getBoundingClientRect();let visible=null;for(const [,node] of [...nodes].sort((a,b)=>b[0]-a[0])){for(const h of [...node.querySelectorAll('.manuscript-header')].reverse()){const r=h.getBoundingClientRect();if(r.bottom>bounds.top&&r.top<bounds.bottom){visible=h;break}}if(visible)break}if(activeHeader!==visible){activeHeader?.removeAttribute('data-header-current');activeHeader=visible;activeHeader?.setAttribute('data-header-current','true')}
  const next=visible&&[...visible.classList].some(c=>c.startsWith('header-weather-'))?visible:null;
- if(activeWeather===next)return;
+ if(activeWeather===next){syncOriginalWeather(next);return;}
  activeWeather?.removeAttribute('data-weather-active');activeWeather=next;
  activeWeather?.setAttribute('data-weather-active','true');syncOriginalWeather(activeWeather);
 }
