@@ -1558,3 +1558,15 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 .quick-prompt-tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);background:#8881}
 .quick-prompt-body .panel-note{margin:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 .quick-prompt-text{flex:1;min-height:100px;width:100%;resize:none;border:1px solid var(--line);border-radius:8px;padding:9px;background:color-mix(in srgb,var(--surface) 45%,transparent);color:var(--ink);font:12px/1.45 monospace;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Character history title search — compact silver field between count and trash. */
+#panel .character-chat-top{gap:8px;justify-content:flex-start}
+#panel .character-chat-top .library-status{flex:0 0 auto;max-width:30%;font-size:11px}
+.character-chat-search{display:flex;align-items:center;gap:5px;flex:1;min-width:0;padding:0 6px;border:1px solid color-mix(in srgb,var(--accent) 27%,transparent);border-radius:7px;background:#8881}
+.character-chat-search>svg{width:16px;height:16px;flex:none;color:var(--muted)}
+#panel .character-chat-search input.library-search{flex:1;min-width:0;width:0;min-height:32px;padding:4px 0;border:0!important;background:transparent!important;box-shadow:none!important;outline:none;font:inherit;font-size:.85em;color:var(--ink)}
+#panel .character-chat-search input::-webkit-search-cancel-button{display:none}
+.character-chat-search:focus-within{border-color:color-mix(in srgb,var(--accent) 65%,transparent)}
+#panel .character-chat-search .character-chat-action{flex:0 0 22px;width:22px;height:28px;padding:2px!important}
+#panel .character-chat-search .character-chat-action[hidden]{display:none!important}
+@media(max-width:420px){#panel .character-chat-top{gap:5px}.character-chat-search{padding:0 4px;gap:3px}}

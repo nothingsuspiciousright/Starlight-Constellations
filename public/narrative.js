@@ -355,14 +355,29 @@ export async function createCharacterStory(character,title,text,guard=()=>true){
 export async function createAssistantStory(title,guard=()=>true){
  const v=await(await api('',{title,assistant:true})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null;
 }
-export async function characterStoriesPage(characterId,offset=0,limit=24,preview=false,options={}){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit),...(preview?{preview:'1'}:{}),...(options.trash?{trash:'1'}:{}),...(options.favorites?{favorites:'1'}:{})}))).json()}
-const chatIcons={bookmark:'M5 2.5h10v17l-5-3.5-5 3.5z M10 5.5l1.1 2.4 2.6 1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1z',rename:'M4 14.5 3 18l3.5-1L16 7.5 12.5 4z M11 5.5 14.5 9 M13 3.5l1-1 3.5 3.5-1 1',jsonl:'M3 2.5h8l4 4v6 M11 2.5v4h4 M3 2.5v15h7 M11 13h7m-3-3 3 3-3 3',txt:'M4 2.5h8l4 4v11H4z M12 2.5v4h4 M7 10h6M7 13h6M7 15.5h4',trash:'M3.5 5h13M7 5V2.5h6V5M5 5l1 12.5h8L15 5M8 8v6m4-6v6',restore:'M4 8a7 7 0 1 1 1 8 M4 3v5h5',messages:'M3 3h14v10H9l-4 4v-4H3z M6 8h.1m4 0h.1m4 0h.1'};
+export async function characterStoriesPage(characterId,offset=0,limit=24,preview=false,options={}){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit),...(preview?{preview:'1'}:{}),...(options.trash?{trash:'1'}:{}),...(options.favorites?{favorites:'1'}:{}),...(options.query?{query:options.query}:{})}))).json()}
+const chatIcons={search:'M14 14l4 4M15 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0',clear:'M5 5l10 10M15 5 5 15',bookmark:'M5 2.5h10v17l-5-3.5-5 3.5z M10 5.5l1.1 2.4 2.6 1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1z',rename:'M4 14.5 3 18l3.5-1L16 7.5 12.5 4z M11 5.5 14.5 9 M13 3.5l1-1 3.5 3.5-1 1',jsonl:'M3 2.5h8l4 4v6 M11 2.5v4h4 M3 2.5v15h7 M11 13h7m-3-3 3 3-3 3',txt:'M4 2.5h8l4 4v11H4z M12 2.5v4h4 M7 10h6M7 13h6M7 15.5h4',trash:'M3.5 5h13M7 5V2.5h6V5M5 5l1 12.5h8L15 5M8 8v6m4-6v6',restore:'M4 8a7 7 0 1 1 1 8 M4 3v5h5',messages:'M3 3h14v10H9l-4 4v-4H3z M6 8h.1m4 0h.1m4 0h.1'};
 function chatGlyph(kind){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.25');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');p.setAttribute('d',chatIcons[kind]);svg.append(p);return svg}
 function chatAction(kind,label,fn){const b=button('',fn);b.className='character-chat-action';b.title=label;b.setAttribute('aria-label',label);b.append(chatGlyph(kind));return b}
 function chatSize(n){if(!Number.isFinite(n))return '';return n>=1048576?(n/1048576).toFixed(2)+' MB':(n/1024).toFixed(1)+' KB'}
 export function mountCharacterChats(parent,characterId,close){
- const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar'),top=el('div','character-chat-top');let sequence=0,trash=false,acting=false;
- const toggle=chatAction('trash','Корзина чатов',()=>{if(acting)return;trash=!trash;toggle.setAttribute('aria-pressed',String(trash));toggle.title=trash?'Вернуться к чатам':'Корзина чатов';toggle.setAttribute('aria-label',toggle.title);toggle.replaceChildren(chatGlyph(trash?'restore':'trash'));void load()});toggle.setAttribute('aria-pressed','false');top.append(status,toggle);root.append(top,list,nav);parent.append(root);
+ const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar'),top=el('div','character-chat-top');let sequence=0,trash=false,acting=false,searchTimer=0,composing=false;
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const searchBox=el('div','character-chat-search'),search=el('input','library-search');
+ search.type='search';search.placeholder='Поиск чатов…';search.setAttribute('aria-label','Поиск по названиям чатов персонажа');search.maxLength=200;search.autocomplete='off';
+ const clearSearch=chatAction('clear','Очистить поиск',()=>{search.value='';scheduleSearch(true);search.focus()});clearSearch.hidden=true;
+ searchBox.append(chatGlyph('search'),search,clearSearch);
+ function scheduleSearch(immediate=false){
+  clearSearch.hidden=!search.value;clearTimeout(searchTimer);sequence++;list.inert=nav.inert=true;
+  if(composing&&!immediate)return;
+  const run=()=>{if(!guard())return;if(acting){searchTimer=setTimeout(run,180);return}void load(0)};
+  if(immediate)run();else searchTimer=setTimeout(run,250);
+ }
+ search.addEventListener('compositionstart',()=>{composing=true;clearTimeout(searchTimer)});
+ search.addEventListener('compositionend',()=>{composing=false;scheduleSearch()});
+ search.addEventListener('input',()=>{if(!composing)scheduleSearch()});
+ search.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();scheduleSearch(true)}});
+ const toggle=chatAction('trash','Корзина чатов',()=>{if(acting)return;trash=!trash;toggle.setAttribute('aria-pressed',String(trash));toggle.title=trash?'Вернуться к чатам':'Корзина чатов';toggle.setAttribute('aria-label',toggle.title);toggle.replaceChildren(chatGlyph(trash?'restore':'trash'));void load()});toggle.setAttribute('aria-pressed','false');top.append(status,searchBox,toggle);root.append(top,list,nav);parent.append(root);
  const guard=()=>root.isConnected&&(!root.closest('dialog')||root.closest('dialog').open);
  async function resolveStory(s){let v=await(await api('/'+s.id)).json();if(v.lazy)v=await(await api('/'+s.id+'/materialize',{})).json();return v}
  async function act(s,offset,job){
@@ -379,12 +394,12 @@ export function mountCharacterChats(parent,characterId,close){
  }
  async function exportCard(s,offset,format){await act(s,offset,async v=>{const a=el('a');a.href='/api/stories/'+v.id+'/'+format+'?revision='+v.revision;a.download=v.title+'.'+format;document.body.append(a);a.click();a.remove();return false})}
  async function load(offset=0){
-  const ticket=++sequence;status.textContent='Загрузка…';list.inert=nav.inert=true;
+  clearTimeout(searchTimer);const query=search.value.trim(),ticket=++sequence;status.textContent='Загрузка…';list.inert=nav.inert=true;
   try{
-   const data=await characterStoriesPage(characterId,offset,24,true,{trash,favorites:!trash});
+   const data=await characterStoriesPage(characterId,offset,24,true,{trash,favorites:!trash,query});
    if(!guard()||ticket!==sequence)return;
    if(offset>0&&!data.stories.length){await load(Math.max(0,offset-24));return}
-   list.replaceChildren();nav.replaceChildren();status.textContent=data.total?data.total+' · '+(trash?'в корзине':'чаты'):(trash?'Корзина пуста':'Пока нет чатов');
+   list.replaceChildren();nav.replaceChildren();status.textContent=query?'Найдено: '+data.total:data.total?data.total+' · '+(trash?'в корзине':'чаты'):(trash?'Корзина пуста':'Пока нет чатов');if(query&&!data.total)list.append(el('p','panel-note','Чаты с таким названием не найдены.'));
    for(const s of data.stories){
     const current=currentStory()?.id===s.id,card=el('article','character-chat-card'),b=button('',async()=>{if(acting||busy||trash)return;if(currentStory()?.id===s.id){close();return}b.disabled=true;try{if(await openStory(s.id,null,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{b.disabled=false}});b.className='character-chat-row';
     if(current){card.classList.add('is-current');b.setAttribute('aria-current','true')}

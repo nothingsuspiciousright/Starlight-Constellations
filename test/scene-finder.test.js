@@ -20,3 +20,13 @@ test('chat previews opt in, bounded to visible page and omit technical blocks',a
  const f=createSceneFinder({list:async()=>({stories:[...stories],warnings:0}),lastChatRow:async(s)=>{calls++;if(s.id==='3')throw Error('missing');return {mes:'<mobile_header location="HUD" /><ru>**Последняя**⠀сцена.</ru><en>RECAP</en><statblock>STATE</statblock><think>THOUGHT</think>'}}});
  await f.page({limit:2});assert.equal(calls,0);const p=await f.page({limit:2,preview:'1'});assert.equal(calls,2);assert.equal(p.stories[0].preview.text,'Последняя сцена.');assert.equal(p.stories[1].preview,null);assert.equal(p.next,2);
 });
+
+test('character title search filters entire collection before pagination and respects trash',async()=>{
+ const stories=Array.from({length:70},(_,i)=>({id:String(i),title:i===68?'Moon · Branch #42':'Other '+i,identity:{character:'a'},messages:1,updatedAt:new Date(2026,0,70-i).toISOString()}));
+ stories.push({id:'other-char',title:'Moon · Branch #42',identity:{character:'b'},messages:1,updatedAt:'2026-01-01'});
+ let reads=0;
+ const f=createSceneFinder({list:async({trash}={})=>({stories:trash?[]:stories,warnings:0}),lastChatRow:async()=>{reads++;return {mes:'Scene'}}});
+ const p=await f.page({character:'a',query:'BRANCH #42',limit:24,preview:'1'});
+ assert.equal(p.total,1);assert.equal(p.stories[0].id,'68');assert.equal(reads,1);assert.equal(p.next,null);
+ assert.equal((await f.page({character:'a',query:'moon',trash:'1'})).total,0);
+});
