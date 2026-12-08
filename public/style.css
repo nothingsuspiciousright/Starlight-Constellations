@@ -233,9 +233,9 @@ body[data-reading="book"] .post-meta,body[data-reading="book"] .post-actions{dis
 .body .scene-transition::before,.body .scene-transition::after{content:"";flex:1 1 32px;min-width:8px;height:1px}
 .body .scene-transition::before{background:linear-gradient(to right,transparent,#ffffff61);margin-right:7px}
 .body .scene-transition::after{background:linear-gradient(to left,transparent,#ffffff61);margin-left:7px}
-.scene-transition-label{min-width:0;max-width:85%;overflow-wrap:anywhere;font-family:Georgia,"Times New Roman",serif;font-size:.78em;font-style:italic;line-height:1.25;text-align:center;color:var(--ink);letter-spacing:.04em;text-shadow:0 0 8px #fff3}
+.scene-transition-label{min-width:0;max-width:85%;overflow-wrap:anywhere;font-family:Georgia,"Times New Roman",serif;font-size:.96em;font-style:italic;line-height:1.25;text-align:center;color:var(--ink);letter-spacing:.04em;text-shadow:0 0 8px #fff3}
 .scene-transition-label::before{content:"✧ ";opacity:.65}.scene-transition-label::after{content:" ✧";opacity:.65}
-.scene-transition-type{font-style:normal;font-size:.85em;text-transform:uppercase;letter-spacing:.1em;opacity:.65}
+.scene-transition-type{font-style:normal;font-size:.93em;text-transform:uppercase;letter-spacing:.1em;opacity:.65}
 .body .scene-transition.scene-end{margin:10px 0 16px;opacity:.45}
 #generation-stop.orbit-busy{border:0;background:transparent;padding:3px;color:var(--accent);display:grid;place-items:center}
 #generation-stop.orbit-busy svg{width:37px;height:37px;transform-origin:center;animation:orbit-generation 5s linear infinite;opacity:.95}
