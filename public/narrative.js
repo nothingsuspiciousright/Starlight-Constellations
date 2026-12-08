@@ -70,6 +70,12 @@ async function newStoryPersona(){
 export async function bindStory(expected,binding,{rememberPersona=false}={}){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');const saved=currentStory();if(rememberPersona||(expected.identity?.persona??null)!==(saved.identity?.persona??null)||(expected.identity?.facet??null)!==(saved.identity?.facet??null))rememberLastPersona(saved.identity);return saved}
 
 const draft=$('narrative-draft'),tools=$('narrative-tools'),send=$('narrative-send'),dialog=$('narrative-dialog');
+// Scroll-only edge indicators: never change the draft, caret or scroll position.
+let draftEdgeFrame=0;
+function scheduleDraftEdges(){if(draftEdgeFrame)return;draftEdgeFrame=requestAnimationFrame(()=>{draftEdgeFrame=0;const max=Math.max(0,draft.scrollHeight-draft.clientHeight),top=Math.max(0,draft.scrollTop),hasText=!!draft.value&&draft.clientHeight>0;draft.dataset.overflowAbove=String(hasText&&max>1&&top>1);draft.dataset.overflowBelow=String(hasText&&max-top>1)})}
+draft.addEventListener('scroll',scheduleDraftEdges,{passive:true});
+new ResizeObserver(scheduleDraftEdges).observe(draft);
+document.fonts?.ready.then(scheduleDraftEdges);
 const quickReplyButton=$('quick-replies-toggle');
 function draftText(text){draft.value=text;saveDraft(true)}
 function insertReply(text){if(!active||busy)return;const start=draft.selectionStart??draft.value.length,end=draft.selectionEnd??start;let value=draft.value.slice(0,start)+text+draft.value.slice(end);const escape=start===0&&value.startsWith('/');if(escape)value='/'+value;draftText(value);const cursor=start+text.length+(escape?1:0);draft.focus();draft.setSelectionRange(cursor,cursor)}
@@ -159,7 +165,7 @@ function flushDraft(id){
 }
 function queueDraft(id,record,local){const old=pendingDrafts.get(id);if(old)clearTimeout(old.timer);pendingDrafts.set(id,{record,local,timer:setTimeout(()=>flushDraft(id),250)})}
 function saveDraft(flush=false){
- if(!active)return;const id=active.id,text=draft.value,role=$('narrative-role').value==='assistant'?'assistant':'user';
+ scheduleDraftEdges();if(!active)return;const id=active.id,text=draft.value,role=$('narrative-role').value==='assistant'?'assistant':'user';
  if(text!==draftState.text||role!==draftState.role){draftState={text,role,updatedAt:Math.max(Date.now(),draftState.updatedAt+1)};const local=rememberDraft(id,draftState);if(!local)draft.title='Сохраняю черновик на локальном сервере…';queueDraft(id,draftState,local)}
  if(flush)flushDraft(id);
 }
@@ -202,6 +208,7 @@ function fitStoryTitle(){
 new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(width!==lastTitleWidth){lastTitleWidth=width;fitStoryTitle()}}).observe(brandTitle);
 document.fonts?.ready.then(fitStoryTitle);
 function sync(){
+ scheduleDraftEdges();
  const title=active?.title||'STARLIGHT',isStory=String(!!active);
  if(brandName.textContent!==title||brandTitle.dataset.story!==isStory){
   brandName.textContent=title;brandTitle.dataset.story=isStory;brandSubtitle.hidden=!!active;fitStoryTitle();

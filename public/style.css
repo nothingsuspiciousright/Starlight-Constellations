@@ -1636,3 +1636,20 @@ body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{
 @media(max-width:760px){.masthead #preset-shortcut svg{width:17px;height:17px}}
 @media(max-width:350px){.masthead #preset-shortcut svg{width:15px;height:15px}}
 .migration-legacy-archive{min-width:0}.migration-legacy-archive>summary{cursor:pointer}.migration-legacy-content{min-width:0}
+
+/* Composer: keep padding outside the native scrollport, with complete text rows.
+   A short, conditional fade softens clipped glyphs without covering the glass. */
+.composer-line{min-height:max(40px,var(--composer-height))}
+.composer-line #narrative-draft{
+ height:calc(var(--composer-height) - 12px);
+ height:max(20px,round(down,calc(var(--composer-height) - 12px),20px));
+ min-height:20px;margin-block:5px;padding:0 3px;line-height:20px;
+ overflow-y:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 24%,transparent) transparent;
+ overscroll-behavior-y:contain;
+}
+.composer-line #narrative-draft[data-overflow-above="true"]{--draft-fade-top:6px}
+.composer-line #narrative-draft[data-overflow-below="true"]{--draft-fade-bottom:6px}
+.composer-line #narrative-draft:is([data-overflow-above="true"],[data-overflow-below="true"]){
+ -webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--draft-fade-top,0px),#000 calc(100% - var(--draft-fade-bottom,0px)),transparent);
+ mask-image:linear-gradient(to bottom,transparent,#000 var(--draft-fade-top,0px),#000 calc(100% - var(--draft-fade-bottom,0px)),transparent);
+}
