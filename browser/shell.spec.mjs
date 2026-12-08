@@ -13,7 +13,7 @@ for(const width of [320,360,390,430])test('narrow shell '+width,async({page})=>{
 
 test('Velvet has bounded motion and respects reduced motion',async({page})=>{
  await page.goto('/');await expect(page.locator('.demo')).toBeVisible();
- const b=page.locator('.header-actions > button[data-panel="prompt"]');const duration=await b.evaluate(e=>getComputedStyle(e).transitionDuration);expect(duration).not.toBe('0s');
+ const b=page.locator('#preset-shortcut');const duration=await b.evaluate(e=>getComputedStyle(e).transitionDuration);expect(duration).not.toBe('0s');
  await b.click();await expect(page.locator('#panel')).toBeVisible();
  await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.locator('#panel')).toBeHidden();
  await page.emulateMedia({reducedMotion:'reduce'});expect(await b.evaluate(e=>getComputedStyle(e).transitionDuration)).toBe('0s');
@@ -70,7 +70,7 @@ test('browser session pin blocks stale API writes and reads but permits restart 
 test('control atlas does not label functional panels as mockups',async({page})=>{
  await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
  const panel=page.locator('#panel-content');
- for(const key of ['library','search','character','persona','gallery','lore','memory','summary','prompt','providers','observatory','appearance','migration','luminance','backup','atmosphere','arcana']){
+ for(const key of ['search','character','persona','gallery','lore','memory','summary','prompt','providers','observatory','appearance','migration','luminance','backup','atmosphere','arcana']){
   const tile=panel.locator('[data-section-key="'+key+'"]');await expect(tile).toBeVisible();await expect(tile.locator('small')).toHaveCount(0);
  }
  await expect(panel.locator('[data-section-key="orbits"]')).toHaveCount(0);
@@ -86,7 +86,20 @@ test('control atlas does not label functional panels as mockups',async({page})=>
  });
  test('native Arcana spreads and independent Corvus HUD controls',async({page})=>{await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('[data-section-key="arcana"]').click();await expect(page.locator('.native-arcana .st-tarot-card-slot')).toHaveCount(1);await page.getByRole('button',{name:'🔮 Триплет (3)',exact:true}).click();await expect(page.locator('.native-arcana .st-tarot-card-slot')).toHaveCount(3);await page.getByRole('button',{name:'Перевернуть карту'}).first().click();await expect(page.locator('.native-arcana .st-tarot-card-slot.flipped')).toHaveCount(1);await expect(page.getByLabel('Показывать HUD Mens Sana')).toBeChecked();await page.getByLabel('Показывать HUD Mens Sana').uncheck();await page.getByLabel('Corvus включён').check();await expect(page.getByLabel('Corvus включён')).toBeChecked();await expect(page.getByLabel('Показывать HUD Mens Sana')).not.toBeChecked()});
 
-test('beta library has no test-story generation control',async({page})=>{await page.goto('/');await page.locator('.mobile-menu').click();await expect(page.locator('.library-view')).toBeVisible();await expect(page.getByRole('button',{name:/Заполнить тестовыми историями/})).toHaveCount(0)});
+test('presets occupy the old library slot; legacy archive is lazy and has no standalone navigation',async({page})=>{
+ await page.setViewportSize({width:390,height:740});await page.goto('/');
+ const shortcut=page.locator('.masthead > #preset-shortcut');
+ await expect(shortcut).toBeVisible();await expect(shortcut).toHaveAttribute('data-panel','prompt');
+ await expect(page.locator('.masthead > #preset-shortcut + .brand')).toHaveCount(1);
+ await expect(page.locator('.header-actions > [data-panel="prompt"],.horizon-nav > [data-panel="prompt"],[data-panel="library"],[data-home="library"],[data-shortcut="library"]')).toHaveCount(0);
+ await shortcut.click();await expect(page.locator('#panel-title')).toHaveText('Prompt Engine');await expect(page.locator('.spectrum-view')).toBeVisible();await page.getByRole('button',{name:'Закрыть меню'}).click();
+ await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('[data-section-key="library"]')).toHaveCount(0);
+ await page.locator('[data-section-key="migration"]').click();
+ await expect(page.locator('.migration-legacy-archive')).toBeVisible();await expect(page.locator('.library-view')).toHaveCount(0);
+ await page.locator('.migration-legacy-archive > summary').click();await expect(page.locator('.migration-legacy-content .library-view')).toBeVisible();
+ await expect(page.getByRole('button',{name:/Заполнить тестовыми историями/})).toHaveCount(0);
+ await page.locator('.migration-legacy-archive > summary').click();await expect(page.locator('.library-view')).toHaveCount(0);
+});
 
 test('Celestial Polish: compact settings at 320px with keyboard focus and no sideways overflow',async({page})=>{
  await page.setViewportSize({width:320,height:680});await page.goto('/');

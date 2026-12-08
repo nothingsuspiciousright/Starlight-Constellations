@@ -1,7 +1,8 @@
+import {openLegacyArchive} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 test('import preset, save story settings and preview actual payload',async({page})=>{
- await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.goto('/');await openLegacyArchive(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill('Spectrum '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
  await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();
  for(const label of ['Включить Author’s Note','Включить Prompt Regex','Сжимать старые ответы до рекапа']){

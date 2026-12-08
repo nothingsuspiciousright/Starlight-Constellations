@@ -10,7 +10,7 @@ export function mountLibrary(parent,close){
  const root=node('section','library-view');parent.append(root);
  const bar=node('div','library-bar'),input=node('input');input.type='file';input.multiple=true;input.accept='.jsonl,application/json,text/plain';input.hidden=true;input.setAttribute('aria-label','Импорт историй в библиотеку');
  const importBtn=btn('＋ Импорт JSONL',()=>input.click()),refresh=btn('Обновить',()=>load(0));bar.append(importBtn,refresh,input);
- const help=node('p','panel-note','Единая библиотека историй. Открывай игру прямо из карточки; оригиналы JSONL остаются неизменными. До 64 MiB и 20 000 сообщений на файл.');
+ const help=node('p','panel-note','Архивный доступ к старым чатам и исходникам. Для обычной игры и импорта используй чаты персонажа или Assistant. Оригиналы JSONL остаются неизменными.');
  const search=node('input','library-search');search.type='search';search.placeholder='Название, персонаж, тег…';search.setAttribute('aria-label','Поиск в библиотеке');
  const filters=node('div','library-bar'),filter=select('Раздел библиотеки',[['active','Все истории'],['favorite','Избранное'],['archive','Архив'],['originals','Все исходники']]),sort=select('Сортировка',[['recent','Недавние'],['title','По названию'],['size','По объёму']]),collection=select('Коллекция',[['','Все коллекции']]);filters.append(filter,sort,collection);
  const status=node('p','library-status');status.setAttribute('role','status');status.setAttribute('aria-atomic','true');

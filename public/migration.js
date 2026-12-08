@@ -1,4 +1,5 @@
 import {beginLoading,settleContent} from './loading.js';
+import {mountLibrary} from './library.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const labels={chats:'Чаты',characters:'Карточки персонажей',personaPortraits:'Аватарки персон',attachments:'Изображения в чатах',files:'Прочие вложения · инвентарь',backgrounds:'Фоны',lorebooks:'Лорбуки',presets:'Пресеты',systemPrompts:'Системные промпты',instruct:'Instruct',contextTemplates:'Шаблоны контекста',reasoning:'Reasoning templates',chronicleExports:'Экспорты Sola Chronicle',unsupportedGroupChats:'Групповые чаты · не импортируются',personas:'Персоны',personaDescriptions:'Описания персон',globalRegex:'Глобальные регексы',connectionProfiles:'Профили подключения',proxyProfiles:'Прокси-профили'};
 export function mountMigration(host){
@@ -6,6 +7,14 @@ export function mountMigration(host){
  path.placeholder='Путь к папке SillyTavern';path.setAttribute('aria-label','Путь к SillyTavern');profile.hidden=true;profile.setAttribute('aria-label','Профиль SillyTavern');button.type=validate.type=snapshot.type=bridge.type='button';snapshot.disabled=true;browse.type='button';picker.hidden=true;card.append(note,browse,path,picker,profile,button,validate,snapshot,bridge,results);host.append(card);
  const libraries=el('section','panel-card migration-libraries'),libraryStatus=el('p','panel-note','Загрузка библиотек…'),libraryList=el('div','identity-options');
  libraryStatus.setAttribute('role','status');libraries.append(el('h3','panel-section','✧ Активная библиотека'),libraryStatus,libraryList);host.insertBefore(libraries,card);
+ // The old global catalogue is no longer a navigation panel. Keep its
+ // original-file and unbound-story tools reachable on demand for old data.
+ const legacy=el('details','panel-card migration-legacy-archive'),legacyHost=el('div','migration-legacy-content');
+ legacy.append(el('summary','','Старые истории и исходники JSONL'),legacyHost);host.append(legacy);
+ legacy.addEventListener('toggle',()=>{
+  if(!legacy.open){legacyHost.replaceChildren();return}
+  if(!legacyHost.childElementCount&&legacy.isConnected)mountLibrary(legacyHost,()=>host.closest('dialog')?.close());
+ });
  let busy=false,approved=null;
  const headers={'Content-Type':'application/json','X-Starlight-Import':'1'};
  async function libraryState(){const r=await fetch('/api/migration/libraries',{headers,cache:'no-store',signal:AbortSignal.timeout(2500)}),v=await r.json();if(!r.ok)throw Error(v.error||'Библиотеки недоступны');return v}

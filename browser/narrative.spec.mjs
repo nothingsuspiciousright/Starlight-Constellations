@@ -1,6 +1,7 @@
+import {openLegacyArchive} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
-async function library(page){await page.locator('.mobile-menu:visible, #desktop-nav button:has-text("Библиотека"):visible').first().click()}
+async function library(page){await openLegacyArchive(page)}
 test('working story create, append, edit, swipe, undo, branch and draft',async({page})=>{
  const name='Story '+randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill(name);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();
@@ -17,7 +18,7 @@ test('working story create, append, edit, swipe, undo, branch and draft',async({
  await first.getByRole('button',{name:'Действия сообщения'}).click();await first.getByRole('button',{name:'Ветка',exact:true}).click();await page.locator('#narrative-name').fill(name+' branch');await page.locator('#narrative-confirm').click();
  await expect(page.locator('#story-title')).toHaveText(name+' branch');await expect(first.locator('.body')).toHaveText('Edited');
  await page.locator('#cancel').click();await library(page);
- await page.locator('.working-list article').filter({has:page.getByRole('heading',{name,exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
+ await page.locator('.working-list article').filter({has:page.getByRole('heading',{name,exact:true})}).getByRole('button',{name:'Открыть историю',exact:true}).click();
  await expect(page.getByLabel('Черновик сообщения')).toHaveValue('Draft survives');await expect(page.locator('#story-title')).toHaveText(name);
 });
 
@@ -25,7 +26,7 @@ test('working story create, append, edit, swipe, undo, branch and draft',async({
  const names=['Draft A '+randomUUID(),'Draft B '+randomUUID()];await page.goto('/');
  const field=page.getByLabel('Черновик сообщения');
  async function create(name){await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill(name);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('#story-title')).toHaveText(name)}
- async function open(name){await library(page);await page.locator('.working-list article').filter({has:page.getByRole('heading',{name,exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('#story-title')).toHaveText(name)}
+ async function open(name){await library(page);await page.locator('.working-list article').filter({has:page.getByRole('heading',{name,exact:true})}).getByRole('button',{name:'Открыть историю',exact:true}).click();await expect(page.locator('#story-title')).toHaveText(name)}
  await create(names[0]);await field.fill('First draft\n  ✧');await page.locator('#cancel').click();
  await create(names[1]);await expect(field).toHaveValue('');const persisted=page.waitForResponse(r=>r.url().endsWith('/draft')&&r.request().method()==='POST'&&r.ok());await field.fill('Second draft');await persisted;
  await page.reload();await open(names[0]);await expect(field).toHaveValue('First draft\n  ✧');await page.locator('#cancel').click();
@@ -46,7 +47,7 @@ test('working story create, append, edit, swipe, undo, branch and draft',async({
  const name='Lunar '+randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill(name);await page.locator('#narrative-text').fill('Moonlit words');await page.locator('#narrative-confirm').click();
  const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Moonlit words');await row.getByRole('button',{name:'Действия сообщения'}).click();await row.getByRole('button',{name:'Лунная закладка',exact:true}).click();await expect(row.locator('.lunar-bookmark svg')).toBeVisible();
  await expect(row.locator('.golden-swipe')).toHaveCount(0);
- await page.locator('#cancel').click();await page.reload();await library(page);await page.getByLabel('Поиск в библиотеке').fill(name);await page.locator('.working-list article').filter({has:page.getByRole('heading',{name,exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(row.locator('.lunar-bookmark svg')).toBeVisible();
+ await page.locator('#cancel').click();await page.reload();await library(page);await page.getByLabel('Поиск в библиотеке').fill(name);await page.locator('.working-list article').filter({has:page.getByRole('heading',{name,exact:true})}).getByRole('button',{name:'Открыть историю',exact:true}).click();await expect(row.locator('.lunar-bookmark svg')).toBeVisible();
  await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="luminance"]').click();await expect(page.locator('.luminance-card')).toContainText(name);await page.getByRole('button',{name:'К сообщению',exact:true}).click();await expect(row.locator('.body')).toHaveText('Moonlit words');
  await row.getByRole('button',{name:'Снять лунную закладку'}).click();await expect(row.locator('.lunar-bookmark')).toHaveCount(0);
  });

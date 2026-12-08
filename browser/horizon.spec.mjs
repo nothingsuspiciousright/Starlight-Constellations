@@ -1,4 +1,4 @@
-import {seedFixtures,closePanels} from './fixtures.mjs';
+import {seedFixtures,closePanels,openLegacyArchive} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 const settings=async page=>{await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click()};
 const close=page=>page.getByRole('button',{name:'Закрыть меню',exact:true}).click();
@@ -15,15 +15,15 @@ test('Horizon and desktop workspace, Astral Orbit and portable profiles',async({
  await close(page);await page.reload();await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--message-gap').trim())).toBe('16px');
 });
 test('Grimoire covers, actual message portraits and independent story appearance',async({page})=>{
- await page.goto('/');await page.locator('.mobile-menu').click();await seedFixtures(page);
+ await page.goto('/');await openLegacyArchive(page);await seedFixtures(page);
  await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');
  const card=page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})});
- await expect(card.locator('.grimoire-cover-image')).toBeVisible();await card.getByRole('button',{name:'Открыть рабочую историю'}).click();
+ await expect(card.locator('.grimoire-cover-image')).toBeVisible();await card.getByRole('button',{name:'Открыть историю',exact:true}).click();
  await firstPost(page);await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
  await settings(page);await page.getByRole('button',{name:'Для этого чата',exact:true}).click();
  await page.getByLabel('Фон',{exact:true}).selectOption('forest');await expect(page.locator('body')).toHaveAttribute('data-background','forest');await close(page);
  await page.locator('#cancel').click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
- await page.locator('.mobile-menu').click();await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');await card.getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('body')).toHaveAttribute('data-background','forest');await firstPost(page);await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
+ await openLegacyArchive(page);await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');await card.getByRole('button',{name:'Открыть историю',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-background','forest');await firstPost(page);await expect(page.locator('.message[data-id="0"] .message-portrait')).toBeVisible();
  await settings(page);await page.getByRole('button',{name:'Для всех чатов',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-background','moonlight');
 });
 for(const width of [320,360,390,430])test('Horizon narrow orbit and keyboard geometry '+width,async({page})=>{
@@ -32,9 +32,9 @@ for(const width of [320,360,390,430])test('Horizon narrow orbit and keyboard geo
 });
 
 test('mobile polish: clean composer and tarot ornaments',async({page})=>{
- await page.setViewportSize({width:390,height:720});await page.goto('/');await page.locator('.mobile-menu').click();await seedFixtures(page);
+ await page.setViewportSize({width:390,height:720});await page.goto('/');await openLegacyArchive(page);await seedFixtures(page);
  await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Театр стеклянных звёзд');
- await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Театр стеклянных звёзд',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
+ await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Театр стеклянных звёзд',exact:true})}).getByRole('button',{name:'Открыть историю',exact:true}).click();
  await firstPost(page);const card=page.locator('.message[data-id="0"] .tarot-card');await expect(card).toBeVisible();
  expect(await card.evaluate(e=>{const r=e.getBoundingClientRect();return Math.abs(r.height/r.width-144/92)<.05})).toBeTruthy();
  expect(await card.evaluate(e=>getComputedStyle(e,'::after').backgroundImage)).toContain('data:image/svg+xml');
@@ -45,9 +45,9 @@ test('mobile polish: clean composer and tarot ornaments',async({page})=>{
 });
 
 test('chat portrait opens uncropped original and closes',async({page})=>{
- await page.goto('/');await page.locator('.mobile-menu').click();await seedFixtures(page);
+ await page.goto('/');await openLegacyArchive(page);await seedFixtures(page);
  await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Серебряный маяк');
- await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
+ await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Серебряный маяк',exact:true})}).getByRole('button',{name:'Открыть историю',exact:true}).click();
  await firstPost(page);const card=page.locator('.message[data-id="0"] .tarot-card');await card.click();await expect(page.locator('#portrait-dialog')).toBeVisible();
  await expect.poll(()=>page.locator('#portrait-full').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
  await expect.poll(()=>page.locator('#portrait-full').evaluate(img=>{const r=img.getBoundingClientRect();return Math.max(Math.abs(r.x+r.width/2-innerWidth/2),Math.abs(r.y+r.height/2-innerHeight/2))})).toBeLessThan(2);await expect(page.locator('#portrait-original')).toHaveAttribute('href',/\/api\/identity\/asset\//);
@@ -74,7 +74,7 @@ test('Arcana Actions menu and unified glass composer at mobile width',async({pag
 
 test('glass new-story action and fitted title stay stable during busy state',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/');
- await page.locator('.mobile-menu').click();
+ await openLegacyArchive(page);
  const create=page.getByRole('button',{name:'＋ Новая история',exact:true});
  await expect(create).toHaveClass(/arcana-primary/);
  await expect.poll(()=>create.evaluate(e=>getComputedStyle(e,'::after').backgroundImage)).toContain('data:image/svg+xml');

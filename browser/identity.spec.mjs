@@ -1,7 +1,7 @@
-import {seedFixtures,closePanels} from './fixtures.mjs';
+import {seedFixtures,closePanels,openLegacyArchive} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
-async function library(page){await page.locator('.mobile-menu:visible, #desktop-nav button:has-text("Библиотека"):visible').first().click()}
+async function library(page){await openLegacyArchive(page)}
 async function panel(page,name){while(await page.locator('#panel').isVisible()&&await page.locator('#panel').getAttribute('data-section')!=='settings')await page.getByRole('button',{name:'Закрыть меню'}).click();if(!await page.locator('#panel').isVisible())await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('#panel-content').getByRole('button',{name:new RegExp(name)}).click()}
 test('native persona facets, character and lore binding',async({page})=>{
  const unique=randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
@@ -26,7 +26,7 @@ test('background picker, opacity and persistent custom image',async({page})=>{
 });
 
 test('characters and personas use separate catalogs and creation actions',async({page})=>{
- await page.goto('/');await page.locator('.mobile-menu').click();await seedFixtures(page);await page.getByRole('button',{name:'Закрыть меню'}).click();
+ await page.goto('/');await openLegacyArchive(page);await seedFixtures(page);await page.getByRole('button',{name:'Закрыть меню'}).click();
  await panel(page,'Персонажи');await expect(page.locator('#panel-title')).toHaveText('Characters');
  await expect(page.locator('.identity-card').filter({hasText:'Ной · астроном'})).toBeVisible();
  await expect(page.locator('.identity-card').filter({hasText:'[ДЕМО] Ада'})).toHaveCount(0);
@@ -50,7 +50,7 @@ test('binding fields are scoped to the current identity section',async({page})=>
 test('character catalog marks only the owner of the open story',async({page})=>{
  await page.goto('/');await library(page);await seedFixtures(page);
  await page.getByLabel('Поиск в библиотеке').fill('[ДЕМО] Обсерватория зимних комет');
- await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Обсерватория зимних комет',exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();await expect(page.locator('.message').first()).toBeVisible();
+ await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:'[ДЕМО] Обсерватория зимних комет',exact:true})}).getByRole('button',{name:'Открыть историю',exact:true}).click();await expect(page.locator('.message').first()).toBeVisible();
  await panel(page,'Персонажи');await expect(page.getByText('Привязка к истории',{exact:true})).toHaveCount(0);await expect(page.locator('.identity-active-star')).toHaveCount(1);await expect(page.locator('.identity-card').filter({hasText:'Ной · астроном'}).locator('.identity-active-star')).toBeVisible();
 });
 
@@ -67,7 +67,7 @@ test('quick persona picker binds facet without losing draft and respects lock',a
 
 test('persona creation and catalog actions are compact and separated on narrow screens',async({page})=>{
  await page.setViewportSize({width:320,height:740});await page.goto('/');
- await page.locator('.mobile-menu').click();await seedFixtures(page);await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');
+ await openLegacyArchive(page);await seedFixtures(page);await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');
  const add=page.getByRole('button',{name:'＋ Персона',exact:true}),list=page.locator('.identity-list'),open=list.locator('button.persona-profile-tile').first();
  await expect(add).toBeVisible();await expect(open).toBeVisible();
  const a=await add.boundingBox(),b=await list.boundingBox(),c=await open.boundingBox();
@@ -76,7 +76,7 @@ test('persona creation and catalog actions are compact and separated on narrow s
 });
 
 test('character catalogue is a multi-column grid on narrow screens',async({page})=>{
- await page.setViewportSize({width:390,height:740});await page.goto('/');await page.locator('.mobile-menu').click();await seedFixtures(page);await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персонажи');
+ await page.setViewportSize({width:390,height:740});await page.goto('/');await openLegacyArchive(page);await seedFixtures(page);await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персонажи');
  const grid=page.locator('.identity-character-grid');await expect(grid.locator('.identity-card').first()).toBeVisible();
  await expect.poll(()=>grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBeGreaterThan(1);
  await expect.poll(()=>grid.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);

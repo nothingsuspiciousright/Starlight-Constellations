@@ -1629,3 +1629,10 @@ body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{
 #panel .character-chat-top>input[hidden]{display:none!important}
 #panel .character-chat-top .character-chat-action:disabled{opacity:.35;cursor:default}
 @media(max-width:360px){#panel .character-chat-top{gap:3px}#panel .character-chat-top>.character-chat-action{flex-basis:26px;width:26px}#panel .character-chat-top .library-status{max-width:23%;overflow-wrap:anywhere}}
+
+/* Presets replace the former library shortcut, using its compact slot. */
+.masthead #preset-shortcut{display:grid;place-items:center}
+.masthead #preset-shortcut svg{display:block;width:19px;height:19px;max-width:100%;max-height:100%;pointer-events:none}
+@media(max-width:760px){.masthead #preset-shortcut svg{width:17px;height:17px}}
+@media(max-width:350px){.masthead #preset-shortcut svg{width:15px;height:15px}}
+.migration-legacy-archive{min-width:0}.migration-legacy-archive>summary{cursor:pointer}.migration-legacy-content{min-width:0}

@@ -1,12 +1,13 @@
+import {openLegacyArchive} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 test('connection profiles and streamed UI, keys not persisted',async({page})=>{
- const title='Generation '+randomUUID();await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ const title='Generation '+randomUUID();await page.goto('/');await openLegacyArchive(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill(title);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
  // No remote API access: emulate the local generation transport.
  await page.evaluate(()=>{localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'fixture',name:'Mock',endpoint:'https://example.invalid/v1',model:'mock',stream:true,keyless:true}],selected:'fixture',stories:{}}))});
- await page.reload();await page.locator('.mobile-menu').click();
- await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:title,exact:true})}).getByRole('button',{name:'Открыть рабочую историю'}).click();
+ await page.reload();await openLegacyArchive(page);
+ await page.locator('.working-list article').filter({has:page.getByRole('heading',{name:title,exact:true})}).getByRole('button',{name:'Открыть историю',exact:true}).click();
  await expect(page.getByRole('button',{name:'Отправить модели',exact:true})).toBeVisible();
  let release;const gate=new Promise(resolve=>{release=resolve});await page.route('**/api/generate',async route=>{
   await gate;const body=route.request().postDataJSON();expect(body.connection.model).toBe('mock');expect(body.draft).toBe('Hello');
@@ -20,7 +21,7 @@ test('connection profiles and streamed UI, keys not persisted',async({page})=>{
 test('left swipe generates at the end, including first answer; existing swipes stay local',async({page})=>{
  const title='Swipe '+randomUUID();await page.goto('/');
  await page.evaluate(()=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'fixture',name:'Mock',endpoint:'https://example.invalid/v1',model:'mock',stream:true,keyless:true}],selected:'fixture',stories:{}})));
- await page.reload();await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.reload();await openLegacyArchive(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill(title);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();
  const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Opening');
  const next=()=>row.getByRole('button',{name:'Сгенерировать новый вариант',exact:true});
@@ -54,7 +55,7 @@ test('read-only last swipe never generates',async({page})=>{
 });
 
 test('saved swipe does not reload unchanged reader rows',async({page})=>{
- await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.goto('/');await openLegacyArchive(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill('Stable '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message[data-id="0"] .body')).toHaveText('Opening');
  await page.getByLabel('Черновик сообщения').fill('Second');await page.getByRole('button',{name:'Добавить сообщение',exact:true}).click();await expect(page.locator('.message[data-id="1"] .body')).toHaveText('Second');
  const row=page.locator('.message[data-id="1"]');await row.getByRole('button',{name:'Действия сообщения'}).click();await row.getByRole('button',{name:'＋ Вариант',exact:true}).click();await page.locator('#narrative-text').fill('Alternate');await page.locator('#narrative-confirm').click();await expect(row.locator('.body')).toHaveText('Alternate');
@@ -89,7 +90,7 @@ test('Velvet streaming retains latest lazy recap and transfers saved fold owners
 });
 
 for(const interrupted of [false,true])test('confirmed saved response recovers from delta failure · '+(interrupted?'interrupted stream':'normal completion'),async({page})=>{
- const title='Saved recovery '+randomUUID();await page.goto('/');await page.evaluate(()=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'fixture',name:'Mock',endpoint:'https://example.invalid/v1',model:'mock',stream:true,keyless:true}],selected:'fixture',stories:{}})));await page.reload();await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill(title);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Opening');let calls=0;
+ const title='Saved recovery '+randomUUID();await page.goto('/');await page.evaluate(()=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'fixture',name:'Mock',endpoint:'https://example.invalid/v1',model:'mock',stream:true,keyless:true}],selected:'fixture',stories:{}})));await page.reload();await openLegacyArchive(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill(title);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Opening');let calls=0;
  await page.route('**/api/stories/*/delta?*',route=>route.fulfill({status:503,json:{error:'Simulated delta failure'}}));
  await page.route('**/api/generate',async route=>{calls++;const b=route.request().postDataJSON(),origin=new URL(route.request().url()).origin,current=await(await page.request.get(origin+'/api/stories/'+b.story)).json();const response=await page.request.post(origin+'/api/stories/'+b.story,{headers:{Origin:origin,'X-Starlight-Import':'1','Content-Type':'application/json'},data:{revision:b.revision,op:'alternate',message:current.rowIds[0],text:'Committed once'}});expect(response.ok()).toBeTruthy();const saved=await response.json();await route.fulfill({contentType:'application/x-ndjson',body:[{type:'delta',text:'Committed once'},{type:'saved',story:saved.id,revision:saved.revision},...(interrupted?[{type:'error',message:'Transport interrupted after commit'}]:[])].map(x=>JSON.stringify(x)).join('\n')+'\n'})});
  await row.getByRole('button',{name:'Сгенерировать новый вариант'}).click();await expect(row.locator('.body')).toHaveText('Committed once');await expect(row.locator('.swipes span')).toHaveText('2 / 2');await expect(page.locator('.live-failed')).toHaveCount(0);expect(calls).toBe(1);
@@ -113,7 +114,7 @@ test('global Gemini safety settings survive reload and apply to all profiles',as
 });
 
  test('first saved message offers inline edit and exact raw copy',async({page})=>{
- await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.goto('/');await openLegacyArchive(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill('Raw opening '+randomUUID());const raw='<ru>Opening.</ru>\n<en>Recap.</en>';await page.locator('#narrative-text').fill(raw);await page.locator('#narrative-confirm').click();
  const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Opening.');
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copiedRaw=text}}}));
