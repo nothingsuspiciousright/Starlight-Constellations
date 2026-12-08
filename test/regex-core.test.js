@@ -63,3 +63,19 @@ test('long valid SillyTavern regex patterns are not rejected by arbitrary length
  assert.equal(projectScripts('moon',[prompt],{mode:'prompt',placement:2}).text,'star');
  assert.throws(()=>projectScripts('moon',[{...long,findRegex:'/[invalid/g'}],{mode:'display',placement:2}),/Invalid regular expression/);
 });
+
+test('ST ordinary scripts persist once, separate from display and prompt phases',()=>{
+ const rules=[rule('/x/g','xx'),rule('/xx/g','P',{promptOnly:true,minDepth:3}),rule('/xx/g','D',{markdownOnly:true}),rule('/z/g','Z',{promptOnly:true,markdownOnly:true})];
+ const saved=projectScripts('x z',rules,{mode:'ordinary'}).text;
+ assert.equal(saved,'xx z');
+ assert.equal(projectScripts(saved,rules,{mode:'prompt',depth:2}).text,'xx Z');
+ assert.equal(projectScripts(saved,rules,{mode:'prompt',depth:3}).text,'P Z');
+ assert.equal(projectScripts(saved,rules,{mode:'display',depth:3}).text,'D Z');
+ assert.equal(projectScripts('x',[rule('/x/g','y',{minDepth:9})],{mode:'ordinary'}).text,'y');
+});
+test('compiler separates stored user draft from prompt-only projection',()=>{
+ const preset=defaultPreset();
+ preset.extensions.regex_scripts=[rule('/a/g','aa',{placement:[1]}),rule('/aa/g','P',{placement:[1],promptOnly:true}),rule('/old/g','older'),rule('/old/g','OLD',{promptOnly:true,minDepth:1})];
+ const result=compile({preset,rows:[{mes:'old'}],draft:'a'});
+ assert.equal(result.storedDraft,'aa');assert.equal(result.messages.at(-1).content,'P');assert(result.messages.some(m=>m.content==='OLD'));
+});

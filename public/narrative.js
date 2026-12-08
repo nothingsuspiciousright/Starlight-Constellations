@@ -20,6 +20,14 @@ export async function adoptMemoryRevision(expected,revision){if(!active||active.
 export async function saveMemory(expected,action){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась');if(!await operation({op:'memory',action},Math.max(0,Number($('number').value)-1)))throw Error($('status').textContent||'Не удалось сохранить память');return currentStory()}
 export async function saveVariables(expected,values){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась');if(!await operation({op:'variables',values},Math.max(0,Number($('number').value)-1)))throw Error($('status').textContent||'Не удалось сохранить переменные');return currentStory()}
 export async function saveSpectrum(expected,settings){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');if(!await operation({op:'spectrum',settings},Math.max(0,Number($('number').value)-1)))throw Error('Could not save settings');return currentStory()}
+export async function reapplyRecentRegex(expected){
+ if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');
+ const a=active,ticket=serial;busy=true;sync();
+ try{const result=await (await api('/'+a.id,{revision:a.revision,op:'regex-reapply-recent'})).json();
+  if(result.revision!==a.revision){const adopted=await adoptRevision(a,result.revision,ticket);if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('Story changed')}else if(!adopted)throw Error('Story changed')}
+  return result.regexReapply;
+ }finally{busy=false;sync()}
+}
 export async function renameUserHistory(expected,from,to,first,last){
  if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');
  if(!await operation({op:'rename-user-history',from,to,first,last},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось переименовать сообщения. Проверьте статус истории.');

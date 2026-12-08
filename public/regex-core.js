@@ -1,4 +1,4 @@
-// Non-destructive ST-style projection. Execute untrusted patterns only inside bounded workers.
+// ST-style storage, display and prompt phases. Execute untrusted patterns only inside bounded workers.
 // Preset exporters may carry both canonical and legacy arrays. Preserve order and
 // suppress duplicate IDs (canonical wins); do not silently hide a distinct legacy list.
 function scriptSources(p){return [[p?.extensions,'regex_scripts'],[p,'regex_scripts'],[p?.extensions,'regex']].filter(([o,k])=>Array.isArray(o?.[k]))}
@@ -20,12 +20,11 @@ export function nativeSettings(value){return Object.fromEntries(nativeFeatures.m
 const nativeTags=new Set(['ru','en','mobile_header','statblock','sola_easel','letter','diary','note','reasoning','think']);
 function foreignTags(s){const counts=new Map();for(const m of s.matchAll(/<!--[^]*?-->|<\/?([a-z][\w:-]*)(?=[\s/>])(?:"[^"]*"|'[^']*'|[^'">])*?>/gi)){if(m[1]&&nativeTags.has(m[1].toLowerCase()))continue;counts.set(m[0],(counts.get(m[0])??0)+1)}return counts}
 export function addsForeignMarkup(before,after){if(before===after||!after.includes('<'))return false;const prior=foreignTags(before);for(const [tag,n] of foreignTags(after))if(n>(prior.get(tag)??0))return true;return false}
-export function runScripts(input,rules,{placement=2,depth=0,mode='prompt',edit=false,env={},trace=false,protectMarkup=mode==='display'}={}){
+export function runScripts(input,rules,{placement=2,depth,mode='prompt',edit=false,env={},trace=false,protectMarkup=mode==='display'}={}){
  let text=input;if(typeof text!=='string'||text.length>512000)throw Error('Regex input exceeds limit');const steps=[],guarded=[],guardedRefs=[];
  for(const r of rules){
   const name=String(r.scriptName??'Unnamed script'),record={name,id:r.id??null,status:'skipped',count:0};
-  let reason=r.disabled?'disabled':!r.findRegex?'empty pattern':!r.placement?.includes(placement)?'placement':edit&&!r.runOnEdit?'runOnEdit':r.minDepth!=null&&Number(r.minDepth)>=-1&&depth<Number(r.minDepth)||r.maxDepth!=null&&Number(r.maxDepth)>=0&&depth>Number(r.maxDepth)?'depth':r.markdownOnly||r.promptOnly?!(r.markdownOnly&&mode==='display'||r.promptOnly&&mode==='prompt')?'mode':null:null;
-  if(mode==='ordinary'&&(r.markdownOnly||r.promptOnly))reason='mode';
+  let reason=r.disabled?'disabled':!r.findRegex?'empty pattern':!r.placement?.includes(placement)?'placement':edit&&!r.runOnEdit?'runOnEdit':typeof depth==='number'&&(r.minDepth!=null&&Number(r.minDepth)>=-1&&depth<Number(r.minDepth)||r.maxDepth!=null&&Number(r.maxDepth)>=0&&depth>Number(r.maxDepth))?'depth':!(mode==='ordinary'&&!r.markdownOnly&&!r.promptOnly||mode==='display'&&r.markdownOnly||mode==='prompt'&&r.promptOnly)?'mode':null;
   if(reason){if(trace)steps.push({...record,reason});continue}
   try{
    const sub=Number(r.substituteRegex??0);const [p,f]=parsePattern(sub===1||sub===2?substitute(r.findRegex,env,sub===2):r.findRegex);const regex=new RegExp(p,f);
@@ -43,4 +42,4 @@ export function runScripts(input,rules,{placement=2,depth=0,mode='prompt',edit=f
  }
  return {text,steps,guarded,guardedRefs};
 }
-export function projectScripts(input,rules,options={}){if(options.mode==='ordinary')return runScripts(input,rules,options);const first=runScripts(input,rules.filter(r=>!r.markdownOnly&&!r.promptOnly),{...options,mode:'ordinary',protectMarkup:options.protectMarkup??options.mode==='display'}),second=runScripts(first.text,rules.filter(r=>r.markdownOnly||r.promptOnly),options);return {text:second.text,steps:[...first.steps,...second.steps],guarded:[...first.guarded,...second.guarded],guardedRefs:[...first.guardedRefs,...second.guardedRefs]}}
+export function projectScripts(input,rules,options={}){return runScripts(input,rules,options)}
