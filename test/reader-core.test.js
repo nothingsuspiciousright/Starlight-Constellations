@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,recentStart,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage,readerRow,swipeAxis,swipeDirection} from '../public/reader-core.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,recentStart,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage,readerRow,swipeAxis,swipeDirection,diagnosticCopy} from '../public/reader-core.js';
 for(const n of [300,1000,3000,10000])test('bounded window '+n,()=>{const p=prefixHeights(Array.from({length:n},(_,i)=>160+(i%11)*97));for(const i of [0,Math.floor(n/2),n-1]){assert.equal(rowAt(p,p[i]),i);const [a,b]=windowFor(p,p[i],800);assert(a<=i&&i<b&&b-a<=40)}});
 test('story and raw',()=>{assert.equal(storyText('<ru>Привет</ru><en>Hello</en>','story'),'Привет');assert.equal(storyText('<ru>x</ru>','raw'),'<ru>x</ru>')});
 test('swipes',()=>{assert.equal(parseMessage('{"mes":"b","swipes":["a","b"],"swipe_id":1}',7).swipes.length,2)});
@@ -53,4 +53,10 @@ test('recent history window preserves absolute coordinates and zero means all',(
  const s=scrollSegment(p,800,0,0,2000000,p.at(recentStart(100,30)));
  assert.equal(s.origin,14000);assert.equal(s.local,0);assert.equal(s.top,14000);assert.equal(s.maxTop,19200);
  const small=scrollSegment(p,800,0,0,2000000,p.at(99));assert.equal(small.origin,19800);assert.equal(small.maxTop,19800);assert.equal(small.height,800);
+});
+
+
+test('diagnostic copy includes selected preset only and preserves story body',()=>{
+ const m={mes:'<ru>First</ru>',swipes:['<ru>First</ru>','Second','Imported'],swipe_id:0,extra:{generation_preset:{name:'v0.3',revision:0}},swipe_info:[{extra:{generation_preset:{name:'v0.3',revision:0}}},{extra:{generation_preset:{name:'v0.4',revision:1}}},null]};
+ const raw=JSON.stringify(m);const a=readerRow(raw,0),b=readerRow(raw,0,1),old=readerRow(raw,0,2);assert.equal(a.text,m.mes);assert.equal(diagnosticCopy(a),m.mes+'\n\n[Starlight · Preset: v0.3 · rev 0]');assert.equal(diagnosticCopy(b),'Second\n\n[Starlight · Preset: v0.4 · rev 1]');assert.equal(diagnosticCopy(old),'Imported');
 });

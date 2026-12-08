@@ -353,3 +353,16 @@ test('SillyTavern preset formats the request at fetch and keeps the editable his
  assert.equal(manual.messages.at(-1).content,'End. ');
  assert.equal(auxiliaryConnection(profile).promptPostProcessing,'none');
 });
+
+
+test('generation records actual preset revision without changing message or provider history',async t=>{
+ const {id,n,s}=await setup(t);const card=await id.save({kind:'character',payload:{name:'Star',description:'Traveler'}});
+ const {defaultPreset}=await import('../lib/spectrum-core.js');const p=await s.save({name:'Ars Poetica v0.3',preset:defaultPreset()});await s.saveShared({settings:{preset:p.id}});
+ let story=await n.create({title:'Test',empty:true,binding:{character:card.id}});let payload;
+ const generate=createGeneration(n,s,id,async(url,o)=>{payload=JSON.parse(o.body);return success()});
+ story=await generate({story:story.id,revision:story.revision,connection:config,mode:'opening'},signal(),()=>{});
+ let rows=await history(n,story);assert.equal(rows[0].mes,'Привет мир');assert.deepEqual(rows[0].extra.generation_preset,{id:p.id,name:p.name,revision:p.revision});
+ const q=await s.save({name:'Ars Poetica v0.4',preset:defaultPreset()});await s.saveShared({settings:{preset:q.id}});
+ story=await generate({story:story.id,revision:story.revision,connection:config,mode:'regenerate'},signal(),()=>{});rows=await history(n,story);
+ assert.equal(rows[0].swipe_info[0].extra.generation_preset.name,p.name);assert.equal(rows[0].extra.generation_preset.name,q.name);assert.ok(!JSON.stringify(payload.messages).includes('[Starlight · Preset:'));
+});

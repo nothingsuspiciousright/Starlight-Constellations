@@ -1,6 +1,6 @@
 import {syncSoundscapeScene} from './soundscape.js';
 import {syncOriginalWeather} from './original-weather.js';
-import {HeightIndex,recentStart,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection} from './reader-core.js';
+import {HeightIndex,recentStart,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection,diagnosticCopy} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
 import {streamProjection,cleanCopy} from './manuscript-core.js';
@@ -245,7 +245,7 @@ function makeRow(row){
  more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))};
  for(const [op,label,path] of [['prompt-view','Промпт / Payload','M8 3H17L21 7V21H3V3H8M17 3V7H21M8 10L5 13L8 16M16 10L19 13L16 16M13 9L11 17'],['alternate','＋ Вариант','M12 5v14M5 12h14'],['branch','Ветка','M6 4v16m0-7c0-5 12-1 12-7M15 5l3-3 3 3'],['delete','Удалить','M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7']]){const b=textEl('button','post-icon','');b.type='button';b.title=label;b.setAttribute('aria-label',label);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);b.append(svg);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
  if(row.role==='assistant'&&row.id===count-1){const resume=textEl('button','post-icon','');resume.type='button';resume.title='Продолжить сообщение';resume.setAttribute('aria-label',resume.title);postGlyph(resume,'continue');resume.classList.add('saved-continue-action');resume.onclick=()=>working?.action('continue',row);menu.append(resume)}
- actions.append(edit,rawCopyButton(()=>row.text),more,quote,menu);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
+ actions.append(edit,rawCopyButton(()=>diagnosticCopy(row)),more,quote,menu);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
  updatePortrait(el,row);
  if(!el.classList.contains('has-portrait'))meta.prepend(cartographerMeta(row));
  el.append(heading);

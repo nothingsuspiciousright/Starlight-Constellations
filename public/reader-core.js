@@ -59,7 +59,14 @@ export function messageMeta(m,chosen,overridden,text){
  const recap=text.length<=256000?[...text.matchAll(/<en(?:\s[^>]*)?>([\s\S]*?)<\/en>/gi)].map(x=>x[1]).join('\n').replace(/<[^>]*>/g,''):'';
  const estimate=s=>Math.ceil(s.length/3.5);
  const generationMs=m.is_user||m.is_system?null:timing(info)??(overridden?null:timing(m));
- return {model,generationMs,auditId:typeof extra.audit_id==='string'?extra.audit_id.slice(0,100):null,tokenLabel:'≈'+estimate(text)+'t'+(recap?' (recap: ≈'+estimate(recap)+'t)':'')};
+ const p=extra.generation_preset;const generationPreset=!m.is_user&&!m.is_system&&p&&typeof p.name==='string'&&p.name.trim()?{name:p.name.slice(0,200),revision:Number.isSafeInteger(p.revision)&&p.revision>=0?p.revision:null,mode:extra.generation_mode==='continue'?'continue':null}:null;
+ return {model,generationMs,generationPreset,auditId:typeof extra.audit_id==='string'?extra.audit_id.slice(0,100):null,tokenLabel:'≈'+estimate(text)+'t'+(recap?' (recap: ≈'+estimate(recap)+'t)':'')};
+}
+// Temporary prose-test provenance: clipboard only, never story text or context.
+export function diagnosticCopy(row){
+ const value=row.text,p=row.generationPreset;if(!p||row.role!=='assistant')return value;
+ const name=p.name.replace(/[\r\n\x00-\x1f\x7f]/g,' ').trim();
+ return value+'\n\n[Starlight · '+(p.mode==='continue'?'Continuation preset':'Preset')+': '+name+(p.revision!==null?' · rev '+p.revision:'')+']';
 }
 export function parseMessage(raw,id,variant){const m=JSON.parse(raw.replace(/^\uFEFF/,''));if(!m||typeof m!=="object"||Array.isArray(m)||typeof m.mes!=="string")throw Error("Invalid message "+(id+1));const swipes=Array.isArray(m.swipes)?m.swipes:[];const overridden=Number.isInteger(variant)&&typeof swipes[variant]==='string';const chosen=overridden?variant:Number.isInteger(m.swipe_id)?m.swipe_id:0;const text=overridden?swipes[chosen]:String(m.mes??'');return {...messageMeta(m,chosen,overridden,text),references:safeReferences(overridden?m.swipe_info?.[chosen]?.extra?.references:m.swipe_info?.[chosen]?.extra?.references??m.extra?.references),assistantWelcome:m.extra?.assistant_welcome===true,id,name:String(m.name??(m.is_user?"You":"Narrator")),role:m.is_user?"user":m.is_system?"system":"assistant",date:String((overridden?m.swipe_info?.[chosen]?.send_date:m.send_date)??''),text:overridden?swipes[chosen]:String(m.mes??""),reasoning:typeof m.swipe_info?.[chosen]?.extra?.reasoning==='string'?m.swipe_info[chosen].extra.reasoning:!overridden&&typeof m.extra?.reasoning==='string'?m.extra.reasoning:'',swipes,chosen}}
 
