@@ -8,7 +8,7 @@ test('native persona facets, character and lore binding',async({page})=>{
  await page.locator('#narrative-name').fill('Story '+unique);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
  await panel(page,'Персоны');await page.getByRole('button',{name:'＋ Персона',exact:true}).click();
  await page.getByLabel('Имя персоны').fill('Mell '+unique);await page.getByLabel('Original · описание').fill('Original');await page.getByRole('button',{name:'＋ Facet',exact:true}).click();await page.getByLabel('Название Facet').fill('Adult');await page.getByLabel('Описание Facet').fill('Adult description');
- await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await expect(page.locator('.identity-card').filter({hasText:'Mell '+unique})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Сохранить запись',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(page.locator('.identity-card').filter({hasText:'Mell '+unique})).toBeVisible();
  await page.locator('.identity-card').filter({hasText:'Mell '+unique}).click();await page.getByLabel('Персона',{exact:true}).selectOption({label:'Mell '+unique});await page.getByLabel('Воплощение Facet').selectOption({label:'Adult'});await page.getByLabel('Закрепить персону (Persona Lock)').check();
  await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('Персона',{exact:true})).toBeDisabled();await expect(page.getByLabel('Воплощение Facet')).toHaveValue(/^[a-f0-9]{32}$/);
  await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Лорбуки');await page.getByRole('button',{name:'＋ Лорбук'}).click();await page.getByLabel('Название лорбука').fill('World '+unique);await page.getByRole('button',{name:'＋ Запись',exact:true}).click();await page.getByLabel('Ключевые слова').fill('moon, star');await page.getByLabel('Содержание записи').fill('A secret island');await page.getByRole('button',{name:'Сохранить запись'}).click();
@@ -58,7 +58,7 @@ test('quick persona picker binds facet without losing draft and respects lock',a
  await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill('Quick persona '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
  const name='Quick '+randomUUID();await panel(page,'Персоны');await page.getByRole('button',{name:'＋ Персона',exact:true}).click();
- await page.getByLabel('Имя персоны').fill(name);await page.getByRole('button',{name:'＋ Facet',exact:true}).click();await page.getByLabel('Название Facet').fill('Adult');await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await expect(page.locator('.identity-card').filter({hasText:name})).toBeVisible();await closePanels(page);
+ await page.getByLabel('Имя персоны').fill(name);await page.getByRole('button',{name:'＋ Facet',exact:true}).click();await page.getByLabel('Название Facet').fill('Adult');await expect(page.getByRole('button',{name:'Сохранить запись',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(page.locator('.identity-card').filter({hasText:name})).toBeVisible();await closePanels(page);
  await page.locator('#narrative-draft').fill('Keep this draft');await page.getByRole('button',{name:'Быстрый выбор персоны',exact:true}).click();await page.getByRole('searchbox',{name:'Поиск персоны'}).fill(name);await page.getByRole('button',{name:'Выбрать персону '+name,exact:true}).click();await page.locator('#persona-popover').getByRole('button',{name:'Adult',exact:true}).click();
  await expect(page.locator('#persona-popover')).toBeHidden();await expect(page.locator('#quick-persona')).toHaveAttribute('title',/^Adult · быстрый выбор$/);await expect(page.locator('#narrative-draft')).toHaveValue('Keep this draft');
  await panel(page,'Персоны');await page.locator('.identity-card').filter({hasText:name}).click();await expect(page.getByLabel('Персона',{exact:true})).toHaveValue(/^[a-f0-9]{32}$/);await expect(page.getByLabel('Воплощение Facet')).toHaveValue(/^[a-f0-9]{32}$/);await page.getByLabel('Закрепить персону (Persona Lock)').check();await page.getByRole('button',{name:'Сохранить привязку'}).click();await expect(page.getByLabel('Персона',{exact:true})).toBeDisabled();await closePanels(page);
@@ -110,7 +110,7 @@ test('character definition Markdown preview preserves source on save and reopen'
  await page.goto('/');await panel(page,'Персонажи');await page.getByRole('button',{name:'＋ Персонаж',exact:true}).click();
  const name='Markdown '+randomUUID(),source='# Origin\n\n**Silver** and *mist*\n- Star\n> Quote';await page.getByLabel('Имя персонажа').fill(name);await page.getByLabel('Описание',{exact:true}).fill(source);
  const field=page.locator('.definition-editor').filter({has:page.getByLabel('Описание',{exact:true})});await expect(field.locator('.definition-toolbar button')).toHaveCount(1);await field.getByRole('button',{name:'✧ Предпросмотр'}).click();await expect(field.locator('.definition-preview h1')).toHaveText('Origin');await expect(field.locator('.definition-preview strong')).toHaveText('Silver');
- await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await page.locator('#character-defs').click();await expect(page.getByLabel('Описание',{exact:true})).toHaveValue(source);
+ await expect(page.getByRole('button',{name:'Сохранить запись',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await page.locator('#character-defs').click();await expect(page.getByLabel('Описание',{exact:true})).toHaveValue(source);
 });
 
 test('character catalog icon toolbar, filters, favorites and alphabetical sorting',async({page})=>{
@@ -126,7 +126,7 @@ test('character catalog icon toolbar, filters, favorites and alphabetical sortin
 
 test('persona catalog supports bulk trash, restore and nested close',async({page})=>{
  const suffix=randomUUID();await page.goto('/');await panel(page,'Персоны');
- for(const prefix of ['A','B']){await page.getByRole('button',{name:'＋ Персона',exact:true}).click();await page.getByLabel('Имя персоны').fill(prefix+' '+suffix);await page.getByRole('button',{name:'Сохранить запись',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть '+prefix+' '+suffix,exact:true})).toBeVisible()}
+ for(const prefix of ['A','B']){await page.getByRole('button',{name:'＋ Персона',exact:true}).click();await page.getByLabel('Имя персоны').fill(prefix+' '+suffix);await expect(page.getByRole('button',{name:'Сохранить запись',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть '+prefix+' '+suffix,exact:true})).toBeVisible()}
  await page.getByRole('button',{name:'Открыть A '+suffix,exact:true}).click();await expect(page.getByLabel('Имя персоны')).toBeVisible();await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.getByRole('button',{name:'Открыть A '+suffix,exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Выбрать несколько',exact:true}).click();for(const prefix of ['A','B'])await page.getByRole('button',{name:'Открыть '+prefix+' '+suffix,exact:true}).click();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Удалить (2)',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть A '+suffix,exact:true})).toHaveCount(0);
@@ -174,4 +174,15 @@ test('direct character defs never mount the character grid and defer chat statis
  await page.getByRole('button',{name:'‹ Назад',exact:true}).click();try{await expect.poll(()=>statsPending).toBe(true);await expect(page.getByLabel('Имя персонажа',{exact:true})).toBeVisible();await expect(page.locator('#panel .identity-character-grid')).toHaveCount(0)}finally{releaseStats()}
  const tile=page.getByRole('button',{name:'Открыть '+name,exact:true});await expect(tile).toBeVisible();expect(stats).toBe(1);await tile.evaluate(n=>n.dataset.returnProbe='retained');
  await page.getByRole('button',{name:'Дефы текущего персонажа',exact:true}).click();await expect(page.getByLabel('Имя персонажа',{exact:true})).toHaveValue(name);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(tile).toBeVisible();await expect(tile).toHaveAttribute('data-return-probe','retained');expect(stats).toBe(1);
+});
+
+test('identity autosave flushes a facet edit on immediate back and keeps the editor open during saving',async({page})=>{
+ await page.goto('/');const name='Autosave '+randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const card=await (await page.request.post('/api/identity',{headers,data:{kind:'persona',name,description:'Original',facets:[{id:randomUUID().replaceAll('-',''),name:'Facet',description:'Old prose'}]}})).json();
+ await panel(page,'Персоны');await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();
+ const desc=page.getByLabel('Описание Facet');await desc.fill('New prose');await expect(page.getByRole('button',{name:'Сохранить запись',exact:true})).toHaveCount(0);
+ await expect(page.locator('.identity-autosave-status')).toHaveText('✧ Сохранено');await expect(desc).toHaveValue('New prose');
+ await desc.fill('Last change');await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(page.getByRole('button',{name:'Открыть '+name,exact:true})).toBeVisible();
+ const updated=await (await page.request.get('/api/identity/'+card.id)).json();expect(updated.facets[0].description).toBe('Last change');
+ await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();await expect(page.getByLabel('Описание Facet')).toHaveValue('Last change');
 });

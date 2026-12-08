@@ -129,7 +129,8 @@ function backPanel(){
  returningPanel=true;try{show(prior.id,false,prior.diagnostic);const ticket=panelEpoch;requestAnimationFrame(()=>{if(!panel.open||ticket!==panelEpoch)return;content.dataset.velvetScroll=String(prior.scroll);restorePanelPosition(content);setTimeout(()=>{if(ticket===panelEpoch&&!content.dataset.panelPending)delete content.dataset.velvetScroll},2500)})}finally{returningPanel=false}
 }
 function show(id,remember=true,diagnostic=null){
- finishPanelReorder();
+ const editing=content.querySelector('.identity-view');if(editing?.starlightDirty?.()){void editing.starlightFlush().then(()=>{if(editing.isConnected)show(id,remember,diagnostic)}).catch(()=>{});return}
+ editing?.starlightCleanup?.();finishPanelReorder();
  if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id,opening=!panel.open,previousScroll=!opening&&!switching?content.scrollTop:0;panelEpoch++;panelMotion?.cancel();panelMotion=null;
  if(!panel.open)panelTrail.length=0;else if(switching&&!returningPanel&&panelDescriptor){panelTrail.push({...panelDescriptor,scroll:content.scrollTop});if(panelTrail.length>12)panelTrail.shift()}panelDescriptor={id,diagnostic};
  delete content.dataset.velvetScroll;delete content.dataset.panelPending;content.removeAttribute('aria-busy');content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id];$('panel-title').title=$('panel-title').textContent;

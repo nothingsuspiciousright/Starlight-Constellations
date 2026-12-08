@@ -1,3 +1,4 @@
+import {hasPendingIdentityEdits,flushIdentityEdits} from './identity-autosave.js';
 import {parseCommand,findReply} from './command-core.js';
 import {replyRequest,bindQuickReplies,quickRepliesEnabled} from './quick-replies.js';
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait} from './reader.js';
@@ -276,6 +277,7 @@ async function action(op,row,variant){
 async function manualSend(){if(!active||busy||!draft.value.trim())return;const id=active.id,value=draft.value;if(await operation({op:'append',role:$('narrative-role').value,text:value},active.messages)){if(active?.id===id&&draft.value===value){draft.value='';saveDraft(true)}}}
 async function generate(mode,clearCommand=false){
  if(!active||busy)return;
+ if(hasPendingIdentityEdits()){const expected=active;try{await flushIdentityEdits()}catch(e){$('status').textContent='Правки карточки не сохранены: '+e.message;return}if(active!==expected||busy)return}
  const a=active,config=selectedConnection(a.id),value=draft.value;
  if(!config||mode==='send'&&!value.trim()||mode==='opening'&&(a.messages!==0||a.assistant))return;
  
