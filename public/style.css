@@ -1585,3 +1585,6 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 #panel[data-section="providers"] .credential-status{min-height:2.8em;line-height:1.4}
 #panel[data-section="providers"] .model-health-meta{min-height:1.4em}
 @media(pointer:coarse){#panel[data-section="providers"] .credential-status{min-height:3.9em}}
+
+/* Home entry keeps its heading stable while recent stories and dictionary status settle. */
+#canvas .demo.home-pending .home-recent,#canvas .demo.home-pending>:not(.grimoire-home){visibility:hidden;pointer-events:none}

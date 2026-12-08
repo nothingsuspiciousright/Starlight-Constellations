@@ -168,7 +168,8 @@ function showHome(initial=false){
  $('story-title').textContent='Silver Grimoire';$('story-subtitle').textContent='Зимний сад';$('story-state').textContent='ГЛАВНАЯ';
  for(const b of canvas.querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);
  const recent=canvas.querySelector('.home-recent');if(!recent){loading?.end();return}
- mountLinguisticInstall(recent,{compact:true});
+ const demo=canvas.querySelector('.demo');demo?.classList.add('home-pending');
+ const dictionaries=mountLinguisticInstall(recent,{compact:true});
  const list=el('div','home-recent-list'),notice=el('p','panel-note');notice.setAttribute('role','status');notice.hidden=true;
  recent.append(list,notice);list.hidden=true;
  const tell=message=>{notice.textContent=message;notice.hidden=!message};
@@ -184,9 +185,9 @@ function showHome(initial=false){
    }
    list.hidden=!list.childElementCount;
   }catch{if(recent.isConnected){tell('Не удалось загрузить недавние истории.');const retry=button('Повторить',()=>void load());list.append(retry);list.hidden=false}}
-  finally{loading?.end()}
  }
- void load();
+ // Both independent home widgets settle before revealing the lower content.
+ Promise.allSettled([dictionaries,load()]).then(()=>{if(demo?.isConnected)demo.classList.remove('home-pending');loading?.end()});
 }
 document.addEventListener('starlight:opening',e=>{selectedCharacter=null;$('character-defs').hidden=true;switchStory(e.detail?.id);$('story-title').textContent='Локальная история';$('story-state').textContent='ЗАГРУЗКА';$('story-subtitle').textContent='First Light · только чтение'});
 document.addEventListener('starlight:opened',e=>{const character=currentStory()?.identity?.character;selectedCharacter=character?{id:character}:null;$('character-defs').hidden=!character;$('story-title').textContent=e.detail.name;$('story-state').textContent=e.detail.working?'РАБОЧАЯ ИСТОРИЯ':'ЧТЕНИЕ';$('story-subtitle').textContent=e.detail.working?'Локальная рабочая история':'Исходный JSONL · без изменений'});

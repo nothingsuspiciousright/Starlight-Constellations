@@ -10,7 +10,8 @@ const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new HeightIndex([]),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
 const EPIGRAPH=72,ESTIMATE=520,KEY='starlight-position-v1';
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
-let scrollIdle=0,liveFrame=0,readingWindow=null,messageGap=12;
+let scrollIdle=0,liveFrame=0,readingWindow=null,messageGap=12,homeMotion=null,closingToHome=false;
+function cancelHomeMotion(){homeMotion?.cancel();homeMotion=null;closingToHome=false}
 const folds=new Set();
 const inlineDrafts=new Map();let eraseSelection=null,marginTarget=null,marginTimer=0;
 const selectionBox=textEl('div','selection-tools',''),marginBox=textEl('div','margin-popover','');selectionBox.hidden=marginBox.hidden=true;document.body.append(selectionBox,marginBox);
@@ -422,7 +423,7 @@ function jump(id){
 }
 export function openHistory(f,options=null){
  if(!(f instanceof File))return;
- save();epoch++;worker?.terminate();reset();working=options;configureDisplay();initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').hidden=false;$('cancel').disabled=false;
+ cancelHomeMotion();save();epoch++;worker?.terminate();reset();working=options;configureDisplay();initialAnchor=options?.anchor??null;document.dispatchEvent(new CustomEvent('starlight:opening',{detail:{working:!!options,id:options?.id??null}}));started=performance.now();metrics=freshMetrics();$('file').value='';$('cancel').hidden=false;$('cancel').disabled=false;
  worker=new Worker('/reader-worker.js',{type:'module'});
  worker.onerror=e=>{status.classList.remove('quiet-status');status.textContent='Ошибка чтения: '+e.message;pending.clear();readingWindow=null};
  worker.onmessage=({data:m})=>{
@@ -461,8 +462,20 @@ mode.addEventListener('change',setMode);$('book-toggle').onclick=()=>{mode.value
 try{const saved=localStorage.getItem('starlight-reading-mode');if(['story','raw','book'].includes(saved))mode.value=saved}catch{}setMode();
 function configureDisplay(){clearRegexNotice();const target=epoch;display.configure(working?.preset??null,!!working?.id&&!working?.assistant).then(ok=>{if(ok&&target===epoch){for(const row of cache.values())delete row.displayText;for(const [id,node] of nodes){const row=liveRow(id)||cache.get(id);if(row&&node.dataset.temporary!=='true')replaceRow(id,row)}schedule()}})}
 document.addEventListener('starlight:display-rules',configureDisplay);
-export function closeHistory(character=null){save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').hidden=true;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent=character?'Новая история · '+character.name:'История закрыта. Исходный файл не изменён.';document.dispatchEvent(new CustomEvent('starlight:closed',{detail:{character}}))}
-$('cancel').onclick=()=>closeHistory();
+export function closeHistory(character=null){cancelHomeMotion();save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').hidden=true;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent=character?'Новая история · '+character.name:'История закрыта. Исходный файл не изменён.';document.dispatchEvent(new CustomEvent('starlight:closed',{detail:{character}}))}
+$('cancel').onclick=()=>{
+ if(closingToHome)return;
+ if(document.body.dataset.reader!=='open'||document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof view.animate!=='function'){closeHistory();return}
+ // Fade only the existing reading surface, never animate its scroll geometry.
+ closingToHome=true;$('cancel').disabled=true;const ticket=epoch;
+ homeMotion?.cancel();const outgoing=view.animate([{opacity:1},{opacity:.08}],{duration:115,easing:'ease-in',fill:'forwards'});homeMotion=outgoing;
+ outgoing.finished.then(()=>{
+  if(homeMotion!==outgoing||ticket!==epoch)return;
+  closeHistory();
+  const incoming=view.animate([{opacity:.08},{opacity:1}],{duration:210,easing:'cubic-bezier(.18,.78,.28,1)'});
+  homeMotion=incoming;incoming.onfinish=()=>{if(homeMotion===incoming)homeMotion=null};
+ }).catch(()=>{if(homeMotion===outgoing){homeMotion=null;closingToHome=false;if(ticket===epoch)$('cancel').disabled=false}});
+};
 window.addEventListener('pagehide',save);
 function diagnosticReport(){return {version:'0.4.0-dev.4',messages:count,viewport:{width:view.clientWidth,height:view.clientHeight},logicalHeight:prefix.at(count)||0,physicalHeight:canvas.offsetHeight,segmented:!!segment?.segmented,...metrics,heapBytes:performance.memory?.usedJSHeapSize??null,userAgent:navigator.userAgent}}
 $('report').onclick=()=>{

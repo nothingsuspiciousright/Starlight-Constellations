@@ -30,5 +30,5 @@ export function mountLinguisticInstall(host,{compact=false}={}){
   }catch(e){status.textContent=controller.signal.aborted?'Загрузка отменена · можно повторить':e.message}
   finally{cancel.remove();loader.end();active=null;pruneMounts();for(const c of mounted.keys())for(const b of c.querySelectorAll('button'))b.disabled=false;document.dispatchEvent(new CustomEvent('starlight:linguistics-installed'))}
  }
- if(compact){download.hidden=local.hidden=true;status.textContent='Проверяем словари…'}pruneMounts();mounted.set(card,refresh);void refresh();
+ if(compact){download.hidden=local.hidden=true;status.textContent='Проверяем словари…'}pruneMounts();mounted.set(card,refresh);return refresh();
 }
