@@ -186,3 +186,17 @@ test('identity autosave flushes a facet edit on immediate back and keeps the edi
  const updated=await (await page.request.get('/api/identity/'+card.id)).json();expect(updated.facets[0].description).toBe('Last change');
  await page.getByRole('button',{name:'Открыть '+name,exact:true}).click();await expect(page.getByLabel('Описание Facet')).toHaveValue('Last change');
 });
+
+ test('last persona and facet persist after reload and are inherited by new RP chats',async({page})=>{
+ await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Remember '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
+ const name='Persistent '+randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const p=await (await page.request.post('/api/identity',{headers,data:{kind:'persona',name,description:'Original',facets:[{name:'Remembered facet',description:'Facet text'}]}})).json();
+ await page.locator('#quick-persona').click();await page.getByRole('searchbox',{name:'Поиск персоны'}).fill(name);await page.getByRole('button',{name:'Выбрать персону '+name,exact:true}).click();await page.locator('#persona-popover').getByRole('button',{name:'Remembered facet',exact:true}).click();
+ await expect(page.locator('#quick-persona')).toHaveAttribute('title',/^Remembered facet · быстрый выбор$/);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-last-persona-v1')))).toEqual({persona:p.id,facet:p.facets[0].id});
+ await page.reload();await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill('Inherited '+randomUUID());await page.locator('#narrative-text').fill('New opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('New opening');
+ await expect(page.locator('#quick-persona')).toHaveAttribute('title',/^Remembered facet · быстрый выбор$/);
+ await page.locator('#quick-persona').click();await page.getByRole('button',{name:'Без персоны',exact:true}).click();await expect(page.locator('#quick-persona')).toHaveAttribute('title',/^Персона не выбрана/);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-last-persona-v1')))).toEqual({persona:null,facet:null});
+ });

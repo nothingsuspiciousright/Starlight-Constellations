@@ -179,7 +179,7 @@ export function mountIdentity(parent,mode,options={}){
    const refs=[];for(const h of hashes){const wrap=el('div','identity-ref');wrap.append(image(h));refs.push([h,checkbox(wrap,'Включить в будущий запрос',b.media?.includes(h))]);media.append(wrap)}
    collect=()=>({...b,media:refs.filter(x=>x[1].checked).map(x=>x[0])});
   }
-  const save=button('Сохранить привязку',guard(async()=>{save.disabled=true;try{await root.starlightFlush?.();await bindStory(story,collect());if(personaItem){host.replaceChildren();renderBinding(host,personaItem)}else await refresh();tell('Привязка сохранена для этой истории')}finally{save.disabled=false}}));
+  const save=button('Сохранить привязку',guard(async()=>{save.disabled=true;try{await root.starlightFlush?.();await bindStory(story,collect(),{rememberPersona:mode==='persona'&&!!personaItem});if(personaItem){host.replaceChildren();renderBinding(host,personaItem)}else await refresh();tell('Привязка сохранена для этой истории')}finally{save.disabled=false}}));
   card.append(save);
   if(mode==='persona'&&personaItem&&b.persona===personaItem.id){
    const d=el('details','panel-card');d.append(el('summary','','✧ Переименовать в истории'));card.append(d);

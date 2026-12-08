@@ -37,7 +37,21 @@ export async function renameUserHistory(expected,from,to,first,last){
  if(!await operation({op:'rename-user-history',from,to,first,last},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось переименовать сообщения. Проверьте статус истории.');
  return currentStory()
 }
-export async function bindStory(expected,binding){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');return currentStory()}
+// Remember explicit persona choices independently of chat revisions and RP preset settings.
+const lastPersonaKey='starlight-last-persona-v1';
+const personaIdOK=value=>typeof value==='string'&&/^[a-f0-9]{32}$/.test(value);
+function lastPersona(){try{const value=JSON.parse(localStorage.getItem(lastPersonaKey)||'null');return value&&(value.persona===null||personaIdOK(value.persona))&&(value.facet===null||personaIdOK(value.facet))&&(!value.facet||value.persona)?value:null}catch{return null}}
+function rememberLastPersona(binding){try{localStorage.setItem(lastPersonaKey,JSON.stringify({persona:binding?.persona??null,facet:binding?.facet??null}))}catch(e){console.warn('Could not persist last persona',e)}}
+async function newStoryPersona(){
+ const saved=lastPersona();if(!saved?.persona)return {};
+ const response=await fetch('/api/identity/'+saved.persona);
+ if(response.status===404){rememberLastPersona(null);return {}}
+ if(!response.ok)throw Error('Не удалось проверить последнюю персону');
+ const value=await response.json();
+ if(value.kind!=='persona'||value.deleted||saved.facet&&!value.facets?.some(f=>f.id===saved.facet)){rememberLastPersona(null);return {}}
+ return {persona:saved.persona,facet:saved.facet};
+}
+export async function bindStory(expected,binding,{rememberPersona=false}={}){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');const saved=currentStory();if(rememberPersona||(expected.identity?.persona??null)!==(saved.identity?.persona??null)||(expected.identity?.facet??null)!==(saved.identity?.facet??null))rememberLastPersona(saved.identity);return saved}
 
 const draft=$('narrative-draft'),tools=$('narrative-tools'),send=$('narrative-send'),dialog=$('narrative-dialog');
 const quickReplyButton=$('quick-replies-toggle');
@@ -72,9 +86,9 @@ async function openPersonas(){
  const facetHost=el('div','persona-quick-facets');let saving=false;
  async function choose(persona,facet){
   if(!still()||saving||locked)return;
-  if((binding.persona??null)===persona&&(binding.facet??null)===facet){closePersonas();return}
+  if((binding.persona??null)===persona&&(binding.facet??null)===facet){rememberLastPersona(binding);closePersonas();return}
   saving=true;for(const b of personaContent.querySelectorAll('button'))b.disabled=true;status.textContent='Сохранение…';
-  try{await bindStory(expected,{...binding,persona,facet});closePersonas()}catch(e){if(still()){status.textContent=e.message;for(const b of personaContent.querySelectorAll('button'))b.disabled=locked;saving=false}}
+  try{await bindStory(expected,{...binding,persona,facet},{rememberPersona:true});closePersonas()}catch(e){if(still()){status.textContent=e.message;for(const b of personaContent.querySelectorAll('button'))b.disabled=locked;saving=false}}
  }
  function showFacets(item){facetHost.replaceChildren();if(!item.facets?.length){choose(item.id,null);return}
   facetHost.append(el('p','persona-quick-status',item.name+' · воплощение'));
@@ -204,7 +218,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft(true);const saved=await readDraft(id);if(ticket!==serial||!guard())return false;saveDraft(true);draftState=saved;draft.value=saved.text;$('narrative-role').value=saved.role==='assistant'?'assistant':'user';draft.title=''}
  if(active?.id!==id){marks=new Map();marksSerial++;failedVault=null;if($('recovery-vault-notice'))$('recovery-vault-notice').hidden=true}
- active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();refreshMarks(id);void refreshVaultNotice();return true;
+ active=v;activePersona=identities.user??null;if(!v.assistant&&links.persona&&identities.user&&lastPersona()===null)rememberLastPersona(links);opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();refreshMarks(id);void refreshVaultNotice();return true;
 }
 async function adoptRevision(a,revision,ticket,identityChanged=false){
  let delta;try{delta=await(await api('/'+a.id+'/delta?base='+a.revision+'&revision='+revision)).json()}catch{return null}
@@ -429,7 +443,7 @@ $('narrative-refresh').onclick=async()=>{if(!active||busy)return;try{await openS
 export async function createFromImport(entry,guard,close){const existing=(await(await api('')).json()).stories.find(s=>s.source===entry.id&&!s.parent);const v=existing??await(await api('',{source:entry.id,title:entry.displayTitle.replace(/\.jsonl$/i,'')})).json();if(guard()&&await openStory(v.id,0,guard))close()}
 export function mountStories(parent,close,{query='',sort='recent'}={}){
  const root=el('section','working-list'),status=el('p','library-status','Загрузка историй…'),list=el('div','working-list');
- const create=button('＋ Новая история',async()=>{const v=await ask('Новая история',{name:'Новая история',value:'',note:'Введи первое сообщение рассказчика.'});if(!v||!root.isConnected)return;try{const created=await(await api('',{...v,role:'assistant'})).json();if(root.isConnected&&await openStory(created.id,0,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}});create.className='arcana-primary';root.append(el('h3','panel-section','✧ Истории'),create,status,list);
+ const create=button('＋ Новая история',async()=>{const v=await ask('Новая история',{name:'Новая история',value:'',note:'Введи первое сообщение рассказчика.'});if(!v||!root.isConnected)return;try{const binding=await newStoryPersona();const created=await(await api('',{...v,role:'assistant',...(binding.persona?{binding}:{})})).json();if(root.isConnected&&await openStory(created.id,0,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}});create.className='arcana-primary';root.append(el('h3','panel-section','✧ Истории'),create,status,list);
  parent.append(root);const pager=el('div','library-bar');root.append(pager);let pageSeq=0;status.setAttribute('role','status');status.setAttribute('aria-atomic','true');status.dataset.state='loading';
  async function loadPage(offset=0){const seq=++pageSeq;status.dataset.state='loading';status.textContent='Загрузка историй…';try{const [data,cards]=await Promise.all([api('/page?'+new URLSearchParams({query,sort,offset:String(offset),limit:'24'})).then(r=>r.json()),fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}))]);if(!root.isConnected||seq!==pageSeq)return;const stories=data.stories;list.replaceChildren();pager.replaceChildren();status.textContent=data.total+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');status.dataset.state=data.warnings?'warning':'ready';if(!stories.length)list.append(el('p','panel-empty',query.trim()?'Ничего не найдено.':'Здесь появятся твои истории. Создай новую или импортируй JSONL.'));
  list.classList.add('grimoire-grid');const byId=new Map((cards.items??[]).map(x=>[x.id,x]));if(!root.isConnected||seq!==pageSeq)return;
@@ -439,7 +453,7 @@ export function mountStories(parent,close,{query='',sort='recent'}={}){
 }
 sync();
 
-export async function createCharacterStory(character,title,text,guard=()=>true){const v=await(await api('',{title,text,empty:!text.trim(),role:'assistant',name:character.name,binding:{character:character.id}})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null}
+export async function createCharacterStory(character,title,text,guard=()=>true){const v=await(await api('',{title,text,empty:!text.trim(),role:'assistant',name:character.name,binding:{character:character.id,...await newStoryPersona()}})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null}
 // Shared fresh-chat action. Never copy messages or mutate the source story.
 export async function createEmptyCharacterStory(characterId,guard=()=>true){
  if(!characterId||!guard())return null;
