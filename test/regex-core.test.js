@@ -93,3 +93,9 @@ test('ST literal and raw regex syntax preserve complex escaped markup patterns',
  assert.equal(projectScripts('<note>Moon</note>',[raw],{mode:'display'}).text,'Moon');
  assert.equal(projectScripts('Moon',[rule('/moon/gi','star',{markdownOnly:true})],{mode:'display'}).text,'star');
 });
+
+test('display progress reports only eligible rules in execution order',()=>{
+ const calls=[],rules=[rule('/moon/g','star',{id:'display-one',markdownOnly:true}),rule('/star/g','other',{id:'prompt',promptOnly:true}),rule('/star/g','silver',{id:'display-two',markdownOnly:true})];
+ const result=projectScripts('moon',rules,{mode:'display',onRuleStart:r=>calls.push(r.id)});
+ assert.equal(result.text,'silver');assert.deepEqual(calls,['display-one','display-two']);
+});
