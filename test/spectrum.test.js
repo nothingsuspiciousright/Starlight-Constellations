@@ -123,3 +123,16 @@ test('Macros 2 syntax: nested names, scoped arguments, shorthand and lazy fallba
  assert.equal(warnings.size,0);
  assert.equal(run('{{$setting = day}}'),'{{$setting = day}}');assert.equal(persistent.global.get('setting'),'night');assert.ok([...warnings].some(w=>w.includes('transaction')));
 });
+
+test('prompt regex gets context macros before history and draft projection',()=>{
+ const preset=defaultPreset();
+ preset.extensions.regex_scripts=[
+  {findRegex:'/CATALOG/g',replaceString:'{{model}} / {{charversion}} / {{lastmessageid}}',placement:[1,2],promptOnly:true},
+  {findRegex:'/{{charversion}}/g',replaceString:'edition',substituteRegex:2,placement:[2],promptOnly:true}
+ ];
+ const rows=[{mes:'CATALOG'},{is_user:true,mes:'CATALOG'}];
+ const result=compile({preset,rows,draft:'CATALOG',tokenizerModel:'fixture-model',character:{payload:{data:{name:'Librarian',character_version:'v2'}}}});
+ assert.equal(result.blocked,false);
+ assert.deepEqual(result.messages.filter(m=>m.role!=='system').map(m=>m.content),['fixture-model / edition / 1','fixture-model / v2 / 1','fixture-model / v2 / 1']);
+ assert.deepEqual(rows,[{mes:'CATALOG'},{is_user:true,mes:'CATALOG'}]);
+});
