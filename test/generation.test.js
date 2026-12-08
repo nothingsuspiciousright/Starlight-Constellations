@@ -379,3 +379,15 @@ test('opening swipes record the resolved persona and facet of each generation',a
  story=await generate({story:story.id,revision:story.revision,connection:config,mode:'regenerate'},signal(),()=>{});
  const row=(await history(n,story))[0];assert.deepEqual(row.extra.generation_identity,{persona:'Alba',facet:null,user:'Alba'});assert.equal(row.swipe_info[0].extra.generation_identity.facet,'Iris');assert.equal(row.mes,'Привет мир');
 });
+
+test('reply to an existing final user row appends exactly one assistant response',async t=>{
+ const {id,n,s,story}=await setup(t);
+ let v=await n.mutate(story.id,{revision:0,op:'append',role:'user',text:'Already saved user turn'});
+ assert.equal((await n.snapshot(v.id)).lastRole,'user');
+ const old=await history(n,v);let calls=0;
+ const generate=createGeneration(n,s,id,async(url,o)=>{calls++;const payload=JSON.parse(o.body);assert.equal(payload.messages.filter(m=>m.role==='user'&&m.content==='Already saved user turn').length,1);return success()});
+ v=await generate({story:v.id,revision:v.revision,connection:config,mode:'reply'},signal(),()=>{});
+ assert.equal(v.messages,old.length+1);assert.equal((await n.snapshot(v.id)).lastRole,'assistant');
+ const rows=await history(n,v);assert.deepEqual(rows.slice(0,-1),old);assert.equal(rows.at(-1).mes,'Привет мир');assert.equal(rows.at(-1).extra.generation_mode,'reply');
+ await assert.rejects(generate({story:v.id,revision:v.revision,connection:config,mode:'reply'},signal(),()=>{}),/Last message must be a user message/);assert.equal(calls,1);
+});

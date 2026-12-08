@@ -301,7 +301,7 @@ function liveRow(id){
  if(!live)return null;
  const s=live,base=s.base??cache.get(sourceCount-1);
  if(s.kind==='send'&&id===sourceCount)return {id,role:'user',name:working?.names?.user||'You',text:s.draft,date:s.date,model:'',valid:[],chosen:0,temporary:true};
- const target=s.kind==='opening'?0:s.kind==='send'?sourceCount+1:sourceCount-1;if(id!==target)return null;
+ const target=s.kind==='opening'?0:s.kind==='send'?sourceCount+1:s.kind==='reply'?sourceCount:sourceCount-1;if(id!==target)return null;
  const text=(s.kind==='continue'?(base?.text??''):'')+s.text;
  return {id,role:'assistant',name:working?.names?.assistant||(base?.role==='assistant'?base.name:'Narrator'),text,date:s.date,model:s.model,valid:[],chosen:(base?.chosen??0)+1,temporary:true,failure:s.failure,recoverable:s.recoverable===true};
 }
@@ -311,13 +311,13 @@ export function beginLive(kind,draft,model){
  discardLive(false);
  const anchor=captureAnchor(prefix,logicalTop()),oldHeights=heights;
  live={kind,draft,model,text:'',failure:'',date:new Date().toISOString(),base:cache.get(sourceCount-1),anchor,originalHeights:oldHeights.slice(),folds:new Set()};
- count=sourceCount+(kind==='opening'?1:kind==='send'?2:0);heights=new Float64Array(count);heights.set(oldHeights);if(kind==='send'){heights[sourceCount]=140+(sourceCount===0?EPIGRAPH:0);heights[sourceCount+1]=160}else if(kind==='opening'){heights[0]=160+EPIGRAPH}else{heights[count-1]=160;remove(count-1)}
+ count=sourceCount+(kind==='opening'||kind==='reply'?1:kind==='send'?2:0);heights=new Float64Array(count);heights.set(oldHeights);if(kind==='send'){heights[sourceCount]=140+(sourceCount===0?EPIGRAPH:0);heights[sourceCount+1]=160}else if(kind==='opening'){heights[0]=160+EPIGRAPH}else if(kind==='reply'){heights[sourceCount]=160}else{heights[count-1]=160;remove(count-1)}
  prefix=new HeightIndex(heights);restore=null;signature='';$('number').max=count;place(tailTop());positionNodes();schedule();return true;
 }
 export function updateLive(text,model,failure='',recoverable=false){
  if(!live)return;const nextModel=model||live.model;if(live.text===text&&live.model===nextModel&&live.failure===failure&&live.recoverable===recoverable)return;live.text=text;live.model=nextModel;live.failure=failure;live.recoverable=recoverable;
- const id=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:sourceCount-1,node=nodes.get(id);
- if(!liveFrame)liveFrame=requestAnimationFrame(()=>{liveFrame=0;if(!live)return;const target=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:sourceCount-1,n=nodes.get(target);if(n?.updateLive)n.updateLive(liveRow(target));else if(n)remove(target);schedule()});
+ const id=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:live.kind==='reply'?sourceCount:sourceCount-1,node=nodes.get(id);
+ if(!liveFrame)liveFrame=requestAnimationFrame(()=>{liveFrame=0;if(!live)return;const target=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:live.kind==='reply'?sourceCount:sourceCount-1,n=nodes.get(target);if(n?.updateLive)n.updateLive(liveRow(target));else if(n)remove(target);schedule()});
  if(!node)schedule();
 }
 export function patchHistory(delta,options={}){
@@ -332,8 +332,8 @@ export function patchHistory(delta,options={}){
 }
 export function liveAnchor(fallback){return live&&sourceCount>0&&!nearTail()?Math.min(sourceCount-1,rowAt(prefix,logicalTop())):fallback}
 export function discardLive(restorePosition=true){
- if(!live)return;cancelAnimationFrame(liveFrame);liveFrame=0;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===sourceCount-1&&s.kind!=='send')remove(id);
- count=sourceCount;const next=heights.slice(0,count);if(count&&s.kind!=='send'&&s.kind!=='opening')next[count-1]=s.originalHeights[count-1];heights=next;prefix=new HeightIndex(heights);signature='';restore=null;$('number').max=count;
+ if(!live)return;cancelAnimationFrame(liveFrame);liveFrame=0;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===sourceCount-1&&!['send','reply'].includes(s.kind))remove(id);
+ count=sourceCount;const next=heights.slice(0,count);if(count&&!['send','opening','reply'].includes(s.kind))next[count-1]=s.originalHeights[count-1];heights=next;prefix=new HeightIndex(heights);signature='';restore=null;$('number').max=count;
  if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
 }
 // Left advances (or regenerates at the terminal row); right goes back.

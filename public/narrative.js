@@ -208,7 +208,7 @@ function sync(){
  }
  brandTitle.disabled=!active||busy;brandTitle.title=active?'Переименовать чат · '+title:'Starlight Constellations';
  document.body.dataset.assistant=active?.assistant?'on':'off';const enabled=!!active,connection=active?selectedConnection(active.id):null;tools.hidden=!enabled;quickReplyButton.hidden=!enabled||!quickRepliesEnabled();quickReplyButton.disabled=!enabled||busy||!quickRepliesEnabled();if(!enabled||busy||!quickRepliesEnabled())quickReplyMenu.close();draft.disabled=!enabled||busy;send.disabled=!enabled||busy;draft.placeholder=enabled?(connection?'Продолжение истории…':'Добавить сообщение вручную…'):'Открой историю…';
- draft.setAttribute('aria-label',enabled?'Черновик сообщения':'Поле ввода сообщения');send.setAttribute('aria-label',enabled?(connection?'Отправить модели':'Добавить сообщение'):'Отправить — пока недоступно');send.title=connection?'Отправить модели '+connection.model:enabled?'Сохранить сообщение без API':'Открой историю';stop.hidden=!generation;send.hidden=!!generation;$('generation-repeat').hidden=$('generation-continue').hidden=!connection||!active?.messages;$('generation-repeat').disabled=$('generation-continue').disabled=$('generation-manual').disabled=busy||!enabled;
+ draft.setAttribute('aria-label',enabled?'Черновик сообщения':'Поле ввода сообщения');send.setAttribute('aria-label',enabled?(connection?'Отправить модели':'Добавить сообщение'):'Отправить — пока недоступно');send.title=connection?'Отправить модели '+connection.model:enabled?'Сохранить сообщение без API':'Открой историю';stop.hidden=!generation;send.hidden=!!generation;$('generation-repeat').hidden=$('generation-continue').hidden=!connection||active?.lastRole!=='assistant';$('generation-repeat').disabled=$('generation-continue').disabled=$('generation-manual').disabled=busy||!enabled;
  $('composer-status').textContent=enabled?(connection?connection.model:'Ручное редактирование')+(active.chronicleNotice==='draft-ready'?' · ✧ том готов':''):'Только чтение';
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
  for(const id of ['narrative-clone','narrative-rename','narrative-refresh','narrative-role'])$(id).disabled=busy||!enabled;
@@ -319,11 +319,13 @@ async function generate(mode,clearCommand=false){
  if(hasPendingIdentityEdits()){const expected=active;try{await flushIdentityEdits()}catch(e){$('status').textContent='Правки карточки не сохранены: '+e.message;return}if(active?.id!==expected.id||busy)return}
  const a=active,config=selectedConnection(a.id),value=draft.value;
  if(!config||mode==='send'&&!value.trim()||mode==='opening'&&(a.messages!==0||a.assistant))return;
+ if(mode==='reply'&&a.lastRole!=='user'){commandStatus('Последнее сообщение должно принадлежать игроку.');return}
+ if(['regenerate','continue'].includes(mode)&&a.lastRole!=='assistant'){commandStatus('Нет последнего ответа рассказчика. Нажми астролябию для ответа на сохранённую реплику.');return}
  
  // Explicit permission per call, separate from the profile's capability switch.
  const count=a.identity?.media?.length??0;
  if(config.media&&count>0&&!window.confirm('Отправить '+count+' выбранных изображений вместе с контекстом на '+new URL(config.endpoint).host+'?'))return;
- if(!beginLive(mode,value,config.model))return;
+ if(!beginLive(mode,value,config.model)){commandStatus('История ещё не готова к генерации.');return}
  armChime();const magic=prepareMagic(a,mode);
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
  let saved=null,partial='',shown=0,model=config.model,pendingFrame=0,vaultId=null;failedVault=null;
@@ -333,7 +335,7 @@ async function generate(mode,clearCommand=false){
  let recoveryTicket=ticket;
  async function recoverSaved(){
   if(!valid())return false;
-  try{const adopted=await adoptRevision(a,saved.revision,ticket);if(adopted!==null)return adopted;if(!valid())return false;recoveryTicket=serial+1;return await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:a.messages-1),()=>active?.id===a.id)}catch{return false}
+  try{const adopted=await adoptRevision(a,saved.revision,ticket);if(adopted!==null)return adopted;if(!valid())return false;recoveryTicket=serial+1;return await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:mode==='reply'?a.messages:a.messages-1),()=>active?.id===a.id)}catch{return false}
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
@@ -419,7 +421,7 @@ export function mountRecoveryVault(parent,close){
      if(continuation&&!selectedConnection(v.story))throw Error('Выбери подключение для Continue');
      if(active?.id!==v.story||active.revision!==v.revision){if(!await openStory(v.story,null,live))throw Error('Не удалось открыть историю')}
      if(!live()||active?.revision!==v.revision)return;
-     const anchor=v.mode==='opening'?0:v.mode==='send'?active.messages+1:active.messages-1;
+     const anchor=v.mode==='opening'?0:v.mode==='send'?active.messages+1:v.mode==='reply'?active.messages:active.messages-1;
      if(!await restoreVaultHere(v,undefined,anchor))throw Error($('status').textContent||'Не удалось восстановить');
      close();if(continuation)await continueRestored(v.story);
     };
@@ -433,7 +435,7 @@ export function mountRecoveryVault(parent,close){
 }
 function commandStatus(text){$('status').classList.remove('quiet-status');$('status').textContent=text}
 async function dispatchSend(){
- if(!active||busy)return;const original=draft.value,cmd=parseCommand(original),story=currentStory(),config=selectedConnection(story.id);const still=()=>active?.id===story.id&&active.revision===story.revision&&!busy&&draft.value===original;const normal=()=>config?generate('send'):manualSend();if(!cmd)return normal();
+ if(!active||busy)return;const original=draft.value,cmd=parseCommand(original),story=currentStory(),config=selectedConnection(story.id);const still=()=>active?.id===story.id&&active.revision===story.revision&&!busy&&draft.value===original;const normal=()=>{if(!config)return manualSend();if(draft.value.trim())return generate('send');if(active.lastRole==='user')return generate('reply');if(!active.messages&&!active.assistant&&active.identity?.character)return generate('opening');commandStatus('Напиши сообщение или выбери повтор/продолжение ответа.')};if(!cmd)return normal();
  const {name,arg}=cmd;const noArg=()=>{if(arg.trim())throw Error('Команда не принимает аргументы');};const clearIf=()=>{if(active?.id===story.id&&draft.value===original)draftText('')};
  try{
   if(name==='literal'){draftText(arg);return normal()}
