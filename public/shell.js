@@ -132,7 +132,7 @@ function show(id,remember=true,diagnostic=null){
  if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id,opening=!panel.open,previousScroll=!opening&&!switching?content.scrollTop:0;panelEpoch++;panelMotion?.cancel();panelMotion=null;
  if(!panel.open)panelTrail.length=0;else if(switching&&!returningPanel&&panelDescriptor){panelTrail.push({...panelDescriptor,scroll:content.scrollTop});if(panelTrail.length>12)panelTrail.shift()}panelDescriptor={id,diagnostic};
  delete content.dataset.velvetScroll;delete content.dataset.panelPending;content.removeAttribute('aria-busy');content.replaceChildren();panel.dataset.section=id;$('panel-kicker').textContent=id==='appearance'?'APPEARANCE STUDIO':id==='library'?'CELESTIAL LIBRARY · LOCAL':'STARLIGHT CONSTELLATIONS';$('panel-title').textContent=id==='appearance'?'Appearance Studio':catalog[id];$('panel-title').title=$('panel-title').textContent;
- const staged=['regex','prompt','observatory','providers'].includes(id);const ready=[];let placeholder=null;
+ const staged=['regex','prompt','observatory','providers','migration'].includes(id);const ready=[];let placeholder=null;
  if(staged){content.dataset.panelPending='true';content.setAttribute('aria-busy','true');placeholder=el('p','panel-note panel-loading-label','Загрузка…');placeholder.setAttribute('role','status');content.append(placeholder)}
  if(id==='appearance')appearance();else{
  
@@ -145,7 +145,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='summary')mountSummary(content,()=>show('providers',false),()=>show('palimpest',false));
  if(id==='providers')ready.push(mountConnections(content,currentStory()));
  if(id==='observatory'){ready.push(mountObservatory(content,currentStory()));realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
- if(id==='migration')mountMigration(content);
+ if(id==='migration')ready.push(mountMigration(content));
  if(id==='backup')mountBackups(content,()=>show('migration',false));
  if(id==='search')mountSceneFinder(content,()=>panel.close());
  if(id==='luminance')mountStoryLuminance(content,()=>panel.close());
@@ -165,7 +165,7 @@ function show(id,remember=true,diagnostic=null){
  }
  if(opening)panel.showModal();content.scrollTop=previousScroll;
  if(staged){const ticket=panelEpoch;Promise.allSettled(ready).then(()=>{if(ticket!==panelEpoch||!panel.open||panel.dataset.section!==id)return;placeholder?.remove();delete content.dataset.panelPending;content.removeAttribute('aria-busy');if(!restorePanelPosition(content))content.scrollTop=previousScroll;const target=id==='regex'?content.querySelector('.regex-diagnostic-target'):null;if(diagnostic?.length&&target)target.scrollIntoView({block:'center',behavior:'instant'})})}
- if(switching||opening){$('panel-title').focus({preventScroll:true});if(!['character','persona','gallery','lore','library','memory','palimpest','summary','regex','observatory','characterChats','luminance','prompt','providers'].includes(id)&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof content.animate==='function'){const a=content.animate([{opacity:.64},{opacity:1}],{duration:180,easing:'cubic-bezier(.18,.78,.28,1)'});panelMotion=a;a.onfinish=()=>{if(panelMotion===a)panelMotion=null}}}
+ if(switching||opening){$('panel-title').focus({preventScroll:true});if(!['character','persona','gallery','lore','library','memory','palimpest','summary','regex','observatory','characterChats','luminance','prompt','providers','migration'].includes(id)&&document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof content.animate==='function'){const a=content.animate([{opacity:.64},{opacity:1}],{duration:180,easing:'cubic-bezier(.18,.78,.28,1)'});panelMotion=a;a.onfinish=()=>{if(panelMotion===a)panelMotion=null}}}
 }
 for(const event of ['pointerdown','wheel','touchstart','keydown'])content.addEventListener(event,()=>{delete content.dataset.velvetScroll},{passive:true});
 const nav=$('desktop-nav');function paintDesktopNav(){nav.replaceChildren();for(const [name,items] of groups){const visible=items;if(!visible.length)continue;nav.append(el('div','nav-group',name));for(const [key,glyph,label] of visible){const b=button('',()=>show(key),'nav-item');b.dataset.shortcut=key;b.dataset.shortcutGroup=name;b.append(key==='persona'?el('span','persona-star-glyph'):el('span','',glyph),el('span','',label),el('small','','›'));nav.append(b)}}}paintDesktopNav();initWorkspace();

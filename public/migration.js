@@ -32,7 +32,7 @@ export function mountMigration(host){
   }catch(e){libraryStatus.dataset.audit='error';libraryStatus.textContent=e.message;for(const b of libraryList.querySelectorAll('button'))b.disabled=false}
   finally{loader.end();busy=false}
  }
- refreshLibraries();
+ const initialLoad=refreshLibraries();
  const invalidate=()=>{approved=null;snapshot.disabled=true};
  path.addEventListener('input',()=>{invalidate();profile.hidden=true;profile.replaceChildren();results.replaceChildren()});profile.onchange=invalidate;
  let navigation=0;
@@ -130,4 +130,5 @@ export function mountMigration(host){
    alert('Данные добавлены. Пропущено из-за лимитов: '+skipped+'. Не разрешённых профилей: '+(v.unresolvedProfiles?.length??0)+'. Страница будет обновлена.');location.reload();
   }catch(e){results.append(el('p','panel-note',e.message))}
  };
+ return initialLoad;
 }
