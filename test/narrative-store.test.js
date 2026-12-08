@@ -103,3 +103,13 @@ test('last chat preview uses selected final revision and not earlier rows',async
  v=await story.mutate(v.id,{revision:v.revision,op:'alternate',message:final,text:'Selected alternative'});assert.equal((await story.lastChatRow(v)).mes,'Selected alternative');
  v=await story.mutate(v.id,{revision:v.revision,op:'undo'});assert.equal((await story.lastChatRow(v)).mes,'Second');
 });
+
+test('chat card favorite and recoverable trash preserve history and export',async t=>{
+ const {story,data,lib}=await setup(t);let v=await story.create({title:'Chat',text:'First',role:'assistant'});
+ const before=await exported(story,v.id,v.revision),id=v.id,updated=v.updatedAt;
+ v=await story.mutate(id,{revision:v.revision,op:'story-favorite',favorite:true});assert.equal(v.favorite,true);assert.equal(v.updatedAt,updated);
+ v=await story.mutate(id,{revision:v.revision,op:'story-trash'});assert.equal(v.trashed,true);assert.equal((await story.list()).stories.length,0);assert.equal((await story.list({trash:true})).stories[0].id,id);
+ await assert.rejects(story.mutate(id,{revision:v.revision,op:'append',text:'No'}),e=>e.status===409);
+ const restarted=createNarrative(data,lib);v=await restarted.mutate(id,{revision:v.revision,op:'story-restore'});assert.equal(v.trashed,false);assert.equal(v.favorite,true);assert.equal(await exported(restarted,id,v.revision),before);
+ let plain='';for await(const chunk of restarted.exportText(id,v.revision))plain+=chunk;assert.equal(plain,'Narrator: First\n\n');
+});

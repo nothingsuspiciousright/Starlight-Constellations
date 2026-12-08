@@ -190,6 +190,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  if(generation&&active?.id!==id){generation.controller.abort();discardLive(false)}
  const ticket=++serial;
  let v=await(await api('/'+id)).json();
+ if(v.trashed)throw Error('Чат находится в корзине. Сначала восстановите его.');
  if(v.lazy){if(ticket!==serial||!guard())return false;const loader=beginLoading('✧ Архив истории',{detail:'Подготавливаю рабочую историю…'});try{v=await(await api('/'+id+'/materialize',{})).json()}finally{loader.end()}if(ticket!==serial||!guard())return false}
  const links=v.identity||{};
  const [blob,identities]=await Promise.all([(await api('/'+id+'/jsonl?revision='+v.revision)).blob(),Promise.all([['assistant',links.character],['user',links.persona]].filter(([,id])=>id).map(async([role,id])=>{try{const res=await fetch('/api/identity/'+id);if(!res.ok)return [];const data=await res.json();return [role,{portrait:role==='user'?facetPortrait(data,links.facet):data.portrait,name:(role==='user'?data.facets?.find(f=>f.id===links.facet)?.name:null)||data.name}]}catch{return []}})).then(entries=>Object.fromEntries(entries.filter(x=>x.length===2)))]);
@@ -353,23 +354,49 @@ export async function createCharacterStory(character,title,text,guard=()=>true){
 export async function createAssistantStory(title,guard=()=>true){
  const v=await(await api('',{title,assistant:true})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null;
 }
-export async function characterStoriesPage(characterId,offset=0,limit=24,preview=false){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit),...(preview?{preview:'1'}:{})}))).json()}
+export async function characterStoriesPage(characterId,offset=0,limit=24,preview=false,options={}){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit),...(preview?{preview:'1'}:{}),...(options.trash?{trash:'1'}:{}),...(options.favorites?{favorites:'1'}:{})}))).json()}
+const chatIcons={bookmark:'M5 2.5h10v17l-5-3.5-5 3.5z M10 5.5l1.1 2.4 2.6 1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1z',rename:'M4 14.5 3 18l3.5-1L16 7.5 12.5 4z M11 5.5 14.5 9 M13 3.5l1-1 3.5 3.5-1 1',jsonl:'M3 2.5h8l4 4v6 M11 2.5v4h4 M3 2.5v15h7 M11 13h7m-3-3 3 3-3 3',txt:'M4 2.5h8l4 4v11H4z M12 2.5v4h4 M7 10h6M7 13h6M7 15.5h4',trash:'M3.5 5h13M7 5V2.5h6V5M5 5l1 12.5h8L15 5M8 8v6m4-6v6',restore:'M4 8a7 7 0 1 1 1 8 M4 3v5h5',messages:'M3 3h14v10H9l-4 4v-4H3z M6 8h.1m4 0h.1m4 0h.1'};
+function chatGlyph(kind){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.25');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');p.setAttribute('d',chatIcons[kind]);svg.append(p);return svg}
+function chatAction(kind,label,fn){const b=button('',fn);b.className='character-chat-action';b.title=label;b.setAttribute('aria-label',label);b.append(chatGlyph(kind));return b}
+function chatSize(n){if(!Number.isFinite(n))return '';return n>=1048576?(n/1048576).toFixed(2)+' MB':(n/1024).toFixed(1)+' KB'}
 export function mountCharacterChats(parent,characterId,close){
- const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar');root.append(status,list,nav);parent.append(root);let sequence=0;
+ const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar'),top=el('div','character-chat-top');let sequence=0,trash=false,acting=false;
+ const toggle=chatAction('trash','Корзина чатов',()=>{if(acting)return;trash=!trash;toggle.setAttribute('aria-pressed',String(trash));toggle.title=trash?'Вернуться к чатам':'Корзина чатов';toggle.setAttribute('aria-label',toggle.title);toggle.replaceChildren(chatGlyph(trash?'restore':'trash'));void load()});toggle.setAttribute('aria-pressed','false');top.append(status,toggle);root.append(top,list,nav);parent.append(root);
  const guard=()=>root.isConnected&&(!root.closest('dialog')||root.closest('dialog').open);
+ async function resolveStory(s){let v=await(await api('/'+s.id)).json();if(v.lazy)v=await(await api('/'+s.id+'/materialize',{})).json();return v}
+ async function act(s,offset,job){
+  if(acting||busy||!guard())return;acting=true;list.inert=nav.inert=true;status.textContent='Обработка…';
+  try{const v=await resolveStory(s);if(!guard())return;const changed=await job(v);if(changed&&guard())await load(offset);else if(guard())status.textContent='Готово'}
+  catch(e){if(guard())status.textContent=e.message}finally{acting=false;list.inert=nav.inert=false}
+ }
+ async function mutateCard(s,v,payload){
+  const a=active?.id===s.id?active:null,ticket=serial;
+  if(a&&a.revision!==v.revision)throw Error('Чат изменился. Обновите его перед действием.');
+  const result=await(await api('/'+s.id,{revision:v.revision,...payload})).json();
+  if(a&&active?.id===a.id&&ticket===serial){if(payload.op==='story-trash')closeHistory();else{const adopted=await adoptRevision(a,result.revision,ticket);if(adopted===null)await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id)}}
+  return result;
+ }
+ async function exportCard(s,offset,format){await act(s,offset,async v=>{const a=el('a');a.href='/api/stories/'+v.id+'/'+format+'?revision='+v.revision;a.download=v.title+'.'+format;document.body.append(a);a.click();a.remove();return false})}
  async function load(offset=0){
   const ticket=++sequence;status.textContent='Загрузка…';list.inert=nav.inert=true;
   try{
-   const data=await characterStoriesPage(characterId,offset,24,true);
+   const data=await characterStoriesPage(characterId,offset,24,true,{trash,favorites:!trash});
    if(!guard()||ticket!==sequence)return;
-   list.replaceChildren();nav.replaceChildren();status.textContent=data.total?data.total+' · чаты':'Пока нет чатов';
+   if(offset>0&&!data.stories.length){await load(Math.max(0,offset-24));return}
+   list.replaceChildren();nav.replaceChildren();status.textContent=data.total?data.total+' · '+(trash?'в корзине':'чаты'):(trash?'Корзина пуста':'Пока нет чатов');
    for(const s of data.stories){
-    const current=currentStory()?.id===s.id,b=button('',async()=>{if(current){close();return}b.disabled=true;try{if(await openStory(s.id,null,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{b.disabled=false}});
-    b.className='character-chat-row';
-    const heading=el('span','character-chat-heading'),title=el('span','character-chat-title',s.title),count=el('small','muted',s.messages+' сообщ.');
-    if(current){b.setAttribute('aria-current','true');heading.append(el('span','character-chat-mark','✧'))}heading.append(title,count);b.append(heading);
-    const excerpt=s.preview?.text||(!s.messages?'Пустой чат':s.preview?'Нет повествовательного текста':'Предпросмотр недоступен');
-    b.append(el('span','character-chat-preview'+(!s.preview?.text?' is-empty':''),excerpt));list.append(b);
+    const current=currentStory()?.id===s.id,card=el('article','character-chat-card'),b=button('',async()=>{if(acting||busy||trash)return;if(currentStory()?.id===s.id){close();return}b.disabled=true;try{if(await openStory(s.id,null,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{b.disabled=false}});b.className='character-chat-row';
+    if(current){card.classList.add('is-current');b.setAttribute('aria-current','true')}
+    const head=el('div','character-chat-card-head'),heading=el('span','character-chat-heading'),title=el('span','character-chat-title',s.title);
+    if(current)heading.append(el('span','character-chat-mark','✧'));heading.append(title);b.append(heading);if(trash)b.disabled=true;
+    const mark=chatAction(trash?'restore':'bookmark',trash?'Восстановить чат':s.favorite?'Убрать из избранного':'В избранное',()=>act(s,offset,async v=>{await mutateCard(s,v,trash?{op:'story-restore'}:{op:'story-favorite',favorite:!v.favorite});return true}));mark.classList.add('character-chat-bookmark');if(s.favorite&&!trash){mark.classList.add('is-favorite');mark.setAttribute('aria-pressed','true')}else if(!trash)mark.setAttribute('aria-pressed','false');
+    head.append(mark,b);if(!trash)head.append(chatAction('rename','Переименовать чат',async()=>{if(acting||busy)return;const input=await ask('Название истории',{name:s.title});if(input?.title.trim()&&guard())await act(s,offset,async v=>{await mutateCard(s,v,{op:'rename',title:input.title});return true})}));card.append(head);
+    const meta=el('div','character-chat-meta'),info=el('span','character-chat-info'),date=new Date(s.updatedAt);
+    if(Number.isFinite(date.getTime()))info.append(el('span','',date.toLocaleString('ru-RU',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})));
+    const size=chatSize(s.bytes);if(size)info.append(el('span','',size));const count=el('span','character-chat-count');count.append(chatGlyph('messages'),document.createTextNode(String(s.messages)));info.append(count);meta.append(info);
+    const actions=el('div','character-chat-actions');actions.append(chatAction('jsonl','Экспорт JSONL',()=>exportCard(s,offset,'jsonl')),chatAction('txt','Экспорт TXT',()=>exportCard(s,offset,'txt')));
+    if(!trash)actions.append(chatAction('trash','Переместить в корзину',()=>{if(acting||busy||!confirm('Переместить чат «'+s.title+'» в корзину? История и память сохранятся.'))return;void act(s,offset,async v=>{await mutateCard(s,v,{op:'story-trash'});return true})}));meta.append(actions);card.append(meta);
+    const excerpt=s.preview?.text||(!s.messages?'Пустой чат':s.preview?'Нет повествовательного текста':'Предпросмотр недоступен'),preview=button(excerpt,()=>b.click());preview.className='character-chat-preview'+(!s.preview?.text?' is-empty':'');if(trash)preview.disabled=true;card.append(preview);list.append(card);
    }
    if(offset>0)nav.append(button('‹ Назад',()=>load(Math.max(0,offset-24))));if(data.next!==null)nav.append(button('Дальше ›',()=>load(data.next)));settleContent(list);restorePanelPosition(root.closest('#panel-content'));
   }catch(e){if(guard()&&ticket===sequence)status.textContent=e.message}finally{if(ticket===sequence){list.inert=nav.inert=false}}

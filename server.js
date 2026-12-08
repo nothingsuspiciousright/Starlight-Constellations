@@ -438,7 +438,12 @@ const server=createServer(async(req,res)=>{
         if(!/^\d{1,10}$/.test(rev??'')||!/^\d{1,10}$/.test(arg??''))throw new LibraryError('Revision and base required');
         json(res,200,await narrative.delta(id,Number(arg),Number(rev)));return;
        }
-       if(req.method==='GET'&&valid&&p.length===5&&p[4]==='jsonl'){
+       if(req.method==='GET'&&valid&&p.length===5&&p[4]==='txt'){
+         const rev=url.searchParams.get('revision');if(rev===null||!/^\d{1,10}$/.test(rev))throw new LibraryError('Revision required');
+         await narrative.snapshot(id,Number(rev));res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','Content-Disposition':'attachment; filename="'+id+'.txt"','X-Content-Type-Options':'nosniff'});
+         await pipeline(Readable.from(narrative.exportText(id,Number(rev))),res);return;
+        }
+        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='jsonl'){
         const rev=url.searchParams.get('revision');if(rev===null||!/^\d{1,10}$/.test(rev))throw new LibraryError('Revision required');
         await narrative.snapshot(id,Number(rev));res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store','Content-Disposition':'attachment; filename="'+id+'.jsonl"','X-Content-Type-Options':'nosniff'});
         await pipeline(Readable.from(narrative.exportRows(id,Number(rev))),res);return;

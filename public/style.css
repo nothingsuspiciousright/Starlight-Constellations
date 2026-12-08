@@ -1522,3 +1522,27 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 .payload-comparison .payload-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:10px 0}
 .payload-comparison .payload-input,.payload-comparison .payload-output:not([hidden]){display:grid;gap:6px;min-width:0}
 .payload-comparison textarea{width:100%;box-sizing:border-box;resize:vertical}
+
+/* Character chat history · silver glass cards with independent, accessible actions. */
+#panel .character-chat-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+#panel .character-chat-top .library-status{margin:0}
+#panel .character-chat-rows{gap:9px}
+#panel .character-chat-card{min-width:0;padding:8px 10px 9px;border:1px solid color-mix(in srgb,var(--accent) 29%,transparent);border-radius:10px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 6%,transparent),transparent 65%);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 5%,transparent)}
+#panel .character-chat-card.is-current{border-color:color-mix(in srgb,var(--accent) 62%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 9%,transparent)}
+.character-chat-card-head{display:flex;align-items:flex-start;gap:3px;min-width:0}
+#panel .character-chat-card .character-chat-row{flex:1;min-width:0;min-height:32px;padding:4px 1px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;color:var(--ink);font-size:.95em;line-height:1.35}
+#panel .character-chat-heading{width:100%;align-items:baseline}
+#panel .character-chat-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:32px;min-width:0;min-height:0;padding:4px!important;margin:0;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted)}
+.character-chat-action svg{width:19px;height:19px;flex:none}
+#panel .character-chat-action:is(:hover,:focus-visible,:active),#panel .character-chat-action.is-favorite{color:var(--accent);filter:drop-shadow(0 0 3px currentColor)}
+#panel .character-chat-bookmark svg{width:21px;height:26px}
+#panel .character-chat-bookmark.is-favorite svg{fill:color-mix(in srgb,var(--accent) 15%,transparent)}
+.character-chat-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;margin:1px 0 5px 32px}
+.character-chat-info,.character-chat-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.character-chat-info{min-width:0;color:var(--muted);font-size:.73em;line-height:1.3;font-weight:300}
+.character-chat-count{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.character-chat-count svg{width:13px;height:13px;opacity:.75}
+.character-chat-actions{gap:1px;margin-left:auto}
+#panel .character-chat-card .character-chat-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;width:100%;padding:8px 0 0!important;min-height:0;text-align:left;white-space:normal;font-size:.83em;line-height:1.45;font-weight:300;color:var(--muted);opacity:.88;border:0!important;border-top:1px solid color-mix(in srgb,var(--accent) 19%,transparent)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow-wrap:anywhere}
+#panel .character-chat-card .character-chat-preview:active{color:var(--ink)}
+#panel .character-chat-card .character-chat-preview.is-empty{opacity:.5}
+@media(max-width:420px){#panel .character-chat-card{padding:7px 8px 8px}.character-chat-meta{margin-left:0}.character-chat-info{gap:5px}.character-chat-actions{gap:0}}
