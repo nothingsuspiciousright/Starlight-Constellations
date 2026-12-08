@@ -161,3 +161,13 @@ test('ST author notes and historical speaker names survive JSONL import and loca
  assert.ok(!run([],'one').some(m=>m.content===note.text));
  assert.deepEqual(run([{is_user:true,mes:'one'}],'two').map(m=>m.content),['First','base\ncard','one','two']);
 });
+
+ test('preset bulk trash protects active preset, retains references and survives backup',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-preset-trash-'));t.after(()=>rm(root,{recursive:true,force:true}));const data=join(root,'data'),identity=createIdentity(data),n=createNarrative(data,createLibrary(data),identity),s=createSpectrum(data,n,identity);
+ const a=await s.save({name:'Active',preset:defaultPreset()}),b=await s.save({name:'Old B',preset:defaultPreset()}),c=await s.save({name:'Old C',preset:defaultPreset()});
+ await s.saveShared({settings:{preset:a.id}});await assert.rejects(s.bulk({op:'trash',ids:[a.id,b.id]}),e=>e.status===409);assert.equal((await s.list()).items.length,3);
+ assert.equal((await s.bulk({op:'trash',ids:[b.id,c.id]})).count,2);assert.deepEqual((await s.list()).items.map(x=>x.id),[a.id]);assert.deepEqual((await s.list({trash:true})).items.map(x=>x.id),[b.id,c.id]);assert.equal((await s.get(b.id)).name,'Old B');
+ await assert.rejects(s.saveShared({settings:{preset:b.id}}),e=>e.status===409);await assert.rejects(s.save({name:'Changed',revision:b.revision,preset:defaultPreset()},b.id),e=>e.status===409);
+ const dest=join(root,'backup'),restored=join(root,'restored');await makeBackup(data,dest);await restoreBackup(dest,restored);const i2=createIdentity(restored),s2=createSpectrum(restored,createNarrative(restored,createLibrary(restored),i2),i2);assert.deepEqual((await s2.list({trash:true})).items.map(x=>x.id),[b.id,c.id]);
+ await s2.bulk({op:'restore',ids:[b.id,c.id]});assert.equal((await s2.list()).items.length,3);assert.equal((await s2.list({trash:true})).items.length,0);assert.equal((await s2.get(b.id)).revision,b.revision);
+ });

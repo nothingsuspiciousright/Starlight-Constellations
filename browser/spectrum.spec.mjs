@@ -110,3 +110,14 @@ test('Velvet keeps the old preset visible but inert during a delayed switch',asy
  await expect.poll(async()=> (await (await page.request.get('/api/spectrum/'+id)).json()).preset.prompts[0].content).toBe('after');
  await expect.poll(async()=> (await (await page.request.get('/api/spectrum/shared')).json()).settings.preset).toBe(id);
 });
+
+ test('preset manager selects matching old presets and restores them without changing active choice',async({page})=>{
+ await page.goto('/');const suffix=randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const make=async name=>(await (await page.request.post('/api/spectrum',{headers,data:{name,preset:{prompts:[{identifier:'main',name:'Main',role:'system',content:'Test'}]}}})).json());
+ const a=await make('Active '+suffix),b=await make('Old B '+suffix),c=await make('Old C '+suffix);
+ await page.request.post('/api/spectrum/shared',{headers,data:{settings:{preset:a.id}}});
+ await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();await page.locator('.preset-manager summary').click();await page.getByLabel('Поиск пресетов',{exact:true}).fill(suffix);
+ await expect(page.getByLabel('Выбрать '+a.name,{exact:true})).toBeDisabled();await page.getByRole('button',{name:'Выбрать все найденные'}).click();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'В корзину (2)',exact:true}).click();await expect(page.getByLabel('Пресет',{exact:true})).toHaveValue(a.id);await expect(page.getByLabel('Пресет',{exact:true}).locator('option[value="'+b.id+'"]')).toHaveCount(0);
+ await page.getByRole('button',{name:'Корзина',exact:true}).click();await page.getByLabel('Поиск пресетов',{exact:true}).fill(suffix);await page.getByRole('button',{name:'Выбрать все найденные'}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Восстановить (2)',exact:true}).click();await expect(page.getByLabel('Пресет',{exact:true}).locator('option[value="'+c.id+'"]')).toHaveCount(1);await expect(page.getByLabel('Пресет',{exact:true})).toHaveValue(a.id);
+ });

@@ -40,9 +40,37 @@ export function mountSpectrum(parent){
   const finish=panelPaint(body);body.replaceChildren();const state={...(story?.spectrum??{}),...(common??{}),...(story?.assistant?{context:story.spectrum?.context??100000,output:story.spectrum?.output??4096}:{})};
   body.append(el('h3','panel-section','✧ Spectrum · Prompt Manager'),el('p','panel-note','Импортированные пресеты сохраняются отдельными ревизиями. Инспектор использует последнюю сохранённую ревизию пресета.'));
   const choose=choice(body,'Пресет',[['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])],selected??state.preset??'');
+  const manage=el('details','panel-card preset-manager');manage.append(el('summary','','✧ Управление пресетами'));body.append(manage);
   const file=field(body,'Импорт пресета SillyTavern','','file');file.accept='.json,application/json';
   file.onchange=safe(async()=>{const f=file.files?.[0];if(!f)return;file.disabled=true;choose.disabled=true;try{await flushIdentityEdits();if(f.size>8*1024*1024)throw Error('Лимит 8 MiB');const preset=JSON.parse(await f.text());const v=await api('',{name:f.name.replace(/\.json$/i,''),preset});catalog.push({id:v.id,name:v.name,revision:v.revision});fillChoices(v.id);await switchPreset();say('Пресет импортирован и активен')}finally{file.value='';file.disabled=false;choose.disabled=false}});
-  function fillChoices(id){catalog.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));choose.replaceChildren();for(const [v,t] of [['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])]){const o=el('option','',t);o.value=v;choose.append(o)}choose.value=id}
+  function fillChoices(id){catalog.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));choose.replaceChildren();for(const [v,t] of [['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])]){const o=el('option','',t);o.value=v;choose.append(o)}choose.value=id;paintManage()}
+  const manageBody=el('div','preset-manager-body'),manageNotice=el('p','panel-note'),manageTools=el('div','prompt-order-tools'),manageList=el('div','spectrum-blocks');
+  manage.append(manageBody);let inTrash=false,trashCatalog=[],manageBusy=false,selectedIds=new Set();
+  const filter=field(manageBody,'Поиск пресетов','','search'),modeButton=button('Корзина',safe(async()=>{if(manageBusy)return;manageBusy=true;try{await flushIdentityEdits();if(!inTrash)trashCatalog=(await api('?trash=1')).items;inTrash=!inTrash;selectedIds.clear();filter.value='';paintManage()}finally{manageBusy=false;paintManage()}}));
+  const allButton=button('Выбрать все найденные',()=>{for(const x of visiblePresets())if(selectablePreset(x))selectedIds.add(x.id);paintManage()});
+  const clearButton=button('Снять выделение',()=>{selectedIds.clear();paintManage()});
+  const applyButton=button('В корзину',safe(async()=>{
+   if(manageBusy||choose.disabled||!selectedIds.size)return;
+   const ids=[...selectedIds],restore=inTrash;
+   if(!confirm((restore?'Восстановить':'Переместить в корзину')+' пресетов: '+ids.length+'?'))return;
+   manageBusy=true;choose.disabled=true;file.disabled=true;editor.inert=true;settings.inert=true;paintManage();
+   try{await flushIdentityEdits();const result=await api('/bulk',{op:restore?'restore':'trash',ids});const [a,b]=await Promise.all([api(),api('?trash=1')]);catalog=a.items;trashCatalog=b.items;selectedIds.clear();fillChoices(activeChoice);say((restore?'Восстановлено: ':'В корзину перемещено: ')+result.count);document.dispatchEvent(new Event('starlight:display-rules'))}
+   finally{manageBusy=false;choose.disabled=false;file.disabled=false;editor.inert=false;settings.inert=false;paintManage()}
+  }));
+  manageTools.append(modeButton,allButton,clearButton,applyButton);manageBody.append(manageTools,manageNotice,manageList);
+  const visiblePresets=()=> (inTrash?trashCatalog:catalog).filter(x=>x.name.toLocaleLowerCase().includes(filter.value.trim().toLocaleLowerCase()));
+  const selectablePreset=x=>inTrash||x.id!==choose.value&&x.id!==common?.preset;
+  function paintManage(){
+   if(!manage.open)return;
+   for(const id of [...selectedIds])if(!(inTrash?trashCatalog:catalog).some(x=>x.id===id&&selectablePreset(x)))selectedIds.delete(id);
+   const shown=visiblePresets();manageList.replaceChildren();
+   modeButton.textContent=inTrash?'‹ Пресеты':'Корзина';applyButton.textContent=(inTrash?'Восстановить':'В корзину')+' ('+selectedIds.size+')';
+   modeButton.disabled=manageBusy;allButton.disabled=manageBusy||!shown.some(selectablePreset);clearButton.disabled=manageBusy||!selectedIds.size;applyButton.disabled=manageBusy||!selectedIds.size;filter.disabled=manageBusy;
+   manageNotice.textContent=(inTrash?'Корзина сохраняет все ревизии.':'Активный пресет защищён.')+' · Найдено: '+shown.length+' · Выбрано: '+selectedIds.size;
+   for(const item of shown){const row=el('label','setting-toggle',item.name+(selectablePreset(item)?'':' · активный')),check=el('input');check.type='checkbox';check.checked=selectedIds.has(item.id);check.disabled=manageBusy||!selectablePreset(item);check.setAttribute('aria-label','Выбрать '+item.name);check.onchange=()=>{if(check.checked)selectedIds.add(item.id);else selectedIds.delete(item.id);paintManage()};row.append(check);manageList.append(row)}
+   if(!shown.length)manageList.append(el('p','panel-note',inTrash?'Корзина пуста или нет совпадений.':'Нет подходящих пресетов.'));
+  }
+  manage.addEventListener('toggle',paintManage);filter.oninput=paintManage;
   const editor=el('div','spectrum-editor');body.append(editor);
   const settings=el('section','panel-card');body.append(settings);
   const order=choice(settings,'Порядок пресета',[['100001','100001 · стандартный']],state.orderKey??'100001');
@@ -158,10 +186,11 @@ export function mountSpectrum(parent){
   settings.addEventListener('change',e=>{if(e.target!==order)markSettings()});
   async function switchPreset(){
    if(choose.value===activeChoice)return;
+   if(manageBusy){choose.value=activeChoice;return}
    choose.disabled=true;file.disabled=true;const previous=activeChoice;let loadingNew=false;
    const task=(async()=>{await presetSave?.flush();loadingNew=true;await loadEditor();activeChoice=choose.value;lastGlobal='';markSettings()})();
    settingsSave.hold(task);
-   try{await task;await settingsSave.flush()}catch(e){if(activeChoice===previous){choose.value=previous;if(loadingNew)await safe(loadEditor)()}throw e}finally{choose.disabled=false;file.disabled=false}
+   try{await task;await settingsSave.flush()}catch(e){if(activeChoice===previous){choose.value=previous;if(loadingNew)await safe(loadEditor)()}throw e}finally{choose.disabled=false;file.disabled=false;paintManage()}
   }
   choose.onchange=safe(switchPreset);choose.disabled=false;file.disabled=false;settings.inert=false;
   if(editor.isConnected)finish();
