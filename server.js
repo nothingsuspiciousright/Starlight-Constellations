@@ -298,18 +298,18 @@ const server=createServer(async(req,res)=>{
      finally{clearTimeout(timer)}return;
     }
     if(url.pathname==='/api/generate'){
-     const controller=new AbortController();let timer;
+     const controller=new AbortController();
      try{
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>2*1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
-      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(new Error('Timeout')),180000);
+      res.on('close',()=>controller.abort());
       res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
       const emit=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
       await generate({...body,connection:await credentials.resolve(body.connection)},controller.signal,emit);res.end();
-     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped or timed out':'Generation failed';if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message})+'\n');res.end()}}
-     finally{clearTimeout(timer)}return;
+     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped':'Generation failed';const recoverable=!e?.providerOutcome&&(controller.signal.aborted||e?.message==='Stream ended before completion'||e instanceof TypeError&&/terminated|socket|network|fetch failed/i.test(e.message));if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message,recoverable})+'\n');res.end()}}
+     return;
     }
     if(url.pathname==='/api/quick-replies'){
      try{

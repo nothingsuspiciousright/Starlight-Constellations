@@ -1601,3 +1601,6 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 #panel .grimoire-story>.grimoire-source{margin:0;min-width:0}
 #panel .panel-content .grimoire-story>.grimoire-open-story{margin-top:auto;width:100%;min-height:44px;flex-shrink:0}
 #panel .grimoire-story>.grimoire-source button{margin-top:4px}
+
+/* Failed-stream recovery and raw message copying. */
+.live-recovery-actions[hidden],.live-recovery-actions .post-icon[hidden]{display:none!important}.live-recovery-actions{flex-shrink:0;align-self:flex-start}

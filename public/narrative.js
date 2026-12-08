@@ -213,7 +213,7 @@ async function adoptRevision(a,revision,ticket,identityChanged=false){
  active=delta.story;$('story-title').textContent=active.title;sync();return true;
 }
 async function operation(payload,anchor){
- if(!active||busy)return false;discardLive(false);
+ if(!active||busy)return false;if(payload.op!=='recover-partial')discardLive(false);
  const a=active,ticket=serial;busy=true;sync();
  try{const v=await(await api('/'+a.id,{revision:a.revision,...payload})).json();
   if(ticket!==serial||active?.id!==a.id)return false;
@@ -232,7 +232,20 @@ $('narrative-close').onclick=()=>dialog.close();
 $('narrative-form').onsubmit=e=>{e.preventDefault();const fn=resolveForm;resolveForm=null;const data={title:$('narrative-name').value,text:$('narrative-text').value};dialog.close();fn?.(data)};
 async function action(op,row,variant){
  if(!active||busy)return;
- const a=active,message=a.rowIds[row.id];if(!message)return;
+ const a=active;
+ if(op==='recover-partial'){
+  if(!variant||!row.temporary||!row.recoverable||!variant.text?.trim())return false;
+  if(variant.continue&&!selectedConnection(a.id)){commandStatus('Выбери подключение для продолжения');return false}
+  let text=variant.text;
+  if(variant.edit){const answer=await ask('Править полученный фрагмент',{value:text,note:'Сохраняется полученный текст, без повторного запроса к модели.'});if(!answer||!answer.text.trim()||active!==a||busy)return false;text=answer.text}
+  const ok=await operation({op:'recover-partial',mode:variant.mode,draft:variant.draft,text},row.id);
+  if(!ok||active?.id!==a.id)return false;
+  if(variant.mode==='send'&&draft.value===variant.draft){draft.value='';saveDraft(true)}
+  if(variant.continue)await generate('continue');
+  return true;
+ }
+ const message=a.rowIds[row.id];if(!message)return;
+ if(op==='continue'){if(row.role==='assistant'&&row.id===a.messages-1&&selectedConnection(a.id))await generate('continue');return}
  const base={op,message};
  if(op==='prompt-view'){openPromptView(currentStory(),row,currentStory);return}
  if(op==='luminance'){
@@ -283,14 +296,14 @@ async function generate(mode,clearCommand=false){
   const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
   const event=line=>{
    const e=JSON.parse(line);
-   if(e.type==='error')throw Error(e.message);
+   if(e.type==='error'){const err=Error(e.message);err.recoverable=e.recoverable===true;throw err}
    if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;return}
    if(!valid())return;
    if(e.type==='request'&&e.model)model=e.model;
    if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,42)}
   };
   try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
-  if(!saved)throw Error('Ответ не сохранён. Проверь историю перед повтором.');
+  if(!saved){const err=Error('Поток завершился без подтверждения сохранения.');err.recoverable=true;throw err}
   finishMagic(a,mode,value,partial,magic);
   if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&!reducedMotion()&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
   if(valid()){
@@ -301,7 +314,7 @@ async function generate(mode,clearCommand=false){
    // The server has committed this turn. Never present it as an unsaved retry.
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    if(!await recoverSaved())warnSaved();
-  }else updateLive(partial,model,controller.signal.aborted?'Остановлено · проверь историю перед повтором':e.message)}}
+  }else updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}
  finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true)}
 }
 function commandStatus(text){$('status').classList.remove('quiet-status');$('status').textContent=text}

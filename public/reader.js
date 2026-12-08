@@ -119,8 +119,13 @@ function decorateAnchors(article,row,items){
   for(const c of chunks.reverse()){const r=document.createRange();r.setStart(c.n,c.start);r.setEnd(c.n,c.end);const span=textEl('span','margin-anchor','');span.tabIndex=0;span.setAttribute('role','button');span.setAttribute('aria-label','Открыть маргиналию');r.surroundContents(span);span.onpointerenter=()=>openMargin(span,item,row);span.onpointerleave=deferMarginClose;span.onclick=()=>openMargin(span,item,row);span.onfocus=()=>openMargin(span,item,row);span.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMargin(span,item,row)}}}
  }
 }
-const postGlyphs={moon:'M20 15.1A8.5 8.5 0 0 1 8.9 4 8.5 8.5 0 1 0 20 15.1Z',feather:'M20 4C13 2 5 7 6 15L3 21 9 18C17 19 22 11 20 4ZM6 18L15 9M9 15H15',ribbon:'M6 3H18V21L12 17 6 21Z',copy:'M8 7H20V21H8ZM16 7V3H4V17H8',edit:'M4 20L5 15 16 4 20 8 9 19 4 20ZM14 6L18 10',more:'M5 12H5.1M12 12H12.1M19 12H19.1',quote:'M5 7H10V12L7 17M14 7H19V12L16 17',erase:'M4 14L13 5 20 12 13 19H9ZM9 9L17 17M13 19H21'};
+const postGlyphs={moon:'M20 15.1A8.5 8.5 0 0 1 8.9 4 8.5 8.5 0 1 0 20 15.1Z',feather:'M20 4C13 2 5 7 6 15L3 21 9 18C17 19 22 11 20 4ZM6 18L15 9M9 15H15',ribbon:'M6 3H18V21L12 17 6 21Z',copy:'M8 7H20V21H8ZM16 7V3H4V17H8',continue:'M4 12H20M14 6L20 12 14 18',edit:'M4 20L5 15 16 4 20 8 9 19 4 20ZM14 6L18 10',more:'M5 12H5.1M12 12H12.1M19 12H19.1',quote:'M5 7H10V12L7 17M14 7H19V12L16 17',erase:'M4 14L13 5 20 12 13 19H9ZM9 9L17 17M13 19H21'};
 function postGlyph(button,key){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d',postGlyphs[key]);p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width',key==='more'?'2.5':'1.45');p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');svg.append(p);button.replaceChildren(svg);return button}
+function rawCopyButton(getText){
+ const b=textEl('button','post-icon raw-message-copy','');b.type='button';b.title='Копировать сообщение целиком';b.setAttribute('aria-label',b.title);postGlyph(b,'copy');
+ b.onclick=async()=>{const value=getText();if(typeof value!=='string')return;try{await navigator.clipboard.writeText(value);note('✧ Полный исходный текст скопирован')}catch{note('Не удалось скопировать: разреши доступ к буферу обмена')}};
+ return b;
+}
 function markButton(label,glyph,kind,row,cls='post-icon',text=''){const b=textEl('button',cls,glyph);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=async()=>{b.disabled=true;try{await working?.action('luminance',row,{kind,text})}finally{b.disabled=false}};return b}
 function decorateMarks(article,row){
  article.querySelector(':scope > .lunar-bookmark')?.remove();const menu=article.querySelector('.post-menu');menu?.querySelectorAll('.luminance-mark').forEach(n=>n.remove());article.querySelector(':scope > .margin-note')?.remove();article.querySelector(':scope > .reading-ribbon')?.remove();
@@ -239,7 +244,8 @@ function makeRow(row){
  const quote=textEl('button','post-icon quick-quote','❦');postGlyph(quote,'quote');quote.type='button';quote.hidden=true;quote.title='Сохранить выделенную цитату';quote.setAttribute('aria-label',quote.title);quote.onpointerdown=e=>e.preventDefault();quote.onclick=()=>saveQuote(quote);
  more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden))};
  for(const [op,label,path] of [['prompt-view','Промпт / Payload','M8 3H17L21 7V21H3V3H8M17 3V7H21M8 10L5 13L8 16M16 10L19 13L16 16M13 9L11 17'],['alternate','＋ Вариант','M12 5v14M5 12h14'],['branch','Ветка','M6 4v16m0-7c0-5 12-1 12-7M15 5l3-3 3 3'],['delete','Удалить','M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7']]){const b=textEl('button','post-icon','');b.type='button';b.title=label;b.setAttribute('aria-label',label);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);b.append(svg);b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');working?.action(op,row)};menu.append(b)}
- actions.append(edit,more,quote,menu);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
+ if(row.role==='assistant'&&row.id===count-1){const resume=textEl('button','post-icon','');resume.type='button';resume.title='Продолжить сообщение';resume.setAttribute('aria-label',resume.title);postGlyph(resume,'continue');resume.onclick=()=>working?.action('continue',row);menu.append(resume)}
+ actions.append(edit,rawCopyButton(()=>row.text),more,quote,menu);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
  updatePortrait(el,row);
  if(!el.classList.contains('has-portrait'))meta.prepend(cartographerMeta(row));
  el.append(heading);
@@ -247,11 +253,18 @@ function makeRow(row){
   el.classList.add('live-message');el.dataset.temporary='true';
   const content=textEl('div','live-content',''),state=textEl('div','live-error','');state.hidden=true;
   const message=textEl('span','',''),dismiss=textEl('button','live-error-dismiss','');dismiss.type='button';dismiss.title='Закрыть ошибку';dismiss.setAttribute('aria-label','Закрыть ошибку');const cross=document.createElementNS('http://www.w3.org/2000/svg','svg'),stroke=document.createElementNS('http://www.w3.org/2000/svg','path');cross.setAttribute('viewBox','0 0 24 24');cross.setAttribute('aria-hidden','true');stroke.setAttribute('d','M7 7l10 10M17 7 7 17');stroke.setAttribute('fill','none');stroke.setAttribute('stroke','currentColor');stroke.setAttribute('stroke-width','1.5');stroke.setAttribute('stroke-linecap','round');cross.append(stroke);dismiss.append(cross);dismiss.onclick=()=>discardLive();state.setAttribute('role','status');state.append(message,dismiss);el.append(content,state);
+  const recovery=textEl('div','post-actions live-recovery-actions',''),rawCopy=rawCopyButton(()=>liveRow(row.id)?.text);
+  const editPartial=textEl('button','post-icon',''),resume=textEl('button','post-icon','');editPartial.type=resume.type='button';
+  editPartial.title='Править и сохранить полученный фрагмент';resume.title='Сохранить и продолжить сообщение';
+  for(const [b,key] of [[editPartial,'edit'],[resume,'continue']]){b.setAttribute('aria-label',b.title);postGlyph(b,key)}
+  const recover=(edit,continuation)=>{const s=live,next=liveRow(row.id);if(!s||!next?.recoverable||!next.failure||!s.text.trim())return;void working?.action('recover-partial',next,{mode:s.kind,draft:s.draft,text:s.text,edit,continue:continuation})};
+  editPartial.onclick=()=>recover(true,false);resume.onclick=()=>recover(false,true);recovery.append(rawCopy,editPartial,resume);recovery.hidden=true;top.append(recovery);
   let renderedText=null,renderedMode=null;
   el.updateLive=next=>{
    const viewMode=mode.value,projected=viewMode==='raw'||next.role==='user'||working?.assistant?next.text:streamProjection(next.text);
    if(projected!==renderedText||viewMode!==renderedMode){const nextContent=textEl('div','live-content','');renderManuscript(nextContent,{...next,assistant:working?.assistant,text:projected},viewMode,live?.folds??new Set(),display.features());reconcileStream(content,nextContent);renderedText=projected;renderedMode=viewMode}
    const failure=next.failure??'',busy=String(next.role==='assistant'&&!failure),label=next.text?'≈'+Math.ceil(next.text.length/3.5)+'t':'';
+   recovery.hidden=!failure||!next.text;editPartial.hidden=resume.hidden=!next.recoverable;
    if(state.hidden!==!failure)state.hidden=!failure;if(message.textContent!==failure)message.textContent=failure;el.classList.toggle('live-failed',!!failure);if(el.getAttribute('aria-busy')!==busy)el.setAttribute('aria-busy',busy);if(tokens.textContent!==label)tokens.textContent=label;
    const modelLabel=meta.querySelector('.post-model');if(modelLabel&&next.model&&modelLabel.textContent!==next.model)modelLabel.textContent=next.model;
   };
@@ -290,7 +303,7 @@ function liveRow(id){
  if(s.kind==='send'&&id===sourceCount)return {id,role:'user',name:working?.names?.user||'You',text:s.draft,date:s.date,model:'',valid:[],chosen:0,temporary:true};
  const target=s.kind==='opening'?0:s.kind==='send'?sourceCount+1:sourceCount-1;if(id!==target)return null;
  const text=(s.kind==='continue'?(base?.text??''):'')+s.text;
- return {id,role:'assistant',name:working?.names?.assistant||(base?.role==='assistant'?base.name:'Narrator'),text,date:s.date,model:s.model,valid:[],chosen:(base?.chosen??0)+1,temporary:true,failure:s.failure};
+ return {id,role:'assistant',name:working?.names?.assistant||(base?.role==='assistant'?base.name:'Narrator'),text,date:s.date,model:s.model,valid:[],chosen:(base?.chosen??0)+1,temporary:true,failure:s.failure,recoverable:s.recoverable===true};
 }
 export function beginLive(kind,draft,model){
  if(!working||!worker||(!sourceCount&&!['opening','send'].includes(kind)))return false;
@@ -301,8 +314,8 @@ export function beginLive(kind,draft,model){
  count=sourceCount+(kind==='opening'?1:kind==='send'?2:0);heights=new Float64Array(count);heights.set(oldHeights);if(kind==='send'){heights[sourceCount]=140+(sourceCount===0?EPIGRAPH:0);heights[sourceCount+1]=160}else if(kind==='opening'){heights[0]=160+EPIGRAPH}else{heights[count-1]=160;remove(count-1)}
  prefix=new HeightIndex(heights);restore=null;signature='';$('number').max=count;place(tailTop());positionNodes();schedule();return true;
 }
-export function updateLive(text,model,failure=''){
- if(!live)return;const nextModel=model||live.model;if(live.text===text&&live.model===nextModel&&live.failure===failure)return;live.text=text;live.model=nextModel;live.failure=failure;
+export function updateLive(text,model,failure='',recoverable=false){
+ if(!live)return;const nextModel=model||live.model;if(live.text===text&&live.model===nextModel&&live.failure===failure&&live.recoverable===recoverable)return;live.text=text;live.model=nextModel;live.failure=failure;live.recoverable=recoverable;
  const id=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:sourceCount-1,node=nodes.get(id);
  if(!liveFrame)liveFrame=requestAnimationFrame(()=>{liveFrame=0;if(!live)return;const target=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:sourceCount-1,n=nodes.get(target);if(n?.updateLive)n.updateLive(liveRow(target));else if(n)remove(target);schedule()});
  if(!node)schedule();

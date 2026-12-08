@@ -111,3 +111,12 @@ test('global Gemini safety settings survive reload and apply to all profiles',as
  await host.getByRole('button',{name:'Сбросить пороги Gemini',exact:true}).click();
  await expect(host.getByLabel('HARASSMENT',{exact:true})).toHaveValue('BLOCK_MEDIUM_AND_ABOVE');
 });
+
+ test('first saved message offers inline edit and exact raw copy',async({page})=>{
+ await page.goto('/');await page.locator('.mobile-menu').click();await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Raw opening '+randomUUID());const raw='<ru>Opening.</ru>\n<en>Recap.</en>';await page.locator('#narrative-text').fill(raw);await page.locator('#narrative-confirm').click();
+ const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Opening.');
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copiedRaw=text}}}));
+ await row.getByRole('button',{name:'Копировать сообщение целиком',exact:true}).click();expect(await page.evaluate(()=>window.__copiedRaw)).toBe(raw);
+ await row.getByRole('button',{name:'Править текст',exact:true}).click();await expect(row.getByLabel('Исходный текст сообщения')).toHaveValue(raw);
+ });
