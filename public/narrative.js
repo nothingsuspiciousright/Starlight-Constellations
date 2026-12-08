@@ -77,7 +77,7 @@ async function openPersonas(){
  }
  function showFacets(item){facetHost.replaceChildren();if(!item.facets?.length){choose(item.id,null);return}
   facetHost.append(el('p','persona-quick-status',item.name+' · воплощение'));
-  for(const [id,name] of [[null,'Original'],...item.facets.map(f=>[f.id,f.name])]){const b=button(name,()=>choose(item.id,id));const h=facetPortrait(item,id);if(h){const img=el('img','facet-picker-portrait');img.src='/api/identity/asset/'+h;img.alt='';b.prepend(img)}b.disabled=locked;b.setAttribute('aria-pressed',String(binding.persona===item.id&&(binding.facet??null)===id));facetHost.append(b)}settleContent(facetHost);facetHost.scrollIntoView({block:'nearest'});
+  for(const [id,name] of [[null,'Original'],...item.facets.map(f=>[f.id,f.name])]){const b=button(name,()=>choose(item.id,id));const h=facetPortrait(item,id);if(h){const img=el('img','facet-picker-portrait');img.src='/api/identity/asset/'+h;img.alt='';b.prepend(img)}b.disabled=locked;b.classList.add('persona-facet-choice');const selected=binding.persona===item.id&&(binding.facet??null)===id;b.setAttribute('aria-pressed',String(selected));if(selected){const mark=el('span','persona-facet-selected','✦');mark.setAttribute('aria-hidden','true');b.append(mark);b.setAttribute('aria-label',name+' · выбрано')}facetHost.append(b)}settleContent(facetHost);facetHost.scrollIntoView({block:'nearest'});
  }
  function render(){grid.replaceChildren();const q=filter.value.trim().toLocaleLowerCase();for(const item of items.filter(x=>!q||x.name.toLocaleLowerCase().includes(q))){
   const b=button('',()=>showFacets(item));b.className='persona-tarot';b.title=item.name;b.setAttribute('aria-label','Выбрать персону '+item.name);b.setAttribute('aria-pressed',String(binding.persona===item.id));b.disabled=locked;
@@ -86,6 +86,7 @@ async function openPersonas(){
  }if(!grid.children.length)grid.append(el('p','persona-quick-status','Нет подходящих персон.'))}
  filter.oninput=render;const clear=button('Без персоны',()=>choose(null,null));clear.disabled=locked;clear.className='persona-clear';
  const outfits=el('div','persona-quick-outfits'),current=items.find(x=>x.id===binding.persona),currentFacet=current?.facets?.find(f=>f.id===binding.facet),wardrobe=currentFacet??current;
+ if(current)status.textContent=(locked?'Закреплена · ':'Активная персона · ')+(currentFacet?.name??current.name)+(binding.facet&&!currentFacet?' · Facet недоступен':'');
  if(wardrobe&&(wardrobe.portraitVariants?.length||currentFacet?.portrait)){
   outfits.append(el('p','persona-quick-status','✧ Образы · '+wardrobe.name));const strip=el('div','persona-wardrobe-grid');
   for(const hash of [...(currentFacet?[null]:[]),...new Set([wardrobe.portrait,...(wardrobe.portraitVariants??[])].filter(Boolean))]){

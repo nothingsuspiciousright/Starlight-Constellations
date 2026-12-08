@@ -1611,3 +1611,9 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 /* Fresh chat shortcut uses the same lightweight glyph treatment as character chats. */
 .header-actions > :is(#character-new-chat,#character-chats)[hidden]{display:none!important}
 .header-actions #character-new-chat:disabled{opacity:.35}
+
+/* Facet selection is persistent state, not transient touch feedback. */
+body #persona-popover .persona-quick-facets .persona-facet-choice{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important}
+body #persona-popover .persona-quick-facets .persona-facet-choice[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 60%,transparent)!important;background:color-mix(in srgb,var(--accent) 8%,transparent)!important}
+body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{outline:1px solid var(--accent)!important;outline-offset:2px}
+.persona-facet-selected{color:var(--accent);font-size:12px;line-height:1;text-shadow:0 0 5px currentColor;flex:none}
