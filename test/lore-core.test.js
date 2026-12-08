@@ -57,3 +57,45 @@ test('unknown tag mapping is not treated as an empty tag set',()=>{const books=[
  const patched=patchEntry(raw,{scanDepth:3,groupWeight:17,position:0});assert.equal(patched.extensions.scan_depth,3);assert.equal(patched.extensions.group_weight,17);assert.equal(patched.position,'before_char');assert.equal(patched.extensions.position,0);assert.deepEqual(patched.extensions.custom,{keep:1});assert.equal(raw.extensions.scan_depth,2);assert.equal(entryView(patched).scanDepth,3);
  const run=activateLore([{id:'embedded',entries:[raw]}],[{content:'moon'},{content:'now'}],normalizeSettings({scanDepth:1,loreBudget:0}),'seed',new Set());assert.equal(run.active.length,1);assert.equal(run.active[0].pos,'depth');
  });
+
+test('identical active lore across all scopes is delivered once and charged once',()=>{
+ const text='World lore',scopes=['global','character','chat','embedded'];
+ const books=scopes.map((scope,i)=>({id:'book'+i,scope,entries:{[i]:{constant:true,content:i===1?'  '+text+'\r\n':text,position:0,order:100-i}}}));
+ const before=structuredClone(books),w=new Set();
+ const result=activateLore(books,[],normalizeSettings({loreBudget:20}),'seed',w,s=>s.trim().length);
+ assert.equal(w.size,0);assert.equal(result.active.length,1);assert.equal(result.used,text.length);
+ assert.equal(result.active[0].rec.source,'lore:book0:0');
+ assert.equal(result.trace.filter(x=>x.duplicateOf==='lore:book0:0').length,3);
+ assert.deepEqual(books,before);
+ const prompt=compile({rows:[],books,settings:{loreBudget:1000}});
+ assert.equal(prompt.blocked,false,prompt.warnings.join('; '));
+ assert.equal(prompt.messages.filter(m=>m.content.trim()===text).length,1);
+});
+test('identical lore in distinct injection targets remains distinct',()=>{
+ const content='Shared text';
+ const entries=[
+  {position:0,role:0},{position:0,role:1},{position:1,role:0},
+  {position:4,depth:0},{position:4,depth:2},
+  {position:7,outletName:'a'},{position:7,outletName:'b'}
+ ].map(e=>({...e,constant:true,content}));
+ const r=activateLore([{id:'b',entries}],[],normalizeSettings({}),'seed',new Set());
+ assert.equal(r.active.length,entries.length);assert(r.trace.every(x=>x.active));
+});
+test('ineligible or over-budget lore does not suppress a deliverable copy',()=>{
+ const content='An eligible duplicate';
+ const books=[{id:'b',entries:{
+  0:{constant:true,content,order:400,disable:true},
+  1:{key:['missing'],content,order:300},
+  2:{constant:true,content,order:200},
+  3:{constant:true,content,order:100,ignoreBudget:true},
+  4:{constant:true,content,order:50,sticky:4}
+ }}];
+ const r=activateLore(books,[],normalizeSettings({loreBudget:0}),'seed',new Set());
+ assert.deepEqual(r.active.map(x=>x.rec.source),['lore:b:3']);
+ assert.equal(r.trace[2].reason,'lore budget');assert.equal(r.trace[4].duplicateOf,'lore:b:3');assert.equal(r.nextEffects.length,0);
+});
+test('recursive copies are deduplicated without consuming the remaining lore budget',()=>{
+ const entries={0:{constant:true,content:'silver key',order:100},1:{key:['silver key'],content:'silver key',delayUntilRecursion:1},2:{key:['silver key'],content:'door',delayUntilRecursion:1}};
+ const r=activateLore([{id:'b',entries}],[],normalizeSettings({loreRecursive:true,loreBudget:14}),'seed',new Set(),s=>s.length);
+ assert.equal(r.used,14);assert.deepEqual(r.active.map(x=>x.content),['silver key','door']);assert.equal(r.trace[1].duplicateOf,'lore:b:0');
+});
