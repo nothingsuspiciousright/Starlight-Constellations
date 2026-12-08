@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm,copyFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {execFile} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
-import {inspectUpdate,applyUpdate,registerUpdaterSession} from '../lib/updater.js';
+import {inspectUpdate,applyUpdate,registerUpdaterSession,assertExclusiveLauncher} from '../lib/updater.js';
 const exec=promisify(execFile);
 const git=async(cwd,...args)=>(await exec('git',args,{cwd,windowsHide:true,env:{...process.env,GIT_TERMINAL_PROMPT:'0'}})).stdout.trim();
 async function fixture(t){
@@ -70,4 +70,22 @@ test('updater refuses broken candidate syntax and startup without advancing HEAD
  await assert.rejects(applyUpdate(client,args(info)),/candidate server did not start/);
  assert.equal(await git(client,'rev-parse','HEAD'),info.head);
  assert.equal(await readFile(data,'utf8'),'untouched');
+});
+
+test('Termux/Linux recycled launcher PIDs do not block update; genuine sessions still do',{skip:!['linux','android'].includes(process.platform)},async t=>{
+ const {client,session}=await fixture(t);
+ const dir=join(client,'.git','starlight-sessions');
+ const own=JSON.parse(await readFile(join(dir,session.id+'.json'),'utf8'));
+ assert.match(own.identity.start,/^\d+$/);
+ const legacy=join(dir,'00000000-0000-4000-8000-000000000001.json'),reused=join(dir,'00000000-0000-4000-8000-000000000002.json');
+ const unrelated=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{cwd:client,stdio:'ignore'});
+ t.after(()=>unrelated.kill());
+ await new Promise((resolve,reject)=>{unrelated.once('spawn',resolve);unrelated.once('error',reject)});
+ await writeFile(legacy,JSON.stringify({pid:unrelated.pid}));
+ await writeFile(reused,JSON.stringify({pid:process.pid,identity:{start:'0',boot:own.identity.boot}}));
+ await assertExclusiveLauncher(client,session.id,process.pid);
+ await writeFile(legacy,JSON.stringify({pid:process.pid}));
+ await assertExclusiveLauncher(client,session.id,process.pid);
+ const second=await registerUpdaterSession(client);
+ try{await assert.rejects(assertExclusiveLauncher(client,session.id,process.pid),/Another Starlight instance/)}finally{await second.close()}
 });
