@@ -9,7 +9,14 @@ let inspectedPreset=null;
 export function rememberInspectedPreset(id){inspectedPreset=id||null}
 export function lastInspectedPreset(){return inspectedPreset}
 
-export function parsePattern(value){if(typeof value!=='string'||!value)throw Error('Invalid regex pattern');const end=value.lastIndexOf('/');return value.startsWith('/')&&end>0?[value.slice(1,end),value.slice(end+1)]:[value,'']}
+export function parsePattern(value){
+ if(typeof value!=='string'||!value)throw Error('Invalid regex pattern');
+ // Match SillyTavern's regexFromString convention for imported raw and /pattern/flags strings.
+ const m=value.match(/(\/?)(.+)\1([a-z]*)/i);
+ if(!m)return [value,''];
+ if(m[3]&&!/^(?!.*?(.).*?\1)[gmixXsuUAJ]+$/.test(m[3]))return [value,''];
+ return [m[2],m[3]];
+}
 export function validateRules(rules){if(!Array.isArray(rules))throw Error('Invalid regex scripts list');const ids=new Set();for(const r of rules){if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.findRegex!=='string'||typeof r.replaceString!=='string'||r.replaceString.length>100000||!Array.isArray(r.placement)||!r.placement.every(Number.isInteger))throw Error('Invalid regex script');if(r.id!=null){if(typeof r.id!=='string'||ids.has(r.id))throw Error('Duplicate or invalid script ID');ids.add(r.id)}}return rules}
 export function importedRules(value){const a=Array.isArray(value)?value:scriptSources(value).length?scriptList(value):Array.isArray(value?.extension_settings?.regex)?value.extension_settings.regex:Array.isArray(value?.regex)?value.regex:value?.findRegex!==undefined?[value]:null;return validateRules(a)}
 export const escapePattern=s=>String(s).replace(/[.*+?^${}()|[\]\\/]/g,'\\$&').replace(/\n/g,'\\n').replace(/\r/g,'\\r');
@@ -27,7 +34,14 @@ export function runScripts(input,rules,{placement=2,depth,mode='prompt',edit=fal
   let reason=r.disabled?'disabled':!r.findRegex?'empty pattern':!r.placement?.includes(placement)?'placement':edit&&!r.runOnEdit?'runOnEdit':typeof depth==='number'&&(r.minDepth!=null&&Number(r.minDepth)>=-1&&depth<Number(r.minDepth)||r.maxDepth!=null&&Number(r.maxDepth)>=0&&depth>Number(r.maxDepth))?'depth':!(mode==='ordinary'&&!r.markdownOnly&&!r.promptOnly||mode==='display'&&r.markdownOnly||mode==='prompt'&&r.promptOnly)?'mode':null;
   if(reason){if(trace)steps.push({...record,reason});continue}
   try{
-   const sub=Number(r.substituteRegex??0);const [p,f]=parsePattern(sub===1||sub===2?substitute(r.findRegex,env,sub===2):r.findRegex);const regex=new RegExp(p,f);
+   const sub=Number(r.substituteRegex??0);
+   let regex;
+   try{const [p,f]=parsePattern(sub===1||sub===2?substitute(r.findRegex,env,sub===2):r.findRegex);regex=new RegExp(p,f)}
+   catch(e){
+    // An invalid imported pattern must not discard all other valid transformations.
+    if(trace)steps.push({...record,status:'invalid',reason:e.message});
+    continue;
+   }
    let replacementSize=0;const before=text,trim=Array.isArray(r.trimStrings)?r.trimStrings.filter(x=>typeof x==='string'):[];const captures=[];
    text=text.replace(regex,(...args)=>{
     const groups=typeof args.at(-1)==='object'?args.at(-1):null,offset=args[args.length-(groups?3:2)],parts=args.slice(0,args.length-(groups?3:2));record.count++;

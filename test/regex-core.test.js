@@ -61,7 +61,7 @@ test('long valid SillyTavern regex patterns are not rejected by arbitrary length
  assert.equal(projectScripts('moon',[long],{mode:'display',placement:2}).text,'star');
  const prompt={...long,markdownOnly:false,promptOnly:true};
  assert.equal(projectScripts('moon',[prompt],{mode:'prompt',placement:2}).text,'star');
- assert.throws(()=>projectScripts('moon',[{...long,findRegex:'/[invalid/g'}],{mode:'display',placement:2}),/Invalid regular expression/);
+ const invalid=projectScripts('moon',[{...long,findRegex:'/[invalid/g'},long],{mode:'display',placement:2,trace:true});assert.equal(invalid.text,'star');assert.equal(invalid.steps[0].status,'invalid');
 });
 
 test('ST ordinary scripts persist once, separate from display and prompt phases',()=>{
@@ -78,4 +78,18 @@ test('compiler separates stored user draft from prompt-only projection',()=>{
  preset.extensions.regex_scripts=[rule('/a/g','aa',{placement:[1]}),rule('/aa/g','P',{placement:[1],promptOnly:true}),rule('/old/g','older'),rule('/old/g','OLD',{promptOnly:true,minDepth:1})];
  const result=compile({preset,rows:[{mes:'old'}],draft:'a'});
  assert.equal(result.storedDraft,'aa');assert.equal(result.messages.at(-1).content,'P');assert(result.messages.some(m=>m.content==='OLD'));
+});
+
+test('invalid imported regex does not interrupt valid rules in any phase',()=>{
+ for(const mode of ['ordinary','display','prompt']){
+  const flags=mode==='display'?{markdownOnly:true}:mode==='prompt'?{promptOnly:true}:{};
+  const rules=[rule('/moon/g','star',flags),rule('/[invalid/g','bad',flags),rule('/star/g','silver',flags)];
+  const result=projectScripts('moon',rules,{mode,trace:true});
+  assert.equal(result.text,'silver');assert.deepEqual(result.steps.map(x=>x.status),['applied','invalid','applied']);
+ }
+});
+test('ST literal and raw regex syntax preserve complex escaped markup patterns',()=>{
+ const raw=rule('<note>([\\s\\S]*?)</note>','$1',{markdownOnly:true});
+ assert.equal(projectScripts('<note>Moon</note>',[raw],{mode:'display'}).text,'Moon');
+ assert.equal(projectScripts('Moon',[rule('/moon/gi','star',{markdownOnly:true})],{mode:'display'}).text,'star');
 });
