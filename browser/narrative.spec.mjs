@@ -9,7 +9,7 @@ test('working story create, append, edit, swipe, undo, branch and draft',async({
  await expect(page.locator('.message[data-id="1"] .body')).toHaveText('Second');
  const first=page.locator('.message[data-id="0"]');await page.locator('#orbit-toggle').click();await page.locator('#first').click();await first.getByRole('button',{name:'Править текст',exact:true}).click();
  await first.getByLabel('Исходный текст сообщения').fill('Edited');await first.getByRole('button',{name:'Сохранить',exact:true}).click();await expect(first.locator('.body')).toHaveText('Edited');
- await first.getByRole('button',{name:'Действия сообщения'}).click();await expect(first.locator('.post-actions .post-menu')).toBeVisible();await first.getByRole('button',{name:'＋ Вариант',exact:true}).click();await page.locator('#narrative-text').fill('Alternate');await page.locator('#narrative-confirm').click();await expect(first.locator('.body')).toHaveText('Alternate');
+ await first.getByRole('button',{name:'Действия сообщения'}).click();await expect(first.locator('.post-actions .post-menu')).toBeVisible();await first.locator('.body').click();await expect(first.locator('.post-actions .post-menu')).toBeHidden();await expect(first.getByRole('button',{name:'Действия сообщения'})).toHaveAttribute('aria-expanded','false');await first.getByRole('button',{name:'Действия сообщения'}).click();await first.getByRole('button',{name:'＋ Вариант',exact:true}).click();await page.locator('#narrative-text').fill('Alternate');await page.locator('#narrative-confirm').click();await expect(first.locator('.body')).toHaveText('Alternate');
  await first.getByRole('button',{name:'Предыдущий вариант'}).click();await expect(first.locator('.body')).toHaveText('Edited');
  await page.locator('#orbit-toggle').click();await page.locator('#narrative-undo').click();await expect(first.locator('.body')).toHaveText('Alternate');
  await page.locator('#orbit-toggle').click();await page.locator('#narrative-redo').click();await expect(first.locator('.body')).toHaveText('Edited');
@@ -89,4 +89,11 @@ test('working story export uses pinned session and downloads actual JSONL; faile
  const file=await event;expect(file.suggestedFilename()).toBe(name+'.jsonl');const chunks=[];for await(const chunk of await file.createReadStream())chunks.push(chunk);const rows=Buffer.concat(chunks).toString('utf8').trim().split('\n').map(line=>JSON.parse(line));expect(rows.some(r=>r.mes==='Unicode: Привет ✧')).toBeTruthy();
  await page.route('**/api/stories/*/jsonl?revision=*',route=>route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'Тестовая ошибка экспорта'})}));
  if(!await control.isVisible())await page.locator('#orbit-toggle').click();await control.click();await expect(page.locator('#composer-status')).toContainText('Тестовая ошибка экспорта');
+});
+
+test('message copy acknowledges successful clipboard writes and resets',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{if(window.failCopy)throw Error('denied');window.lastCopied=value}}})});
+ await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill('Copy '+randomUUID());await page.locator('#narrative-text').fill('Copy me');await page.locator('#narrative-confirm').click();
+ const copy=page.locator('.message[data-id="0"] .raw-message-copy');await copy.click();await expect(copy).toHaveAttribute('data-copied','true');await expect(copy).toHaveAttribute('aria-label','Скопировано');expect(await page.evaluate(()=>window.lastCopied)).toContain('Copy me');
+ await expect(copy).toHaveAttribute('aria-label','Копировать сообщение целиком',{timeout:5000});await page.evaluate(()=>window.failCopy=true);await copy.click();await expect(copy).not.toHaveAttribute('data-copied','true');
 });
