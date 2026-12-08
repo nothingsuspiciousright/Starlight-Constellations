@@ -366,3 +366,16 @@ test('generation records actual preset revision without changing message or prov
  story=await generate({story:story.id,revision:story.revision,connection:config,mode:'regenerate'},signal(),()=>{});rows=await history(n,story);
  assert.equal(rows[0].swipe_info[0].extra.generation_preset.name,p.name);assert.equal(rows[0].extra.generation_preset.name,q.name);assert.ok(!JSON.stringify(payload.messages).includes('[Starlight · Preset:'));
 });
+
+
+test('opening swipes record the resolved persona and facet of each generation',async t=>{
+ const {id,n,s}=await setup(t);const card=await id.save({kind:'character',payload:{name:'Star',description:'Traveler'}});
+ const persona=await id.save({kind:'persona',name:'Alba',description:'Original persona',facets:[{name:'Iris',description:'Alternate persona'}]});
+ let story=await n.create({title:'Facet diagnostics',empty:true,binding:{character:card.id,persona:persona.id,facet:persona.facets[0].id}});
+ const generate=createGeneration(n,s,id,async()=>success());
+ story=await generate({story:story.id,revision:story.revision,connection:config,mode:'opening'},signal(),()=>{});
+ assert.deepEqual((await history(n,story))[0].extra.generation_identity,{persona:'Alba',facet:'Iris',user:'Iris'});
+ story=await n.mutate(story.id,{revision:story.revision,op:'identity',binding:{...story.identity,facet:null}});
+ story=await generate({story:story.id,revision:story.revision,connection:config,mode:'regenerate'},signal(),()=>{});
+ const row=(await history(n,story))[0];assert.deepEqual(row.extra.generation_identity,{persona:'Alba',facet:null,user:'Alba'});assert.equal(row.swipe_info[0].extra.generation_identity.facet,'Iris');assert.equal(row.mes,'Привет мир');
+});

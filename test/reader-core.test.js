@@ -60,3 +60,11 @@ test('diagnostic copy includes selected preset only and preserves story body',()
  const m={mes:'<ru>First</ru>',swipes:['<ru>First</ru>','Second','Imported'],swipe_id:0,extra:{generation_preset:{name:'v0.3',revision:0}},swipe_info:[{extra:{generation_preset:{name:'v0.3',revision:0}}},{extra:{generation_preset:{name:'v0.4',revision:1}}},null]};
  const raw=JSON.stringify(m);const a=readerRow(raw,0),b=readerRow(raw,0,1),old=readerRow(raw,0,2);assert.equal(a.text,m.mes);assert.equal(diagnosticCopy(a),m.mes+'\n\n[Starlight · Preset: v0.3 · rev 0]');assert.equal(diagnosticCopy(b),'Second\n\n[Starlight · Preset: v0.4 · rev 1]');assert.equal(diagnosticCopy(old),'Imported');
 });
+
+
+test('clipboard persona diagnostics follow the generated swipe, not current identity',()=>{
+ const p={name:'v0.8',revision:0};const a={generation_preset:p,generation_identity:{persona:'Alba',facet:'Iris',user:'Iris'}},b={generation_preset:p,generation_identity:{persona:'Alba',facet:null,user:'Alba'}};
+ const raw=JSON.stringify({mes:'B',swipes:['A','B'],swipe_id:1,extra:b,swipe_info:[{extra:a},{extra:b}]});
+ assert.equal(diagnosticCopy(readerRow(raw,0,0)),'A\n\n[Starlight · Preset: v0.8 · rev 0 · Persona: Alba · Facet: Iris · Compiler user: Iris]');
+ assert.equal(diagnosticCopy(readerRow(raw,0)),'B\n\n[Starlight · Preset: v0.8 · rev 0 · Persona: Alba · Facet: Original · Compiler user: Alba]');
+});
