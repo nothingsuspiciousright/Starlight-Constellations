@@ -88,7 +88,10 @@ test('minimal character cards and persona fallback use native click targets',asy
  await expect(tile).toBeVisible();await expect(tile.locator('.character-tarot-name')).toHaveText('Assistant');await expect(tile.locator('button,p,.identity-detail')).toHaveCount(0);
  const add=page.getByRole('button',{name:'＋ Персонаж',exact:true}),imp=page.locator('button[aria-label="Импорт карточки JSON / PNG"]');
  const a=await add.boundingBox(),b=await imp.boundingBox();expect(Math.abs(a.y-b.y)).toBeLessThan(2);expect(a.height).toBeLessThanOrEqual(38);
- await tile.click();await expect(page.getByLabel('Название чата')).toBeVisible();
+ const title='Assistant '+randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};const created=await page.request.post('/api/stories',{headers,data:{title,assistant:true}});expect(created.ok()).toBeTruthy();
+ await tile.click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#story-title')).toHaveText(title);
+ await page.getByRole('button',{name:'Профиль Assistant',exact:true}).click();await expect(page.locator('.identity-editor-name')).toHaveText('Assistant');await expect(page.locator('.character-chat-list')).toBeVisible();await expect(page.getByLabel('Описание',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'‹ Назад',exact:true}).first().click();await expect(grid).toBeVisible();
  await page.getByRole('button',{name:'Закрыть меню'}).click();await panel(page,'Персоны');
  await page.getByRole('button',{name:'＋ Персона',exact:true}).click();await expect(page.locator('.identity-hero-frame .persona-star-glyph')).toBeVisible();
 });
@@ -215,3 +218,13 @@ test('character chat import icon creates a separate bound working story from JSO
  await expect(page.locator('#story-title')).toHaveText(name);await expect(page.locator('.message .body')).toHaveText('Imported opening ✧');
  const stories=(await(await page.request.get('/api/stories')).json()).stories;expect(stories.find(x=>x.title===name)?.identity?.character).toBe(id);
 });
+
+ test('Assistant shares latest chat navigation and scoped chat library without defs',async({page})=>{
+ await page.goto('/');const name='Assistant '+randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const response=await page.request.post('/api/stories',{headers,data:{title:name,assistant:true}});expect(response.ok()).toBeTruthy();
+ await panel(page,'Персонажи');await page.getByRole('button',{name:'Открыть Assistant',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#story-title')).toHaveText(name);
+ await page.getByRole('button',{name:'Чаты Assistant',exact:true}).click();await expect(page.locator('.character-chat-title').filter({hasText:name})).toBeVisible();
+ await page.getByLabel('Поиск по названиям и содержимому чатов Assistant').fill(name);await expect(page.locator('.character-chat-title')).toHaveCount(1);await expect(page.locator('.character-chat-title')).toHaveText(name);
+ await page.getByRole('button',{name:'‹ Профиль Assistant',exact:true}).click();await expect(page.locator('.identity-editor-name')).toHaveText('Assistant');await expect(page.getByLabel('System prompt',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'‹ Назад',exact:true}).first().click();await expect(page.locator('.identity-character-grid')).toBeVisible();
+ });

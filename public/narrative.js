@@ -481,11 +481,13 @@ sync();
 
 export async function createCharacterStory(character,title,text,guard=()=>true){const v=await(await api('',{title,text,empty:!text.trim(),role:'assistant',name:character.name,binding:{character:character.id,...await newStoryPersona()}})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null}
 // Shared fresh-chat action. Never copy messages or mutate the source story.
+export const ASSISTANT_SCOPE='assistant';
 export async function createEmptyCharacterStory(characterId,guard=()=>true){
  if(!characterId||!guard())return null;
  if(busy||generation||opening)throw Error('Дождитесь завершения текущей операции.');
  busy=true;sync();
  try{
+  if(characterId===ASSISTANT_SCOPE)return await createAssistantStory('Assistant',guard);
   const r=await fetch('/api/identity/'+encodeURIComponent(characterId));
   if(!r.ok)throw Error('Не удалось открыть карточку персонажа.');
   const character=await r.json();
@@ -498,7 +500,7 @@ export async function createEmptyCharacterStory(characterId,guard=()=>true){
 export async function createAssistantStory(title,guard=()=>true){
  const v=await(await api('',{title,assistant:true})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null;
 }
-export async function characterStoriesPage(characterId,offset=0,limit=24,preview=false,options={}){return (await api('/page?'+new URLSearchParams({character:characterId,kind:'rp',offset:String(offset),limit:String(limit),...(preview?{preview:'1'}:{}),...(options.trash?{trash:'1'}:{}),...(options.favorites?{favorites:'1'}:{}),...(options.query?{query:options.query}:{})}))).json()}
+export async function characterStoriesPage(characterId,offset=0,limit=24,preview=false,options={}){return (await api('/page?'+new URLSearchParams({...(characterId===ASSISTANT_SCOPE?{kind:'assistant'}:{character:characterId,kind:'rp'}),offset:String(offset),limit:String(limit),...(preview?{preview:'1'}:{}),...(options.trash?{trash:'1'}:{}),...(options.favorites?{favorites:'1'}:{}),...(options.query?{query:options.query}:{})}))).json()}
 const chatIcons={import:'M10 13V2.5M6 6.5l4-4 4 4M3 12v5.5h14V12',new:'M3 3h14v10H8l-5 4V3z M10 5.5v5m-2.5-2.5h5',search:'M14 14l4 4M15 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0',clear:'M5 5l10 10M15 5 5 15',bookmark:'M5 2.5h10v17l-5-3.5-5 3.5z M10 5.5l1.1 2.4 2.6 1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1z',rename:'M4 14.5 3 18l3.5-1L16 7.5 12.5 4z M11 5.5 14.5 9 M13 3.5l1-1 3.5 3.5-1 1',jsonl:'M3 2.5h8l4 4v6 M11 2.5v4h4 M3 2.5v15h7 M11 13h7m-3-3 3 3-3 3',txt:'M4 2.5h8l4 4v11H4z M12 2.5v4h4 M7 10h6M7 13h6M7 15.5h4',trash:'M3.5 5h13M7 5V2.5h6V5M5 5l1 12.5h8L15 5M8 8v6m4-6v6',restore:'M4 8a7 7 0 1 1 1 8 M4 3v5h5',messages:'M3 3h14v10H9l-4 4v-4H3z M6 8h.1m4 0h.1m4 0h.1'};
 function chatGlyph(kind){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS('http://www.w3.org/2000/svg','path');svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.25');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');p.setAttribute('d',chatIcons[kind]);svg.append(p);return svg}
 function chatAction(kind,label,fn){const b=button('',fn);b.className='character-chat-action';b.title=label;b.setAttribute('aria-label',label);b.append(chatGlyph(kind));return b}
@@ -507,7 +509,7 @@ export function mountCharacterChats(parent,characterId,close){
  const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar'),top=el('div','character-chat-top');let sequence=0,trash=false,acting=false,searchTimer=0,composing=false,searchSession=null,searchController=null;
  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const searchBox=el('div','character-chat-search'),search=el('input','library-search');
- search.type='search';search.placeholder='Поиск чатов…';search.setAttribute('aria-label','Поиск по названиям и содержимому чатов персонажа');search.maxLength=200;search.autocomplete='off';
+ search.type='search';search.placeholder='Поиск чатов…';search.setAttribute('aria-label',characterId===ASSISTANT_SCOPE?'Поиск по названиям и содержимому чатов Assistant':'Поиск по названиям и содержимому чатов персонажа');search.maxLength=200;search.autocomplete='off';
  const clearSearch=chatAction('clear','Очистить поиск',()=>{search.value='';scheduleSearch(true);search.focus()});clearSearch.hidden=true;
  searchBox.append(chatGlyph('search'),search,clearSearch);
  function scheduleSearch(immediate=false){
@@ -521,7 +523,7 @@ export function mountCharacterChats(parent,characterId,close){
  search.addEventListener('input',()=>{if(!composing)scheduleSearch()});
  search.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();scheduleSearch(true)}});
  const toggle=chatAction('trash','Корзина чатов',()=>{if(acting)return;searchController?.abort();searchSession=null;trash=!trash;importChat.disabled=!characterId||trash;toggle.setAttribute('aria-pressed',String(trash));toggle.title=trash?'Вернуться к чатам':'Корзина чатов';toggle.setAttribute('aria-label',toggle.title);toggle.replaceChildren(chatGlyph(trash?'restore':'trash'));void load()});toggle.setAttribute('aria-pressed','false');
- const newChat=chatAction('new','Новый чат с персонажем',async()=>{if(acting||busy||!guard())return;acting=true;newChat.disabled=true;try{if(await createEmptyCharacterStory(characterId,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{acting=false;newChat.disabled=false}});newChat.disabled=!characterId;
+ const newChat=chatAction('new',characterId===ASSISTANT_SCOPE?'Новый чат Assistant':'Новый чат с персонажем',async()=>{if(acting||busy||!guard())return;acting=true;newChat.disabled=true;try{if(await createEmptyCharacterStory(characterId,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{acting=false;newChat.disabled=false}});newChat.disabled=!characterId;
  const importFile=el('input');importFile.type='file';importFile.accept='.jsonl,application/json,text/plain';importFile.hidden=true;importFile.setAttribute('aria-label','Выбрать JSONL чата');
  const importChat=chatAction('import','Импорт чата JSONL',()=>{if(!acting&&!busy&&!generation&&!opening&&!trash&&guard())importFile.click()});importChat.disabled=!characterId;
  importFile.onchange=async()=>{
@@ -531,14 +533,14 @@ export function mountCharacterChats(parent,characterId,close){
   try{
    if(file.size>64*1048576)throw Error('Файл превышает 64 MiB');
    await flushIdentityEdits();if(!guard())return;
-   const binding={character:characterId,...await newStoryPersona()};if(!guard())return;
+   const target=characterId===ASSISTANT_SCOPE?{assistant:true}:{binding:{character:characterId,...await newStoryPersona()}};if(!guard())return;
    const response=await fetch('/api/library/import',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Starlight-Import':'1','X-Starlight-Filename':encodeURIComponent(file.name)},body:file});
    if(!response.ok){let message='Ошибка '+response.status;try{message=(await response.json()).error||message}catch{}throw Error(message)}
    const data=await response.json();if(!guard())return;
    if(!/^[a-f0-9]{64}$/.test(data.entry?.id??''))throw Error('Импортированный исходник недоступен');
    // Every explicit character import creates its own working story, even
    // when an identical immutable source is already in the library.
-   const created=await(await api('',{source:data.entry.id,title:file.name.replace(/\.jsonl$/i,'')||'Импортированная история',binding})).json();
+   const created=await(await api('',{source:data.entry.id,title:file.name.replace(/\.jsonl$/i,'')||'Импортированная история',...target})).json();
    if(guard()&&await openStory(created.id,null,guard))close();
   }catch(e){if(guard())status.textContent='Импорт: '+e.message}
   finally{acting=false;importChat.disabled=!characterId||trash;newChat.disabled=!characterId;toggle.disabled=false;list.inert=nav.inert=false}

@@ -40,3 +40,12 @@ test('chat content search returns one card per matching story, respects scope an
  assert.equal((await finder.chatSearch({character:'a',query:'moon',trash:'1'})).stories.length,0);
  await assert.rejects(finder.chatSearch({character:'a',query:'different',cursor:a.next}),e=>e.status===409);
 });
+
+test('Assistant chat scope is isolated from RP for pages, search and trash',async()=>{
+ const rows=[{id:'a',title:'Moon',assistant:true,messages:1},{id:'b',title:'Moon RP',assistant:false,identity:{character:'c'},messages:1},{id:'t',title:'Moon trash',assistant:true,messages:1,trashed:true}];
+ const f=createSceneFinder({list:async({trash}={})=>({stories:rows.filter(s=>!!s.trashed===!!trash),warnings:0}),lastChatRow:async()=>({mes:'star'}),async *searchRows(){yield {index:0,row:{mes:'star'}}}});
+ assert.deepEqual((await f.page({kind:'assistant'})).stories.map(x=>x.id),['a']);
+ assert.deepEqual((await f.chatSearch({character:'assistant',query:'star'})).stories.map(x=>x.id),['a']);
+ assert.deepEqual((await f.chatSearch({character:'assistant',query:'moon',trash:'1'})).stories.map(x=>x.id),['t']);
+ assert.deepEqual((await f.chatSearch({character:'c',query:'star'})).stories.map(x=>x.id),['b']);
+});

@@ -1,7 +1,7 @@
 import {createIdentityAutosave} from './identity-autosave.js';
 import {renderDefinitionMarkdown} from './manuscript.js';
 import {mountLoreEditor} from './lore-editor.js';
-import {currentStory,bindStory,renameUserHistory,createCharacterStory,createAssistantStory,listAssistantStories,openStory,openLatestCharacterStory,characterStoriesPage,emptyCharacterStory} from './narrative.js';
+import {currentStory,bindStory,renameUserHistory,createCharacterStory,ASSISTANT_SCOPE,mountCharacterChats,openStory,openLatestCharacterStory,characterStoriesPage,emptyCharacterStory} from './narrative.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 const uid=()=>crypto.randomUUID().replaceAll('-','');
@@ -72,14 +72,21 @@ export function mountIdentity(parent,mode,options={}){
   // Direct defs do not need chat counts. Read the card and lightweight catalogue
   // concurrently; never paint the catalogue before showing the requested editor.
   if(mode==='character'&&!direct)params.set('characterStats','1');if(trash)params.set('trash','1');
-  const [result,record]=await Promise.all([api('?'+params),direct?api('/'+direct):Promise.resolve(null)]);
+  const [result,record]=await Promise.all([api('?'+params),direct&&direct!==ASSISTANT_SCOPE?api('/'+direct):Promise.resolve(null)]);
   if(!alive()||t!==token)return;
   catalog=result.items;catalogReady=mode!=='character'||!direct;selected=new Set([...selected].filter(id=>catalog.some(x=>x.id===id)));
   tell(result.warnings||result.storyWarnings?'Недоступные записи: '+(result.warnings||0)+' · истории: '+(result.storyWarnings||0)+' (счётчики могут быть неполными)':'');
-  if(direct){initial=null;if(record?.kind==='character'){editor(record);return}}
+  if(direct){initial=null;if(direct===ASSISTANT_SCOPE){assistantProfile();return}if(record?.kind==='character'){editor(record);return}}
   savedCharacterNodes=null;await revealCatalog(t,{back:back===true});
  }
  async function openRecord(recordId,galleryOnly=false){const ticket=++token;const record=await api('/'+recordId);if(alive()&&ticket===token)editor(record,galleryOnly)}
+ function assistantProfile(){
+  enterEditor();++token;root.starlightCleanup?.();root.starlightFlush=null;root.starlightDirty=null;body.replaceChildren();
+  const bar=el('div','library-bar');bar.append(button('‹ Назад',leaveEditor));
+  const hero=el('div','identity-hero'),frame=el('div','identity-hero-frame');frame.append(el('span','identity-hero-placeholder','✧'));hero.append(frame);
+  body.append(bar,el('h3','panel-section identity-editor-name','Assistant'),hero,el('p','panel-note','Обычный разговор · без RP-пресета, дефов, персон и лорбуков.'));
+  mountCharacterChats(body,ASSISTANT_SCOPE,()=>parent.closest('dialog')?.close());settle();
+ }
  function renderList(){
   body.replaceChildren();
   if(['gallery','lore'].includes(mode))renderBinding(body);
@@ -123,12 +130,10 @@ export function mountIdentity(parent,mode,options={}){
    if(!selecting&&!trash&&characterFilter==='all'&&!characterQuery.trim()){
    const avatar=el('div','identity-avatar-wrap'),art=el('div','library-cover','✧');
    avatar.append(art);if(currentStory()?.assistant)avatar.append(el('span','identity-active-star','✦'));
-   const openAssistant=guard(async()=>{
-    enterEditor();const ticket=++token;body.replaceChildren();body.append(button('‹ Назад',leaveEditor),el('h3','panel-section','✧ Assistant'),el('p','panel-note','Только сообщения разговора. Без персонажа, пресета, лорбуков и рекапов.'));settle();
-    const title=field(body,'Название чата','Assistant');
-    body.append(button('＋ Новый чат',guard(async()=>{if(await createAssistantStory(title.value,()=>root.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()})));
-    for(const s of await listAssistantStories())if(alive()&&ticket===token)body.append(button(s.title,guard(async()=>{if(await openStory(s.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()})));
-   });const tile=characterTile('Assistant',avatar,openAssistant,!!currentStory()?.assistant);tile.classList.add('assistant-card');const shell=el('div','character-tile-shell');const count=el('small','character-chat-count');count.setAttribute('aria-hidden','true');shell.append(tile,count);list.append(shell);
+   const openAssistant=guard(async()=>{const ticket=++token,dialog=parent.closest('dialog'),valid=()=>ticket===token&&alive();tile.disabled=true;try{if(await openLatestCharacterStory(ASSISTANT_SCOPE,valid)){if(valid())dialog?.close()}else if(valid())assistantProfile()}finally{tile.disabled=false}});
+    const tile=characterTile('Assistant',avatar,openAssistant,!!currentStory()?.assistant);tile.classList.add('assistant-card');tile.dataset.characterId=ASSISTANT_SCOPE;
+    const shell=el('div','character-tile-shell'),count=el('small','character-chat-count','…');shell.append(tile,count);list.append(shell);
+    void characterStoriesPage(ASSISTANT_SCOPE,0,1).then(data=>{if(count.isConnected)count.textContent=data.total+' чатов'}).catch(()=>{if(count.isConnected)count.textContent='—'});
    }
    for(const item of characterItems()){
     const avatar=el('div','identity-avatar-wrap');if(item.portrait)avatar.append(image(item.portrait));else avatar.append(el('div','library-cover','✧'));
