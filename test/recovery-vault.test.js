@@ -36,3 +36,12 @@ test('changed history stays copyable, and non-transport failures are not restora
  assert.equal((await vault.get(one.id)).text,'partial');assert.equal((await vault.get(one.id)).canRestore,false);
  await assert.rejects(vault.restore(one.id,{revision:s.revision}),e=>e.status===409);await vault.discard(one.id);assert.equal((await vault.list()).entries.length,1);
 });
+
+test('first streaming checkpoint is readable before request termination',async t=>{
+ const {root,narrative,vault}=await setup(t),s=await narrative.create({title:'Streaming',text:'Opening'});
+ const session=vault.begin({story:s.id,revision:s.revision,mode:'continue'});
+ session.append('first chunk');
+ let entry;const restarted=createRecoveryVault(root,narrative);
+ try{for(let i=0;i<100;i++){try{entry=await restarted.get(session.id);break}catch(e){if(e.status!==404)throw e}await new Promise(r=>setTimeout(r,10))}assert.equal(entry?.text,'first chunk');assert.equal(entry?.status,'interrupted');assert.equal((await vault.get(session.id)).canRestore,false)}
+ finally{await session.finish('interrupted')}
+});

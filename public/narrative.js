@@ -242,10 +242,10 @@ async function action(op,row,variant){
   let text=variant.text;
   if(variant.edit){const answer=await ask('Править полученный фрагмент',{value:text,note:'Сохраняется полученный текст, без повторного запроса к модели.'});if(!answer||!answer.text.trim()||active!==a||busy)return false;text=answer.text}
   const entry=failedVault?.story===a.id&&failedVault.revision===a.revision?failedVault:null;
-  const ok=entry?await restoreVaultHere(entry,text,row.id):await operation({op:'recover-partial',mode:variant.mode,draft:variant.draft,text},row.id);
+  const ok=entry?await restoreVaultHere(entry,variant.edit?text:undefined,row.id):await operation({op:'recover-partial',mode:variant.mode,draft:variant.draft,text},row.id);
   if(!ok||active?.id!==a.id)return false;
   if(variant.mode==='send'&&draft.value===variant.draft){draft.value='';saveDraft(true)}
-  if(variant.continue)await generate('continue');
+  if(variant.continue)await continueRestored(a.id);
   return true;
  }
  const message=a.rowIds[row.id];if(!message)return;
@@ -304,6 +304,7 @@ async function generate(mode,clearCommand=false){
    if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;return}
    if(!valid())return;
    if(e.type==='vault'&&typeof e.id==='string')vaultId=e.id;
+   if(e.type==='vault-warning')commandStatus('Recovery Vault: не удалось записать контрольную точку. Скопируй текст перед закрытием.');
    if(e.type==='request'&&e.model)model=e.model;
    if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,42)}
   };
@@ -322,13 +323,27 @@ async function generate(mode,clearCommand=false){
   }else {if(vaultId)failedVault={id:vaultId,story:a.id,revision:a.revision,mode,draft:mode==='send'?value:''};updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}}
  finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true);void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200)}
 }
+async function waitReader(expected){
+ if(active?.id!==expected)return false;
+ if(document.body.dataset.reader==='open')return true;
+ return new Promise(resolve=>{
+  let timer;const finish=ok=>{clearTimeout(timer);document.removeEventListener('starlight:opened',onOpen);document.removeEventListener('starlight:closed',onClose);resolve(ok)};
+  const onOpen=()=>finish(active?.id===expected),onClose=()=>finish(false);
+  document.addEventListener('starlight:opened',onOpen);document.addEventListener('starlight:closed',onClose);
+  timer=setTimeout(()=>finish(false),10000);
+ })
+}
+async function continueRestored(expected){
+ if(await waitReader(expected)&&active?.id===expected&&!busy){await generate('continue');return}
+ commandStatus('Фрагмент сохранён. Открой историю и нажми Continue.');
+}
 async function restoreVaultHere(entry,text,anchor){
  if(!active||busy||active.id!==entry.story||active.revision!==entry.revision)return false;
  const a=active,ticket=serial;busy=true;sync();
  try{
   const v=await vaultApi('',{op:'restore',id:entry.id,revision:entry.revision,...(text===undefined?{}:{text})});
   if(ticket!==serial||active?.id!==a.id)return false;
-  const adopted=await adoptRevision(a,v.revision,ticket);
+  const adopted=document.body.dataset.reader==='open'?await adoptRevision(a,v.revision,ticket):null;
   const ok=adopted===null?await openStory(v.id,anchor,()=>active?.id===a.id):adopted;
   if(ok&&entry.mode==='send'&&draft.value===entry.draft){draft.value='';saveDraft(true)}
   if(ok)failedVault=null;
@@ -364,7 +379,7 @@ export function mountRecoveryVault(parent,close){
      if(!live()||active?.revision!==v.revision)return;
      const anchor=v.mode==='opening'?0:v.mode==='send'?active.messages+1:active.messages-1;
      if(!await restoreVaultHere(v,undefined,anchor))throw Error($('status').textContent||'Не удалось восстановить');
-     close();if(continuation)await generate('continue');
+     close();if(continuation)await continueRestored(v.story);
     };
     const save=button('Восстановить',safe(()=>restore(false))),resume=button('→ Continue',safe(()=>restore(true)));
     save.disabled=resume.disabled=!entry.canRestore;discard.disabled=entry.status==='streaming';
