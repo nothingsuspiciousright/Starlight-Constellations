@@ -89,3 +89,20 @@ test('Termux/Linux recycled launcher PIDs do not block update; genuine sessions 
  const second=await registerUpdaterSession(client);
  try{await assert.rejects(assertExclusiveLauncher(client,session.id,process.pid),/Another Starlight instance/)}finally{await second.close()}
 });
+
+test('launcher lease survives inaccessible process metadata and rejects actual concurrent sessions',async t=>{
+ const {client,session}=await fixture(t),dir=join(client,'.git','starlight-sessions');
+ const second=await registerUpdaterSession(client),path=join(dir,second.id+'.json'),record=JSON.parse(await readFile(path,'utf8'));
+ assert.ok(Number.isInteger(record.lease));await assert.rejects(assertExclusiveLauncher(client,session.id,process.pid),/Another Starlight instance/);
+ await second.close();await writeFile(path,JSON.stringify(record)); // same live PID but expired socket
+ await assertExclusiveLauncher(client,session.id,process.pid);
+ await assert.rejects(readFile(path,'utf8'),e=>e.code==='ENOENT');
+});
+test('old inaccessible Android PID is not treated as proof of a running launcher',{skip:!['linux','android'].includes(process.platform)},async t=>{
+ const {client,session}=await fixture(t),path=join(client,'.git','starlight-sessions','00000000-0000-4000-8000-000000000003.json');
+ const fakePid=2147483646,kill=process.kill;
+ await writeFile(path,JSON.stringify({pid:fakePid,identity:{unavailable:true}}));
+ process.kill=function(pid,...args){if(pid===fakePid)throw Object.assign(Error('Permission denied'),{code:'EPERM'});return kill.call(process,pid,...args)};
+ try{await assertExclusiveLauncher(client,session.id,process.pid)}finally{process.kill=kill}
+ await assert.rejects(readFile(path,'utf8'),e=>e.code==='ENOENT');
+});
