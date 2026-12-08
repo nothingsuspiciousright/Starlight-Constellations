@@ -1,3 +1,4 @@
+import {mountPayloadComparison} from './payload-comparison.js';
 import {panelPaint} from './loading.js';
 import {reasoningBudgetNote} from './reasoning-capabilities.js';
 import {selectedConnection} from './connections.js';
@@ -155,6 +156,12 @@ export function mountObservatory(parent,story){
  if(latest){const card=el('section','panel-card');card.append(el('h3','','✧ Cache · '+latest.cache));line(card,'Модель',latest.model);line(card,'Кешированные токены',fmt(latest.usage?.cached_tokens));line(card,latest.protocol==='anthropic'?'Некешированный вход от провайдера':'Вход от провайдера',fmt(latest.usage?.prompt_tokens));line(card,'Всего от провайдера',fmt(latest.usage?.total_tokens));card.append(el('p','panel-note','Отсутствующее usage не означает ноль. Нет автоматического прогрева, повторов или платного explicit cache.'));body.append(card)}
  const totals=el('section','panel-card');totals.append(el('h3','','Token Audit · сохранённый журнал'));
  for(const [schema,t] of Object.entries(data.totals)){totals.append(el('h4','',schema+' · '+t.requests+' запросов'));line(totals,'Сохранено / вспом. / ошибки / прочие',t.saved+' / '+(t.completed??0)+' / '+t.errors+' / '+t.unfinished);for(const [k,v] of Object.entries(fields)){const a=t.fields[k];line(totals,v,a.known?fmt(a.sum)+' ('+a.known+'/'+t.requests+')':'—')}}body.append(totals);
+ const loadLatest=story&&!all&&data.payloadAvailable?async()=>{
+  const payload=await get('/payload',story.id);
+  if(payload.id!==data.payloadId)throw Error('Payload changed');
+  return payload.body;
+ }:null;
+ mountPayloadComparison(body,loadLatest);
  if(story&&!all&&data.payloadAvailable){body.append(button('Показать последний payload',async()=>{try{const p=await get('/payload',story.id);if(!root.isConnected)return;const d=el('details','panel-card'),area=el('textarea','');d.open=true;d.append(el('summary','','Фактическое тело запроса · локально'),el('p','panel-note','Содержит историю и может содержать изображения. Не публикуй без проверки. Ключ в тело не записан.'));area.readOnly=true;area.rows=12;area.value=p.body;d.append(area);body.append(d)}catch(e){status.textContent=e.message}}))}
  body.append(button('Экспорт числового журнала',()=>download(data)));mountComparison(body,story);body.append(el('h3','','История запросов'));for(const row of data.rows)rowCard(row,body);finish();
  }catch(e){if(n===seq)status.textContent=e.message}};

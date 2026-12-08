@@ -1518,3 +1518,7 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 .masthead .header-actions > .icon-button > svg{display:block;width:19px;height:19px;max-width:100%;max-height:100%;flex:none;pointer-events:none}
 @media(max-width:760px){.masthead .header-actions > .icon-button > svg{width:17px;height:17px}}
 @media(max-width:350px){.masthead .header-actions > .icon-button > svg{width:15px;height:15px}}
+
+.payload-comparison .payload-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:10px 0}
+.payload-comparison .payload-input,.payload-comparison .payload-output:not([hidden]){display:grid;gap:6px;min-width:0}
+.payload-comparison textarea{width:100%;box-sizing:border-box;resize:vertical}
