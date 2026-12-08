@@ -113,3 +113,15 @@ test('chat card favorite and recoverable trash preserve history and export',asyn
  const restarted=createNarrative(data,lib);v=await restarted.mutate(id,{revision:v.revision,op:'story-restore'});assert.equal(v.trashed,false);assert.equal(v.favorite,true);assert.equal(await exported(restarted,id,v.revision),before);
  let plain='';for await(const chunk of restarted.exportText(id,v.revision))plain+=chunk;assert.equal(plain,'Narrator: First\n\n');
 });
+
+ test('manual interrupted response recovery is atomic, preserves text and rejects stale duplicate saves',async t=>{
+ const {story}=await setup(t);let v=await story.create({title:'Recovery',text:'Opening',role:'assistant'});const id=v.id;
+ const first=(await story.snapshot(id)).rowIds[0];
+ const draft='User message',partial='<ru>Unfinished prose';const before=v.revision;
+ v=await story.mutate(id,{revision:before,op:'recover-partial',mode:'send',draft,text:partial});
+ assert.equal(v.messages,3);let saved=rows(await exported(story,id,v.revision));assert.equal(saved[1].mes,draft);assert.equal(saved[2].mes,partial);assert.equal(saved[2].extra.recovered_partial,true);assert.equal(saved[2].extra.usage,null);
+ await assert.rejects(story.mutate(id,{revision:before,op:'recover-partial',mode:'send',draft,text:partial}),e=>e.status===409);
+ const tail=(await story.snapshot(id)).rowIds[2];
+ v=await story.mutate(id,{revision:v.revision,op:'recover-partial',mode:'continue',text:' completed.</ru>'});
+ saved=rows(await exported(story,id,v.revision));assert.equal(saved[2].mes,partial+' completed.</ru>');assert.deepEqual(saved[2].swipes,[partial,partial+' completed.</ru>']);assert.equal(v.messages,3);assert.equal((await story.snapshot(id)).rowIds[2],tail);assert.equal((await story.snapshot(id)).rowIds[0],first);
+ });
