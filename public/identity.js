@@ -144,14 +144,22 @@ export function mountIdentity(parent,mode,options={}){
    if(!list.children.length)list.append(el('p','panel-empty','Нет подходящих персонажей.'));paintSelection();
   }
   if(mode==='character'){paintCharacters();return}
-  for(const item of catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode)){
-   const card=el('article','identity-card'),info=el('div','identity-detail'),avatar=el('div','identity-avatar-wrap');if(item.portrait)avatar.append(image(item.portrait));else {const placeholder=el('div','library-cover',item.kind==='persona'?undefined:'✧');if(item.kind==='persona')placeholder.append(personaGlyph());avatar.append(placeholder)}
+  const story=currentStory(),activeBinding=mode==='persona'&&!trash&&!story?.assistant?story?.identity:null;
+  const entries=catalog.filter(x=>mode==='gallery'?x.kind!=='lorebook':mode==='lore'?x.kind==='lorebook':x.kind===mode);
+  // A stable partition, not a persistent sort or another copy of the persona.
+  const pinned=entries.findIndex(x=>x.id===activeBinding?.persona);
+  if(pinned>0)entries.unshift(...entries.splice(pinned,1));
+  for(const item of entries){
+    const activePersona=mode==='persona'&&activeBinding?.persona===item.id;
+    const activeFacet=activePersona?item.facets?.find(f=>f.id===activeBinding.facet):null;
+    const portrait=activeFacet?.portrait??item.portrait;
+   const card=el('article','identity-card'),info=el('div','identity-detail'),avatar=el('div','identity-avatar-wrap');if(portrait)avatar.append(image(portrait));else {const placeholder=el('div','library-cover',item.kind==='persona'?undefined:'✧');if(item.kind==='persona')placeholder.append(personaGlyph());avatar.append(placeholder)}
    if(mode==='character'&&currentStory()?.identity?.character===item.id){const mark=el('span','identity-active-star','✦');mark.title='Текущая история';mark.setAttribute('aria-label','Персонаж текущей истории');avatar.append(mark)}
    if(mode==='character'){const tile=characterTile(item.name,avatar,guard(async()=>{
     const ticket=++token,dialog=parent.closest('dialog'),valid=()=>ticket===token&&root.isConnected&&dialog?.open;
     tile.disabled=true;try{if(!await openLatestCharacterStory(item.id,valid)&&valid())emptyCharacterStory({id:item.id,name:item.name});if(valid())dialog.close()}finally{tile.disabled=false}
    }),currentStory()?.identity?.character===item.id);tile.dataset.characterId=item.id;list.append(tile);continue}
-   if(mode==='persona'){const tile=button('',guard(()=>openRecord(item.id)));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);const heading=el('div','persona-profile-heading'),counter=el('small','persona-token-count',tokenLabel(item.estimatedTokens??0));counter.title='Приблизительное число токенов Original';heading.append(el('span','persona-profile-name',item.name),counter);info.append(heading);if(item.shortTitle)info.append(el('span','persona-short-title',item.shortTitle));info.append(el('span','muted persona-profile-meta',item.facets.length+' Facets · '+((item.portrait?1:0)+(item.portraitVariants?.length??0))+' портр.'));if(currentStory()?.identity?.persona===item.id){info.append(el('span','identity-active-label','✦ Привязана к истории'));tile.setAttribute('aria-current','true')}tile.append(avatar,info);selectable(tile,item);list.append(tile);continue}
+   if(mode==='persona'){const tile=button('',guard(()=>openRecord(item.id)));tile.className='identity-card persona-profile-tile';tile.setAttribute('aria-label','Открыть '+item.name);const heading=el('div','persona-profile-heading'),counter=el('small','persona-token-count',tokenLabel(item.estimatedTokens??0));counter.title='Приблизительное число токенов Original';heading.append(el('span','persona-profile-name',item.name),counter);info.append(heading);if(item.shortTitle)info.append(el('span','persona-short-title',item.shortTitle));info.append(el('span','muted persona-profile-meta',item.facets.length+' Facets · '+((item.portrait?1:0)+(item.portraitVariants?.length??0))+' портр.'));tile.dataset.personaId=item.id;if(activePersona){info.append(el('span','identity-active-label','✦ '+(activeFacet?.name??'Original')+(activeBinding.locked?' · закреплена':' · текущая персона')));tile.setAttribute('aria-current','true')}tile.append(avatar,info);selectable(tile,item);list.append(tile);continue}
    card.append(avatar);
    info.append(el('h3','',item.name),el('p','muted',item.kind==='character'?'Character card':item.kind==='persona'?'Persona · '+item.facets.length+' Facets':item.global?'Global World Info':'Lorebook'),button(mode==='gallery'?'Галерея':'Открыть',guard(()=>openRecord(item.id,mode==='gallery'))));if(mode==='persona'&&currentStory()?.identity?.persona===item.id)info.append(el('p','identity-active-label','✦ Привязана к истории'));card.append(info);list.append(card);
   }

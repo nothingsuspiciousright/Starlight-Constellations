@@ -228,3 +228,23 @@ test('character chat import icon creates a separate bound working story from JSO
  await page.getByRole('button',{name:'‹ Профиль Assistant',exact:true}).click();await expect(page.locator('.identity-editor-name')).toHaveText('Assistant');await expect(page.getByLabel('System prompt',{exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'‹ Назад',exact:true}).first().click();await expect(page.locator('.identity-character-grid')).toBeVisible();
  });
+
+test('current persona and selected facet appear first, once, with the full profile accessible',async({page})=>{
+ await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Pinned persona '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();await expect(page.locator('.message .body')).toHaveText('Opening');
+ const suffix=randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const a=await (await page.request.post('/api/identity',{headers,data:{kind:'persona',name:'AAA '+suffix,description:'First'}})).json();
+ const b=await (await page.request.post('/api/identity',{headers,data:{kind:'persona',name:'ZZZ '+suffix,description:'Second',facets:[{name:'Selected facet',description:'Facet prose'}]}})).json();
+ async function choose(p,facet){
+  await page.locator('#quick-persona').click();await page.getByRole('searchbox',{name:'Поиск персоны'}).fill(p.name);
+  await page.getByRole('button',{name:'Выбрать персону '+p.name,exact:true}).click();
+  if(facet)await page.locator('#persona-popover').getByRole('button',{name:facet,exact:true}).click();
+  await expect(page.locator('#persona-popover')).toBeHidden();
+ }
+ await choose(b,'Selected facet');await panel(page,'Персоны');
+ const tiles=page.locator('.identity-list .persona-profile-tile');
+ await expect(tiles.first()).toHaveAttribute('data-persona-id',b.id);await expect(tiles.first()).toHaveAttribute('aria-current','true');await expect(tiles.first()).toContainText('Selected facet');
+ await expect(page.locator('[data-persona-id="'+b.id+'"]')).toHaveCount(1);
+ await tiles.first().click();await expect(page.getByLabel('Original · описание')).toHaveValue('Second');await expect(page.getByLabel('Описание Facet')).toHaveValue('Facet prose');await expect(page.getByLabel('Воплощение Facet')).toHaveValue(b.facets[0].id);
+ await closePanels(page);await choose(a);await panel(page,'Персоны');await expect(tiles.first()).toHaveAttribute('data-persona-id',a.id);await expect(page.locator('.persona-profile-tile[aria-current="true"]')).toHaveCount(1);await expect(page.locator('[data-persona-id="'+b.id+'"]')).toHaveCount(1);
+});
