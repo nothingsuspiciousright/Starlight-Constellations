@@ -30,3 +30,13 @@ test('character title search filters entire collection before pagination and res
  assert.equal(p.total,1);assert.equal(p.stories[0].id,'68');assert.equal(reads,1);assert.equal(p.next,null);
  assert.equal((await f.page({character:'a',query:'moon',trash:'1'})).total,0);
 });
+
+test('chat content search returns one card per matching story, respects scope and supports resume',async()=>{
+ const stories=[{id:'title',title:'Moon',identity:{character:'a'},messages:2,revision:0,updatedAt:'2026-01-03'},{id:'body',title:'Old',identity:{character:'a'},messages:3,revision:0,lazy:true,updatedAt:'2026-01-02'},{id:'other',title:'Moon',identity:{character:'b'},messages:1,updatedAt:'2026-01-01'}];
+ let reads=0;
+ const finder=createSceneFinder({list:async({trash}={})=>({stories:trash?[]:stories,warnings:0}),lastChatRow:async()=>({mes:'Last'}),async *searchRows(s,signal,start){reads++;for(let i=start;i<s.messages;i++)yield {index:i,row:{mes:i===0?'Other':'The MOON shines'}}}});
+ const a=await finder.chatSearch({character:'a',query:'moon',limit:1});assert.equal(a.stories[0].id,'title');assert.equal(a.stories[0].match.kind,'title');assert.ok(a.next);assert.equal(reads,0);
+ const b=await finder.chatSearch({character:'a',query:'moon',cursor:a.next});assert.equal(b.stories.length,1);assert.equal(b.stories[0].id,'body');assert.deepEqual(b.stories[0].match,{kind:'content',index:1});assert.equal(b.next,null);
+ assert.equal((await finder.chatSearch({character:'a',query:'moon',trash:'1'})).stories.length,0);
+ await assert.rejects(finder.chatSearch({character:'a',query:'different',cursor:a.next}),e=>e.status===409);
+});

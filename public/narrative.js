@@ -361,14 +361,14 @@ function chatGlyph(kind){const svg=document.createElementNS('http://www.w3.org/2
 function chatAction(kind,label,fn){const b=button('',fn);b.className='character-chat-action';b.title=label;b.setAttribute('aria-label',label);b.append(chatGlyph(kind));return b}
 function chatSize(n){if(!Number.isFinite(n))return '';return n>=1048576?(n/1048576).toFixed(2)+' MB':(n/1024).toFixed(1)+' KB'}
 export function mountCharacterChats(parent,characterId,close){
- const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar'),top=el('div','character-chat-top');let sequence=0,trash=false,acting=false,searchTimer=0,composing=false;
+ const root=el('section','character-chat-list'),status=el('p','library-status'),list=el('div','character-chat-rows'),nav=el('div','library-bar'),top=el('div','character-chat-top');let sequence=0,trash=false,acting=false,searchTimer=0,composing=false,searchSession=null,searchController=null;
  status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const searchBox=el('div','character-chat-search'),search=el('input','library-search');
- search.type='search';search.placeholder='Поиск чатов…';search.setAttribute('aria-label','Поиск по названиям чатов персонажа');search.maxLength=200;search.autocomplete='off';
+ search.type='search';search.placeholder='Поиск чатов…';search.setAttribute('aria-label','Поиск по названиям и содержимому чатов персонажа');search.maxLength=200;search.autocomplete='off';
  const clearSearch=chatAction('clear','Очистить поиск',()=>{search.value='';scheduleSearch(true);search.focus()});clearSearch.hidden=true;
  searchBox.append(chatGlyph('search'),search,clearSearch);
  function scheduleSearch(immediate=false){
-  clearSearch.hidden=!search.value;clearTimeout(searchTimer);sequence++;list.inert=nav.inert=true;
+  clearSearch.hidden=!search.value;clearTimeout(searchTimer);searchController?.abort();searchSession=null;sequence++;list.inert=nav.inert=true;
   if(composing&&!immediate)return;
   const run=()=>{if(!guard())return;if(acting){searchTimer=setTimeout(run,180);return}void load(0)};
   if(immediate)run();else searchTimer=setTimeout(run,250);
@@ -377,12 +377,12 @@ export function mountCharacterChats(parent,characterId,close){
  search.addEventListener('compositionend',()=>{composing=false;scheduleSearch()});
  search.addEventListener('input',()=>{if(!composing)scheduleSearch()});
  search.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();scheduleSearch(true)}});
- const toggle=chatAction('trash','Корзина чатов',()=>{if(acting)return;trash=!trash;toggle.setAttribute('aria-pressed',String(trash));toggle.title=trash?'Вернуться к чатам':'Корзина чатов';toggle.setAttribute('aria-label',toggle.title);toggle.replaceChildren(chatGlyph(trash?'restore':'trash'));void load()});toggle.setAttribute('aria-pressed','false');top.append(status,searchBox,toggle);root.append(top,list,nav);parent.append(root);
+ const toggle=chatAction('trash','Корзина чатов',()=>{if(acting)return;searchController?.abort();searchSession=null;trash=!trash;toggle.setAttribute('aria-pressed',String(trash));toggle.title=trash?'Вернуться к чатам':'Корзина чатов';toggle.setAttribute('aria-label',toggle.title);toggle.replaceChildren(chatGlyph(trash?'restore':'trash'));void load()});toggle.setAttribute('aria-pressed','false');top.append(status,searchBox,toggle);root.append(top,list,nav);parent.append(root);
  const guard=()=>root.isConnected&&(!root.closest('dialog')||root.closest('dialog').open);
  async function resolveStory(s){let v=await(await api('/'+s.id)).json();if(v.lazy)v=await(await api('/'+s.id+'/materialize',{})).json();return v}
  async function act(s,offset,job){
   if(acting||busy||!guard())return;acting=true;list.inert=nav.inert=true;status.textContent='Обработка…';
-  try{const v=await resolveStory(s);if(!guard())return;const changed=await job(v);if(changed&&guard())await load(offset);else if(guard())status.textContent='Готово'}
+  try{const v=await resolveStory(s);if(!guard())return;const changed=await job(v);if(changed&&guard()){searchSession=null;await load(offset)}else if(guard())status.textContent='Готово'}
   catch(e){if(guard())status.textContent=e.message}finally{acting=false;list.inert=nav.inert=false}
  }
  async function mutateCard(s,v,payload){
@@ -396,10 +396,24 @@ export function mountCharacterChats(parent,characterId,close){
  async function load(offset=0){
   clearTimeout(searchTimer);const query=search.value.trim(),ticket=++sequence;status.textContent='Загрузка…';list.inert=nav.inert=true;
   try{
-   const data=await characterStoriesPage(characterId,offset,24,true,{trash,favorites:!trash,query});
+   let data;
+   if(query){
+    searchController?.abort();const c=new AbortController();searchController=c;
+    const key=JSON.stringify([query,trash]);if(searchSession?.key!==key)searchSession={key,stories:[],next:null,complete:false,errors:0};
+    const session=searchSession;
+    while(!session.complete&&session.stories.length<offset+25){
+     if(!guard()||ticket!==sequence||c.signal.aborted)return;
+     const response=await fetch('/api/stories/search',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({mode:'chats',query,character:characterId,trash:trash?'1':'0',cursor:session.next,limit:24}),signal:c.signal});
+     const v=await response.json();if(!response.ok){searchSession=null;throw Error(v.error||'Ошибка поиска')}
+     if(!guard()||ticket!==sequence||c.signal.aborted)return;
+     session.stories.push(...v.stories);session.next=v.next;session.complete=!v.next;session.errors+=(v.errors?.length??0);
+     status.textContent='Найдено: '+session.stories.length+' · проверено '+v.scanned+'/'+v.totalChats;
+    }
+    data={stories:session.stories.slice(offset,offset+24),total:session.stories.length,next:offset+24<session.stories.length||!session.complete?offset+24:null,partial:!session.complete,errors:session.errors};
+   }else data=await characterStoriesPage(characterId,offset,24,true,{trash,favorites:!trash});
    if(!guard()||ticket!==sequence)return;
    if(offset>0&&!data.stories.length){await load(Math.max(0,offset-24));return}
-   list.replaceChildren();nav.replaceChildren();status.textContent=query?'Найдено: '+data.total:data.total?data.total+' · '+(trash?'в корзине':'чаты'):(trash?'Корзина пуста':'Пока нет чатов');if(query&&!data.total)list.append(el('p','panel-note','Чаты с таким названием не найдены.'));
+   list.replaceChildren();nav.replaceChildren();status.textContent=query?'Найдено: '+data.total+(data.partial?'+':'')+(data.errors?' · пропущено: '+data.errors:''):data.total?data.total+' · '+(trash?'в корзине':'чаты'):(trash?'Корзина пуста':'Пока нет чатов');if(query&&!data.total)list.append(el('p','panel-note','Совпадения в названиях и сообщениях не найдены.'));
    for(const s of data.stories){
     const current=currentStory()?.id===s.id,card=el('article','character-chat-card'),b=button('',async()=>{if(acting||busy||trash)return;if(currentStory()?.id===s.id){close();return}b.disabled=true;try{if(await openStory(s.id,null,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{b.disabled=false}});b.className='character-chat-row';
     if(current){card.classList.add('is-current');b.setAttribute('aria-current','true')}
@@ -412,7 +426,7 @@ export function mountCharacterChats(parent,characterId,close){
     const size=chatSize(s.bytes);if(size)info.append(el('span','',size));const count=el('span','character-chat-count');count.append(chatGlyph('messages'),document.createTextNode(String(s.messages)));info.append(count);meta.append(info);
     const actions=el('div','character-chat-actions');actions.append(chatAction('jsonl','Экспорт JSONL',()=>exportCard(s,offset,'jsonl')),chatAction('txt','Экспорт TXT',()=>exportCard(s,offset,'txt')));
     if(!trash)actions.append(chatAction('trash','Переместить в корзину',()=>{if(acting||busy||!confirm('Переместить чат «'+s.title+'» в корзину? История и память сохранятся.'))return;void act(s,offset,async v=>{await mutateCard(s,v,{op:'story-trash'});return true})}));meta.append(actions);card.append(meta);
-    const excerpt=s.preview?.text||(!s.messages?'Пустой чат':s.preview?'Нет повествовательного текста':'Предпросмотр недоступен'),preview=button(excerpt,()=>b.click());preview.className='character-chat-preview'+(!s.preview?.text?' is-empty':'');if(trash)preview.disabled=true;card.append(preview);list.append(card);
+    const excerpt=s.preview?.text||(!s.messages?'Пустой чат':s.preview?'Нет повествовательного текста':'Предпросмотр недоступен'),preview=button(s.match?.kind==='content'?'#'+(s.match.index+1)+' · '+excerpt:excerpt,async()=>{if(s.match?.kind!=='content'){b.click();return}if(acting||busy||trash)return;preview.disabled=true;try{if(await openStory(s.id,s.match.index,guard))close()}catch(e){if(guard())status.textContent=e.message}finally{preview.disabled=false}});preview.className='character-chat-preview'+(!s.preview?.text?' is-empty':'');if(trash)preview.disabled=true;card.append(preview);list.append(card);
    }
    if(offset>0)nav.append(button('‹ Назад',()=>load(Math.max(0,offset-24))));if(data.next!==null)nav.append(button('Дальше ›',()=>load(data.next)));settleContent(list);restorePanelPosition(root.closest('#panel-content'));
   }catch(e){if(guard()&&ticket===sequence)status.textContent=e.message}finally{if(ticket===sequence){list.inert=nav.inert=false}}
