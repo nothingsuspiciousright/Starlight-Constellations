@@ -1577,3 +1577,11 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 #panel .character-chat-search .character-chat-action{flex:0 0 22px;width:22px;height:28px;padding:2px!important}
 #panel .character-chat-search .character-chat-action[hidden]{display:none!important}
 @media(max-width:420px){#panel .character-chat-top{gap:5px}.character-chat-search{padding:0 4px;gap:3px}}
+
+/* Reveal async editor panels as a single completed surface, not a moving stack. */
+#panel-content[data-panel-pending]{position:relative;overflow:hidden;overflow-anchor:none}
+#panel-content[data-panel-pending]>:not(.panel-loading-label){visibility:hidden!important;pointer-events:none!important}
+#panel-content>.panel-loading-label{position:absolute;top:12px;left:12px;right:12px;margin:0;color:var(--muted);font:300 12px/1.5 inherit}
+#panel[data-section="providers"] .credential-status{min-height:2.8em;line-height:1.4}
+#panel[data-section="providers"] .model-health-meta{min-height:1.4em}
+@media(pointer:coarse){#panel[data-section="providers"] .credential-status{min-height:3.9em}}

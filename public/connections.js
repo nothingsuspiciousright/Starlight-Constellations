@@ -47,7 +47,7 @@ export function mountConnections(parent,story){
   const name=field(card,'Название подключения',profile.name),endpoint=field(card,'API Base URL',profile.endpoint),key=field(card,'API ключ','','password');
   const keyStatus=el('p','panel-note credential-status');key.parentElement.after(keyStatus);let stored=false;
   async function checkKey(){stored=false;keyStatus.textContent='Ключ не сохранён';if(!profile.id||!sameOrigin(endpoint.value,profile.endpoint))return;try{const v=await credential('status',profile.id,endpoint.value);if(!key.isConnected||!sameOrigin(endpoint.value,profile.endpoint))return;stored=v.saved;void refreshHealth();key.placeholder=stored?'•••••••• · сохранён':'Введи API-ключ';keyStatus.textContent=stored?'Ключ сохранён на устройстве. Пустое поле оставляет его без изменений.':'Ключ не сохранён'}catch(e){if(key.isConnected)keyStatus.textContent=e.message}}
-  checkKey();
+  const initialKey=checkKey();
  const discovery=select(card,'Режим адреса',[['auto','Автоматически'],['proxy','Мультипровайдерный прокси'],['direct','Прямой API']],profile.discoveryMode??'auto');
  const model=field(card,'ID модели',profile.model);let selection=profile.selection??null;model.oninput=()=>{selection=null;showSelection()};
   key.autocomplete='off';key.spellcheck=false;endpoint.placeholder='https://proxy.example';model.placeholder='model-id';
@@ -180,7 +180,7 @@ export function mountConnections(parent,story){
   }
   showSelection();paint();if(profile.keyless)void refreshHealth();
   if(profile.id){const remove=button('Удалить профиль',async()=>{if(saving||!confirm('Удалить профиль «'+profile.name+'» вместе с его сохранённым API-ключом?'))return;saving=true;remove.disabled=true;try{await credential('clear',profile.id);const stories={...state.stories};for(const k of Object.keys(stories))if(stories[k]===profile.id)stories[k]=null;persist({...state,profiles:state.profiles.filter(p=>p.id!==profile.id),selected:state.selected===profile.id?null:state.selected,lastEdited:state.lastEdited===profile.id?null:state.lastEdited,stories});render('');say('Профиль удалён')}catch(e){say(e.message)}finally{saving=false;remove.disabled=false}});const danger=el('div','connection-delete-actions');danger.append(remove);card.append(danger)}
-  finish();
+  finish();return initialKey;
  }
- render();
+ return render();
 }

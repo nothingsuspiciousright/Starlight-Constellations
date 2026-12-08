@@ -163,11 +163,11 @@ export function mountObservatory(parent,story){
  }:null;
  mountPayloadComparison(body,loadLatest);
  if(story&&!all&&data.payloadAvailable){body.append(button('Показать последний payload',async()=>{try{const p=await get('/payload',story.id);if(!root.isConnected)return;const d=el('details','panel-card'),area=el('textarea','');d.open=true;d.append(el('summary','','Фактическое тело запроса · локально'),el('p','panel-note','Содержит историю и может содержать изображения. Не публикуй без проверки. Ключ в тело не записан.'));area.readOnly=true;area.rows=12;area.value=p.body;d.append(area);body.append(d)}catch(e){status.textContent=e.message}}))}
- body.append(button('Экспорт числового журнала',()=>download(data)));mountComparison(body,story);body.append(el('h3','','История запросов'));for(const row of data.rows)rowCard(row,body);finish();
+ body.append(button('Экспорт числового журнала',()=>download(data)));const comparison=mountComparison(body,story);body.append(el('h3','','История запросов'));for(const row of data.rows)rowCard(row,body);await comparison;if(!root.isConnected||n!==seq)return;finish();
  }catch(e){if(n===seq)status.textContent=e.message}};
  bar.append(button('↻ Обновить',refresh),button('Все запросы / эта история',()=>{all=!all;refresh()}));
  if(story)bar.append(button('Рассчитать контекст',async()=>{try{const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??'',localTokenizer:true,tokenizerModel:selectedConnection(story.id)?.model??null,promptPostProcessing:selectedConnection(story.id)?.promptPostProcessing??'none'})});const v=await response.json();if(!response.ok)throw Error(v.error||'Ошибка компиляции');observePreview(v);refresh()}catch(e){status.textContent=e.message}}));
- refresh();
+ return refresh();
 }
 
 // Read-only, local inspection; never calls the provider or changes the story.

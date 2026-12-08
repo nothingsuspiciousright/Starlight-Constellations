@@ -28,7 +28,7 @@ dialog()?.addEventListener('cancel',e=>e.preventDefault());
 const reveals=new WeakMap(),painted=new WeakSet();
 export function settleContent(host,{from=.62,duration=180}={}){
  const old=reveals.get(host);if(old){old.cancel();reveals.delete(host)}
- if(!host.isConnected||host.closest('[hidden]')||host.closest('dialog:not([open])')||document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof host.animate!=='function')return;
+ if(!host.isConnected||host.closest('[data-panel-pending]')||host.closest('[hidden]')||host.closest('dialog:not([open])')||document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof host.animate!=='function')return;
  // Avoid allocating an opacity layer for a very large editor or catalogue.
  const viewport=host.closest('#panel-content,.arcana-inner');
  if(host.offsetHeight>Math.max(1400,3*(viewport?.clientHeight||innerHeight)))return;

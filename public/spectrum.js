@@ -157,5 +157,5 @@ export function mountSpectrum(parent){
   if(v.postProcessing)host.append(el('p','panel-note','Prompt Post-Processing · '+v.postProcessing.mode+' · '+v.postProcessing.before+' → '+v.postProcessing.after+' блоков · ≈ '+v.postProcessing.estimated+' токенов после преобразования; выше — бюджет исходной компиляции. Native API и inline media могут дополнительно изменить формат.'));
   const payload=el('details','panel-card');payload.append(el('summary','','JSON запроса · локально'));const text=el('textarea','');text.readOnly=true;text.rows=12;text.value=JSON.stringify({messages:v.processedMessages??v.messages},null,2);payload.append(text);host.append(payload,button('Экспорт снимка JSON',()=>download('starlight-prompt-preview',v)));
  }
- safe(refresh)();
+ return safe(refresh)();
 }
