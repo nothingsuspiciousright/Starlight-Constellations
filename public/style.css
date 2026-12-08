@@ -856,7 +856,14 @@ body[data-avatars="off"] .message.has-portrait,body[data-reading="book"] .messag
 .header-actions .story-close-button:disabled{opacity:.3}
 .header-actions .story-close-button:not(:disabled):hover{color:var(--ink)}
 #character-defs[hidden]{display:none!important}
-#panel .character-current-defs{font-size:11px;min-height:32px;margin:4px 0 8px}
+/* Current character shortcut: the same silver thread and star as Celestial Whisper. */
+#panel button.character-current-defs{position:relative;display:block;width:100%;min-width:0;min-height:34px;margin:5px 0 11px;padding:7px 8px 7px 23px;text-align:left;white-space:normal;overflow-wrap:anywhere;font:400 15px/1.35 Georgia,"Times New Roman",serif;letter-spacing:.025em;color:var(--ink);border:0!important;border-radius:5px;background:linear-gradient(90deg,#ffffff09,#ffffff04 40%,transparent)!important;box-shadow:none!important}
+#panel button.character-current-defs::before{content:"";position:absolute;left:10px;top:5px;bottom:5px;width:1px;background:linear-gradient(to bottom,#e1e1e10a,#e1e1e194 48%,#e1e1e10a);pointer-events:none}
+#panel button.character-current-defs::after{content:"✦";position:absolute;left:10.5px;top:50%;transform:translate(-50%,-50%);font-size:8px;line-height:1;color:#f0f0f0;text-shadow:0 0 3px #dcdcdc38;pointer-events:none}
+#panel button.character-current-defs:is(:hover,:active,:focus-visible){color:var(--accent);text-shadow:0 0 5px color-mix(in srgb,var(--accent) 35%,transparent)}
+#panel button.character-current-defs:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+body[data-theme=light] #panel button.character-current-defs::after{color:var(--accent)}
+body[data-theme=light] #panel button.character-current-defs::before{background:linear-gradient(to bottom,transparent,var(--muted),transparent)}
 @media(max-width:350px){.header-actions .story-close-button{width:24px;min-width:24px;font-size:19px}}
 
 /* Compact direct character definitions control after close. */
