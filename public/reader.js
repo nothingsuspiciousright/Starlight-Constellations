@@ -451,7 +451,7 @@ export function openHistory(f,options=null){
   if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
   if(m.type==='opened'){
    sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);if(count)heights[0]+=EPIGRAPH;prefix=new HeightIndex(heights);width=view.clientWidth;messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;metrics.indexMs=Math.round(performance.now()-started);
-   status.classList.add('quiet-status');status.textContent=m.name+' · '+count+' сообщений · '+(working?'рабочая история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
+   status.classList.add('quiet-status');status.textContent=m.name+' · '+count+' сообщений · '+(working?'история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
    for(const id of ['first','last','number','jump'])$(id).disabled=!count;
    if(!count){document.dispatchEvent(new Event('starlight:empty-story'));return}
    let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')[identity]}catch{}

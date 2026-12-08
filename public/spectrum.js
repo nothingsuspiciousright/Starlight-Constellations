@@ -60,7 +60,7 @@ export function mountSpectrum(parent){
   if(story){
    settings.append(el('p','panel-note',story.title+(story.assistant?' · настройки Assistant':' · только сценарий, Summary и Author’s Note. Остальные параметры сохраняй кнопкой для всех RP-историй.')),button('Сохранить настройки истории',safe(async()=>{const v=collect();const local=story.assistant?v:{...(story.spectrum??{}),scenario:v.scenario,summary:v.summary,note:v.note};story=await saveSpectrum(story,local);say('Настройки истории сохранены'+(story.assistant?'':' · общий RP-пресет не изменён'))})));
    inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',webSearch:selectedConnection(before.id)?.webSearch===true,localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
-  }else settings.append(el('p','panel-note','Открой рабочую историю для привязки и предпросмотра.'));
+  }else settings.append(el('p','panel-note','Открой историю для привязки и предпросмотра.'));
   inspect.append(result);
   let editorEpoch=0;
   async function loadEditor(reveal=true){
