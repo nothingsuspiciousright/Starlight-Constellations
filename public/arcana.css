@@ -582,3 +582,6 @@
 #panel .magic-hud-preview{max-width:180px;margin:8px auto;padding:7px 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);text-align:center;font:11px/1.5 Georgia,serif}
 #panel .magic-hud-preview[hidden]{display:none!important}
 #panel .magic-preview-spike{animation:starlight-glitch .65s ease-in-out 1}
+
+/* Global reading preference: never deletes stored reasoning. Raw source remains available. */
+html[data-reasoning-display="off"] .manuscript-reasoning,.gemini-thought-toggle[hidden]{display:none!important}

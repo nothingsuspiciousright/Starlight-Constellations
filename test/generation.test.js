@@ -391,3 +391,33 @@ test('reply to an existing final user row appends exactly one assistant response
  const rows=await history(n,v);assert.deepEqual(rows.slice(0,-1),old);assert.equal(rows.at(-1).mes,'Привет мир');assert.equal(rows.at(-1).extra.generation_mode,'reply');
  await assert.rejects(generate({story:v.id,revision:v.revision,connection:config,mode:'reply'},signal(),()=>{}),/Last message must be a user message/);assert.equal(calls,1);
 });
+
+ 
+test('reasoning retention is optional and never changes OpenAI-compatible request or usage',async()=>{
+ for(const stream of [true,false])for(const saveReasoning of [true,false]){
+  let request;
+  const data={choices:[{[stream?'delta':'message']:{content:'Story',reasoning_content:'private summary'},finish_reason:'stop'}],usage:{completion_tokens:9,completion_tokens_details:{reasoning_tokens:5}}};
+  const result=await requestCompletion(connection({...config,stream,saveReasoning}),[{role:'user',content:'hi'}],100,signal(),()=>{},async(url,o)=>{request=JSON.parse(o.body);return stream?streamResponse([event(data),'data: [DONE]\r\n\r\n']):Response.json(data)});
+  assert.equal(result.text,'Story');assert.equal(result.reasoning,saveReasoning?'private summary':'');assert.equal(result.usage.reasoning_tokens,5);assert.equal(request.saveReasoning,undefined);assert.equal(request.reasoning_effort,undefined);
+ }
+});
+test('documented native Off and omission are explicit; proxy aliases never receive guessed fields',async()=>{
+ const gem={...config,stream:false,endpoint:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-2.5-flash',selection:{id:'gemini-2.5-flash',base:'https://generativelanguage.googleapis.com/v1beta',protocol:'gemini'},reasoning:'off',saveReasoning:false};
+ await requestCompletion(connection(gem),[{role:'user',content:'hi'}],100,signal(),()=>{},async(url,o)=>{assert.deepEqual(JSON.parse(o.body).generationConfig.thinkingConfig,{thinkingBudget:0});return Response.json({candidates:[{content:{parts:[{text:'thought',thought:true},{text:'Story'}]},finishReason:'STOP'}]})}).then(r=>{assert.equal(r.text,'Story');assert.equal(r.reasoning,'')});
+ const claude={...config,stream:false,endpoint:'https://api.anthropic.com/v1',model:'claude-opus-5-5',selection:{id:'claude-opus-5-5',base:'https://api.anthropic.com/v1',protocol:'anthropic'},saveReasoning:false};
+ assert.throws(()=>connection({...claude,reasoning:'off'}),/unsupported/);
+ assert.throws(()=>connection({...config,model:'claude-opus-5-5-salf',reasoning:'off'}),/unsupported/);
+ await requestCompletion(connection(claude),[{role:'user',content:'hi'}],100,signal(),()=>{},async(url,o)=>{assert.deepEqual(JSON.parse(o.body).thinking,{type:'adaptive',display:'omitted'});return Response.json({content:[{type:'thinking',thinking:'thought'},{type:'text',text:'Story'}],stop_reason:'end_turn'})}).then(r=>{assert.equal(r.text,'Story');assert.equal(r.reasoning,'')});
+ const haiku={...claude,model:'claude-haiku-5-5',selection:{...claude.selection,id:'claude-haiku-5-5'},reasoning:'off'};
+ await requestCompletion(connection(haiku),[{role:'user',content:'hi'}],100,signal(),()=>{},async(url,o)=>{assert.deepEqual(JSON.parse(o.body).thinking,{type:'disabled'});return Response.json({content:[{type:'text',text:'Story'}],stop_reason:'end_turn'})});
+});
+test('reasoning stays out of subsequent context and disabled retention preserves earlier swipes',async t=>{
+ const {id,n,s,story}=await setup(t);let outgoing;
+ const generate=createGeneration(n,s,id,async(url,o)=>{outgoing=JSON.parse(o.body);return success()});
+ let v=await generate({story:story.id,revision:0,connection:config,draft:'Hello'},signal(),()=>{});
+ let rows=await history(n,v);assert.equal(rows.at(-1).extra.reasoning,'fixture');
+ v=await generate({story:v.id,revision:v.revision,connection:{...config,saveReasoning:false},mode:'regenerate'},signal(),()=>{});
+ rows=await history(n,v);assert.equal(rows.at(-1).extra.reasoning,'');assert.equal(rows.at(-1).swipe_info[0].extra.reasoning,'fixture');
+ v=await generate({story:v.id,revision:v.revision,connection:{...config,saveReasoning:false},draft:'Next'},signal(),()=>{});
+ assert.ok(!JSON.stringify(outgoing.messages).includes('fixture'));assert.equal((await history(n,v)).at(-1).extra.reasoning,'');
+});

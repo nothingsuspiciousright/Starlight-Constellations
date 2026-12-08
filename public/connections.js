@@ -2,23 +2,25 @@ import {createIdentityAutosave,hasPendingIdentityEdits,flushIdentityEdits} from 
 import {panelPaint} from './loading.js';
 import {providerOptions} from './provider-options.js';
 import {geminiSafetySettings,geminiSafetyThresholds,geminiSafetyPolicy} from './gemini-safety.js';
-import {gemini4,reasoningLevels,officialGemini4,reasoningBudgetNote} from './reasoning-capabilities.js';
+import {gemini4,reasoningLevels,officialGemini4,reasoningBudgetNote,reasoningOffMode} from './reasoning-capabilities.js';
 // Non-secret profiles in browser; secrets are write-only through the local server.
 const KEY='starlight-connections-v1';
 async function credential(op,id,endpoint,key){const r=await fetch('/api/credentials',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({op,id,endpoint,key})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка хранилища ключей');return v}
 function sameOrigin(a,b){try{return new URL(a).origin===new URL(b).origin}catch{return false}}
-function read(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {profiles:Array.isArray(v.profiles)?v.profiles.filter(p=>p&&typeof p.id==='string'&&typeof p.endpoint==='string'&&typeof p.model==='string').slice(0,30):[],geminiSafety:geminiSafetyPolicy(v.geminiSafety),selected:v.selected??null,lastEdited:v.lastEdited??null,stories:v.stories&&typeof v.stories==='object'?v.stories:{}}}catch{return {profiles:[],geminiSafety:geminiSafetyPolicy(),selected:null,lastEdited:null,stories:{}}}}
+function read(){try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return {profiles:Array.isArray(v.profiles)?v.profiles.filter(p=>p&&typeof p.id==='string'&&typeof p.endpoint==='string'&&typeof p.model==='string').slice(0,30):[],geminiSafety:geminiSafetyPolicy(v.geminiSafety),showReasoning:v.showReasoning!==false,selected:v.selected??null,lastEdited:v.lastEdited??null,stories:v.stories&&typeof v.stories==='object'?v.stories:{}}}catch{return {profiles:[],geminiSafety:geminiSafetyPolicy(),showReasoning:true,selected:null,lastEdited:null,stories:{}}}}
 let state=read();
+function applyReasoningDisplay(){if(typeof document!=='undefined')document.documentElement.dataset.reasoningDisplay=state.showReasoning===false?'off':'on'}
+applyReasoningDisplay();
 const catalogKey='starlight-model-catalog-v1';let catalogs={};try{const x=JSON.parse(localStorage.getItem(catalogKey)||'{}');if(x&&typeof x==='object'&&!Array.isArray(x))catalogs=x}catch{}
 function saveCatalogs(){try{while(Object.keys(catalogs).length>12)delete catalogs[Object.keys(catalogs)[0]];localStorage.setItem(catalogKey,JSON.stringify(catalogs))}catch{}}
 function catalogScope(value,mode){try{const u=new URL(value);let p=u.pathname.replace(/\/+$/,'').replace(/\/(?:chat\/completions|models)$/,'');if(mode==='proxy'||mode==='auto'&&(!p||/\/proxy(?:\/|$)/.test(p)))p=p.replace(/\/proxy(?:\/.*)?$/,'');return JSON.stringify([u.origin+p,mode])}catch{return ''}}
-function persist(next=state){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{throw Error('Не удалось записать профиль в хранилище браузера. Настройки не сохранены.')}state=next;document.dispatchEvent(new Event('starlight:connections'))}
+function persist(next=state){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{throw Error('Не удалось записать профиль в хранилище браузера. Настройки не сохранены.')}state=next;applyReasoningDisplay();document.dispatchEvent(new Event('starlight:connections'))}
 export function auxiliaryProfiles(){return state.profiles.map(({id,name,model})=>({id,name,model}))}
-export function auxiliaryConnection(id){const p=state.profiles.find(x=>x.id===id);return p?{...p,geminiSafety:geminiSafetyPolicy(state.geminiSafety),profileId:p.id,key:'',media:false,webSearch:false,requestReasoning:false,verbosity:''}:null}
+export function auxiliaryConnection(id){const p=state.profiles.find(x=>x.id===id);return p?{...p,geminiSafety:geminiSafetyPolicy(state.geminiSafety),profileId:p.id,key:'',media:false,webSearch:false,requestReasoning:false,saveReasoning:false,verbosity:''}:null}
 export function selectedConnection(story){const id=state.selected;const p=state.profiles.find(x=>x.id===id);return p?{...p,geminiSafety:geminiSafetyPolicy(state.geminiSafety),profileId:p.id,key:''}:null}
 // Resolve on every auxiliary request, never copy or freeze the current RP profile.
 export const CURRENT_AUX_PROFILE='@current';
-export function chronicleConnection(choice,story){if(choice!==CURRENT_AUX_PROFILE)return auxiliaryConnection(choice);const p=selectedConnection(story);return p?{...p,key:'',media:false,webSearch:false,requestReasoning:false,verbosity:''}:null}
+export function chronicleConnection(choice,story){if(choice!==CURRENT_AUX_PROFILE)return auxiliaryConnection(choice);const p=selectedConnection(story);return p?{...p,key:'',media:false,webSearch:false,requestReasoning:false,saveReasoning:false,verbosity:''}:null}
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 function field(host,label,value='',type='text'){const l=el('label',type==='checkbox'?'setting-toggle':'library-field',label),i=el('input');i.type=type;if(type==='checkbox')i.checked=!!value;else i.value=value??'';i.setAttribute('aria-label',label);l.append(i);host.append(l);return i}
@@ -62,10 +64,15 @@ export function mountConnections(parent,story){
  const stream=field(card,'Потоковая генерация',profile.stream!==false,'checkbox'),usage=field(card,'Запрашивать usage в SSE',profile.usage===true,'checkbox'),media=field(card,'Разрешить inline media',profile.media===true,'checkbox');
   const consoleTrace=field(card,'Console Trace · промпт и ответ',profile.consoleTrace===true,'checkbox');
   consoleTrace.title='Выводит приватный текст запроса и ответа в терминал сервера. Ключ и изображения скрываются. Выключи после диагностики.';consoleTrace.parentElement.title=consoleTrace.title;
-  const reasoning=select(card,'Reasoning effort',[['','Auto · Provider Default'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','XHigh']],profile.reasoning||'');
+  const reasoning=select(card,'Reasoning effort',[['','Auto · Provider Default'],['off','Off'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','XHigh']],profile.reasoning||'');
   const reasoningNote=el('p','panel-note reasoning-note');reasoning.parentElement.after(reasoningNote);
   const imageQuality=select(card,'Inline Image Quality',[['','Auto · Provider Default'],['low','Low'],['medium','Medium'],['high','High']],profile.imageQuality??'');
-  const requestReasoning=field(card,'Request model reasoning',profile.requestReasoning===true,'checkbox');
+  const requestReasoning=field(card,'Request Gemini Thought Summary',profile.requestReasoning===true,'checkbox');
+  requestReasoning.parentElement.classList.add('gemini-thought-toggle');
+  const saveReasoning=field(card,'Save reasoning · сохранять в истории',profile.saveReasoning!==false,'checkbox');
+  const showReasoning=field(card,'Oracle’s Reverie · показывать во всех чатах',state.showReasoning!==false,'checkbox');
+  showReasoning.onchange=()=>{try{persist({...state,showReasoning:showReasoning.checked})}catch(e){showReasoning.checked=state.showReasoning!==false;say(e.message)}};
+  card.append(el('p','panel-note','Save reasoning OFF отбрасывает новые отдельные блоки рассуждений, не меняя старые сообщения. Это не отключает мышление и не гарантирует экономию токенов провайдера. Oracle’s Reverie — только отображение.'));
   const verbosity=select(card,'Verbosity',[['','Auto · Provider Default'],['low','Low'],['medium','Medium'],['high','High']],profile.verbosity??'');
   const webSearch=field(card,'Web Search · Auto',profile.webSearch===true,'checkbox'),optionNote=el('p','panel-note');card.append(optionNote);
   const geminiGeneration=el('details','connection-help');geminiGeneration.append(el('summary','','Gemini · Generation Parameters'),el('p','panel-note','Дополнительные параметры native Gemini. Пустые поля используют настройки провайдера; не все модели поддерживают Top K.'));card.append(geminiGeneration);
@@ -75,20 +82,20 @@ export function mountConnections(parent,story){
    geminiGeneration.hidden=protocol!=='gemini';topK.disabled=protocol!=='gemini'||officialGemini4(model.value,selection?.base??endpoint.value)||/gemini-3\.[678]-flash|gemini-3\.5-flash-lite/i.test(model.value);seed.disabled=stops.disabled=protocol!=='gemini';
    const caps=providerOptions(model.value,protocol),old=imageQuality.value;
    imageQuality.replaceChildren();for(const [v,t] of [['','Auto · Provider Default'],...caps.imageQuality.map(x=>[x,x[0].toUpperCase()+x.slice(1)])]){const o=el('option','',t);o.value=v;imageQuality.append(o)}imageQuality.value=caps.imageQuality.includes(old)?old:'';
-   imageQuality.disabled=!caps.imageQuality.length;requestReasoning.disabled=!caps.thoughtSummary;if(requestReasoning.disabled)requestReasoning.checked=false;
+   imageQuality.disabled=!caps.imageQuality.length;requestReasoning.parentElement.hidden=!caps.thoughtSummary;requestReasoning.disabled=!caps.thoughtSummary||reasoning.value==='off';if(requestReasoning.disabled)requestReasoning.checked=false;
    verbosity.disabled=!caps.verbosity;if(verbosity.disabled)verbosity.value='';
    webSearch.disabled=!caps.webSearch;if(webSearch.disabled)webSearch.checked=false;
-   optionNote.textContent='Дополнительные поля только для поддерживаемых маршрутов. Reasoning запрашивает доступное резюме у native Gemini; отображение Oracle’s Reverie отдельно. '+(caps.webSearch?'Поиск Claude по необходимости (до 3 раз на ответ); может стоить дополнительно и передавать поисковые фразы вовне. Промпт не гарантирует конфиденциальность.':'Auto Search пока только native Claude; Google и OpenAI Responses требуют отдельной реализации.');
+   optionNote.textContent='Дополнительные поля только для поддерживаемых маршрутов. Gemini Thought Summary запрашивает резюме мышления; отображение Oracle’s Reverie отдельно. '+(caps.webSearch?'Поиск Claude по необходимости (до 3 раз на ответ); может стоить дополнительно и передавать поисковые фразы вовне. Промпт не гарантирует конфиденциальность.':'Auto Search пока только native Claude; Google и OpenAI Responses требуют отдельной реализации.');
   }
   const numbers={};for(const [k,l] of [['temperature','Temperature'],['top_p','Top P'],['frequency_penalty','Frequency penalty'],['presence_penalty','Presence penalty']]){numbers[k]=field(card,l,profile[k]??'','number');numbers[k].step='0.05'}
   const samplerHints=()=>{for(const field of Object.values(numbers))field.placeholder=post.value==='preset'?'Из пресета на OpenAI-совместимом маршруте':'По умолчанию провайдера'};
   post.onchange=samplerHints;samplerHints();
   function updateReasoning(){
-   const protocol=selection?.protocol??'openai',g=gemini4(model.value),levels=reasoningLevels(model.value,protocol),old=reasoning.value,official=officialGemini4(model.value,selection?.base??endpoint.value);
-   reasoning.replaceChildren();for(const [v,t] of [['','Auto · Provider Default'+(g?' (Google: '+g.defaultLevel+')':'')],...levels.map(x=>[x,x==='xhigh'?'XHigh · Extended Thinking':x[0].toUpperCase()+x.slice(1)])]){const o=el('option','',t);o.value=v;reasoning.append(o)}
+   const protocol=selection?.protocol??'openai',g=gemini4(model.value),off=reasoningOffMode(model.value,protocol,selection?.base??endpoint.value),levels=[...(off?['off']:[]),...reasoningLevels(model.value,protocol)],old=reasoning.value,official=officialGemini4(model.value,selection?.base??endpoint.value);
+   reasoning.replaceChildren();for(const [v,t] of [['','Auto · Provider Default'+(g?' (Google: '+g.defaultLevel+')':'')],...levels.map(x=>[x,x==='off'?'Off · Disable thinking':x==='xhigh'?'XHigh · Extended Thinking':x[0].toUpperCase()+x.slice(1)])]){const o=el('option','',t);o.value=v;reasoning.append(o)}
    reasoning.value=levels.includes(old)?old:'';
    const fallback=old&&!levels.includes(old)?'Предыдущий уровень недоступен для этой модели/маршрута; выбран Auto. ':'';
-   reasoningNote.textContent=fallback+[g&&!official?'Уровни по документации Google; прокси может иметь другие ограничения.':'',reasoningBudgetNote(model.value,reasoning.value),official?'Temperature и Top P не отправляются на официальный Gemini 4.':''].filter(Boolean).join(' ');
+   reasoningNote.textContent=fallback+[!off?'Off недоступен или не подтверждён для этой модели/маршрута. Auto оставляет мышление провайдеру.':'',g&&!official?'Уровни по документации Google; прокси может иметь другие ограничения.':'',reasoningBudgetNote(model.value,reasoning.value),official?'Temperature и Top P не отправляются на официальный Gemini 4.':''].filter(Boolean).join(' ');
    for(const k of ['temperature','top_p'])numbers[k].disabled=official;updateOptions(protocol);
   }
   reasoning.onchange=updateReasoning;
@@ -97,7 +104,7 @@ export function mountConnections(parent,story){
   function snapshotProfile(){
     const u=new URL(endpoint.value.trim());if(u.username||u.password||u.search||u.hash||!(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))throw Error('Нужен HTTPS или локальный HTTP');
     if(!name.value.trim()||!model.value.trim())throw Error('Укажи название и ID модели');if(!profile.id&&state.profiles.length>=30)throw Error('До 30 профилей');
-    const v={id:draftId,name:name.value.trim().slice(0,160),endpoint:u.toString(),model:model.value.trim().slice(0,200),stream:stream.checked,consoleTrace:consoleTrace.checked,usage:usage.checked,keyless:keyless.checked,media:media.checked,reasoning:reasoning.value,imageQuality:imageQuality.value,requestReasoning:requestReasoning.checked,verbosity:verbosity.value,webSearch:webSearch.checked,discoveryMode:discovery.value,adaptSystem:adapt.checked,promptPostProcessing:post.value};
+    const v={id:draftId,name:name.value.trim().slice(0,160),endpoint:u.toString(),model:model.value.trim().slice(0,200),stream:stream.checked,consoleTrace:consoleTrace.checked,usage:usage.checked,keyless:keyless.checked,media:media.checked,reasoning:reasoning.value,imageQuality:imageQuality.value,requestReasoning:requestReasoning.checked,saveReasoning:saveReasoning.checked,verbosity:verbosity.value,webSearch:webSearch.checked,discoveryMode:discovery.value,adaptSystem:adapt.checked,promptPostProcessing:post.value};
     if(selection&&selection.id===v.model)v.selection={id:selection.id,name:selection.name,route:selection.route,label:selection.label,protocol:selection.protocol,base:selection.base,key:selection.key};
     if(selection?.protocol==='gemini'){for(const [k,i,min] of [['top_k',topK,1],['seed',seed,0]]){if(i.disabled||i.value==='')continue;const n=Number(i.value);if(!Number.isSafeInteger(n)||n<min||n>2147483647)throw Error('Некорректное значение '+k);v[k]=n}const seq=stops.value.split(/\r?\n/).filter(s=>s.length);if(seq.length>5||seq.some(s=>s.length>256))throw Error('До 5 Stop Sequences по 256 символов');if(seq.length)v.stopSequences=seq;}
     for(const [k,i] of Object.entries(numbers)){if(i.value==='')continue;const n=Number(i.value),bounds=k==='temperature'?[0,2]:k==='top_p'?[0,1]:[-2,2];if(!Number.isFinite(n)||n<bounds[0]||n>bounds[1])throw Error('Некорректное значение '+k);v[k]=n}
@@ -182,7 +189,7 @@ export function mountConnections(parent,story){
   }
   showSelection();paint();if(profile.keyless)void refreshHealth();
   for(const input of [name,endpoint,model,topK,seed,stops,...Object.values(numbers)])input.addEventListener('input',()=>changed());
-  for(const input of [discovery,keyless,adapt,post,stream,usage,media,consoleTrace,reasoning,imageQuality,requestReasoning,verbosity,webSearch])input.addEventListener('change',()=>changed(true));
+  for(const input of [discovery,keyless,adapt,post,stream,usage,media,consoleTrace,reasoning,imageQuality,requestReasoning,saveReasoning,verbosity,webSearch])input.addEventListener('change',()=>changed(true));
   key.addEventListener('change',()=>{keyRevision++;changed(true)});
   model.addEventListener('change',()=>changed(true));
   if(profile.id){const remove=button('Удалить профиль',async()=>{if(saving||autosave.dirty||!confirm('Удалить профиль «'+profile.name+'» вместе с его сохранённым API-ключом?'))return;saving=true;remove.disabled=true;try{await credential('clear',profile.id);const stories={...state.stories};for(const k of Object.keys(stories))if(stories[k]===profile.id)stories[k]=null;persist({...state,profiles:state.profiles.filter(p=>p.id!==profile.id),selected:state.selected===profile.id?null:state.selected,lastEdited:state.lastEdited===profile.id?null:state.lastEdited,stories});render('');say('Профиль удалён')}catch(e){say(e.message)}finally{saving=false;remove.disabled=false}});const danger=el('div','connection-delete-actions');danger.append(remove);card.append(danger)}

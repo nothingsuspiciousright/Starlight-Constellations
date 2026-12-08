@@ -71,7 +71,7 @@ export function renderManuscript(article,row,mode,folds,config){
  // preserving ordering for transitions and in-story paper elements.
  let prose=body,added=false;function attach(){if(!prose.isConnected&&!article.contains(prose)){article.append(prose);added=true}}
  const renderPart=(host,text,index,d=null,dialogue=false)=>{if(!rich||!appendImportedMarkup(host,text,(dst,s)=>markdown(dst,s,d,dialogue),folds,row.id+':'+row.chosen+':'+index))markdown(host,text,d,dialogue)};
- if(row.reasoning&&mode!=='book'){if(native.reasoning)article.append(details('reasoning',row.reasoning,"ORACLE'S REVERIE",row.id+':'+row.chosen,'extra',folds));else article.append(el('div','native-plain',row.reasoning))}
+ if(row.reasoning&&mode!=='book'){if(native.reasoning)article.append(details('reasoning',row.reasoning,"ORACLE'S REVERIE",row.id+':'+row.chosen,'extra',folds));else article.append(el('div','native-plain manuscript-reasoning',row.reasoning))}
  for(const [i,p] of parts.entries()){
   if(p.kind==='prose'){attach();renderPart(prose,p.text,i,drop,native.dialogue&&['assistant','user'].includes(row.role));continue}
   if(p.kind==='transition'&&!native.transition){attach();prose.append(el('p','native-plain','['+p.text+']'));continue}
@@ -80,7 +80,7 @@ export function renderManuscript(article,row,mode,folds,config){
   if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper'+(/^NOTE(?: · |$)/i.test(p.label)?' manuscript-note':''));paper.append(el('div','paper-title','✧ '+p.label));renderPart(paper,p.text,i);prose.append(paper);continue}
   if(mode==='book')continue;
   const feature=p.kind==='stat'?'stat':p.kind;
-  if(native[feature]===false){article.append(el('div','native-plain',p.kind==='header'?p.fields.map(([k,v])=>k+': '+v).join('\n'):(p.label?p.label+'\n':'')+p.text));if(added)prose=el('div','body manuscript-continuation');continue}
+  if(native[feature]===false){article.append(el('div','native-plain'+(p.kind==='reasoning'?' manuscript-reasoning':''),p.kind==='header'?p.fields.map(([k,v])=>k+': '+v).join('\n'):(p.label?p.label+'\n':'')+p.text));if(added)prose=el('div','body manuscript-continuation');continue}
   if(p.kind==='header'){
    const effect=headerEffect(p.fields);const h=el('div','scene-header manuscript-header'+(effect?' header-weather-'+effect:''));if(headerGlitch(p.fields))h.classList.add('header-glitch');h.append(el('span','','✦'));
    for(const [k,v] of p.fields){const line=el(k==='location'?'strong':'small','header-field');line.textContent=headerDisplayField(k,v);h.append(line)}article.append(h);
