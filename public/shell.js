@@ -16,7 +16,7 @@ import {beginLoading,restorePanelPosition} from './loading.js';
 import {mountMigration} from './migration.js';
 import {mountUpdater} from './updater.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
-import {openStory,currentStory,generateOpening,createCharacterStory,mountCharacterChats,mountSceneFinder,mountStoryLuminance} from './narrative.js';
+import {openStory,currentStory,generateOpening,createCharacterStory,mountCharacterChats,mountSceneFinder,mountStoryLuminance,mountRecoveryVault} from './narrative.js';
 import {mountConnections,selectedConnection} from './connections.js';
 import {normalizeTheme,themeDocument,glassPresets} from './theme-core.js';
 import {mountIdentity} from './identity.js';
@@ -25,7 +25,7 @@ const $=id=>document.getElementById(id);
 const groups=[
  ['Пространство',[['library','▤','Библиотека'],['search','⌕','Scene Finder'],['character','♙','Персонажи'],['persona','✧','Персоны'],['gallery','▧','Celestial Gallery'],['lore','◇','Лорбуки']]],
  ['Повествование',[['memory','◈','Chronicle · Anima'],['summary','▱','Summary · Palimpest'],['arcana','♧','Arcana & Origin']]],
- ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['backup','▣','Backup Manager'],['migration','⇥','Migration Studio'],['settings','⚙','Настройки']]]];
+ ['Система',[['prompt','≋','Prompt Engine'],['regex','⌁','Regex & Macros'],['providers','⇄','Подключения'],['observatory','◉','Observatory'],['recovery','↻','Recovery Vault'],['appearance','☼','Appearance Studio'],['atmosphere','☾','Атмосфера'],['luminance','✦','Luminance'],['backup','▣','Backup Manager'],['migration','⇥','Migration Studio'],['settings','⚙','Настройки']]]];
 const catalog={
  library:"Celestial Library",
  search:"Scene Finder",
@@ -42,6 +42,7 @@ const catalog={
  regex:"Regex & Macros",
  providers:"Connection Profiles",
  observatory:"Observatory",
+ recovery:"Recovery Vault",
  atmosphere:"Celestial Atmosphere",
  luminance:"Luminance",
  backup:"Backup Manager",
@@ -147,6 +148,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='observatory'){ready.push(mountObservatory(content,currentStory()));realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='migration')ready.push(mountMigration(content));
  if(id==='backup')mountBackups(content,()=>show('migration',false));
+ if(id==='recovery')mountRecoveryVault(content,()=>panel.close());
  if(id==='search')mountSceneFinder(content,()=>panel.close());
  if(id==='luminance')mountStoryLuminance(content,()=>panel.close());
  if(id==='atmosphere'){mountSoundscape(content);mountAtmosphere(content)}

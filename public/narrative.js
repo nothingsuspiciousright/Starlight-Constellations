@@ -12,7 +12,10 @@ const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
-let active=null,serial=0,busy=false,opening=false,generation=null,activePersona=null;
+let active=null,serial=0,busy=false,opening=false,generation=null,activePersona=null,failedVault=null;
+let vaultEpoch=0;
+async function vaultApi(query='',body){const r=await fetch('/api/recovery'+query,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},...(body===undefined?{}:{body:JSON.stringify(body)})});const v=await r.json();if(!r.ok)throw Error(v.error||'Recovery Vault HTTP '+r.status);return v}
+async function refreshVaultNotice(){const t=++vaultEpoch,a=active,notice=$('recovery-vault-notice');if(!notice)return;if(!a){notice.hidden=true;return}try{const v=await vaultApi('?story='+encodeURIComponent(a.id));if(t!==vaultEpoch||active?.id!==a.id)return;const n=v.entries.filter(x=>x.status!=='streaming').length;notice.hidden=!n;notice.textContent='✧ Recovery Vault · '+n+' фрагм.'}catch{if(t===vaultEpoch)notice.hidden=true}}
 const facetPortrait=(item,id)=>item?.facets?.find(f=>f.id===id)?.portrait??item?.portrait??null;
 const stop=$('generation-stop');
 export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,assistant:active.assistant===true,messages:active.messages,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
@@ -180,7 +183,7 @@ function sync(){
  if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
  switchMagic(active);paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
 }
-function clear(){quickReplyMenu.close();generation?.controller.abort();saveDraft(true);active=null;activePersona=null;marks=new Map();marksSerial++;serial++;draftState=emptyDraft();draft.value='';draft.title='';sync()}
+function clear(){failedVault=null;++vaultEpoch;if($('recovery-vault-notice'))$('recovery-vault-notice').hidden=true;quickReplyMenu.close();generation?.controller.abort();saveDraft(true);active=null;activePersona=null;marks=new Map();marksSerial++;serial++;draftState=emptyDraft();draft.value='';draft.title='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
 document.addEventListener('starlight:closed',clear);
 document.addEventListener('starlight:connections',sync);
@@ -197,8 +200,8 @@ export async function openStory(id,anchor=null,guard=()=>true){
  if(ticket!==serial||!guard())return false;
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft(true);const saved=await readDraft(id);if(ticket!==serial||!guard())return false;saveDraft(true);draftState=saved;draft.value=saved.text;$('narrative-role').value=saved.role==='assistant'?'assistant':'user';draft.title=''}
- if(active?.id!==id){marks=new Map();marksSerial++}
- active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();refreshMarks(id);return true;
+ if(active?.id!==id){marks=new Map();marksSerial++;failedVault=null;if($('recovery-vault-notice'))$('recovery-vault-notice').hidden=true}
+ active=v;activePersona=identities.user??null;opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,assistant:v.assistant===true})}finally{opening=false}sync();refreshMarks(id);void refreshVaultNotice();return true;
 }
 async function adoptRevision(a,revision,ticket,identityChanged=false){
  let delta;try{delta=await(await api('/'+a.id+'/delta?base='+a.revision+'&revision='+revision)).json()}catch{return null}
@@ -238,7 +241,8 @@ async function action(op,row,variant){
   if(variant.continue&&!selectedConnection(a.id)){commandStatus('Выбери подключение для продолжения');return false}
   let text=variant.text;
   if(variant.edit){const answer=await ask('Править полученный фрагмент',{value:text,note:'Сохраняется полученный текст, без повторного запроса к модели.'});if(!answer||!answer.text.trim()||active!==a||busy)return false;text=answer.text}
-  const ok=await operation({op:'recover-partial',mode:variant.mode,draft:variant.draft,text},row.id);
+  const entry=failedVault?.story===a.id&&failedVault.revision===a.revision?failedVault:null;
+  const ok=entry?await restoreVaultHere(entry,text,row.id):await operation({op:'recover-partial',mode:variant.mode,draft:variant.draft,text},row.id);
   if(!ok||active?.id!==a.id)return false;
   if(variant.mode==='send'&&draft.value===variant.draft){draft.value='';saveDraft(true)}
   if(variant.continue)await generate('continue');
@@ -280,7 +284,7 @@ async function generate(mode,clearCommand=false){
  if(!beginLive(mode,value,config.model))return;
  armChime();const magic=prepareMagic(a,mode);
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
- let saved=null,partial='',shown=0,model=config.model,pendingFrame=0;
+ let saved=null,partial='',shown=0,model=config.model,pendingFrame=0,vaultId=null;failedVault=null;
  const reducedMotion=()=>document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
  const paint=()=>{pendingFrame=0;if(!valid())return;shown=streamCut(partial,shown,reducedMotion());updateLive(partial.slice(0,shown),model);if(shown<partial.length)pendingFrame=setTimeout(paint,42)};
  const valid=()=>active?.id===a.id&&serial===ticket;
@@ -299,6 +303,7 @@ async function generate(mode,clearCommand=false){
    if(e.type==='error'){const err=Error(e.message);err.recoverable=e.recoverable===true;throw err}
    if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;return}
    if(!valid())return;
+   if(e.type==='vault'&&typeof e.id==='string')vaultId=e.id;
    if(e.type==='request'&&e.model)model=e.model;
    if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,42)}
   };
@@ -314,8 +319,60 @@ async function generate(mode,clearCommand=false){
    // The server has committed this turn. Never present it as an unsaved retry.
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    if(!await recoverSaved())warnSaved();
-  }else updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}
- finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true)}
+  }else {if(vaultId)failedVault={id:vaultId,story:a.id,revision:a.revision,mode,draft:mode==='send'?value:''};updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}}
+ finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true);void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200)}
+}
+async function restoreVaultHere(entry,text,anchor){
+ if(!active||busy||active.id!==entry.story||active.revision!==entry.revision)return false;
+ const a=active,ticket=serial;busy=true;sync();
+ try{
+  const v=await vaultApi('',{op:'restore',id:entry.id,revision:entry.revision,...(text===undefined?{}:{text})});
+  if(ticket!==serial||active?.id!==a.id)return false;
+  const adopted=await adoptRevision(a,v.revision,ticket);
+  const ok=adopted===null?await openStory(v.id,anchor,()=>active?.id===a.id):adopted;
+  if(ok&&entry.mode==='send'&&draft.value===entry.draft){draft.value='';saveDraft(true)}
+  if(ok)failedVault=null;
+  return !!ok;
+ }catch(e){commandStatus(e.message);return false}finally{busy=false;sync();void refreshVaultNotice()}
+}
+export function mountRecoveryVault(parent,close){
+ const root=el('section','recovery-vault-view'),status=el('p','panel-note'),items=el('div','recovery-vault-list');
+ root.append(el('p','panel-note','Полученный текст сохраняется в локальной библиотеке примерно раз в секунду и при завершении запроса. API-ключи и системный промпт не записываются. Восстановление не отправляет запрос, пока ты не нажмёшь Continue.'),status,items);
+ parent.append(root);let epoch=0;
+ const live=()=>root.isConnected;
+ async function load(){
+  const ticket=++epoch;status.textContent='Загрузка…';
+  try{const {entries,warnings}=await vaultApi();if(!live()||ticket!==epoch)return;items.replaceChildren();
+   status.textContent=entries.length?entries.length+' фрагм. · локальное хранилище':'Нет сохранённых фрагментов';
+   if(warnings)status.textContent+=' · '+warnings+' записей не удалось прочитать';
+   for(const entry of entries){
+    const card=el('section','panel-card recovery-entry'),meta=el('p','panel-note'),actions=el('div','recovery-entry-actions');
+    const mode={opening:'Вступление',send:'Ответ',regenerate:'Свайп',continue:'Продолжение'}[entry.mode]??entry.mode;
+    meta.textContent=mode+' · '+(entry.model||'Модель неизвестна')+' · '+entry.chars.toLocaleString('ru-RU')+' симв. · '+new Date(entry.updatedAt).toLocaleString();
+    card.append(el('h3','',entry.title||'История'),meta,el('p','panel-note',entry.status==='streaming'?'Генерация ещё идёт':entry.canRestore?'Можно восстановить в исходной истории':entry.status==='copy-only'?'Только копирование: генерация не завершилась штатно':'История изменилась или недоступна · можно скопировать'));
+    const details=el('details','recovery-details'),summary=el('summary','','Исходный фрагмент'),area=el('textarea');area.readOnly=true;area.rows=8;area.setAttribute('aria-label','Исходный фрагмент');details.append(summary,area);
+    const fetchEntry=()=>vaultApi('?id='+encodeURIComponent(entry.id));
+    details.ontoggle=async()=>{if(!details.open)return;try{const v=await fetchEntry();if(live())area.value=v.text}catch(e){status.textContent=e.message}};
+    const safe=fn=>async()=>{if(!live())return;try{await fn()}catch(e){if(live())status.textContent=e.message}};
+    const copy=button('Копировать',safe(async()=>{const v=await fetchEntry();await navigator.clipboard.writeText(v.text);status.textContent='✧ Фрагмент скопирован'}));
+    const discard=button('Удалить',safe(async()=>{if(!window.confirm('Удалить сохранённый фрагмент из Recovery Vault?'))return;await vaultApi('',{op:'discard',id:entry.id});void refreshVaultNotice();await load()}));
+    const restore=async continuation=>{
+     if(busy)throw Error('Дождись завершения текущей операции');
+     const v=await fetchEntry();if(!v.canRestore)throw Error('История изменилась; скопируй фрагмент');
+     if(continuation&&!selectedConnection(v.story))throw Error('Выбери подключение для Continue');
+     if(active?.id!==v.story||active.revision!==v.revision){if(!await openStory(v.story,null,live))throw Error('Не удалось открыть историю')}
+     if(!live()||active?.revision!==v.revision)return;
+     const anchor=v.mode==='opening'?0:v.mode==='send'?active.messages+1:active.messages-1;
+     if(!await restoreVaultHere(v,undefined,anchor))throw Error($('status').textContent||'Не удалось восстановить');
+     close();if(continuation)await generate('continue');
+    };
+    const save=button('Восстановить',safe(()=>restore(false))),resume=button('→ Continue',safe(()=>restore(true)));
+    save.disabled=resume.disabled=!entry.canRestore;discard.disabled=entry.status==='streaming';
+    actions.append(copy,save,resume,discard);card.append(details,actions);items.append(card);
+   }
+  }catch(e){if(live()&&ticket===epoch)status.textContent=e.message}
+ }
+ const refresh=button('Обновить',()=>void load());root.prepend(refresh);return load();
 }
 function commandStatus(text){$('status').classList.remove('quiet-status');$('status').textContent=text}
 async function dispatchSend(){
