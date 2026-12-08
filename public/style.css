@@ -1588,3 +1588,10 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 
 /* Home entry keeps its heading stable while recent stories and dictionary status settle. */
 #canvas .demo.home-pending .home-recent,#canvas .demo.home-pending>:not(.grimoire-home){visibility:hidden;pointer-events:none}
+
+/* Reader tail preference — presentation only, preserves real message IDs. */
+.recent-message-preference{margin-top:-7px;border-top:0;min-height:34px}
+#panel .recent-message-preference input{width:66px;min-width:0;min-height:30px;padding:3px 6px;text-align:center;font:inherit;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:5px;background:#8881}
+.recent-limit-hint{display:block;text-align:right;font-size:10px;color:var(--muted);margin:0 1px 3px}
+.recent-history-control{flex-shrink:0;align-self:center;margin:2px 0 3px;min-height:26px;padding:3px 9px;border:0;background:transparent;box-shadow:none;color:var(--muted);font:300 11px/1.3 Georgia,serif}
+.recent-history-control[hidden]{display:none!important}

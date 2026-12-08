@@ -1,6 +1,6 @@
 import {syncSoundscapeScene} from './soundscape.js';
 import {syncOriginalWeather} from './original-weather.js';
-import {HeightIndex,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection} from './reader-core.js';
+import {HeightIndex,recentStart,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
 import {streamProjection,cleanCopy} from './manuscript-core.js';
@@ -8,7 +8,27 @@ import {createDisplayPipeline} from './display-regex.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new HeightIndex([]),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
-const EPIGRAPH=72,ESTIMATE=520,KEY='starlight-position-v1';
+const EPIGRAPH=72,ESTIMATE=520,KEY='starlight-position-v1',RECENT_KEY='starlight-recent-message-limit';
+let recentLimit=0,expandedHistory=false;
+try{const n=Number(localStorage.getItem(RECENT_KEY));if(Number.isSafeInteger(n)&&n>=0)recentLimit=n}catch{}
+const firstVisible=()=>expandedHistory?0:recentStart(count,recentLimit);
+const floorTop=()=>prefix.at(firstVisible())||0;
+export function recentMessageLimit(){return recentLimit}
+export function setRecentMessageLimit(n){
+ if(!Number.isSafeInteger(n)||n<0)return false;
+ try{localStorage.setItem(RECENT_KEY,String(n))}catch{return false}
+ if(n===recentLimit&&!expandedHistory)return true;
+ const follow=nearTail(),anchor=logicalTop();recentLimit=n;expandedHistory=false;restore=null;
+ if(count){syncRecentControl();place(follow?tailTop():anchor);positionNodes();schedule()}
+ return true;
+}
+const recentControl=document.createElement('button');recentControl.type='button';recentControl.className='recent-history-control';recentControl.hidden=true;view.before(recentControl);
+function syncRecentControl(){
+ const first=firstVisible();recentControl.hidden=!count||!first;
+ if(first){const title='✧ Показать предыдущие сообщения ('+first+')';if(recentControl.textContent!==title)recentControl.textContent=title}
+}
+function expandRecent(){if(!firstVisible())return;const anchor=logicalTop();expandedHistory=true;syncRecentControl();place(anchor);positionNodes();schedule()}
+recentControl.onclick=expandRecent;
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
 let scrollIdle=0,liveFrame=0,readingWindow=null,messageGap=12,homeMotion=null,closingToHome=false;
 function cancelHomeMotion(){homeMotion?.cancel();homeMotion=null;closingToHome=false}
@@ -149,7 +169,7 @@ function showEpigraph(show){
 }
 function place(top){
  if(!count)return;
- segment=scrollSegment(prefix,view.clientHeight,top,origin);
+ segment=scrollSegment(prefix,view.clientHeight,top,origin,2000000,floorTop());
  const changed=origin!==segment.origin;
  origin=segment.origin;
  const h=segment.height+'px';if(canvas.style.height!==h)canvas.style.height=h;
@@ -158,7 +178,7 @@ function place(top){
 }
 function restoreAnchor(a){
  if(!count)return;
- const id=Math.min(count-1,Math.max(0,Math.trunc(a.id)||0));
+ const id=Math.min(count-1,Math.max(firstVisible(),Math.trunc(a.id)||0));
  restore={id,offset:Math.max(0,Number(a.offset)||0)};
  place(anchorTop(prefix,restore));schedule();
 }
@@ -262,7 +282,7 @@ function makeRow(row){
  decorateMarks(el,row);return el;
 }
 // Transient rows share the virtual reader's height index, never the source cache.
-function tailTop(){return Math.max(0,(prefix.at(count)||0)-view.clientHeight)}
+function tailTop(){return Math.max(floorTop(),(prefix.at(count)||0)-view.clientHeight)}
 function nearTail(){return logicalTop()>=tailTop()-100}
 function liveRow(id){
  if(!live)return null;
@@ -362,9 +382,9 @@ function syncHeaderWeather(){
  activeWeather?.setAttribute('data-weather-active','true');syncOriginalWeather(activeWeather);
 }
 function render(){
- if(!count){syncHeaderWeather();syncSoundscapeScene([]);return}
+ syncRecentControl();if(!count){syncHeaderWeather();syncSoundscapeScene([]);return}
  place(logicalTop());
- const top=logicalTop();view.dataset.fadeTop=top>2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix.at(count)-2?'on':'off';const [a,b]=windowFor(prefix,top,view.clientHeight),anchor=rowAt(prefix,top);
+ const top=logicalTop();view.dataset.fadeTop=top>floorTop()+2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix.at(count)-2?'on':'off';const [start,b]=windowFor(prefix,top,view.clientHeight),a=Math.max(firstVisible(),start),anchor=rowAt(prefix,top);
  // The navigation indicator may show the last row at the true bottom even
  // when several short messages fit on screen. The physical anchor stays real.
  const position=top>=tailTop()-2&&(tailTop()>0||tailHold)?count-1:anchor;
@@ -408,7 +428,7 @@ function render(){
  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
 }
 function reset(){
- clearErase();closeMargin();
+ expandedHistory=false;recentControl.hidden=true;clearErase();closeMargin();
  activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);syncSoundscapeScene([]);activeHeader?.removeAttribute('data-header-current');activeHeader=null;
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.close();clearSwipe();swipeClick=null;
@@ -419,7 +439,7 @@ function reset(){
  $('position').textContent='0 / 0';$('diagnostic').textContent='Reader idle';
 }
 function jump(id){
- if(!count)return;restore=null;id=Math.max(0,Math.min(count-1,id));tailHold=id===count-1;place(tailHold?tailTop():prefix.at(id)+1);schedule();
+ if(!count)return;restore=null;id=Math.max(0,Math.min(count-1,id));if(id<firstVisible())expandRecent();tailHold=id===count-1;place(tailHold?tailTop():prefix.at(id)+1);schedule();
 }
 export function openHistory(f,options=null){
  if(!(f instanceof File))return;
@@ -435,7 +455,7 @@ export function openHistory(f,options=null){
    for(const id of ['first','last','number','jump'])$(id).disabled=!count;
    if(!count){document.dispatchEvent(new Event('starlight:empty-story'));return}
    let saved;try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')[identity]}catch{}
-   if(initialAnchor!==null){restoreAnchor({id:initialAnchor,offset:0});initialAnchor=null}else if(saved)restoreAnchor(saved);else{place(0);schedule()}return;
+   syncRecentControl();if(initialAnchor!==null){if(initialAnchor<firstVisible())expandRecent();restoreAnchor({id:initialAnchor,offset:0});initialAnchor=null}else if(saved&&(!firstVisible()||saved.id>=firstVisible()))restoreAnchor(saved);else{tailHold=firstVisible()>0;place(tailHold?tailTop():0);schedule()}return;
   }
   if(m.type==='row'&&m.request===request){const row=m.row;if(pending.get(row.id)!==m.request)return;pending.delete(row.id);cache.delete(row.id);cache.set(row.id,row);if(live&&row.id===sourceCount-1)live.base=row;if(!liveRow(row.id))replaceRow(row.id,row);schedule();return}
   if(m.type==='done'&&m.request===request){pending.clear();readingWindow=null;schedule();return}

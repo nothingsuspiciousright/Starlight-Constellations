@@ -29,18 +29,19 @@ export function windowFor(prefix,top,viewport,overscan=900,cap=40){
 
 // Keep physical scroll height far below browser coordinate limits.
 // Logical positions remain in the full prefix-height coordinate space.
-export function scrollSegment(prefix,viewport,top,previousOrigin=0,limit=2000000){
+export function scrollSegment(prefix,viewport,top,previousOrigin=0,limit=2000000,minTop=0){
  const n=prefix.length-1,view=Math.max(1,viewport);
  // The last row need not align at the top. Never manufacture scrollable space after it.
- const maxTop=n?Math.max(0,prefix.at(n)-view):0;
- const span=Math.min(maxTop,limit),maxOrigin=maxTop-span;
- const y=Math.max(0,Math.min(maxTop,Number(top)||0));
- let origin=Math.max(0,Math.min(maxOrigin,Math.round(previousOrigin)||0));
+ const total=n?prefix.at(n):0,minimum=Math.max(0,Math.min(total,Math.round(Number(minTop)||0)));
+ const maxTop=Math.max(minimum,total-view);
+ const span=Math.min(maxTop-minimum,limit),maxOrigin=maxTop-span;
+ const y=Math.max(minimum,Math.min(maxTop,Number(top)||0));
+ let origin=Math.max(minimum,Math.min(maxOrigin,Math.round(previousOrigin)||0));
  const margin=Math.min(100000,span/4);
- if(y<origin||y>origin+span||(origin>0&&y-origin<margin)||(origin<maxOrigin&&origin+span-y<margin)){
-  origin=Math.max(0,Math.min(maxOrigin,Math.round(y-span/2)));
+ if(y<origin||y>origin+span||(origin>minimum&&y-origin<margin)||(origin<maxOrigin&&origin+span-y<margin)){
+  origin=Math.max(minimum,Math.min(maxOrigin,Math.round(y-span/2)));
  }
- return {origin,local:y-origin,top:y,span,height:span+view,maxTop,segmented:maxOrigin>0};
+ return {origin,local:y-origin,top:y,span,height:span+view,maxTop,segmented:maxOrigin>minimum};
 }
 
 export function storyText(text,mode){const s=String(text??"");if(mode==="raw")return s;const ru=[...s.matchAll(/<ru(?:\s[^>]*)?>([\s\S]*?)<\/ru>/gi)];return (ru.length?ru.map(x=>x[1]).join("\n\n"):s.replace(/<en(?:\s[^>]*)?>[\s\S]*?<\/en>/gi,"").replace(/<mobile_header\b[^>]*\/>/gi,"")).trim()}
@@ -115,3 +116,5 @@ export function swipeDirection(axis,dx,dy,ms){
  if(x<48&&!fast)return 0;
  return dx<0?1:-1;
 }
+
+export function recentStart(count,limit){return limit>0?Math.max(0,count-limit):0}

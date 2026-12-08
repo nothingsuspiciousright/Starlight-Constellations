@@ -1,5 +1,6 @@
 import {mountSoundscape} from './soundscape.js';
 import {mountQuickReplies,mountQuickReplyToggle} from './quick-replies.js';
+import {recentMessageLimit,setRecentMessageLimit} from './reader.js';
 import {mountVariables} from './variables.js';
 import {mountBackups} from './backup.js';
 import {initWorkspace,mountWorkspace,bindPanelReorder,finishPanelReorder} from './workspace.js';
@@ -151,7 +152,16 @@ function show(id,remember=true,diagnostic=null){
  if(id==='atmosphere'){mountSoundscape(content);mountAtmosphere(content)}
  if(id==='arcana')mountMagic(content,currentStory(),()=>panel.close());
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]')}
- if(id==='settings'){mountWorkspace(content);mountQuickReplyToggle(content);mountUpdater(content);mountLinguisticInstall(content)}
+ if(id==='settings'){
+ mountWorkspace(content);mountQuickReplyToggle(content);
+ const row=el('section','workspace-privacy-compact recent-message-preference'),label=el('label','workspace-incognito-label','Последние сообщения'),input=el('input');
+ input.type='number';input.inputMode='numeric';input.min='0';input.step='1';input.value=String(recentMessageLimit());input.title='0 — все сообщения';input.setAttribute('aria-label','Количество последних сообщений, 0 — все');label.append(input);row.append(label);content.append(row);
+ const hint=el('small','recent-limit-hint','0 — все сообщения');row.append(hint);
+ input.oninput=()=>{const n=input.valueAsNumber;if(input.value!==''&&Number.isSafeInteger(n)&&n>=0){const ok=setRecentMessageLimit(n);hint.textContent=ok?'0 — все сообщения':'Не удалось сохранить настройку'}};
+ input.onblur=()=>{input.value=String(recentMessageLimit())};
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
+ mountUpdater(content);mountLinguisticInstall(content)
+ }
  }
  if(opening)panel.showModal();content.scrollTop=previousScroll;
  if(staged){const ticket=panelEpoch;Promise.allSettled(ready).then(()=>{if(ticket!==panelEpoch||!panel.open||panel.dataset.section!==id)return;placeholder?.remove();delete content.dataset.panelPending;content.removeAttribute('aria-busy');if(!restorePanelPosition(content))content.scrollTop=previousScroll;const target=id==='regex'?content.querySelector('.regex-diagnostic-target'):null;if(diagnostic?.length&&target)target.scrollIntoView({block:'center',behavior:'instant'})})}
