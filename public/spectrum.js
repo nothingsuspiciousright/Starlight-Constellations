@@ -1,3 +1,4 @@
+import {createIdentityAutosave,hasPendingIdentityEdits,flushIdentityEdits} from './identity-autosave.js';
 import {panelPaint,settleContent} from './loading.js';
 import {utilityDefaults,utilityPrompts,utilityKey} from './utility-prompts.js';
 import {currentStory,saveSpectrum} from './narrative.js';
@@ -11,34 +12,37 @@ async function api(path='',body){const r=await fetch('/api/spectrum'+path,body==
 function field(host,label,value='',type='text'){const l=el('label',type==='checkbox'?'setting-toggle':'library-field',label),i=el(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type;if(type==='checkbox')i.checked=!!value;else i.value=value??'';i.setAttribute('aria-label',label);if(type==='textarea')i.rows=4;l.append(i);host.append(l);return i}
 function choice(host,label,options,value){const l=el('label','library-field',label),s=el('select');s.setAttribute('aria-label',label);for(const [v,t] of options){const o=el('option','',t);o.value=v;s.append(o)}s.value=value??'';l.append(s);host.append(l);return s}
 function download(name,data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function mountUtilityPrompts(host,preset,readonly=false){
+function mountUtilityPrompts(host,preset,readonly=false,changed=()=>{}){
  const panel=el('details','panel-card utility-prompts'),values=utilityPrompts(preset),inputs={};
  panel.append(el('summary','','✧ Utility Prompts · 4'),el('p','panel-note','Служебные инструкции только для соответствующего действия. Вступление и продолжение используют роль user; Web Search Guidance — system только при разрешённом поиске. Не записываются в историю. Эти поля не входят в порядок модулей. Для Assistant используется отдельное встроенное продолжение.'));
  const labels={opening:['First Opening','Первое вступление в пустой истории'],openingSwipe:['Opening Swipe','Альтернативное вступление при свайпе без предшествующего диалога'],continue:['Continue','Продолжение последнего ответа'],webSearch:['Web Search Guidance','Автоматический поиск: указания модели, не техническая гарантия приватности']};
  for(const [key,[label,description]] of Object.entries(labels)){
-  const section=el('section','utility-prompt-entry'),area=field(section,label,values[key],'textarea');area.rows=4;area.maxLength=16000;area.readOnly=readonly;inputs[key]=area;
-  section.append(el('p','panel-note',description));if(!readonly)section.append(button('↺ По умолчанию',()=>{area.value=utilityDefaults[key]}));panel.append(section);
+  const section=el('section','utility-prompt-entry'),area=field(section,label,values[key],'textarea');area.rows=4;area.maxLength=16000;area.readOnly=readonly;inputs[key]=area;if(!readonly)area.oninput=changed;
+  section.append(el('p','panel-note',description));if(!readonly)section.append(button('↺ По умолчанию',()=>{area.value=utilityDefaults[key];changed()}));panel.append(section);
  }
  if(readonly)panel.append(el('p','panel-note','Встроенный минимальный пресет только для чтения. Для настройки выбери импортированный или собственный пресет.'));
- else panel.append(el('p','panel-note','Изменения вступят в силу после «Сохранить пресет».'));
+ else panel.append(el('p','panel-note','Изменения сохраняются автоматически.'));
  host.append(panel);
  return ()=>{if(readonly)return;const next=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value]));utilityPrompts({extensions:{[utilityKey]:next}});preset.extensions={...preset.extensions,[utilityKey]:{...preset.extensions?.[utilityKey],...next}}};
 }
 export function mountSpectrum(parent){
  const root=el('section','spectrum-view'),status=el('p','library-status'),body=el('div','spectrum-body');root.append(status,body);parent.append(root);
  let story=currentStory(),catalog=[],record=null,loading=0,common=null;
+ root.starlightDirty=hasPendingIdentityEdits;root.starlightFlush=flushIdentityEdits;
  const say=t=>status.textContent=t;
+ const notice=(state,error)=>say(state==='pending'?'✧ Есть изменения':state==='saving'?'✧ Сохраняется…':state==='saved'?'✧ Сохранено':'⚠ Не сохранено: '+error.message);
  const safe=fn=>async(...args)=>{try{await fn(...args)}catch(e){say(e.message)}};
  const live=()=>root.isConnected&&parent.closest('dialog')?.open;
  async function refresh(selected){
   const n=++loading,[data,shared]=await Promise.all([api(),api('/shared')]);if(!live()||n!==loading)return;catalog=data.items;common=shared.settings;await render(selected);
  }
  async function render(selected){
-  const finish=panelPaint(body);body.replaceChildren();const state={...(story?.spectrum??{}),...(!story?.assistant?common??{}:{})};
+  const finish=panelPaint(body);body.replaceChildren();const state={...(story?.spectrum??{}),...(common??{}),...(story?.assistant?{context:story.spectrum?.context??100000,output:story.spectrum?.output??4096}:{})};
   body.append(el('h3','panel-section','✧ Spectrum · Prompt Manager'),el('p','panel-note','Импортированные пресеты сохраняются отдельными ревизиями. Инспектор использует последнюю сохранённую ревизию пресета.'));
   const choose=choice(body,'Пресет',[['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])],selected??state.preset??'');
   const file=field(body,'Импорт пресета SillyTavern','','file');file.accept='.json,application/json';
-  file.onchange=safe(async()=>{const f=file.files?.[0];if(!f)return;if(f.size>8*1024*1024)throw Error('Лимит 8 MiB');const preset=JSON.parse(await f.text());const v=await api('',{name:f.name.replace(/\.json$/i,''),preset});await refresh(v.id);say('Пресет импортирован. Выбери и сохрани общие настройки RP.')});
+  file.onchange=safe(async()=>{const f=file.files?.[0];if(!f)return;file.disabled=true;choose.disabled=true;try{await flushIdentityEdits();if(f.size>8*1024*1024)throw Error('Лимит 8 MiB');const preset=JSON.parse(await f.text());const v=await api('',{name:f.name.replace(/\.json$/i,''),preset});catalog.push({id:v.id,name:v.name,revision:v.revision});fillChoices(v.id);await switchPreset();say('Пресет импортирован и активен')}finally{file.value='';file.disabled=false;choose.disabled=false}});
+  function fillChoices(id){catalog.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));choose.replaceChildren();for(const [v,t] of [['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])]){const o=el('option','',t);o.value=v;choose.append(o)}choose.value=id}
   const editor=el('div','spectrum-editor');body.append(editor);
   const settings=el('section','panel-card');body.append(settings);
   const order=choice(settings,'Порядок пресета',[['100001','100001 · стандартный']],state.orderKey??'100001');
@@ -54,21 +58,24 @@ export function mountSpectrum(parent){
   const collect=()=>({loreGroupScoring:groupScoring.checked,loreCase:loreCase.checked,loreWhole:loreWhole.checked,loreNames:loreNames.checked,loreRecursive:loreRecursive.checked,loreRecursionSteps:Number(loreRecursionSteps.value),preset:choose.value||null,orderKey:order.value,context:Number(context.value),output:Number(output.value),scenario:scenario.value,summary:summary.value,note:{position:notePosition.value,text:note.value,enabled:enabled.checked,depth:Number(depth.value),role:noteRole.value,frequency:Number(freq.value)},scanDepth:Number(scan.value),loreBudget:Number(loreBudget.value),regex:regex.checked,recapOnly:recap.checked,recapDepth:Number(recapDepth.value)});
   const inspect=el('section','panel-card spectrum-inspector');body.append(inspect);inspect.append(el('h3','','Prompt Inspector'));
   const result=el('div','spectrum-result');
-  if(!story?.assistant){
-   settings.append(el('p','panel-note',common?'Общий RP-пресет активен во всех историях.':'Общие настройки ещё не выбраны. Сохрани их один раз, чтобы заменить прежние индивидуальные настройки. Сценарий, Summary и Author’s Note не переносятся между историями.'),button('Сохранить для всех RP-историй',safe(async()=>{const v=await api('/shared',{settings:collect()});common=v.settings;document.dispatchEvent(new Event('starlight:display-rules'));say('Общие настройки RP сохранены')})));
-  }
+  settings.append(el('p','panel-note','Пресет и общие параметры RP применяются ко всем RP-историям автоматически. Сценарий, Summary и Author’s Note остаются в этой истории.'));
+  const localValue=v=>story?{scenario:v.scenario,summary:v.summary,note:v.note,...(story.assistant?{context:v.context,output:v.output}:{})}:null;
+  const globalValue=v=>{const {scenario,summary,note,...shared}=v;return story?.assistant?{...shared,context:common?.context??100000,output:common?.output??4096}:shared};
+  const snapshotSettings=()=>{const v=collect();return {global:globalValue(v),local:localValue(v)}};
+  let lastGlobal,lastLocal,settingsSave,presetSave=null,activeChoice=choose.value;
   if(story){
-   settings.append(el('p','panel-note',story.title+(story.assistant?' · настройки Assistant':' · только сценарий, Summary и Author’s Note. Остальные параметры сохраняй кнопкой для всех RP-историй.')),button('Сохранить настройки истории',safe(async()=>{const v=collect();const local=story.assistant?v:{...(story.spectrum??{}),scenario:v.scenario,summary:v.summary,note:v.note};story=await saveSpectrum(story,local);say('Настройки истории сохранены'+(story.assistant?'':' · общий RP-пресет не изменён'))})));
-   inspect.append(button('Собрать запрос',safe(async()=>{const before=story;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',webSearch:selectedConnection(before.id)?.webSearch===true,localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
+   inspect.append(button('Собрать запрос',safe(async()=>{await flushIdentityEdits();const before=currentStory();if(!before||before.id!==story.id)throw Error('История изменилась');story=before;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',webSearch:selectedConnection(before.id)?.webSearch===true,localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
   }else settings.append(el('p','panel-note','Открой историю для привязки и предпросмотра.'));
   inspect.append(result);
   let editorEpoch=0;
+  const markSettings=()=>settingsSave?.changed();
+  const markPreset=()=>presetSave?.changed();
   async function loadEditor(reveal=true){
-   const n=++editorEpoch;record=null;const id=choose.value;rememberInspectedPreset(id);editor.inert=true;editor.setAttribute('aria-busy','true');order.disabled=true;
+   const n=++editorEpoch;record=null;presetSave=null;const id=choose.value;rememberInspectedPreset(id);editor.inert=true;editor.setAttribute('aria-busy','true');order.disabled=true;
    if(!editor.childElementCount)editor.append(el('p','panel-note','Загрузка пресета…'));
    const ready=()=>{editor.inert=false;editor.removeAttribute('aria-busy');order.disabled=false;if(reveal)settleContent(editor)};
    if(!id){editor.replaceChildren();order.onchange=null;order.replaceChildren();const o=el('option','','Стандартный');o.value='100001';order.append(o);editor.append(el('p','panel-note','Встроенный пресет: системный блок, карточка, персона, лор, история и post-history instructions.'));mountUtilityPrompts(editor,null,true);ready();return}
-   let v;try{v=await api('/'+id)}catch(e){if(live()&&editor.isConnected&&n===editorEpoch){editor.replaceChildren(el('p','panel-note',e.message),button('Повторить',()=>void safe(loadEditor)()));order.onchange=null;ready()}return}
+   let v;try{v=await api('/'+id)}catch(e){if(live()&&editor.isConnected&&n===editorEpoch){editor.replaceChildren(el('p','panel-note',e.message),button('Повторить',()=>void safe(loadEditor)()));order.onchange=null;ready()}throw e}
    if(!live()||!editor.isConnected||n!==editorEpoch)return;editor.replaceChildren();record=v;
    const preset=structuredClone(v.preset),orders=Array.isArray(preset.prompt_order)?preset.prompt_order:[];
    const wanted=order.value||state.orderKey||'100001';order.replaceChildren();for(const key of (orders.length?orders.map(x=>String(x.character_id)):['100001'])){const o=el('option','',key);o.value=key;order.append(o)}order.value=[...order.options].some(o=>o.value===wanted)?wanted:[...order.options].some(o=>o.value==='100001')?'100001':order.options[0]?.value;
@@ -78,7 +85,7 @@ export function mountSpectrum(parent){
    const estimateBlock=s=>Math.ceil(tokenBytes.encode(s).length/3);
    const countBlock=p=>{const cached=tokenCache.get(p);return cached?.text===(p.content??'')?cached.count:estimateBlock(p.content??'')};
    const labelBlock=p=>p.marker?'—':(tokenCache.get(p)?.text===(p.content??'')&&!tokenCache.get(p)?.approximate?'':'≈')+countBlock(p).toLocaleString('ru-RU')+' t';
-   function updateOverview(){const active=entries.filter(e=>e.enabled),total=active.filter(e=>!e.p.marker).reduce((n,e)=>n+countBlock(e.p),0);overview.textContent=active.length+' / '+entries.length+' активных · ≈'+total.toLocaleString('ru-RU')+' t · изменения сохраняются кнопкой ниже';overview.title='Только тексты активных модулей, до макросов и сборки контекста. '+(tokenEngine||'Приблизительная оценка UTF-8.')}
+   function updateOverview(){const active=entries.filter(e=>e.enabled),total=active.filter(e=>!e.p.marker).reduce((n,e)=>n+countBlock(e.p),0);overview.textContent=active.length+' / '+entries.length+' активных · ≈'+total.toLocaleString('ru-RU')+' t · автосохранение';overview.title='Только тексты активных модулей, до макросов и сборки контекста. '+(tokenEngine||'Приблизительная оценка UTF-8.')}
    function updateAmounts(){for(const d of list.querySelectorAll('.spectrum-block')){const p=entries[Number(d.dataset.index)]?.p,amount=d.querySelector('.prompt-amount');if(p&&amount){amount.textContent=labelBlock(p);amount.title=p.marker?'Динамический маркер — оценивается после сборки':(tokenCache.get(p)?.text===(p.content??'')&&tokenEngine?tokenEngine:'Приблизительная оценка UTF-8')+' · до раскрытия макросов'}}updateOverview()}
    function countLater(){clearTimeout(tokenTimer);const ticket=++tokenEpoch,model=selectedConnection(story?.id)?.model;const items=entries.filter(e=>!e.p.marker).map(e=>({p:e.p,text:e.p.content??''}));if(!model||!items.length)return;
     tokenTimer=setTimeout(async()=>{if(!live()||n!==editorEpoch||ticket!==tokenEpoch)return;
@@ -87,7 +94,7 @@ export function mountSpectrum(parent){
    }
    function prepare(){editingOrder=order.value;const selectedOrder=orders.find(o=>String(o.character_id)===order.value);const by=new Map(preset.prompts.map(p=>[p.identifier,p]));const seen=new Set();entries=(selectedOrder?.order??preset.prompts.map(p=>({identifier:p.identifier,enabled:p.enabled!==false}))).map(o=>{seen.add(o.identifier);return {p:by.get(o.identifier),enabled:o.enabled!==false}}).filter(x=>x.p);for(const p of preset.prompts)if(!seen.has(p.identifier))entries.push({p,enabled:false});paint();countLater()}
    let expanded=null,drag=null;
-   function move(from,to){if(from===to||from<0||to<0||from>=entries.length||to>=entries.length)return;const [item]=entries.splice(from,1);entries.splice(to,0,item);paint();const grip=list.querySelector('[data-prompt-id="'+CSS.escape(item.p.identifier)+'"] .prompt-grip');grip?.focus({preventScroll:true})}
+   function move(from,to){if(from===to||from<0||to<0||from>=entries.length||to>=entries.length)return;const [item]=entries.splice(from,1);entries.splice(to,0,item);paint();markPreset();const grip=list.querySelector('[data-prompt-id="'+CSS.escape(item.p.identifier)+'"] .prompt-grip');grip?.focus({preventScroll:true})}
    function beginDrag(event,index,grip){
     if(drag||event.button!==0||!event.isPrimary)return;
     const source=grip.closest('.spectrum-block');event.preventDefault();grip.setPointerCapture(event.pointerId);
@@ -115,29 +122,49 @@ export function mountSpectrum(parent){
      const grip=el('button','prompt-grip','⠿');grip.type='button';grip.title='Перетащить модуль · ↑ ↓ на клавиатуре';grip.setAttribute('aria-label','Переместить '+(p.name||p.identifier));grip.onpointerdown=e=>beginDrag(e,i,grip);grip.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(i,i+(e.key==='ArrowUp'?-1:1))}};
      const up=button('↑',()=>move(i,i-1)),down=button('↓',()=>move(i,i+1));
      up.disabled=!i;down.disabled=i===entries.length-1;up.setAttribute('aria-label','Поднять '+(p.name||p.identifier));down.setAttribute('aria-label','Опустить '+(p.name||p.identifier));
-     toggle.onchange=()=>{e.enabled=toggle.checked;d.classList.toggle('prompt-disabled',!e.enabled);updateOverview()};
+     toggle.onchange=()=>{e.enabled=toggle.checked;d.classList.toggle('prompt-disabled',!e.enabled);updateOverview();markPreset()};
      d.classList.toggle('prompt-disabled',!e.enabled);const amount=el('span','prompt-amount',labelBlock(p));amount.title='Токены текста до раскрытия макросов; точнее — в Prompt Inspector';row.append(grip,title,amount,toggle);d.append(row);list.append(d);
      if(expanded!==p.identifier)continue;
      const detail=el('div','prompt-detail'),orderTools=el('div','prompt-order-tools');orderTools.append(up,down);detail.append(orderTools);d.append(detail);
-     const nm=field(detail,'Название блока',p.name??p.identifier);nm.oninput=()=>{p.name=nm.value;title.firstChild.textContent=p.name};
-     const r=choice(detail,'Роль блока',[['system','system'],['user','user'],['assistant','assistant']],p.role??'system');r.onchange=()=>p.role=r.value;
-     const pos=choice(detail,'Позиция блока',[['0','В порядке пресета'],['1','В глубине истории']],String(p.injection_position??0));pos.onchange=()=>p.injection_position=Number(pos.value);
-     const dep=field(detail,'Глубина блока',p.injection_depth??0,'number');dep.oninput=()=>p.injection_depth=Number(dep.value);
-     const pri=field(detail,'Порядок инъекции',p.injection_order??100,'number');pri.oninput=()=>p.injection_order=Number(pri.value);
-     if(!p.marker){const t=field(detail,'Текст блока',p.content??'','textarea');t.rows=9;t.oninput=()=>{p.content=t.value;amount.textContent=labelBlock(p);updateOverview();countLater()}}else detail.append(el('p','panel-note','Динамический маркер · '+p.identifier));
+     const nm=field(detail,'Название блока',p.name??p.identifier);nm.oninput=()=>{p.name=nm.value;title.firstChild.textContent=p.name;markPreset()};
+     const r=choice(detail,'Роль блока',[['system','system'],['user','user'],['assistant','assistant']],p.role??'system');r.onchange=()=>{p.role=r.value;markPreset()};
+     const pos=choice(detail,'Позиция блока',[['0','В порядке пресета'],['1','В глубине истории']],String(p.injection_position??0));pos.onchange=()=>{p.injection_position=Number(pos.value);markPreset()};
+     const dep=field(detail,'Глубина блока',p.injection_depth??0,'number');dep.oninput=()=>{p.injection_depth=Number(dep.value);markPreset()};
+     const pri=field(detail,'Порядок инъекции',p.injection_order??100,'number');pri.oninput=()=>{p.injection_order=Number(pri.value);markPreset()};
+     if(!p.marker){const t=field(detail,'Текст блока',p.content??'','textarea');t.rows=9;t.oninput=()=>{p.content=t.value;amount.textContent=labelBlock(p);updateOverview();countLater();markPreset()}}else detail.append(el('p','panel-note','Динамический маркер · '+p.identifier));
     }
     list.scrollTop=scrollTop;if(focusId&&focusKind){const row=list.querySelector('[data-prompt-id="'+CSS.escape(focusId)+'"]');row?.querySelector(focusKind==='title'?'.prompt-row-title':'.prompt-grip')?.focus({preventScroll:true})}
    }
    const commitOrder=()=>{const rows=entries.map(e=>({identifier:e.p.identifier,enabled:e.enabled}));const o=orders.find(x=>String(x.character_id)===editingOrder);if(o)o.order=rows;else {orders.push({character_id:editingOrder,order:rows});preset.prompt_order=orders};};
-   order.onchange=()=>{commitOrder();prepare()};prepare();
-   const addBlock=button('+',()=>{const p={identifier:crypto.randomUUID(),name:'Новый блок',role:'system',content:'',injection_position:0,injection_depth:0,injection_order:100};preset.prompts.push(p);entries.push({p,enabled:true});expanded=p.identifier;search.value='';paint();countLater()});addBlock.className='prompt-add-block';addBlock.title='Добавить блок';addBlock.setAttribute('aria-label','Добавить блок');editor.append(addBlock);
-   const collectUtilities=mountUtilityPrompts(editor,preset);
+   order.onchange=()=>{commitOrder();prepare();markSettings()};prepare();
+   const addBlock=button('+',()=>{const p={identifier:crypto.randomUUID(),name:'Новый блок',role:'system',content:'',injection_position:0,injection_depth:0,injection_order:100};preset.prompts.push(p);entries.push({p,enabled:true});expanded=p.identifier;search.value='';paint();countLater();markPreset()});addBlock.className='prompt-add-block';addBlock.title='Добавить блок';addBlock.setAttribute('aria-label','Добавить блок');editor.append(addBlock);
+   const collectUtilities=mountUtilityPrompts(editor,preset,false,markPreset);
    const testHost=el('div'),tester=mountInlineRegexTester(testHost,()=>scriptList(preset));
-   const rules=mountScriptList(editor,{test:r=>tester.open(r),title:'Preset Scripts',rules:scriptList(preset),enabled:preset.extensions?.starlight_regex_enabled!==false,onChange:(rules,enabled)=>{setScriptList(preset,rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled}}});
-   editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost,button('Сохранить пресет',safe(async()=>{commitOrder();collectUtilities();const saved=await api('/'+v.id,{name:name.value,revision:v.revision,preset});document.dispatchEvent(new Event('starlight:display-rules'));await refresh(saved.id);say('Ревизия пресета сохранена')})),button('Экспорт пресета',safe(async()=>{commitOrder();collectUtilities();download(name.value,preset)})));
+   const rules=mountScriptList(editor,{test:r=>tester.open(r),title:'Preset Scripts',rules:scriptList(preset),enabled:preset.extensions?.starlight_regex_enabled!==false,onChange:(rules,enabled)=>{setScriptList(preset,rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled};markPreset()}});
+   const snapshot=()=>{commitOrder();collectUtilities();return {name:name.value,preset}};
+   presetSave=createIdentityAutosave({snapshot,initial:JSON.stringify(snapshot()),onState:notice,write:async value=>{const saved=await api('/'+v.id,{...value,revision:v.revision});v=saved;record=saved;const entry=catalog.find(x=>x.id===saved.id);if(entry){entry.name=saved.name;entry.revision=saved.revision;fillChoices(choose.value)}document.dispatchEvent(new Event('starlight:display-rules'))}});
+   name.oninput=markPreset;
+   editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost,button('Экспорт пресета',safe(async()=>{await presetSave.flush();const value=snapshot();download(value.name,value.preset)})));
    ready();
   }
-  choose.onchange=safe(()=>loadEditor());await safe(()=>loadEditor(false))();if(editor.isConnected)finish();
+  choose.disabled=true;file.disabled=true;settings.inert=true;await safe(()=>loadEditor(false))();
+  const initial=snapshotSettings();lastGlobal=JSON.stringify(initial.global);lastLocal=JSON.stringify(initial.local);
+  settingsSave=createIdentityAutosave({snapshot:snapshotSettings,initial:JSON.stringify(initial),onState:notice,write:async value=>{
+   const global=JSON.stringify(value.global),local=JSON.stringify(value.local);
+   if(global!==lastGlobal||!common){const v=await api('/shared',{settings:value.global});common=v.settings;lastGlobal=global;document.dispatchEvent(new Event('starlight:display-rules'))}
+   if(story&&local!==lastLocal){const current=currentStory();if(current?.id!==story.id)throw Error('История изменилась');story=await saveSpectrum(current,{...(current.spectrum??{}),...value.local});lastLocal=local}
+  }});
+  settings.addEventListener('input',e=>{if(e.target!==order)markSettings()});
+  settings.addEventListener('change',e=>{if(e.target!==order)markSettings()});
+  async function switchPreset(){
+   if(choose.value===activeChoice)return;
+   choose.disabled=true;file.disabled=true;const previous=activeChoice;let loadingNew=false;
+   const task=(async()=>{await presetSave?.flush();loadingNew=true;await loadEditor();activeChoice=choose.value;lastGlobal='';markSettings()})();
+   settingsSave.hold(task);
+   try{await task;await settingsSave.flush()}catch(e){if(activeChoice===previous){choose.value=previous;if(loadingNew)await safe(loadEditor)()}throw e}finally{choose.disabled=false;file.disabled=false}
+  }
+  choose.onchange=safe(switchPreset);choose.disabled=false;file.disabled=false;settings.inert=false;
+  if(editor.isConnected)finish();
  }
  function mountNativeInjections(v,host){
   const panel=el('details','panel-card native-injections');
