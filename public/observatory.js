@@ -125,7 +125,7 @@ function currentValues(s,common){
  return v;
 }
 async function mountComparison(host,story){
- const card=el('section','panel-card obs-comparison');card.append(el('h3','','✧ Request Comparison'),el('p','panel-note','Локальное сравнение без запросов к модели. Старые записи не содержат сэмплеров; текущие настройки можно сопоставить отдельно.'));host.append(card);
+ const card=el('section','panel-card obs-comparison');card.append(el('h3','','✧ Request Comparison'),el('p','panel-note','Старые записи не содержат сэмплеров; текущие настройки можно сопоставить отдельно.'));host.append(card);
  const status=el('p','panel-note'),selectors=el('div','obs-compare-selects'),results=el('div','obs-compare-results');card.append(status,selectors,results);
  try{
   const data=await get('',null);if(!card.isConnected)return;

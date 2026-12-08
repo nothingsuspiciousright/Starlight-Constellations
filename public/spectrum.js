@@ -35,7 +35,7 @@ export function mountSpectrum(parent){
  }
  async function render(selected){
   const finish=panelPaint(body);body.replaceChildren();const state={...(story?.spectrum??{}),...(!story?.assistant?common??{}:{})};
-  body.append(el('h3','panel-section','✧ Spectrum · Prompt Manager'),el('p','panel-note','Локальная компиляция. Никаких запросов к модели. Импортированные пресеты сохраняются отдельными ревизиями. Инспектор использует последнюю сохранённую ревизию пресета.'));
+  body.append(el('h3','panel-section','✧ Spectrum · Prompt Manager'),el('p','panel-note','Импортированные пресеты сохраняются отдельными ревизиями. Инспектор использует последнюю сохранённую ревизию пресета.'));
   const choose=choice(body,'Пресет',[['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])],selected??state.preset??'');
   const file=field(body,'Импорт пресета SillyTavern','','file');file.accept='.json,application/json';
   file.onchange=safe(async()=>{const f=file.files?.[0];if(!f)return;if(f.size>8*1024*1024)throw Error('Лимит 8 MiB');const preset=JSON.parse(await f.text());const v=await api('',{name:f.name.replace(/\.json$/i,''),preset});await refresh(v.id);say('Пресет импортирован. Выбери и сохрани общие настройки RP.')});

@@ -74,7 +74,7 @@ export function mountIdentity(parent,mode,options={}){
   const [result,record]=await Promise.all([api('?'+params),direct?api('/'+direct):Promise.resolve(null)]);
   if(!alive()||t!==token)return;
   catalog=result.items;catalogReady=mode!=='character'||!direct;selected=new Set([...selected].filter(id=>catalog.some(x=>x.id===id)));
-  tell(result.warnings||result.storyWarnings?'Недоступные записи: '+(result.warnings||0)+' · истории: '+(result.storyWarnings||0)+' (счётчики могут быть неполными)':'Локальные данные · без отправки модели');
+  tell(result.warnings||result.storyWarnings?'Недоступные записи: '+(result.warnings||0)+' · истории: '+(result.storyWarnings||0)+' (счётчики могут быть неполными)':'');
   if(direct){initial=null;if(record?.kind==='character'){editor(record);return}}
   savedCharacterNodes=null;await revealCatalog(t,{back:back===true});
  }
