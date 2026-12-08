@@ -15,6 +15,7 @@ import {discoverModels} from './lib/model-catalog.js';
 import {modelHealth} from './lib/model-health.js';
 import {createObservatory} from './lib/observatory.js';
 import {createGeneration} from './lib/generation.js';
+import {createRecoveryVault,recoverableInterruption} from './lib/recovery-vault.js';
 import {createMemoryAuxiliary} from './lib/memory-auxiliary.js';
 import {createSummaryService} from './lib/summary-service.js';
 import {createChronicleService} from './lib/chronicle-service.js';
@@ -50,7 +51,8 @@ const spectrum=createSpectrum(root,narrative,identity);
 const promptTokenizer=createLocalTokenizer();let promptCounting=false;
 const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
 const observatory=createObservatory(root);
-const generate=createGeneration(narrative,spectrum,identity,fetch,observatory);
+const recoveryVault=createRecoveryVault(root,narrative,{onWarning:()=>console.error('[Starlight · Recovery Vault] Checkpoint write failed')});
+const generate=createGeneration(narrative,spectrum,identity,fetch,observatory,console.log,recoveryVault);
 const generateMemory=createMemoryAuxiliary(narrative,observatory);
 const summaries=createSummaryService(root,narrative,identity,observatory);
 const chronicles=createChronicleService(root,narrative,observatory);
@@ -299,6 +301,17 @@ const server=createServer(async(req,res)=>{
      }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:controller.signal.aborted?'Auxiliary generation stopped or timed out':'Auxiliary generation failed'})}
      finally{clearTimeout(timer)}return;
     }
+    if(url.pathname==='/api/recovery'){
+     try{
+      if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+      if(req.method==='GET'){const id=url.searchParams.get('id');json(res,200,id?await recoveryVault.get(id):await recoveryVault.list(url.searchParams.get('story')));return}
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
+      let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>12*1024*1024)throw new LibraryError('Recovery request too large',413);chunks.push(chunk)}
+      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
+      if(!body||!['restore','discard'].includes(body.op))throw new LibraryError('Invalid recovery action');
+      json(res,200,body.op==='restore'?await recoveryVault.restore(body.id,body):await recoveryVault.discard(body.id));
+     }catch(e){if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Recovery Vault failed',e.code||e.name);json(res,500,{error:'Recovery Vault: local storage error'})}}return;
+    }
     if(url.pathname==='/api/generate'){
      const controller=new AbortController();
      try{
@@ -310,7 +323,7 @@ const server=createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
       const emit=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
       await generate({...body,connection:await credentials.resolve(body.connection)},controller.signal,emit);res.end();
-     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped':'Generation failed';const recoverable=!e?.providerOutcome&&(controller.signal.aborted||e?.message==='Stream ended before completion'||e instanceof TypeError&&/terminated|socket|network|fetch failed/i.test(e.message));if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message,recoverable})+'\n');res.end()}}
+     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped':'Generation failed';const recoverable=e?.vaultRecoverable===true||recoverableInterruption(e,controller.signal);if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message,recoverable})+'\n');res.end()}}
      return;
     }
     if(url.pathname==='/api/quick-replies'){
