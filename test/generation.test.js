@@ -314,3 +314,42 @@ test('provider rejection audit records only outcome category and does not commit
   assert.equal(calls,1);assert.equal((await n.snapshot(story.id)).revision,story.revision);
  }
 });
+
+test('SillyTavern preset formats the request at fetch and keeps the editable history verbatim', async t => {
+ const {id,n,s} = await setup(t);
+ const persona = await id.save({kind:'persona', name:'Mira', description:'  A reader  '});
+ const card = await id.save({kind:'character', payload:{name:'Archivist'}});
+ const prompts = [
+  {identifier:'intro', role:'system', content:'Reader: {{persona}}'},
+  {identifier:'chatHistory', role:'system', marker:true},
+  {identifier:'end', role:'system', content:'End. '},
+ ];
+ const preset = {prompts, new_chat_prompt:'New story for {{user}}.', custom_prompt_post_processing:'semi',
+  openai_max_tokens:8000, openai_max_context:100000, temperature:1, top_p:1, frequency_penalty:0, presence_penalty:0, seed:-1};
+ const saved = await s.save({name:'Parity',preset});
+ await s.saveShared({settings:{preset:saved.id, output:8500}});
+ let story = await n.create({empty:true,title:'Parity',binding:{persona:persona.id,character:card.id}});
+ story = await n.mutate(story.id,{op:'spectrum',revision:story.revision,settings:{note:{enabled:true,text:'Genre.',role:'user',depth:4}}});
+ const draft = 'Привет. ';
+ const capture = async (profile) => {
+  let sent;
+  const generate = createGeneration(n,s,id,async(_url,options)=>{sent=JSON.parse(options.body);return success()});
+  story = await generate({story:story.id,revision:story.revision,connection:profile,mode:'send',draft},signal(),()=>{});
+  return sent;
+ };
+ const profile = {...config, promptPostProcessing:'preset', usage:false};
+ const body = await capture(profile);
+ assert.deepEqual(body, {messages:[
+  {role:'system',content:'Reader: A reader\n\nNew story for Mira.'},
+  {role:'user',content:'Genre.\n\nПривет. \n\nEnd. '}
+ ],model:config.model,temperature:1,max_tokens:8000,stream:true,presence_penalty:0,frequency_penalty:0,top_p:1});
+ const stored = await history(n,story);
+ assert.deepEqual(stored.map(m=>m.mes),[draft,'Привет мир']);
+ const override = await capture({...profile,temperature:0.5});
+ assert.equal(override.temperature,0.5);
+ const manual = await capture({...profile,promptPostProcessing:'none'});
+ assert.equal(manual.max_tokens,8500);
+ assert.equal(manual.temperature,undefined);
+ assert.equal(manual.messages.at(-1).content,'End. ');
+ assert.equal(auxiliaryConnection(profile).promptPostProcessing,'none');
+});

@@ -136,3 +136,28 @@ test('prompt regex gets context macros before history and draft projection',()=>
  assert.deepEqual(result.messages.filter(m=>m.role!=='system').map(m=>m.content),['fixture-model / edition / 1','fixture-model / v2 / 1','fixture-model / v2 / 1']);
  assert.deepEqual(rows,[{mes:'CATALOG'},{is_user:true,mes:'CATALOG'}]);
 });
+
+test('ST author notes and historical speaker names survive JSONL import and local edits', async t => {
+ const {Readable}=await import('node:stream');
+ const {importedAuthorNote}=await import('../lib/spectrum-core.js');
+ const root=await mkdtemp(join(tmpdir(),'starlight-note-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const lib=createLibrary(root), id=createIdentity(root), n=createNarrative(root,lib,id), s=createSpectrum(root,n,id);
+ const header={chat_metadata:{note_prompt:'Genre',note_depth:4,note_position:1,note_role:1,note_interval:1}};
+ const row={is_user:true,name:'Earlier speaker',mes:'Hi. ',force_avatar:'other.png'};
+ const chat=[header,row].map(x=>JSON.stringify(x)).join('\n')+'\n';
+ const source=await lib.importStream(Readable.from([Buffer.from(chat)]),'sample.jsonl');
+ const story=await n.create({source:source.entry.id,title:'Imported'});
+ const r=await s.preview({story:story.id,revision:story.revision});
+ assert.deepEqual(r.messages.slice(-2),[{role:'user',content:'Genre'},{role:'user',content:'Earlier speaker: Hi. '}]);
+ const changed=await n.mutate(story.id,{revision:story.revision,op:'spectrum',settings:{note:{text:'',enabled:false}}});
+ assert.equal((await n.snapshot(changed.id)).spectrum.note.text,'');
+ const off=await s.preview({story:changed.id,revision:changed.revision});
+ assert.ok(!off.messages.some(m=>m.content==='Genre'));
+ const defaults={default:'base',defaultPosition:2,defaultDepth:3,defaultInterval:2,defaultRole:1,chara:[{name:'Card',useChara:true,position:2,prompt:'card'}]};
+ const note=importedAuthorNote({},defaults,'Card');
+ assert.deepEqual(note,{text:'base\ncard',enabled:true,frequency:2,position:'before-main',depth:3,role:'user'});
+ const preset={prompts:[p('first','First'),p('main','',{marker:true}),p('chatHistory','',{marker:true})]};
+ const run=(rows,draft)=>compile({preset,rows,draft,settings:{note}}).messages;
+ assert.ok(!run([],'one').some(m=>m.content===note.text));
+ assert.deepEqual(run([{is_user:true,mes:'one'}],'two').map(m=>m.content),['First','base\ncard','one','two']);
+});

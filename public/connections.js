@@ -25,7 +25,7 @@ function select(host,label,options,value){const l=el('label','library-field',lab
 export function mountConnections(parent,story){
  const root=el('section','spectrum-view'),status=el('p','library-status'),body=el('div','connection-body');root.append(status,body);parent.append(root);
  const say=t=>status.textContent=t;
- const blank=()=>({id:null,name:'Новый профиль',endpoint:'',model:'',stream:true,media:false,usage:false,keyless:false,reasoning:'',discoveryMode:'auto',adaptSystem:false,promptPostProcessing:'none',temperature:'',top_p:'',frequency_penalty:'',presence_penalty:''});
+ const blank=()=>({id:null,name:'Новый профиль',endpoint:'',model:'',stream:true,media:false,usage:false,keyless:false,reasoning:'',discoveryMode:'auto',adaptSystem:false,promptPostProcessing:'preset',temperature:'',top_p:'',frequency_penalty:'',presence_penalty:''});
  function render(id){
   const finish=panelPaint(body,{reveal:true});body.replaceChildren();const help=el('details','connection-help'),helpTitle=el('summary','','✧ О подключениях');help.append(helpTitle,el('p','panel-note','Профили сохраняются локально. Ключ хранится на сервере устройства и не возвращается в браузер или экспорт. Sync обновляет каталог и статусы, не отправляя историю и не вызывая генерацию. Первый профиль активируется автоматически.'));body.append(help);
   const selected=selectedConnection(story?.id);
@@ -55,8 +55,8 @@ export function mountConnections(parent,story){
   const keyless=field(card,'Сервер без API-ключа',profile.keyless===true,'checkbox');
   const adapt=field(card,'Разрешить преобразование внутренних system-блоков для native API',profile.adaptSystem===true,'checkbox');
  card.append(el('p','panel-note','Gemini и Anthropic не поддерживают произвольные system-роли внутри истории. Без разрешения несовместимый запрос остановится до отправки; с разрешением такие блоки станут явно помеченным user-текстом. При None OpenAI-compatible маршрут сохраняет роли.'));
- const post=select(card,'Prompt Post-Processing',[['none','None · исходные роли'],['merge','Merge consecutive roles'],['semi','Semi-strict · alternating roles'],['strict','Strict · user first, alternating roles'],['single','Single user message']],['none','merge','semi','strict','single'].includes(profile.promptPostProcessing)?profile.promptPostProcessing:'none');
- card.append(el('p','panel-note','Преобразует только отправляемый промпт, не историю. Semi-strict сохраняет начальный system, внутренние system помечает как инструкции внутри user. Strict добавляет стартовый user при необходимости. Single сохраняет метки исходных ролей в одном user. Действует и для вспомогательных запросов. Смена режима может нарушить совпадение кешируемого префикса.'));
+ const post=select(card,'Prompt Post-Processing',[['preset','Как в пресете SillyTavern'],['none','None · исходные роли'],['merge','Merge consecutive roles'],['semi','Semi-strict · alternating roles'],['strict','Strict · user first, alternating roles'],['single','Single user message']],['preset','none','merge','semi','strict','single'].includes(profile.promptPostProcessing)?profile.promptPostProcessing:'none');
+ card.append(el('p','panel-note','«Как в пресете SillyTavern» берёт из RP-пресета формат сообщений, размер контекста и лимит ответа. На OpenAI-совместимом маршруте пустые поля сэмплирования также берутся из пресета. Модель задаёт профиль подключения.'));
  const stream=field(card,'Потоковая генерация',profile.stream!==false,'checkbox'),usage=field(card,'Запрашивать usage в SSE',profile.usage===true,'checkbox'),media=field(card,'Разрешить inline media',profile.media===true,'checkbox');
   const consoleTrace=field(card,'Console Trace · промпт и ответ',profile.consoleTrace===true,'checkbox');
   consoleTrace.title='Выводит приватный текст запроса и ответа в терминал сервера. Ключ и изображения скрываются. Выключи после диагностики.';consoleTrace.parentElement.title=consoleTrace.title;
@@ -78,7 +78,9 @@ export function mountConnections(parent,story){
    webSearch.disabled=!caps.webSearch;if(webSearch.disabled)webSearch.checked=false;
    optionNote.textContent='Дополнительные поля только для поддерживаемых маршрутов. Reasoning запрашивает доступное резюме у native Gemini; отображение Oracle’s Reverie отдельно. '+(caps.webSearch?'Поиск Claude по необходимости (до 3 раз на ответ); может стоить дополнительно и передавать поисковые фразы вовне. Промпт не гарантирует конфиденциальность.':'Auto Search пока только native Claude; Google и OpenAI Responses требуют отдельной реализации.');
   }
-  const numbers={};for(const [k,l] of [['temperature','Temperature'],['top_p','Top P'],['frequency_penalty','Frequency penalty'],['presence_penalty','Presence penalty']]){numbers[k]=field(card,l,profile[k]??'','number');numbers[k].step='0.05';numbers[k].placeholder='По умолчанию провайдера'}
+  const numbers={};for(const [k,l] of [['temperature','Temperature'],['top_p','Top P'],['frequency_penalty','Frequency penalty'],['presence_penalty','Presence penalty']]){numbers[k]=field(card,l,profile[k]??'','number');numbers[k].step='0.05'}
+  const samplerHints=()=>{for(const field of Object.values(numbers))field.placeholder=post.value==='preset'?'Из пресета на OpenAI-совместимом маршруте':'По умолчанию провайдера'};
+  post.onchange=samplerHints;samplerHints();
   function updateReasoning(){
    const protocol=selection?.protocol??'openai',g=gemini4(model.value),levels=reasoningLevels(model.value,protocol),old=reasoning.value,official=officialGemini4(model.value,selection?.base??endpoint.value);
    reasoning.replaceChildren();for(const [v,t] of [['','Auto · Provider Default'+(g?' (Google: '+g.defaultLevel+')':'')],...levels.map(x=>[x,x==='xhigh'?'XHigh · Extended Thinking':x[0].toUpperCase()+x.slice(1)])]){const o=el('option','',t);o.value=v;reasoning.append(o)}
