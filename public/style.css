@@ -1617,3 +1617,10 @@ body #persona-popover .persona-quick-facets .persona-facet-choice{display:inline
 body #persona-popover .persona-quick-facets .persona-facet-choice[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 60%,transparent)!important;background:color-mix(in srgb,var(--accent) 8%,transparent)!important}
 body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{outline:1px solid var(--accent)!important;outline-offset:2px}
 .persona-facet-selected{color:var(--accent);font-size:12px;line-height:1;text-shadow:0 0 5px currentColor;flex:none}
+
+/* Spectrum transfer: compact, text-free controls aligned with the preset picker. */
+#panel .preset-transfer-bar{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px;gap:4px;align-items:end;min-width:0;margin-block:8px}
+#panel .preset-transfer-bar>.library-field{margin:0;min-width:0}
+#panel .preset-transfer-bar>.preset-transfer-icon{display:grid;place-items:center;width:36px;min-width:36px;min-height:36px;height:36px;padding:0;margin:0;border:0;background:transparent;box-shadow:none}
+#panel .preset-transfer-icon svg{width:19px;height:19px;pointer-events:none}
+#panel .preset-transfer-bar>input[hidden]{display:none!important}

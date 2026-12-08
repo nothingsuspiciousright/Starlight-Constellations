@@ -39,11 +39,23 @@ export function mountSpectrum(parent){
  async function render(selected){
   const finish=panelPaint(body);body.replaceChildren();const state={...(story?.spectrum??{}),...(common??{}),...(story?.assistant?{context:story.spectrum?.context??100000,output:story.spectrum?.output??4096}:{})};
   body.append(el('h3','panel-section','✧ Spectrum · Prompt Manager'),el('p','panel-note','Импортированные пресеты сохраняются отдельными ревизиями. Инспектор использует последнюю сохранённую ревизию пресета.'));
-  const choose=choice(body,'Пресет',[['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])],selected??state.preset??'');
+  const presetBar=el('div','preset-transfer-bar');body.append(presetBar);
+  const choose=choice(presetBar,'Пресет',[['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])],selected??state.preset??'');
+  const file=el('input');file.type='file';file.accept='.json,application/json';file.hidden=true;file.setAttribute('aria-label','Импорт пресета SillyTavern');
+  function transferIcon(label,path,action){const b=button('',action);b.className='icon-button preset-transfer-icon';b.title=label;b.setAttribute('aria-label',label);const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.5');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');const p=document.createElementNS(ns,'path');p.setAttribute('d',path);svg.append(p);b.append(svg);return b}
+  const importIcon=transferIcon('Импорт пресета','M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',()=>{if(!file.disabled&&!choose.disabled)file.click()});
+  let exporting=false;
+  const exportIcon=transferIcon('Экспорт пресета','M12 3v13m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',safe(async()=>{
+   if(exporting||choose.disabled||!choose.value||choose.value!==activeChoice)return;
+   const id=choose.value;exporting=true;syncTransfer();
+   try{await flushIdentityEdits();if(!live()||choose.value!==id||choose.value!==activeChoice)return;const saved=await api('/'+id);if(live()&&choose.value===id)download(saved.name,saved.preset)}
+   finally{exporting=false;syncTransfer()}
+  }));
+  function syncTransfer(){importIcon.disabled=choose.disabled||file.disabled||exporting;exportIcon.disabled=choose.disabled||!choose.value||exporting}
+  presetBar.append(importIcon,exportIcon,file);syncTransfer();
   const manage=el('details','panel-card preset-manager');manage.append(el('summary','','✧ Управление пресетами'));body.append(manage);
-  const file=field(body,'Импорт пресета SillyTavern','','file');file.accept='.json,application/json';
-  file.onchange=safe(async()=>{const f=file.files?.[0];if(!f)return;file.disabled=true;choose.disabled=true;try{await flushIdentityEdits();if(f.size>8*1024*1024)throw Error('Лимит 8 MiB');const preset=JSON.parse(await f.text());const v=await api('',{name:f.name.replace(/\.json$/i,''),preset});catalog.push({id:v.id,name:v.name,revision:v.revision});fillChoices(v.id);await switchPreset();say('Пресет импортирован и активен')}finally{file.value='';file.disabled=false;choose.disabled=false}});
-  function fillChoices(id){catalog.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));choose.replaceChildren();for(const [v,t] of [['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])]){const o=el('option','',t);o.value=v;choose.append(o)}choose.value=id;paintManage()}
+  file.onchange=safe(async()=>{const f=file.files?.[0];if(!f)return;file.disabled=true;choose.disabled=true;syncTransfer();try{await flushIdentityEdits();if(f.size>8*1024*1024)throw Error('Лимит 8 MiB');const preset=JSON.parse(await f.text());const v=await api('',{name:f.name.replace(/\.json$/i,''),preset});catalog.push({id:v.id,name:v.name,revision:v.revision});fillChoices(v.id);await switchPreset();say('Пресет импортирован и активен')}finally{file.value='';file.disabled=false;choose.disabled=false;syncTransfer()}});
+  function fillChoices(id){catalog.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));choose.replaceChildren();for(const [v,t] of [['','Встроенный минимальный'],...catalog.map(x=>[x.id,x.name])]){const o=el('option','',t);o.value=v;choose.append(o)}choose.value=id;syncTransfer();paintManage()}
   const manageBody=el('div','preset-manager-body'),manageNotice=el('p','panel-note'),manageTools=el('div','prompt-order-tools'),manageList=el('div','spectrum-blocks');
   manage.append(manageBody);let inTrash=false,trashCatalog=[],manageBusy=false,selectedIds=new Set();
   const filter=field(manageBody,'Поиск пресетов','','search'),modeButton=button('Корзина',safe(async()=>{if(manageBusy)return;manageBusy=true;try{await flushIdentityEdits();if(!inTrash)trashCatalog=(await api('?trash=1')).items;inTrash=!inTrash;selectedIds.clear();filter.value='';paintManage()}finally{manageBusy=false;paintManage()}}));
@@ -53,9 +65,9 @@ export function mountSpectrum(parent){
    if(manageBusy||choose.disabled||!selectedIds.size)return;
    const ids=[...selectedIds],restore=inTrash;
    if(!confirm((restore?'Восстановить':'Переместить в корзину')+' пресетов: '+ids.length+'?'))return;
-   manageBusy=true;choose.disabled=true;file.disabled=true;editor.inert=true;settings.inert=true;paintManage();
+   manageBusy=true;choose.disabled=true;file.disabled=true;syncTransfer();editor.inert=true;settings.inert=true;paintManage();
    try{await flushIdentityEdits();const result=await api('/bulk',{op:restore?'restore':'trash',ids});const [a,b]=await Promise.all([api(),api('?trash=1')]);catalog=a.items;trashCatalog=b.items;selectedIds.clear();fillChoices(activeChoice);say((restore?'Восстановлено: ':'В корзину перемещено: ')+result.count);document.dispatchEvent(new Event('starlight:display-rules'))}
-   finally{manageBusy=false;choose.disabled=false;file.disabled=false;editor.inert=false;settings.inert=false;paintManage()}
+   finally{manageBusy=false;choose.disabled=false;file.disabled=false;syncTransfer();editor.inert=false;settings.inert=false;paintManage()}
   }));
   manageTools.append(modeButton,allButton,clearButton,applyButton);manageBody.append(manageTools,manageNotice,manageList);
   const visiblePresets=()=> (inTrash?trashCatalog:catalog).filter(x=>x.name.toLocaleLowerCase().includes(filter.value.trim().toLocaleLowerCase()));
@@ -172,10 +184,10 @@ export function mountSpectrum(parent){
    const snapshot=()=>{commitOrder();collectUtilities();return {name:name.value,preset}};
    presetSave=createIdentityAutosave({snapshot,initial:JSON.stringify(snapshot()),onState:notice,write:async value=>{const saved=await api('/'+v.id,{...value,revision:v.revision});v=saved;record=saved;const entry=catalog.find(x=>x.id===saved.id);if(entry){entry.name=saved.name;entry.revision=saved.revision;fillChoices(choose.value)}document.dispatchEvent(new Event('starlight:display-rules'))}});
    name.oninput=markPreset;
-   editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost,button('Экспорт пресета',safe(async()=>{await presetSave.flush();const value=snapshot();download(value.name,value.preset)})));
+   editor.append(button('Test preset chain',()=>tester.all(()=>rules.enabled()?rules.get():[])),testHost);
    ready();
   }
-  choose.disabled=true;file.disabled=true;settings.inert=true;await safe(()=>loadEditor(false))();
+  choose.disabled=true;file.disabled=true;syncTransfer();settings.inert=true;await safe(()=>loadEditor(false))();
   const initial=snapshotSettings();lastGlobal=JSON.stringify(initial.global);lastLocal=JSON.stringify(initial.local);
   settingsSave=createIdentityAutosave({snapshot:snapshotSettings,initial:JSON.stringify(initial),onState:notice,write:async value=>{
    const global=JSON.stringify(value.global),local=JSON.stringify(value.local);
@@ -187,12 +199,12 @@ export function mountSpectrum(parent){
   async function switchPreset(){
    if(choose.value===activeChoice)return;
    if(manageBusy){choose.value=activeChoice;return}
-   choose.disabled=true;file.disabled=true;const previous=activeChoice;let loadingNew=false;
+   choose.disabled=true;file.disabled=true;syncTransfer();const previous=activeChoice;let loadingNew=false;
    const task=(async()=>{await presetSave?.flush();loadingNew=true;await loadEditor();activeChoice=choose.value;lastGlobal='';markSettings()})();
    settingsSave.hold(task);
-   try{await task;await settingsSave.flush()}catch(e){if(activeChoice===previous){choose.value=previous;if(loadingNew)await safe(loadEditor)()}throw e}finally{choose.disabled=false;file.disabled=false;paintManage()}
+   try{await task;await settingsSave.flush()}catch(e){if(activeChoice===previous){choose.value=previous;if(loadingNew)await safe(loadEditor)()}throw e}finally{choose.disabled=false;file.disabled=false;syncTransfer();paintManage()}
   }
-  choose.onchange=safe(switchPreset);choose.disabled=false;file.disabled=false;settings.inert=false;
+  choose.onchange=safe(switchPreset);choose.disabled=false;file.disabled=false;settings.inert=false;syncTransfer();
   if(editor.isConnected)finish();
  }
  function mountNativeInjections(v,host){

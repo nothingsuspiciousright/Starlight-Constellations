@@ -121,3 +121,15 @@ test('Velvet keeps the old preset visible but inert during a delayed switch',asy
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'В корзину (2)',exact:true}).click();await expect(page.getByLabel('Пресет',{exact:true})).toHaveValue(a.id);await expect(page.getByLabel('Пресет',{exact:true}).locator('option[value="'+b.id+'"]')).toHaveCount(0);
  await page.getByRole('button',{name:'Корзина',exact:true}).click();await page.getByLabel('Поиск пресетов',{exact:true}).fill(suffix);await page.getByRole('button',{name:'Выбрать все найденные'}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Восстановить (2)',exact:true}).click();await expect(page.getByLabel('Пресет',{exact:true}).locator('option[value="'+c.id+'"]')).toHaveCount(1);await expect(page.getByLabel('Пресет',{exact:true})).toHaveValue(a.id);
  });
+
+ test('preset transfer icons export the latest saved revision without visible labels',async({page})=>{
+ await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();
+ const name='Transfer-'+randomUUID(),preset={prompts:[{identifier:'main',name:'Main',role:'system',content:'Original',enabled:true}]};
+ const upload=page.getByRole('button',{name:'Импорт пресета',exact:true}),download=page.getByRole('button',{name:'Экспорт пресета',exact:true});
+ await expect(upload).toBeVisible();await expect(upload).toHaveText('');await expect(download).toHaveText('');
+ const chooser=page.waitForEvent('filechooser');await upload.click();await (await chooser).setFiles({name:name+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(preset))});
+ await expect(page.getByLabel('Название пресета',{exact:true})).toHaveValue(name);
+ await expect(download).toBeEnabled();await page.getByLabel('Название пресета',{exact:true}).fill(name+'-edited');
+ const event=page.waitForEvent('download');await download.click();const saved=await event;expect(saved.suggestedFilename()).toBe(name+'-edited.json');
+ const chunks=[];for await(const chunk of await saved.createReadStream())chunks.push(chunk);expect(JSON.parse(Buffer.concat(chunks).toString()).prompts[0].content).toBe('Original');
+ });
