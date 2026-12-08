@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage,swipeAxis,swipeDirection} from '../public/reader-core.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage,readerRow,swipeAxis,swipeDirection} from '../public/reader-core.js';
 for(const n of [300,1000,3000,10000])test('bounded window '+n,()=>{const p=prefixHeights(Array.from({length:n},(_,i)=>160+(i%11)*97));for(const i of [0,Math.floor(n/2),n-1]){assert.equal(rowAt(p,p[i]),i);const [a,b]=windowFor(p,p[i],800);assert(a<=i&&i<b&&b-a<=40)}});
 test('story and raw',()=>{assert.equal(storyText('<ru>Привет</ru><en>Hello</en>','story'),'Привет');assert.equal(storyText('<ru>x</ru>','raw'),'<ru>x</ru>')});
 test('swipes',()=>{assert.equal(parseMessage('{"mes":"b","swipes":["a","b"],"swipe_id":1}',7).swipes.length,2)});
@@ -38,4 +38,11 @@ test('touch swipe accepts thumb arcs and deliberate slow gestures but not scroll
  assert.equal(swipeDirection('horizontal',-60,55,250),0);
  assert.equal(swipeDirection('horizontal',-42,3,900),0);
  assert.equal(swipeDirection('horizontal',-90,5,1800),0);
+});
+
+test('prompt view audit ID follows selected swipe',()=>{
+ const m={mes:'First',swipes:['First','Other'],swipe_id:0,extra:{audit_id:'first'},swipe_info:[{extra:{audit_id:'first'}},{extra:{audit_id:'other'}}]};
+ assert.equal(readerRow(JSON.stringify(m),0).auditId,'first');
+ assert.equal(readerRow(JSON.stringify(m),0,1).auditId,'other');
+ assert.equal(readerRow(JSON.stringify({mes:'Imported'}),0).auditId,null);
 });

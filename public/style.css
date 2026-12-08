@@ -1546,3 +1546,15 @@ body .panel-reordering>button:is(.panel-drop-before,.panel-drop-after){outline:1
 #panel .character-chat-card .character-chat-preview:active{color:var(--ink)}
 #panel .character-chat-card .character-chat-preview.is-empty{opacity:.5}
 @media(max-width:420px){#panel .character-chat-card{padding:7px 8px 8px}.character-chat-meta{margin-left:0}.character-chat-info{gap:5px}.character-chat-actions{gap:0}}
+
+/* Quick Prompt View · existing silver glass vocabulary; no persistent payload copies. */
+#quick-prompt-view[open]{inset:0;margin:auto;width:min(800px,calc(100vw - 18px));height:min(850px,94dvh);max-height:94dvh;border-radius:12px;background:var(--glass-tint);backdrop-filter:blur(var(--panel-blur));border:1px solid #ffffff42;box-shadow:0 8px 26px #0005}
+#quick-prompt-view .panel-top{padding:8px 12px;border-color:var(--line)}
+#quick-prompt-view .panel-top h2{flex:1;font:normal 19px Georgia,serif}
+.quick-prompt-close{min-width:40px;min-height:40px;border:0;background:transparent;color:var(--muted);font-size:24px}
+.quick-prompt-body{display:flex;flex:1;flex-direction:column;min-height:0;gap:8px;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+.quick-prompt-tabs,.quick-prompt-tools{display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.quick-prompt-tabs button,.quick-prompt-tools button{flex:1;min-height:36px;font-size:12px;background:transparent;color:var(--muted)}
+.quick-prompt-tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);background:#8881}
+.quick-prompt-body .panel-note{margin:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.quick-prompt-text{flex:1;min-height:100px;width:100%;resize:none;border:1px solid var(--line);border-radius:8px;padding:9px;background:color-mix(in srgb,var(--surface) 45%,transparent);color:var(--ink);font:12px/1.45 monospace;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}

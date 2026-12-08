@@ -7,7 +7,7 @@ import {switchMagic,prepareMagic,finishMagic} from './narrative-magic.js';
 import {luminanceRequest,mountLuminance} from './luminance.js';
 import {beginLoading,settleContent,restorePanelPosition} from './loading.js';
 import {selectedConnection} from './connections.js';
-import {observeStory} from './observatory.js';
+import {observeStory,openPromptView} from './observatory.js';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
@@ -234,6 +234,7 @@ async function action(op,row,variant){
  if(!active||busy)return;
  const a=active,message=a.rowIds[row.id];if(!message)return;
  const base={op,message};
+ if(op==='prompt-view'){openPromptView(currentStory(),row,currentStory);return}
  if(op==='luminance'){
   const kind=variant?.kind,t=editTicket(row);let text=variant?.text??'';
   if(kind==='note'&&!variant?.anchor&&!variant?.noteId){const existing=marksFor(row).find(x=>x.kind==='note'&&!x.anchor),answer=await ask('Margin Notes · Заметка на полях',{value:existing?.text??'',note:'Личная заметка. Не отправляется модели.'});if(!answer)return false;text=answer.text}

@@ -169,3 +169,45 @@ export function mountObservatory(parent,story){
  if(story)bar.append(button('Рассчитать контекст',async()=>{try{const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision,draft:$('narrative-draft')?.value??'',localTokenizer:true,tokenizerModel:selectedConnection(story.id)?.model??null,promptPostProcessing:selectedConnection(story.id)?.promptPostProcessing??'none'})});const v=await response.json();if(!response.ok)throw Error(v.error||'Ошибка компиляции');observePreview(v);refresh()}catch(e){status.textContent=e.message}}));
  refresh();
 }
+
+// Read-only, local inspection; never calls the provider or changes the story.
+// A retained payload is identified by the audit ID of the selected swipe.
+export function openPromptView(story,row,getStory){
+ if(!story)return;
+ document.getElementById('quick-prompt-view')?.remove();
+ const dialog=el('dialog','quick-prompt-view');dialog.id='quick-prompt-view';dialog.setAttribute('aria-labelledby','quick-prompt-title');
+ const top=el('div','panel-top'),heading=el('h2','','✧ Prompt View');heading.id='quick-prompt-title';
+ const close=button('×',()=>dialog.close());close.className='quick-prompt-close';close.setAttribute('aria-label','Закрыть');
+ top.append(heading,close);
+ const body=el('div','panel-content quick-prompt-body'),tabs=el('div','quick-prompt-tabs'),note=el('p','panel-note'),feedback=el('p','panel-note'),area=el('textarea','quick-prompt-text');
+ area.readOnly=true;area.spellcheck=false;area.setAttribute('aria-label','Текст локального снимка запроса');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+ let epoch=0,format='prompt',raw='',filename='starlight-prompt-preview.json';
+ const saved=button('Отправленный payload',()=>void showSaved()),preview=button('Текущий промпт',()=>void showPreview());
+ const copy=button('Копировать',async()=>{try{await navigator.clipboard.writeText(raw);feedback.textContent='Скопировано'}catch{area.focus();area.select();feedback.textContent='Текст выделен · скопируй через меню браузера'}});
+ const save=button('JSON ↓',()=>{const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=el('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+ const toolbar=el('div','quick-prompt-tools');toolbar.append(copy,save);tabs.append(saved,preview);body.append(tabs,note,feedback,area,toolbar);dialog.append(top,body);document.body.append(dialog);
+ dialog.addEventListener('close',()=>{epoch++;raw='';area.value='';dialog.remove()},{once:true});
+ const live=t=>dialog.open&&dialog.isConnected&&t===epoch;
+ function begin(which,description){const t=++epoch;format=which;saved.setAttribute('aria-pressed',String(which==='saved'));preview.setAttribute('aria-pressed',String(which==='prompt'));raw='';area.value='';copy.disabled=save.disabled=true;note.textContent=description;feedback.textContent='Загрузка…';return t}
+ function render(t,text,name,message){if(!live(t))return;raw=text;filename=name;area.value=text;area.scrollTop=0;copy.disabled=save.disabled=!text;feedback.textContent=message}
+ async function showSaved(){
+  const t=begin('saved','Фактическое тело запроса из локального Observatory. Оно может включать личные данные и изображения.');
+  if(!row?.auditId){render(t,'','','Для выбранного сообщения нет идентификатора запроса. Открой текущий промпт.');return}
+  try{const p=await get('/payload',story.id);if(p.id!==row.auditId){render(t,'','','Последний доступный payload относится к другому запросу. Исторический оригинал недоступен.');return}
+   render(t,p.body,'starlight-sent-payload.json','✓ Совпадает с выбранным ответом · '+p.protocol);
+  }catch(e){render(t,'','','Сохранённый payload недоступен в этой сессии. '+e.message)}
+ }
+ async function showPreview(){
+  const t=begin('prompt','Локальная сборка всей текущей истории и черновика с сохранёнными настройками, Prompt Regex и памятью. Это не исторический payload; транспорт, изображения и случайные служебные вставки могут отличаться.');
+  const currentStory=getStory();if(!currentStory||currentStory.id!==story.id){render(t,'','','Чат изменился. Открой инспектор снова.');return}
+  const c=selectedConnection(story.id),draft=$('narrative-draft')?.value??'';
+  try{const response=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:currentStory.id,revision:currentStory.revision,draft,tokenizerModel:c?.model??null,promptPostProcessing:c?.promptPostProcessing??'none',webSearch:c?.webSearch===true,localTokenizer:true})});
+   const v=await response.json();if(!response.ok)throw Error(v.error||'Ошибка компиляции');if(!live(t))return;
+   const now=getStory();if(now?.id!==currentStory.id||now.revision!==currentStory.revision||($('narrative-draft')?.value??'')!==draft){render(t,'','','История или черновик изменились. Нажми вкладку снова.');return}
+   observePreview(v);
+   const text=JSON.stringify({messages:v.processedMessages??v.messages},null,2);
+   render(t,text,'starlight-current-prompt.json',(v.blocked?'⚠ Компиляция заблокирована: '+(v.warnings??[]).join(' · '):'✓ Собрано локально · ≈ '+fmt(v.postProcessing?.estimated??v.budget?.estimated)+' токенов')+' · Не отправлено');
+  }catch(e){render(t,'','','Ошибка: '+e.message)}
+ }
+ dialog.showModal();if(row?.auditId)void showSaved();else void showPreview();
+}
