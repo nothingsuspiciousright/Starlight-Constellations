@@ -13,6 +13,22 @@ const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
 async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
+ // Use the session-pinned fetch rather than a browser download navigation.
+ // The complete response must arrive successfully before a file is offered.
+ export async function downloadLocalFile(path,name){
+  const response=await fetch(path,{cache:'no-store'});
+  if(!response.ok){let message='Ошибка '+response.status;try{message=(await response.json()).error||message}catch{}throw Error(message)}
+  const blob=await response.blob();
+  const filename=String(name||'History.jsonl').replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g,'_').trim()||'History.jsonl';
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=filename;a.hidden=true;document.body.append(a);
+  try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+ }
+ async function downloadStoryFile(story,format='jsonl'){
+  if(!story||!Number.isSafeInteger(story.revision)||!['jsonl','txt'].includes(format))throw Error('Ревизия истории недоступна');
+  await downloadLocalFile('/api/stories/'+story.id+'/'+format+'?revision='+story.revision,story.title+'.'+format);
+ }
+
 let active=null,serial=0,busy=false,opening=false,generation=null,activePersona=null,failedVault=null;
 let vaultEpoch=0;
 async function vaultApi(query='',body){const r=await fetch('/api/recovery'+query,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},...(body===undefined?{}:{body:JSON.stringify(body)})});const v=await r.json();if(!r.ok)throw Error(v.error||'Recovery Vault HTTP '+r.status);return v}
@@ -196,9 +212,17 @@ function sync(){
  $('composer-status').textContent=enabled?(connection?connection.model:'Ручное редактирование')+(active.chronicleNotice==='draft-ready'?' · ✧ том готов':''):'Только чтение';
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
  for(const id of ['narrative-clone','narrative-rename','narrative-refresh','narrative-role'])$(id).disabled=busy||!enabled;
- if(enabled){$('narrative-export').href='/api/stories/'+active.id+'/jsonl?revision='+active.revision;$('narrative-export').download=active.title+'.jsonl'}
+ const exportLink=$('narrative-export');exportLink.setAttribute('aria-disabled',String(!enabled||busy));if(enabled){exportLink.href='#';exportLink.removeAttribute('download')}else exportLink.removeAttribute('href');
  switchMagic(active);paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
 }
+let exportingChat=false;
+$('narrative-export').addEventListener('click',async e=>{
+ e.preventDefault();if(exportingChat||busy||!active)return;
+ const story=active;exportingChat=true;const link=$('narrative-export');link.setAttribute('aria-busy','true');
+ try{await flushIdentityEdits();await downloadStoryFile(story);if(active?.id===story.id)$('composer-status').textContent='✧ JSONL подготовлен к скачиванию'}
+ catch(error){if(active?.id===story.id)$('composer-status').textContent='Экспорт: '+error.message}
+ finally{exportingChat=false;link.removeAttribute('aria-busy')}
+});
 function clear(){failedVault=null;++vaultEpoch;if($('recovery-vault-notice'))$('recovery-vault-notice').hidden=true;quickReplyMenu.close();generation?.controller.abort();saveDraft(true);active=null;activePersona=null;marks=new Map();marksSerial++;serial++;draftState=emptyDraft();draft.value='';draft.title='';sync()}
 document.addEventListener('starlight:opening',()=>{if(!opening)clear()});
 document.addEventListener('starlight:closed',clear);
@@ -447,7 +471,7 @@ export function mountStories(parent,close,{query='',sort='recent'}={}){
  parent.append(root);const pager=el('div','library-bar');root.append(pager);let pageSeq=0;status.setAttribute('role','status');status.setAttribute('aria-atomic','true');status.dataset.state='loading';
  async function loadPage(offset=0){const seq=++pageSeq;status.dataset.state='loading';status.textContent='Загрузка историй…';try{const [data,cards]=await Promise.all([api('/page?'+new URLSearchParams({query,sort,offset:String(offset),limit:'24'})).then(r=>r.json()),fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}))]);if(!root.isConnected||seq!==pageSeq)return;const stories=data.stories;list.replaceChildren();pager.replaceChildren();status.textContent=data.total+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');status.dataset.state=data.warnings?'warning':'ready';if(!stories.length)list.append(el('p','panel-empty',query.trim()?'Ничего не найдено.':'Здесь появятся твои истории. Создай новую или импортируй JSONL.'));
  list.classList.add('grimoire-grid');const byId=new Map((cards.items??[]).map(x=>[x.id,x]));if(!root.isConnected||seq!==pageSeq)return;
- for(const story of stories){const card=el('article','panel-card grimoire-story');card.append(el('div','grimoire-cover','✧'),el('h3','',story.title),el('p','',story.messages+' сообщений · '+(story.lazy?'архив · откроется по запросу':'ревизия '+story.revision)+(story.parent?' · ветка/копия':'')),button('Открыть историю',async()=>{try{if(await openStory(story.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}}));const openButton=card.lastElementChild;openButton.classList.add('grimoire-open-story');const portrait=byId.get(story.identity?.character)?.portrait;if(portrait){const image=el('img','grimoire-cover-image');image.src='/api/identity/asset/'+portrait;image.alt='';image.loading='lazy';image.decoding='async';card.querySelector('.grimoire-cover').prepend(image)}if(story.source){const source=el('details','grimoire-source');source.append(el('summary','','Исходник JSONL'));const download=el('a','','Экспорт оригинала');download.href='/api/library/'+story.source+'/original';download.download=story.title+'.jsonl';source.append(download,button('Читать оригинал',async()=>{try{const res=await fetch('/api/library/'+story.source+'/original');if(!res.ok)throw Error('Исходник недоступен');const blob=await res.blob();if(!root.isConnected)return;openHistory(new File([blob],story.title+'.jsonl',{type:'application/json'}));close()}catch(e){status.textContent=e.message}}));card.insertBefore(source,openButton)}list.append(card)}
+ for(const story of stories){const card=el('article','panel-card grimoire-story');card.append(el('div','grimoire-cover','✧'),el('h3','',story.title),el('p','',story.messages+' сообщений · '+(story.lazy?'архив · откроется по запросу':'ревизия '+story.revision)+(story.parent?' · ветка/копия':'')),button('Открыть историю',async()=>{try{if(await openStory(story.id,null,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}}));const openButton=card.lastElementChild;openButton.classList.add('grimoire-open-story');const portrait=byId.get(story.identity?.character)?.portrait;if(portrait){const image=el('img','grimoire-cover-image');image.src='/api/identity/asset/'+portrait;image.alt='';image.loading='lazy';image.decoding='async';card.querySelector('.grimoire-cover').prepend(image)}if(story.source){const source=el('details','grimoire-source');source.append(el('summary','','Исходник JSONL'));const download=el('a','','Экспорт оригинала');download.href='#';download.onclick=async e=>{e.preventDefault();if(download.getAttribute('aria-busy')==='true')return;download.setAttribute('aria-busy','true');try{await downloadLocalFile('/api/library/'+story.source+'/original',story.title+'.jsonl')}catch(error){status.textContent='Экспорт: '+error.message}finally{download.removeAttribute('aria-busy')}};source.append(download,button('Читать оригинал',async()=>{try{const res=await fetch('/api/library/'+story.source+'/original');if(!res.ok)throw Error('Исходник недоступен');const blob=await res.blob();if(!root.isConnected)return;openHistory(new File([blob],story.title+'.jsonl',{type:'application/json'}));close()}catch(e){status.textContent=e.message}}));card.insertBefore(source,openButton)}list.append(card)}
  if(offset>0)pager.append(button('‹ Назад',()=>loadPage(Math.max(0,offset-24))));if(data.next!==null)pager.append(button('Дальше ›',()=>loadPage(data.next)));settleContent(list);restorePanelPosition(root.closest('#panel-content'));
  }catch(e){if(root.isConnected&&seq===pageSeq){status.textContent=e.message;status.dataset.state='error'}}}loadPage();
 }
@@ -511,7 +535,7 @@ export function mountCharacterChats(parent,characterId,close){
   if(a&&active?.id===a.id&&ticket===serial){if(payload.op==='story-trash')closeHistory();else{const adopted=await adoptRevision(a,result.revision,ticket);if(adopted===null)await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id)}}
   return result;
  }
- async function exportCard(s,offset,format){await act(s,offset,async v=>{const a=el('a');a.href='/api/stories/'+v.id+'/'+format+'?revision='+v.revision;a.download=v.title+'.'+format;document.body.append(a);a.click();a.remove();return false})}
+ async function exportCard(s,offset,format){await act(s,offset,async v=>{await downloadStoryFile(v,format);return false})}
  async function load(offset=0){
   clearTimeout(searchTimer);const query=search.value.trim(),ticket=++sequence;status.textContent='Загрузка…';list.inert=nav.inert=true;
   try{

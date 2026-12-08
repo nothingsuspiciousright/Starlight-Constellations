@@ -1,6 +1,6 @@
 import {openHistory} from './reader.js';
 import {beginLoading,settleContent,restorePanelPosition} from './loading.js';
-import {mountStories,createFromImport} from './narrative.js';
+import {mountStories,createFromImport,downloadLocalFile} from './narrative.js';
 const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const btn=(text,action)=>{const e=node('button','',text);e.type='button';e.onclick=action;return e};
 async function request(url,opts){const r=await fetch(url,opts);if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
@@ -35,7 +35,7 @@ export function mountLibrary(parent,close){
     const card=node('article','library-story'),cover=node('div','library-cover',entry.favorite?'✦':'✧'),detail=node('div','library-detail'),title=node('h3','',entry.displayTitle),meta=node('p','',[entry.character,entry.messages+' сообщений',(entry.bytes/1048576).toFixed(2)+' MiB'].filter(Boolean).join(' · '));
     const actions=node('div','library-bar');
     const read=btn('Читать',async()=>{clearTimeout(timer);read.disabled=true;tell('Открытие локальной копии…','loading');try{const blob=await(await request('/api/library/'+entry.id+'/original')).blob();if(!visible()||n!==seq)return;try{await mutate(entry,{opened:true})}catch{}if(!visible()||n!==seq)return;openHistory(new File([blob],entry.title,{type:'application/json'}));close()}catch(e){if(visible())tell(e.message,'error')}finally{read.disabled=false}});
-    const save=node('a','library-export','Экспорт оригинала');save.href='/api/library/'+entry.id+'/original';save.download=entry.title;
+    const save=node('a','library-export','Экспорт оригинала');save.href='#';save.onclick=async e=>{e.preventDefault();if(save.getAttribute('aria-busy')==='true')return;save.setAttribute('aria-busy','true');try{await downloadLocalFile('/api/library/'+entry.id+'/original',entry.title);if(visible())tell('✧ Файл подготовлен к скачиванию','success')}catch(error){if(visible())tell('Экспорт: '+error.message,'error')}finally{save.removeAttribute('aria-busy')}};
     const fav=btn(entry.favorite?'★':'☆',()=>change(entry,{favorite:!entry.favorite}));fav.setAttribute('aria-label',entry.favorite?'Убрать из избранного':'В избранное');
     const more=btn('Править',()=>editor(entry,detail));
     const archive=btn(entry.archived?'Восстановить':'В архив',()=>change(entry,{archived:!entry.archived}));

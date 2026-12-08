@@ -79,3 +79,14 @@ test('Magic switches change saved preferences, live HUD and generated request da
  const on=await request();expect(on.fate).toHaveLength(3);expect(on.origin).not.toBeNull();
  const stored=await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('starlight-magic-v1:'));return JSON.parse(localStorage.getItem(k)).prefs});expect(stored).toMatchObject({corvus:true,hud:false,auto:true,chance:100,m1:false,m3:true,origin:true,redactedEnabled:false});
 });
+
+test('working story export uses pinned session and downloads actual JSONL; failed export is reported',async({page})=>{
+ const name='Export '+randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill(name);await page.locator('#narrative-text').fill('Unicode: Привет ✧');await page.locator('#narrative-confirm').click();await expect(page.locator('.message[data-id="0"] .body')).toHaveText('Unicode: Привет ✧');
+ await page.locator('#orbit-toggle').click();const control=page.locator('#narrative-export');
+ const request=page.waitForRequest(r=>/\/api\/stories\/[a-f0-9]{32}\/jsonl\?revision=/.test(r.url()));const event=page.waitForEvent('download');
+ await control.click();const req=await request;expect(await req.headerValue('x-starlight-instance')).toBe(await page.locator('meta[name="starlight-instance"]').getAttribute('content'));
+ const file=await event;expect(file.suggestedFilename()).toBe(name+'.jsonl');const chunks=[];for await(const chunk of await file.createReadStream())chunks.push(chunk);const rows=Buffer.concat(chunks).toString('utf8').trim().split('\n').map(line=>JSON.parse(line));expect(rows.some(r=>r.mes==='Unicode: Привет ✧')).toBeTruthy();
+ await page.route('**/api/stories/*/jsonl?revision=*',route=>route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'Тестовая ошибка экспорта'})}));
+ if(!await control.isVisible())await page.locator('#orbit-toggle').click();await control.click();await expect(page.locator('#composer-status')).toContainText('Тестовая ошибка экспорта');
+});
