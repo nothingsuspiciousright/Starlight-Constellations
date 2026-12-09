@@ -1,6 +1,7 @@
 // Adapted from ST-weather-effects-extension @ 9587be9edfc1b98df83397f4bfa9d43eebb7fe1c.
 // Original visual algorithms, one visible header, bounded particles.
 const imported=new Set(['fireflies','embers','sun','petals','leaves','frost','starfall','vhs','snow','fog']);
+const atmospheric=new Set(['moonveil','aurora','tempest','rainveil','sylph','abyss','dust','vesper','arcana','ashen','rosarium','sirocco','stars','rain']);
 let host=null,layer=null,frame=0,resize=null,kind='',smokeSprites=null;
     function createSmokeSprite(size, seed) {
         const off = document.createElement('canvas');
@@ -72,16 +73,53 @@ let host=null,layer=null,frame=0,resize=null,kind='',smokeSprites=null;
 
 function stop(){cancelAnimationFrame(frame);frame=0;resize?.disconnect();resize=null;layer?.remove();layer=null;kind=''}
 function enabled(){return !document.hidden&&document.body.dataset.weatherEffects!=='off'&&document.body.dataset.motion!=='off'&&document.body.dataset.reading!=='book'&&!matchMedia('(prefers-reduced-motion: reduce)').matches}
-function weatherKind(node){return node?[...node.classList].find(c=>c.startsWith('header-weather-'))?.slice('header-weather-'.length)||'':''}
-function attach(){stop();if(!host?.isConnected||!enabled())return;kind=weatherKind(host);if(!imported.has(kind))return;
+function weatherKinds(node){
+ if(!node)return [];
+ const names=[...node.classList],first=names.find(c=>c.startsWith('header-weather-'))?.slice('header-weather-'.length),second=names.find(c=>c.startsWith('header-atmosphere-'))?.slice('header-atmosphere-'.length);
+ return [...new Set([first,second].filter(k=>imported.has(k)||atmospheric.has(k)))].slice(0,2);
+}
+function mountedKinds(node){const kinds=weatherKinds(node);return kinds.length===1&&kinds[0]==='rain'?[]:kinds}
+function attach(){
+ stop();if(!host?.isConnected||!enabled())return;const kinds=mountedKinds(host);if(!kinds.length)return;kind=kinds.join(' ');
  layer=document.createElement('div');layer.className='original-weather-layer';layer.dataset.effect=kind;layer.setAttribute('aria-hidden','true');host.append(layer);
- const mounted=layer;let prior='';function build(){if(layer!==mounted)return;const w=Math.min(900,Math.max(1,host.clientWidth)),h=Math.min(650,Math.max(1,host.clientHeight)),size=w+':'+h;if(size===prior)return;prior=size;cancelAnimationFrame(frame);frame=0;mounted.replaceChildren();mounted.style.setProperty('--weather-travel',h+24+'px');if(['petals','leaves','starfall','snow'].includes(kind)){particles(mounted,kind);return}canvasEffect(mounted,kind,w,h)}
+ const mounted=layer;let prior='';
+ function build(){
+  if(layer!==mounted)return;const w=Math.min(900,Math.max(1,host.clientWidth)),h=Math.min(650,Math.max(1,host.clientHeight)),size=w+':'+h;if(size===prior)return;prior=size;
+  cancelAnimationFrame(frame);frame=0;mounted.replaceChildren();mounted.style.setProperty('--weather-travel',h+24+'px');
+  const draws=[];
+  for(const k of kinds){
+   const sub=document.createElement('div');sub.className='atmosphere-sublayer';sub.dataset.effect=k;mounted.append(sub);
+   if(atmospheric.has(k)){atmosphereParticles(sub,k);continue}
+   if(['petals','leaves','starfall','snow'].includes(k)){particles(sub,k);continue}
+   const draw=canvasEffect(sub,k,w,h);if(draw)draws.push(draw);
+  }
+  if(!draws.length)return;
+  let last=0;function tick(t){if(layer!==mounted||!mounted.isConnected||!enabled()){frame=0;return}if(t-last>=32){last=t;for(const draw of draws)draw()}frame=requestAnimationFrame(tick)}
+  for(const draw of draws)draw();frame=requestAnimationFrame(tick);
+ }
  build();resize=new ResizeObserver(build);resize.observe(host);
 }
 export function syncOriginalWeather(next){
- const desired=weatherKind(next),shouldMount=!!next?.isConnected&&enabled()&&imported.has(desired);
+ const desired=mountedKinds(next).join(' '),shouldMount=!!next?.isConnected&&enabled()&&!!desired;
  if(host===next){if(shouldMount&&kind===desired&&layer?.isConnected&&layer.parentNode===next)return;if(!shouldMount&&!layer)return}
  host=next;attach();
+}
+function atmosphereParticles(layer,k){
+ const counts={moonveil:9,aurora:3,tempest:17,rainveil:10,sylph:9,abyss:10,dust:14,vesper:3,arcana:12,ashen:12,rosarium:7,sirocco:10,stars:15,rain:18};
+ const fragment=document.createDocumentFragment();
+ for(let i=0;i<counts[k];i++){
+  const p=document.createElement('span');p.className='atmosphere-particle';
+  p.style.setProperty('--ax',(Math.random()*100).toFixed(1)+'%');
+  p.style.setProperty('--ay',(Math.random()*100).toFixed(1)+'%');
+  p.style.setProperty('--as',(1+Math.random()*3).toFixed(1)+'px');
+  p.style.setProperty('--ad',(k==='rain'||k==='tempest'?1.2+Math.random()*1.5:6+Math.random()*12).toFixed(2)+'s');
+  p.style.setProperty('--al',(-Math.random()*18).toFixed(2)+'s');
+  p.style.setProperty('--ar',(-50+Math.random()*100).toFixed(1)+'px');
+  p.style.setProperty('--ao',(.2+Math.random()*.5).toFixed(2));
+  if(k==='aurora'||k==='vesper')p.style.setProperty('--ai',i);
+  fragment.append(p);
+ }
+ layer.append(fragment);
 }
 const mq=matchMedia('(prefers-reduced-motion: reduce)');mq.addEventListener('change',attach);document.addEventListener('visibilitychange',attach);
 new MutationObserver(attach).observe(document.body,{attributes:true,attributeFilter:['data-weather-effects','data-motion','data-reading']});
@@ -651,5 +689,5 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
         }
 
 }}
- if(!draw)return;let last=0;function tick(t){if(!layer.isConnected||!enabled()){frame=0;return}if(t-last>=32){last=t;draw()}frame=requestAnimationFrame(tick)}draw();frame=requestAnimationFrame(tick)
+ return draw;
 }
