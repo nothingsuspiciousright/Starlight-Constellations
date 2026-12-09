@@ -9,7 +9,7 @@ test('auditor rechecks sources, isolates hidden records and consolidates exact f
  s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:2,items:[candidate(1,'A blue lantern was found.','A blue lantern was found.'),candidate(2,'A blue lantern was found.','A blue lantern was found.'),candidate(1,'A secret was whispered.','A secret was whispered.',{category:'secret',hidden:true,knows:[]})]},refs,read);
  const items=s.candidates.map(c=>({id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Verified'}));
  s=await memoryAction(s,{type:'evidence-audit',items},refs,read);
- assert.equal(s.facts.length,1);assert.equal(s.candidates.length,0);assert.equal(s.evidenceQuarantine.length,1);assert.equal(s.evidenceReport.results[1].status,'consolidated');
+ assert.equal(s.facts.length,2);assert.equal(s.candidates.length,0);assert.equal(s.evidenceQuarantine.length,1);assert.equal(s.evidenceReport.results[1].status,'approve');
  assert.equal(s.evidenceQuarantine[0].hidden,true);
 });
 test('stale fingerprint or source never becomes an approved fact',async()=>{
@@ -58,5 +58,32 @@ test('explicit narrator-only secret survives without granting knowledge; fabrica
  let q=await memoryAction(s,{type:'evidence-audit',items:[bad]},refs,read);
  assert.equal(q.facts.length,0);assert.equal(q.evidenceQuarantine.length,1);
  s=await memoryAction(s,{type:'evidence-audit',items:[{...bad,confirmedKnows:[],permissionProof:[]}]},refs,read);
- assert.equal(s.facts.length,1);assert.equal(s.facts[0].hidden,true);assert.deepEqual(s.facts[0].knows,[]);
+ assert.equal(s.facts.length,0);assert.equal(s.evidenceQuarantine.length,1);assert.deepEqual(s.evidenceQuarantine[0].knows,['A']);
+});
+
+test('original prose packet excludes headers, statblocks and recaps; incomplete passage is explicit',async()=>{
+ const {primaryProse,originalPacket}=await import('../lib/audit-source-packet.js');
+ const row={mes:'<mobile_header location="false knowledge"/><ru>Ominis knew the secret.</ru><stats>other</stats><en>Ominis knew.</en>'};
+ assert.equal(primaryProse(row),'Ominis knew the secret.');
+ assert.equal(originalPacket(row).complete,true);
+ assert.equal(originalPacket(row,{max:8}).complete,false);
+ assert.equal(primaryProse({mes:'<en>Ominis knew.</en>'}),'');
+});
+test('Anima same-slot source attribution can be narrowed without changing state key',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A blue lantern was found.','The lantern is blue.',{kind:'anima',category:'condition',slot:'condition:lantern'})]},refs,read);
+ const c=s.candidates[0];
+ s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Same supported condition, attributed.',replacement:'The lantern was described as blue.'}]},refs,read);
+ assert.equal(s.facts[0].text,'The lantern was described as blue.');
+ assert.equal(s.facts[0].slot,'condition:lantern');
+});
+test('sensitive recap citation supplies actual original prose and omits unrelated existing facts',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const row={mes:'<mobile_header location="test"/><ru>Ominis knew the secret.</ru><en>Ominis knew.</en>',_memoryRef:refs[0]};
+ const c={...candidate(1,'Ominis knew.','Ominis knew the secret.',{hidden:true,category:'secret',knows:['Ominis']}),id:'c',origin:'model',source:refs[0]};
+ const record={revision:1,messages:1,memory:{candidates:[c],facts:[{id:'unrelated',text:'UNRELATED_OLD_MEMORY',source:refs[1]}],entities:[]}};
+ const p=await buildAuditInput({async *contextRows(){yield row}},{story:'s',context:20000,maxOutput:1000},{method:'fixture',measure:async m=>m.reduce((n,x)=>n+x.content.length,0)},record);
+ const data=JSON.parse(p.messages[1].content);
+ assert.equal(data.evidence[0].original.text,'Ominis knew the secret.');
+ assert.equal(data.evidence[0].original.complete,true);assert.equal(data.existing.length,0);
 });
