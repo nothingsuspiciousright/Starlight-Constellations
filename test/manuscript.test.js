@@ -75,7 +75,7 @@ test('quoted words in Markdown thoughts do not become dialogue blocks',async()=>
  }
  const s='*В мыслях «снег».* Он сказал: «Да, *конечно*». Затем _«тишина»_ и «Нет»!';
  const parts=speechParts(s);assert.equal(parts.map(p=>p.text).join(''),s);
- assert.deepEqual(parts.filter(p=>p.kind==='speech').map(p=>p.text),['«Да, *конечно*».','«Нет»!']);
+ assert.deepEqual(parts.filter(p=>p.kind==='speech').map(p=>p.text),['«Да, *конечно*».']);
 });
 
 test('braced documents preserve quoted inscriptions and following narrative',()=>{
@@ -93,4 +93,75 @@ test('braced documents preserve quoted inscriptions and following narrative',()=
  }
  assert.equal(splitMessage('{note Unclosed').parts[0].kind,'prose');
  assert.equal(splitMessage('{other Text}').parts[0].kind,'prose');
+});
+
+test('guillemets in running prose are not dialogue without a speech cue',async()=>{
+ const {speechParts}=await import('../public/manuscript-core.js');
+ for(const [s,want] of [
+  [
+    "При слове «ярмарочной» пальцы Энн на секунду выпустили перо.",
+    []
+  ],
+  [
+    "Никакая «Теория притяжения» на втором ярусе не стояла.",
+    []
+  ],
+  [
+    "«Теория притяжения» лежала на столе.",
+    []
+  ],
+  [
+    "Он открыл книгу: «Теория притяжения».",
+    []
+  ],
+  [
+    "Он сказал: «Да, *конечно*».",
+    [
+      "«Да, *конечно*»."
+    ]
+  ],
+  [
+    "«Да», — тихо заметил он.",
+    [
+      "«Да»,"
+    ]
+  ],
+  [
+    "«Привет»",
+    [
+      "«Привет»"
+    ]
+  ],
+  [
+    "\"Да\", — сказал он.",
+    [
+      "\"Да\","
+    ]
+  ],
+  [
+    "*В мыслях «снег».* Он сказал: «Да, *конечно*». Затем _«тишина»_ и «Нет»!",
+    [
+      "«Да, *конечно*»."
+    ]
+  ],
+  [
+    "Никакая «Теория притяжения» не стояла. \"Он всегда так делает,\" — сказал он.",
+    [
+      "\"Он всегда так делает,\""
+    ]
+  ],
+  [
+    "*Это же «просьба»!*",
+    []
+  ],
+  [
+    "«Да». Потом ушёл.",
+    [
+      "«Да»."
+    ]
+  ]
+]){
+  const parts=speechParts(s);assert.equal(parts.map(x=>x.text).join(''),s);
+  assert.deepEqual(parts.filter(x=>x.kind==='speech').map(x=>x.text),want,s);
+ }
 });
