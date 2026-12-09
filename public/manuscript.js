@@ -1,7 +1,7 @@
 import {safeReferences} from './provider-options.js';
 import {appendImportedMarkup,hasImportedMarkup} from './imported-markup.js';
 import {nativeSettings} from './regex-core.js';
-import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerEffect,headerDisplayField,headerGlitch,legacyInlineTokens} from './manuscript-core.js';
+import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerEffects,headerDisplayField,headerGlitch,legacyInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function markdownInline(host,text,drop,recap=false,depth=0){
  for(const token of (recap?recapInlineTokens(text):inlineTokens(text))){
@@ -82,7 +82,7 @@ export function renderManuscript(article,row,mode,folds,config){
   const feature=p.kind==='stat'?'stat':p.kind;
   if(native[feature]===false){article.append(el('div','native-plain'+(p.kind==='reasoning'?' manuscript-reasoning':''),p.kind==='header'?p.fields.map(([k,v])=>k+': '+v).join('\n'):(p.label?p.label+'\n':'')+p.text));if(added)prose=el('div','body manuscript-continuation');continue}
   if(p.kind==='header'){
-   const effect=headerEffect(p.fields);const h=el('div','scene-header manuscript-header'+(effect?' header-weather-'+effect:''));if(headerGlitch(p.fields))h.classList.add('header-glitch');h.append(el('span','','✦'));
+   const effects=headerEffects(p.fields);const h=el('div','scene-header manuscript-header'+(effects[0]?' header-weather-'+effects[0]:'')+(effects[1]?' header-atmosphere-'+effects[1]:''));if(headerGlitch(p.fields))h.classList.add('header-glitch');h.append(el('span','','✦'));
    for(const [k,v] of p.fields){const line=el(k==='location'?'strong':'small','header-field');line.textContent=headerDisplayField(k,v);h.append(line)}article.append(h);
   }else if(p.kind==='stat'){const box=el('section','mini-stat manuscript-stat');box.append(el('div','stat-label','✧ '+p.label));renderPart(box,p.text,i);article.append(box)}
   else if(p.kind==='recap'||p.kind==='reasoning')article.append(details(p.kind,p.text,p.kind==='recap'?'RECAP':"ORACLE'S REVERIE",row.id+':'+row.chosen,i,folds,native.recapAccents,rich));
