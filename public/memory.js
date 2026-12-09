@@ -31,6 +31,16 @@ export function mountMemory(parent,mode){
  }
  const run=fn=>async()=>{if(busy||!same())return;busy=true;const fields=chronicleFields,previous=fields.map(i=>i.disabled);try{await flushChronicleSettings?.();for(const i of fields)i.disabled=true;await fn()}catch(e){if(same())status.textContent=e.name==='AbortError'?'Запрос остановлен':e.message}finally{fields.forEach((i,k)=>i.disabled=previous[k]);busy=false}};
  const action=a=>run(async()=>{story=await saveMemory(story,a);if(!same())return;await load();status.textContent='✧ Сохранено'});
+ async function evidenceRequest(payload){
+  const r=await fetch('/api/evidence/extract',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({...payload,progress:true})});
+  if(!r.ok||!r.headers.get('content-type')?.includes('application/x-ndjson')){const v=await r.json();if(!r.ok)throw Error(v.error||'Evidence request failed');return v}
+  const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',result=null;
+  function consume(line){if(!line.trim())return;const e=JSON.parse(line);if(e.type==='error')throw Error(e.message);if(e.type==='result')result=e.result;
+   if(e.type==='progress'&&same()){const stage=e.stage==='audit'?'✧ Astral Auditor':'✧ Genesis / Anima';status.textContent=stage+' · '+({preparing:'подготовка источников',waiting:'ожидание ответа модели',receiving:'получено '+e.characters+' символов',saving:'проверка и сохранение'}[e.state]??e.state)}
+  }
+  try{for(;;){const {value,done}=await reader.read();buffer+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){consume(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(done){consume(buffer);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+  if(!result)throw Error('Evidence connection ended before final result; reopen memory to check saved candidates');return result;
+ }
  function auxiliary(host,draft,t,kind){
   const aux=details(host,'✧ Вспомогательная модель');
   const prefKey='starlight-memory-aux:'+story.id+':'+kind;let pref={};try{pref=JSON.parse(localStorage.getItem(prefKey)||'{}')||{}}catch{}
@@ -294,9 +304,10 @@ export function mountMemory(parent,mode){
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
      if(automation.ask()&&!confirm('Извлечь Genesis и Anima из #'+plan.from+'–'+plan.to+'? Это отдельный API-запрос. '+(auditorSetting()==='manual'?'Факты требуют ручного утверждения.':'Astral Auditor выполнит дополнительный запрос и применит проверенные факты.')+''))return;
      const expected={...story};streamController=new AbortController();status.textContent='✧ Genesis / Anima · извлечение кандидатов…';
-     try{const r=await fetch('/api/evidence/extract',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({story:expected.id,revision:expected.revision,automatic:evidenceAutomation(),signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),prompt:'',mnemonic:true,connection})});const v=await r.json();if(!r.ok)throw Error(v.error||'Evidence extraction failed');if(!same()||currentStory()?.revision!==expected.revision)return;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.auditStatus==='completed'?'✧ Astral Auditor · проверенные записи применены':v.auditStatus==='deferred'?'✧ Audit deferred · '+v.auditError:'✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{streamController=null}
+     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,automatic:evidenceAutomation(),signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),prompt:'',mnemonic:true,connection});if(!same()||currentStory()?.revision!==expected.revision)return;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.auditStatus==='completed'?'✧ Astral Auditor · проверенные записи применены':v.auditStatus==='deferred'?'✧ Audit deferred · '+v.auditError:'✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{streamController=null}
     });
     const quick=button(evidence,'✦ Extract from latest approved volume · #'+plan.from+'–'+plan.to,extractNext);
+    button(evidence,'Остановить Evidence / Auditor',()=>streamController?.abort());
     if(evidenceAutomation())evidenceOffer={id:plan.signature,button:quick};
    }
    const extract=details(evidence,'✦ Извлечь кандидатов · независимая модель');
@@ -314,8 +325,8 @@ export function mountMemory(parent,mode){
     try{localStorage.setItem(key,JSON.stringify(opts))}catch{}
     streamController=new AbortController();status.textContent='✧ Извлечение Evidence…';
     try{
-     const r=await fetch('/api/evidence/extract',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({story:expected.id,revision:expected.revision,kind:xKind.value,from:Number(xFrom.value),to:Number(xTo.value),context:opts.context,maxOutput:opts.output,prompt:opts.prompt,mnemonic:opts.mnemonic,connection})});
-     const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка Evidence');
+     const v=await evidenceRequest({story:expected.id,revision:expected.revision,kind:xKind.value,from:Number(xFrom.value),to:Number(xTo.value),context:opts.context,maxOutput:opts.output,prompt:opts.prompt,mnemonic:opts.mnemonic,connection});
+     
      if(!same()||currentStory()?.revision!==expected.revision)return;
      story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent='✧ Кандидаты сохранены · проверь Evidence и ASK'}
     }finally{streamController=null}
@@ -348,7 +359,7 @@ export function mountMemory(parent,mode){
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Choose Chronicle API profile');
      if(automation.ask()&&!confirm('Проверить кандидатов дополнительным API-запросом?'))return;
      const expected={...story};streamController=new AbortController();status.textContent='✧ Astral Auditor · reviewing sources…';
-     try{const r=await fetch('/api/evidence/extract',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({story:expected.id,revision:expected.revision,auditOnly:true,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection})});const v=await r.json();if(!r.ok)throw Error(v.error||'Audit failed');if(same()&&currentStory()?.revision===expected.revision){story=await adoptMemoryRevision(expected,v.revision);await load();status.textContent='✧ Astral Auditor · '+v.auditStatus}}finally{streamController=null}
+     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,auditOnly:true,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});if(same()&&currentStory()?.revision===expected.revision){story=await adoptMemoryRevision(expected,v.revision);await load();status.textContent='✧ Astral Auditor · '+v.auditStatus}}finally{streamController=null}
     }));
    }
    const quarantined=s.evidenceQuarantine??[];

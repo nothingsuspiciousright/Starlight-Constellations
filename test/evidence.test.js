@@ -57,3 +57,24 @@ test('strict JSON response parsing does not silently repair malformed output',()
  assert.throws(()=>parseEvidenceResponse('almost JSON'),e=>e.status===422);
  assert.deepEqual(parseEvidenceResponse('```json\n{"items":[]}\n```'),{items:[],questions:[]});
 });
+
+test('Evidence streams provider output and saves only complete JSON',async t=>{
+ const x=await setup(t,['A blue lantern was found.','A door opened.']);
+ const progress=[];
+ const service=createEvidenceService(x.n,null,async(url,o)=>{
+  const p=JSON.parse(o.body);assert.equal(p.stream,true);assert.equal(o.headers.Accept,'text/event-stream');
+  const content=JSON.stringify({items:[candidate(1,'A blue lantern was found.','A blue lantern was found.')],questions:[]});
+  const frames=[{choices:[{delta:{content:content.slice(0,20)}}]},{choices:[{delta:{content:content.slice(20)},finish_reason:'stop'}]}];
+  return new Response(frames.map(v=>'data: '+JSON.stringify(v)+'\n\n').join('')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
+ });
+ const body={story:x.id,revision:x.revision,from:1,to:2,context:10000,maxOutput:1000,progress:true,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'gpt-5',stream:false}};
+ const result=await service(body,new AbortController().signal,e=>progress.push(e));
+ assert(progress.some(x=>x.stage==='extraction'&&x.state==='receiving'));assert(progress.some(x=>x.state==='saving'));
+ const m=(await x.n.memory(x.id,result.revision)).memory;assert.equal(m.candidates.length,1);assert.equal(m.facts.length,0);
+});
+test('524 reports extraction stage and does not save or retry',async t=>{
+ const x=await setup(t,['A blue lantern was found.']);let calls=0;
+ const service=createEvidenceService(x.n,null,async()=>{calls++;return new Response('<html>timeout</html>',{status:524})});
+ await assert.rejects(service({story:x.id,revision:x.revision,from:1,to:1,context:10000,maxOutput:1000,progress:true,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'gpt-5'}},new AbortController().signal),/Evidence extraction.*Provider HTTP 524.*Proxy timed out/);
+ assert.equal(calls,1);assert.equal((await x.n.memory(x.id)).memory.candidates.length,0);
+});

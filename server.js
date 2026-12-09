@@ -294,11 +294,15 @@ const server=createServer(async(req,res)=>{
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>256*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
-      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(new Error('Timeout')),180000);
-      const service=url.pathname==='/api/evidence/extract'?extractEvidence:generateMemory;
-      const result=await service({...body,connection:await credentials.resolve(body.connection)},controller.signal);
-      if(!res.destroyed)json(res,200,result);
-     }catch(e){if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:e instanceof LibraryError?e.message:controller.signal.aborted?'Auxiliary generation stopped or timed out':'Auxiliary generation failed'})}
+      const evidence=url.pathname==='/api/evidence/extract';
+      res.on('close',()=>controller.abort());timer=setTimeout(()=>controller.abort(new Error('Timeout')),evidence?1200000:180000);
+      const service=evidence?extractEvidence:generateMemory,connection=await credentials.resolve(body.connection);
+      const streaming=evidence&&body.progress===true;
+      if(streaming){res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders()}
+      const emit=e=>{if(streaming&&!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(e)+'\n')};
+      const result=await service({...body,connection},controller.signal,emit);
+      if(!res.destroyed){if(streaming){emit({type:'result',result});res.end()}else json(res,200,result)}
+     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Auxiliary generation stopped or timed out':'Auxiliary generation failed';if(!res.destroyed&&!res.headersSent)json(res,e instanceof LibraryError?e.status:502,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message})+'\n');res.end()}}
      finally{clearTimeout(timer)}return;
     }
     if(url.pathname==='/api/recovery'){
