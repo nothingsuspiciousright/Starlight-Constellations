@@ -30,16 +30,17 @@ test('demo library seed is repeatable and opens formatted working story',async({
 test('recap transitions retain native silver chips even with bold labels',async({page})=>{await page.goto('/');const mes='<ru>Тихо.</ru><en><details><summary>recap</summary>**[LOCATION CHANGE — Pier]** (**TIME OF DAY CHANGE:** Evening) (CORE ITEM: key) [ordinary]</details></en>';await page.locator('#file').setInputFiles({name:'recap.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});const recap=page.locator('.message .manuscript-recap');await recap.locator('summary').click();await expect(recap.locator('.st-recap-bracket')).toHaveCount(3);await expect(recap.locator('.st-recap-bracket').first()).toHaveText('[LOCATION CHANGE — Pier]');await expect(recap.locator('.st-recap-bracket').first()).toHaveCSS('border-top-style','solid');await expect(recap).toContainText('[ordinary]')});
 
 test('weather animates only the last message header and the home prologue',async({page})=>{
- await page.goto('/');const demo=page.locator('.demo-winter-header');await expect(demo).toHaveAttribute('data-weather-active','true');
- const animation=locator=>locator.evaluate(n=>getComputedStyle(n,'::before').animationName);
- await expect.poll(()=>animation(demo)).toBe('header-snow');
+ await page.goto('/');const demo=page.locator('.demo-winter-header');await expect(demo).toBeVisible();await demo.scrollIntoViewIfNeeded();await expect(demo).toHaveAttribute('data-weather-active','true');
+ const flakes=demo.locator('.original-weather-layer .snowflake');await expect.poll(()=>flakes.count()).toBeGreaterThanOrEqual(24);
+ await expect(flakes.first()).toHaveCSS('animation-name','original-header-snow');
+ await expect.poll(()=>demo.evaluate(n=>getComputedStyle(n,'::before').display)).toBe('none');
  const rows=[{mes:'<mobile_header location="Garden" weather="Snow" /><ru>Snow.</ru>'},{mes:'<mobile_header location="Pier" weather="Дождь" /><ru>Rain.</ru>'}];
  await page.locator('#file').setInputFiles({name:'weather.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
  await expect(page.locator('#last')).toBeEnabled();await page.locator('#orbit-toggle').click();await page.locator('#last').click();const last=page.locator('.message[data-id="1"] .manuscript-header');
  await expect(last).toHaveAttribute('data-weather-active','true');const drops=last.locator('.original-weather-layer .rain__drop');await expect.poll(()=>drops.count()).toBeGreaterThanOrEqual(24);await expect(drops.first()).toHaveCSS('animation-name','original-header-rain');await expect(drops.first()).toHaveCSS('width','2px');await expect(drops.first()).toHaveCSS('height','15px');
  await expect(page.locator('.message[data-id="0"] [data-weather-active]')).toHaveCount(0);await expect(page.locator('#canvas [data-weather-active]')).toHaveCount(1);
  await page.emulateMedia({reducedMotion:'reduce'});await expect(last.locator('.original-weather-layer')).toHaveCount(0);
- await page.locator('#cancel').click();await expect(demo).toHaveAttribute('data-weather-active','true');
+ await page.emulateMedia({reducedMotion:'no-preference'});await page.locator('#cancel').click();await expect(demo).toBeVisible();await demo.scrollIntoViewIfNeeded();await expect(demo).toHaveAttribute('data-weather-active','true');await expect.poll(()=>demo.locator('.snowflake').count()).toBeGreaterThanOrEqual(24);
 });
 
 test('legacy poem renders safely with original raw text retained',async({page})=>{
@@ -162,4 +163,19 @@ test('atmosphere playback mode persists in the browser settings',async({page})=>
  await expect(page.locator('body')).toHaveAttribute('data-weather-mode','still');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-atmosphere-v1')).weatherMode)).toBe('still');
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-weather-mode','still');
+});
+
+test('welcome snow shares the chat weather renderer and obeys stillframe controls',async({page})=>{
+ await page.goto('/');
+ const demo=page.locator('.demo-winter-header');await expect(demo).toBeVisible();await demo.scrollIntoViewIfNeeded();
+ await expect(demo.locator('.original-weather-layer')).toHaveCount(1);
+ await page.evaluate(()=>document.body.dataset.weatherMode='still');
+ await expect(demo.locator('.original-weather-layer')).toHaveCount(0);
+ await expect(demo.locator('canvas.weather-stillframe')).toHaveCount(1);
+ await page.evaluate(()=>document.body.dataset.weatherEffects='off');
+ await expect(demo.locator('canvas.weather-stillframe')).toHaveCount(0);
+ await page.evaluate(()=>{document.body.dataset.weatherEffects='on';document.body.dataset.weatherMode='living'});
+ await expect(demo.locator('.original-weather-layer')).toHaveCount(1);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(demo.locator('.original-weather-layer,canvas.weather-stillframe')).toHaveCount(0);
 });
