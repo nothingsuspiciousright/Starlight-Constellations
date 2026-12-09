@@ -1655,3 +1655,15 @@ body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{
  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 6px,#000 100%);
  mask-image:linear-gradient(to bottom,transparent,#000 6px,#000 100%);
 }
+
+/* Configuration snapshots require deliberate disclosure, separate from updates. */
+#panel .settings-checkpoint{padding:0 10px;margin:6px 0}
+#panel .settings-checkpoint>summary{cursor:pointer;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:8px;font:normal 14px Georgia,serif;list-style:none}
+#panel .settings-checkpoint>summary::-webkit-details-marker{display:none}
+#panel .settings-checkpoint>summary::after{content:'⌄';font:16px system-ui,sans-serif;color:var(--muted);transition:transform .18s ease}
+#panel .settings-checkpoint[open]>summary::after{transform:rotate(180deg)}
+#panel .settings-checkpoint:not([open])>.checkpoint-body{display:none}
+#panel .settings-checkpoint>.checkpoint-body{padding:0 0 10px}
+#panel .settings-checkpoint .panel-note{margin:5px 0 9px}
+#panel .settings-checkpoint .backup-controls>button{min-height:36px}
+@media(prefers-reduced-motion:reduce){#panel .settings-checkpoint>summary::after{transition:none}}
