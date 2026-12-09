@@ -21,7 +21,7 @@ import {createSummaryService} from './lib/summary-service.js';
 import {createChronicleService} from './lib/chronicle-service.js';
 import {createEvidenceService} from './lib/evidence-service.js';
 import {createSpectrum} from './lib/spectrum-store.js';
-import {createLocalTokenizer} from './lib/local-tokenizer.js';
+import {createIsolatedTokenizer} from './lib/isolated-runtime.js';
 import {createDemoSeeder} from './lib/demo-seed.js';
 import {createIdentity,pngCard} from './lib/identity-store.js';
 import {createNarrative} from './lib/narrative-store.js';
@@ -48,7 +48,7 @@ const library=createLibrary(root),identity=createIdentity(root),narrative=create
 const sceneFinder=createSceneFinder(narrative),luminance=createLuminance(root,narrative);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
-const promptTokenizer=createLocalTokenizer();let promptCounting=false;
+const promptTokenizer=createIsolatedTokenizer();let promptCounting=false;
 const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
 const observatory=createObservatory(root);
 const recoveryVault=createRecoveryVault(root,narrative,{onWarning:()=>console.error('[Starlight · Recovery Vault] Checkpoint write failed')});
