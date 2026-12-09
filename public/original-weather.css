@@ -283,7 +283,6 @@ body[data-theme="light"] .atmosphere-sublayer{opacity:.65}
 body[data-weather-effects="off"] .weather-stillframe,body[data-motion="off"] .weather-stillframe,body[data-reading="book"] .weather-stillframe{display:none!important}
 @media(prefers-reduced-motion:reduce){.weather-stillframe{display:none!important}}
 #viewport[data-scrolling="true"] .original-weather-layer *,#viewport[data-scrolling="true"] .scene-header[data-weather-active]::before,#viewport[data-scrolling="true"] .scene-header[data-weather-active]::after{animation-play-state:paused!important}
-body[data-weather-mode="still"] .demo-winter-header::before,body[data-weather-mode="still"] .demo-winter-header::after{animation-play-state:paused!important}
 .weather-mode-options{min-width:0;border:0;border-top:1px solid var(--line);padding:6px 0 0;margin:4px 0}
 .weather-mode-options legend{font:normal 13px Georgia,serif;color:var(--muted);padding-right:6px}
 .weather-mode-choice{display:flex;align-items:center;gap:10px;min-height:43px;padding:5px 2px;cursor:pointer}
