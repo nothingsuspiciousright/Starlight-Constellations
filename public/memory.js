@@ -353,7 +353,7 @@ export function mountMemory(parent,mode){
    const createEvidence=details(evidence,'＋ Кандидат вручную'),collect=candidateEditor(createEvidence,null);
    button(createEvidence,'Создать кандидата',()=>{try{const c=collect();action({type:'evidence-batch',from:c.message,to:c.message,items:[c],origin:'manual'})()}catch(e){status.textContent=e.message}});
    const pendingAudit=s.candidates.filter(c=>c.origin==='model'&&!c.auditRestored);
-   const auditorPanel=details(evidence,'✧ Astral Auditor · '+(s.evidenceQuarantine?.length??0)+' quarantined');
+   const auditorPanel=details(evidence,'✧ Astral Auditor · '+s.facts.length+' verified');
    note(auditorPanel,'Independent semantic review uses compact recaps plus exact cited excerpts. Large batches are split locally, with no automatic paid retry. Quarantined and rejected records never enter the prompt. Exact duplicate Genesis assertions can be consolidated; historical Anima stays in storage.');
    if(shared&&pendingAudit.length&&auditorSetting()!=='manual'){
     const auditButton=button(auditorPanel,'✦ Audit pending candidates · '+pendingAudit.length,run(async()=>{
@@ -366,9 +366,9 @@ export function mountMemory(parent,mode){
    }
    const quarantined=s.evidenceQuarantine??[];
    if(quarantined.length){
-    const q=details(auditorPanel,'Quarantine · '+quarantined.length);if(auditorSetting()==='intelligent')note(auditorPanel,'Review exceptions when convenient; no need to approve every record.');
-    if(quarantined.some(c=>c.kind==='genesis'&&!c.hidden&&!c.knows?.length&&c.audit?.status==='quarantine'))button(q,'✦ Requeue historical Genesis · без API',run(async()=>{if(!confirm('Вернуть исторические Genesis в очередь аудита? Секреты и отклонённые записи останутся в карантине.'))return;story=await saveMemory(story,{type:'evidence-requeue-history'});await load();status.textContent='✧ Исторические кандидаты возвращены · нажми Audit pending candidates'}));
-    for(const c of quarantined){const d=details(q,c.audit.status+' · '+c.text.slice(0,80));note(d,c.text);note(d,c.audit.reason);note(d,c.quote);button(d,'Restore for manual review',action({type:'evidence-quarantine-restore',id:c.id}))}
+    const q=details(auditorPanel,'Quarantine · '+quarantined.length);note(q,'Deferred records stay outside the prompt. No review is required to continue the story.');
+    if(quarantined.some(c=>c.auditPolicy!==2&&c.audit?.status==='quarantine'))button(q,'✦ Rescue legacy candidates · без API',run(async()=>{if(!confirm('Однократно вернуть старые Genesis на проверку по новым правилам? Обычные снимки Live State будут закрыты локально.'))return;story=await saveMemory(story,{type:'evidence-requeue-history'});await load();status.textContent='✧ Старые кандидаты подготовлены · следующий аудит исправит подтверждённую часть'}));
+    for(const c of quarantined){const d=details(q,c.audit.status+' · '+c.text.slice(0,80));note(d,c.text);note(d,c.audit.reason);note(d,c.quote);button(d,'Restore for manual review',action({type:'evidence-quarantine-restore',id:c.id}));button(d,'Dismiss · без API',action({type:'evidence-dismiss-quarantine',id:c.id}))}
    }
    const auditLog=details(auditorPanel,'Audit history · '+(s.evidenceAuditLog?.length??0));for(const x of s.evidenceAuditLog??[])note(auditLog,x.status+' · '+x.reason);
    const list=section(evidence,'Кандидаты · '+s.candidates.length),selected=[];

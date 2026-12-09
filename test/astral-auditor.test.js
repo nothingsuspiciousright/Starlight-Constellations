@@ -40,3 +40,23 @@ test('compact audit retains exact quote and timeline without uploading irrelevan
  assert(p.budget.estimated<5000);assert(!p.messages[1].content.includes('OTHER_PROSE'));
  assert.deepEqual(p.omitted,[]);
 });
+
+test('rescue retains verified historical gift and explicit uncertainty, not current possession',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A blue lantern was found.','A blue lantern was found and is still held.')]},refs,read);
+ const c=s.candidates[0];
+ const [d]=parseAuditResponse(JSON.stringify({decisions:[{id:c.id,decision:'approve',reason:'Only finding is established.',replacement:'A blue lantern was found.',uncertainty:'Its subsequent fate is unknown.'}]}),[c.id]);
+ s=await memoryAction(s,{type:'evidence-audit',items:[{...d,fingerprint:auditFingerprint(c)}]},refs,read);
+ assert.equal(s.facts[0].text,'A blue lantern was found.');assert.equal(s.facts[0].uncertainty,'Its subsequent fate is unknown.');
+ assert.match(s.facts[0].auditRevision.originalText,/still held/);assert.equal(s.evidenceQuarantine.length,0);
+});
+test('explicit narrator-only secret survives without granting knowledge; fabricated permissions stay deferred',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A secret was whispered.','A secret was whispered.',{category:'secret',hidden:true,knows:['A']})]},refs,read);
+ const c=s.candidates[0];
+ const bad={id:c.id,decision:'approve',reason:'Bad permission',confirmedKnows:['B'],permissionProof:[{name:'B',message:1,quote:'A secret was whispered.'}],fingerprint:auditFingerprint(c)};
+ let q=await memoryAction(s,{type:'evidence-audit',items:[bad]},refs,read);
+ assert.equal(q.facts.length,0);assert.equal(q.evidenceQuarantine.length,1);
+ s=await memoryAction(s,{type:'evidence-audit',items:[{...bad,confirmedKnows:[],permissionProof:[]}]},refs,read);
+ assert.equal(s.facts.length,1);assert.equal(s.facts[0].hidden,true);assert.deepEqual(s.facts[0].knows,[]);
+});
