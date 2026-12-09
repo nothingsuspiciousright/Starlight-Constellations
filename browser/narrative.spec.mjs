@@ -96,5 +96,7 @@ test('message copy acknowledges successful clipboard writes and resets',async({p
  await page.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{if(window.failCopy)throw Error('denied');window.lastCopied=value}}})});
  await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill('Copy '+randomUUID());await page.locator('#narrative-text').fill('Copy me');await page.locator('#narrative-confirm').click();
  const copy=page.locator('.message[data-id="0"] .raw-message-copy');await copy.click();await expect(copy).toHaveAttribute('data-copied','true');await expect(copy).toHaveAttribute('aria-label','Скопировано');expect(await page.evaluate(()=>window.lastCopied)).toContain('Copy me');
- await expect(copy).toHaveAttribute('aria-label','Копировать сообщение целиком',{timeout:5000});await page.evaluate(()=>window.failCopy=true);await copy.click();await expect(copy).not.toHaveAttribute('data-copied','true');
+ await expect(page.locator('#status')).toHaveText('✧ Полный исходный текст скопирован');
+ await expect(copy).toHaveAttribute('aria-label','Копировать сообщение целиком',{timeout:5000});
+ await expect(page.locator('#status')).not.toHaveText('✧ Полный исходный текст скопирован',{timeout:7000});await page.evaluate(()=>window.failCopy=true);await copy.click();await expect(copy).not.toHaveAttribute('data-copied','true');
 });

@@ -37,7 +37,18 @@ const inlineDrafts=new Map();let eraseSelection=null,marginTarget=null,marginTim
 const selectionBox=textEl('div','selection-tools',''),marginBox=textEl('div','margin-popover','');selectionBox.hidden=marginBox.hidden=true;document.body.append(selectionBox,marginBox);
 const currentEdit=()=>working&&inlineDrafts.get(working.id);
 function editFor(row){const e=currentEdit(),t=working?.editTicket?.(row);return e&&t?.message===e.ticket.message?e:null}
-function note(message){status.classList.remove('quiet-status');status.textContent=message}
+let copyNotice=null;
+function clearCopyNotice(){if(copyNotice)clearTimeout(copyNotice.timer);copyNotice=null}
+function note(message){clearCopyNotice();status.classList.remove('quiet-status');status.textContent=message}
+// A second successful copy restarts the five-second notification; unrelated
+// status updates and a newly opened chat must never be overwritten by its timer.
+function showCopyNotice(message){
+ const previous=copyNotice;
+ const prior=previous&&previous.epoch===epoch&&status.textContent===previous.message&&!status.classList.contains('quiet-status')?previous.prior:{text:status.textContent,quiet:status.classList.contains('quiet-status')};
+ clearCopyNotice();status.classList.remove('quiet-status');status.textContent=message;
+ const notice={message,prior,epoch,timer:0};copyNotice=notice;
+ notice.timer=setTimeout(()=>{if(copyNotice!==notice)return;copyNotice=null;if(epoch!==notice.epoch||status.textContent!==message||status.classList.contains('quiet-status'))return;status.textContent=prior.text;status.classList.toggle('quiet-status',prior.quiet||!prior.text)},5000);
+}
 function clearErase(){if(eraseSelection?.quote)eraseSelection.quote.hidden=true;eraseSelection=null;selectionBox.hidden=true;selectionBox.replaceChildren()}
 function closeMargin(){clearTimeout(marginTimer);marginTarget=null;marginBox.hidden=true;marginBox.replaceChildren()}
 function placePopup(box,r){box.hidden=false;const w=box.offsetWidth,h=box.offsetHeight,x=Math.max(6,Math.min(innerWidth-w-6,r.left)),y=r.bottom+5+h<=innerHeight-8?r.bottom+5:Math.max(6,r.top-h-5);box.style.left=x+'px';box.style.top=y+'px'}
@@ -131,7 +142,7 @@ async function copyWithFeedback(button,value,success){
  const resetIcon=()=>{postGlyph(button,'copy');button.title=title;button.setAttribute('aria-label',label);delete button.dataset.copied};
  const restore=()=>{if(copyStates.get(button)!==state)return;resetIcon();copyStates.delete(button)};
  resetIcon();
- try{await navigator.clipboard.writeText(value);if(copyStates.get(button)!==state)return;if(!button.isConnected){copyStates.delete(button);return}postGlyph(button,'check');button.dataset.copied='true';button.title='Скопировано';button.setAttribute('aria-label','Скопировано');note(success);state.timer=setTimeout(restore,2200)}
+ try{await navigator.clipboard.writeText(value);if(copyStates.get(button)!==state)return;if(!button.isConnected){copyStates.delete(button);return}postGlyph(button,'check');button.dataset.copied='true';button.title='Скопировано';button.setAttribute('aria-label','Скопировано');showCopyNotice(success);state.timer=setTimeout(restore,2200)}
  catch{if(copyStates.get(button)!==state)return;restore();note('Не удалось скопировать: разреши доступ к буферу обмена')}
 }
 let openPostMenu=null;
@@ -458,6 +469,7 @@ function render(){
  clearTimeout(saveTimer);saveTimer=setTimeout(save,300);
 }
 function reset(){
+ clearCopyNotice();
  expandedHistory=false;recentControl.hidden=true;clearErase();closeMargin();closePostMenu();
  activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);syncSoundscapeScene([]);activeHeader?.removeAttribute('data-header-current');activeHeader=null;
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
