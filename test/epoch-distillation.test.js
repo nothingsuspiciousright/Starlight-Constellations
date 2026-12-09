@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createLibrary} from '../lib/library-store.js';
+import {createNarrative} from '../lib/narrative-store.js';
+import {createChronicleService} from '../lib/chronicle-service.js';
+import {emptyMemory,projectMemory} from '../lib/memory-core.js';
+import {epochSnapshot,stableAction,inheritStableMemory} from '../lib/stable-memory.js';
+const ref=i=>({id:'r'+i,hash:'h'+i});
+const row=(i,mes)=>({mes,_memoryRef:ref(i)});
+const v=(i,text)=>({id:'v'+i,title:'Volume '+i,from:i+1,to:i+1,source:[ref(i)],text});
+const long='The quartz folding caliper was left beneath the oak desk. '+('An ordinary lengthy description. '.repeat(60));
+const state=()=>({...emptyMemory(),mode:'chronicle',recent:1,budget:16000,epochConfig:{enabled:true,target:40},volumes:[v(0,long),v(1,'The red letter was returned. '+long)],epochs:[{id:'e',title:'Epoch',volumes:['v0','v1']} ]});
+const rows=[row(0,long),row(1,'The red letter was returned. '+long),row(2,'Where is the quartz folding caliper?')];
+test('epoch review replaces each member exactly once; fragment recall is bounded; stale source falls back',async()=>{
+ const s=state(),p=epochSnapshot(s,'e'),refs=rows.map(r=>r._memoryRef);
+ const action=a=>stableAction(s,a,refs,async()=>null);
+ await action({type:'stable-epoch-draft',epoch:'e',signature:p.signature,text:'The instrument was found and the letter returned.'});
+ assert.equal(projectMemory(s,rows).blocks.filter(b=>b.source.startsWith('memory:epoch:')).length,0);
+ await action({type:'stable-epoch-approve',epoch:'e',signature:p.signature,text:s.epochs[0].distillationDraft.text,reviewed:true});
+ const q=projectMemory(s,rows,'','quartz folding caliper');
+ assert.equal(q.stable.epochs,1);assert.equal(q.covered.length,2);assert.equal(q.blocks.filter(b=>b.source.startsWith('memory:epoch:')).length,1);
+ assert.equal(q.blocks.some(b=>b.source==='memory:v0'||b.source==='memory:v1'),false);assert(q.stable.epochSavings>0);
+ for(const hit of q.optional)assert(hit.content.length<1600);
+ const changed=[rows[0],{...rows[1],_memoryRef:{...ref(1),hash:'changed'}},rows[2]];
+ assert.equal(projectMemory(s,changed).stable.epochs,0);assert.equal(s.volumes.length,2);
+ const b=inheritStableMemory(s,[ref(0),ref(2)]);assert.equal(b?.epochs[0]?.distillation,undefined);
+ await action({type:'stable-epoch-restore',epoch:'e'});assert.equal(projectMemory(s,rows).stable.epochs,0);assert.equal(s.volumes.length,2);
+});
+test('epoch refuses secret markers, overlapping memberships and gaps',async()=>{
+ const s=state();s.volumes[0].text='HIDDEN: only Noah knows';assert.equal(epochSnapshot(s,'e'),null);
+ const a=state();a.epochs.push({id:'other',title:'Other',volumes:['v1']});assert.equal(epochSnapshot(a,'e'),null);
+ const b=state();b.volumes[1].source=[ref(2)];const p=epochSnapshot(b,'e');
+ await assert.rejects(stableAction(b,{type:'stable-epoch-draft',epoch:'e',signature:p.signature,text:'Draft'},[ref(0),ref(1),ref(2),ref(3)],async()=>null),e=>e.status===409);
+});
+test('epoch API uses approved volumes, saves review draft, and never applies automatically',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-epoch-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root));let a=await n.create({title:'Epoch test',text:'<en>'+long+'</en>'});const id=a.id;
+ for(const text of ['<en>'+long+'</en>','Tail'])a=await n.mutate(id,{revision:a.revision,op:'append',text});
+ const act=async action=>{a=await n.mutate(id,{revision:a.revision,op:'memory',action});return (await n.memory(id)).memory};
+ await act({type:'settings',mode:'chronicle',recent:1,budget:16000});
+ for(let i=1;i<=2;i++){const m=await act({type:'volume-draft',from:i,to:i});await act({type:'volume-apply',id:m.draft.id})}
+ let m=await act({type:'chronicle-config',autoPrepare:false,recapsPerVolume:20,autoEpoch:true,volumesPerEpoch:2,reservePercent:0});
+ m=await act({type:'stable-epoch-config',enabled:true,target:40});const epoch=m.epochs[0];
+ let calls=0;const service=createChronicleService(root,n,null,async(url,o)=>{calls++;const p=JSON.parse(o.body);assert.match(p.messages[0].content,/40 percent/);assert.match(p.messages[1].content,/quartz folding caliper/);return Response.json({model:'fixture',choices:[{message:{content:'The instrument was found.'},finish_reason:'stop'}]})});
+ await service.generate({story:id,revision:a.revision,draftId:epoch.id,kind:'epoch',op:'start',context:20000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'fixture',stream:false}},new AbortController().signal,()=>{});
+ const job=(await service.status(id)).job;assert.equal(job.kind,'epoch');assert.equal(calls,1);
+ const committed=await service.mutate({story:id,revision:a.revision,op:'commit',jobId:job.id});a=await n.snapshot(id);assert.equal(committed.revision,a.revision);
+ m=(await n.memory(id)).memory;assert.equal(m.epochs[0].distillation,undefined);assert.equal(m.epochs[0].distillationDraft.text,'The instrument was found.');
+ const d=m.epochs[0].distillationDraft;m=await act({type:'stable-epoch-approve',epoch:epoch.id,signature:d.signature,text:d.text,reviewed:true});
+ assert.equal(m.volumes.length,2);assert.equal(m.epochs[0].distillation.text,d.text);
+});

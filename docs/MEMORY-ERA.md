@@ -43,3 +43,10 @@ Opt-in per story; recall budget/count inherit shared Chronicle settings unless a
 An invalid volume no longer silently loses surviving source rows to allocation: they return to history without recap-only shortening (configured prompt regex still applies), and compilation blocks if any are omitted. Deleted/excluded rows are reported separately, not silently resurrected. Duplicate source/volume IDs block archive verification. Protected tail budget is enforced even with zero reserve. Coverage lookup indexed by source ID and history allocation uses reverse traversal instead of repeated front insertion. Synthetic matrix verifies deterministic compiler invariants, not model comprehension or actual Android latency. No extra API calls.
 
 - [Linguistic Intelligence](LINGUISTIC-INTELLIGENCE.md): optional verified local resource installation and first native Deep Archive query expansion; full parity and real-device validation remain open.
+
+
+## P09.10 — reviewed Epoch Distillation
+
+Opt-in per chat, target 10–75% (40% default). Contiguous approved volumes are frozen and submitted through the existing explicit Chronicle API stream. Checkpoint/Continue and recovery reuse the same isolated job slot; the result is stored as an epoch draft, not applied automatically. Review is required and estimated archive size must decrease. Source/member fingerprints and protected-tail checks gate application and projection. Ambiguous membership, explicit secret markers or invalid source ranges prevent distillation; verified hidden facts remain mandatory when epoch distillation is on. Originals remain in revision storage and can be restored in the prompt. Branches never inherit partial-epoch synthesis or pending drafts.
+
+The local Semantic Navigator now supplies bounded literal passages of compressed epoch volumes under the existing recall/context budget. No paid per-turn calls, no independently persisted browser index; source storage remains authoritative on disk. The browser panel exposes source volumes, review and restore. Compression target is a model instruction, not a guarantee. Real provider/device performance and persistent search index remain to validate.
