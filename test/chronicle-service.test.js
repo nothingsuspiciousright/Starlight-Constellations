@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createLibrary} from '../lib/library-store.js';
 import {createNarrative} from '../lib/narrative-store.js';
-import {createChronicleService} from '../lib/chronicle-service.js';
+import {completedChronicleJob,createChronicleService} from '../lib/chronicle-service.js';
 import {makeBackup,restoreBackup} from '../lib/library-backup.js';
 test('Chronicle frozen stream, interruption, restart, backup and explicit draft save',async t=>{
  const root=await mkdtemp(join(tmpdir(),'starlight-chronicle-'));t.after(()=>rm(root,{recursive:true,force:true}));
@@ -40,4 +40,11 @@ test('Chronicle rejects changed source before resuming or saving',async t=>{
  await assert.rejects(c.generate({...body,revision:v.revision,op:'resume',jobId:j.id},new AbortController().signal,()=>{}),e=>e.status===409);assert.equal(calls,1);
  await assert.rejects(c.mutate({story:id,revision:v.revision,jobId:j.id,op:'commit'}),e=>e.status===409);
  assert.equal((await c.status(id)).job.text,'Draft');
+});
+
+test('only complete provider output is eligible for automatic Chronicle application',()=>{
+ for(const finish of ['stop','STOP','end_turn','stop_sequence','done'])assert.equal(completedChronicleJob({status:'ready',finish,text:'Compressed memory'}),true);
+ for(const finish of ['length','MAX_TOKENS','cancelled','interrupted',null,'unknown'])assert.equal(completedChronicleJob({status:'ready',finish,text:'Partial'}),false);
+ assert.equal(completedChronicleJob({status:'interrupted',finish:'stop',text:'Partial'}),false);
+ assert.equal(completedChronicleJob({status:'ready',finish:'stop',text:'  '}),false);
 });

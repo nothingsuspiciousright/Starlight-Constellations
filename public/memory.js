@@ -14,6 +14,8 @@ function note(host,t){host.append(el('p','panel-note',t))}
 function lazyNote(host,t){let loaded=false;const render=()=>{if(!loaded&&host.open){loaded=true;note(host,t);host.removeEventListener('toggle',render)}};host.addEventListener('toggle',render);render()}
 function download(data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='starlight-memory.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 let sharedSettingsQueue=Promise.resolve();
+const offeredMemoryJobs=new Set();
+const completeJob=j=>j?.status==='ready'&&!!j.text?.trim()&&['stop','STOP','end_turn','stop_sequence','done'].includes(j.finish);
 export function mountMemory(parent,mode){
  const root=el('div','memory-view'+(mode==='memory'?' chronicle-native':'')),status=el('p','library-status'),body=el('div','memory-body');root.append(status,body);parent.append(root);
  let story=currentStory(),busy=false,seq=0,streamController=null,disposed=false,flushChronicleSettings=null,closeChronicleSettings=null,chronicleFields=[];
@@ -64,7 +66,7 @@ export function mountMemory(parent,mode){
   const savePrefs=()=>{if(!saved)localStorage.setItem(prefKey,JSON.stringify(collect()))};
   return {profile,context,maxOutput,prompt,savePrefs,collect};
  }
- function chronicleGenerator(host,draft,t,jobState,shared=null,kind='chronicle'){
+ function chronicleGenerator(host,draft,t,jobState,shared=null,kind='chronicle',automation=null){
   const aux=details(host,kind==='epoch'?'✧ Epoch Distillation · API / Continue':'✧ Вспомогательная модель · потоковый черновик');let job=jobState?.job??null;aux.open=!!job;
   if(jobState?.error){note(aux,jobState.error);button(aux,'Проверить снова',run(load));return}
   const {profile,context,maxOutput,prompt,savePrefs}=shared??chronicleProfile(aux);
@@ -78,7 +80,7 @@ export function mountMemory(parent,mode){
    if(!draft||job?.orphan)throw Error('Исходный черновик недоступен');
    const connection=chronicleConnection(profile.value,story.id);if(!connection)throw Error(profile.value===CURRENT_AUX_PROFILE?'Нет активного API-подключения истории. Выбери подключение.':'Выбери отдельный профиль');
    if(op==='resume'&&job&&result.value!==job.text){const r=await jobAction('edit',{text:result.value});job=r.job}
-   if(!confirm('Отправить отдельный запрос Chronicle модели '+connection.model+'?'))return;
+   if((automation?.ask()??true)&&!confirm('Сжать '+(kind==='epoch'?'эпоху':'том')+' через API модели '+connection.model+'? Запрос расходует квоту.'))return;
    savePrefs();const expected={...story};streamController=new AbortController();result.readOnly=true;stop.hidden=false;status.textContent='✧ Генерация тома…';
    try{
     const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({op,kind,story:expected.id,revision:expected.revision,draftId:draft.id,jobId:job?.id,connection,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value})});
@@ -88,21 +90,30 @@ export function mountMemory(parent,mode){
      if(!same()||currentStory()?.revision!==expected.revision){streamController.abort();return}
      if(e.type==='job'||e.type==='saved'){show(e.job);if(e.type==='saved')saved=true}else if(e.type==='text'){result.value=e.text;meta.textContent='✧ Получено '+e.text.length+' символов'}else if(e.type==='error')error=e.message;
     }if(done)break}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
-    if(error)throw Error(error);status.textContent=saved?'✧ Генерация сохранена · проверь и сохрани в том':'Поток закрыт · проверь checkpoint';
+    if(error)throw Error(error);
+    if(saved&&automation&&completeJob(job)){
+     const autoApply=automation.apply(kind);
+     try{
+      const committed=await jobAction('commit',{autoApply});
+      story=await adoptMemoryRevision(expected,committed.revision);
+      if(same()){await load();status.textContent=autoApply?'✧ '+(kind==='epoch'?'Эпоха':'Том')+' сжат и применён автоматически':'✧ Сжатие завершено · проверь черновик'}
+     }catch(e){throw Error('Результат сохранён; автоматическое применение не завершено: '+e.message)}
+    }else status.textContent=saved?'✧ Генерация сохранена · неполный результат требует проверки':'Поток закрыт · проверь checkpoint';
    }finally{streamController=null;result.readOnly=false;stop.hidden=true;if(same()&&currentStory()?.revision===expected.revision&&(!dialog||dialog.open)){try{await load()}catch{}}}
   });
-  const start=button(aux,'Сгенерировать черновик',generate('start')),resume=button(aux,'Continue from cutoff',generate('resume')),stop=button(aux,'Stop & keep draft',()=>streamController?.abort());stop.hidden=true;
+  const start=button(aux,kind==='epoch'?'Сжать эпоху через API':'Сжать том через API',generate('start')),resume=button(aux,'Continue from cutoff',generate('resume')),stop=button(aux,'Stop & keep draft',()=>streamController?.abort());stop.hidden=true;
   const edit=button(aux,'Сохранить правки результата',run(async()=>{show((await jobAction('edit',{text:result.value})).job);status.textContent='✧ Checkpoint сохранён'}));
   const commit=button(aux,'Сохранить результат в черновик тома',run(async()=>{
    if(!local())throw Error('Сначала сохрани правки локального черновика');
    if(result.value!==job?.text){show((await jobAction('edit',{text:result.value})).job)}
-   if(!confirm('Заменить текст локального черновика? Активный архив не изменится.'))return;
-   const expected={...story},r=await jobAction('commit');story=await adoptMemoryRevision(expected,r.revision);if(same()){await load();status.textContent='✧ Сохранено в черновик тома · осталось проверить и применить'}
+   const autoApply=!!automation?.apply(kind)&&completeJob(job);
+   if(!confirm(autoApply?'Применить завершённый сжатый '+(kind==='epoch'?'архив эпохи':'том')+'? Оригиналы останутся.':'Заменить текст локального черновика? Активный архив не изменится.'))return;
+   const expected={...story},r=await jobAction('commit',{autoApply});story=await adoptMemoryRevision(expected,r.revision);if(same()){await load();status.textContent=autoApply?'✧ Сжатая память применена':'✧ Сохранено в черновик · осталось проверить и применить'}
   }));
   const exportBtn=button(aux,'Экспорт результата',()=>download({story:story.id,job:{...job,text:result.value}}));
   const discard=button(aux,'Закрыть сохранённую генерацию',run(async()=>{if(!confirm('Удалить этот checkpoint? Существующий черновик тома и архив останутся.'))return;await jobAction('discard');await load()}));
   start.disabled=!!job||!draft||!!jobState?.busy;resume.disabled=!job||job.orphan||!draft||!!jobState?.busy;edit.disabled=!job||!!jobState?.busy;commit.disabled=!job||job.orphan||!!jobState?.busy;discard.disabled=!job||!!jobState?.busy;exportBtn.disabled=!job;
-  if(jobState?.busy)button(aux,'Обновить статус',run(load));show(job);
+  if(jobState?.busy)button(aux,'Обновить статус',run(load));show(job);return {start,resume,commit,aux};
  }
  function renderSummary(data,s){
   const settings=section(body,'✧ Summary · отдельная память истории');
@@ -124,7 +135,7 @@ export function mountMemory(parent,mode){
  function paint(data,jobState){
   const s=data.memory;body.replaceChildren();note(body,story.title+' · '+data.messages+' сообщений · ревизия '+data.revision);if(mode==='summary'){renderSummary(data,s);return}
   if(data.migrationMemory){const m=data.migrationMemory,d=details(body,'✧ Migration · '+(m.state==='review'?'память восстановлена':'память отложена'));note(d,'Тома: '+(m.imported??0)+' · пропущено: '+(m.skipped??0)+' · кандидаты Evidence: '+(m.evidenceCandidates??0));note(d,'Эпохи: '+(m.epochsImported??0)+' · пропущено: '+(m.epochsSkipped??0));note(d,m.reason);for(const v of m.volumeIssues??[])note(d,'Том #'+(v.from??'?')+'–'+(v.to??'?')+' · '+v.reason);for(const e of m.epochIssues??[])note(d,'Эпоха #'+e.index+' · '+e.reason);if(m.evidenceDeferred)note(d,'Не преобразовано: '+Object.entries(m.evidenceDeferred).map(([k,v])=>k+' '+v).join(' · '));note(d,'Исходный экспорт сохранён. Проверь память перед включением.');}
-  const isBook=mode==='palimpest';let shared=null,settings;
+  const isBook=mode==='palimpest';let shared=null,settings,automation=null,volumeControls=null,quickVolume=null,epochOffer=null;
   if(isBook){
    settings=section(body,'✧ Источник памяти');const source=select(settings,'Режим',[['off','Выключена'],['chronicle','Chronicle'],['palimpest','Palimpest']],s.mode),recent=field(settings,'Защищённые последние сообщения',s.recent,'number'),budget=field(settings,'Бюджет памяти (оценка)',s.budget,'number');
    button(settings,'Сохранить настройки',()=>action({type:'settings',mode:source.value,recent:Number(recent.value),budget:Number(budget.value)})());
@@ -137,7 +148,8 @@ export function mountMemory(parent,mode){
    shared=chronicleProfile(settings,global??s.chronicleAux??null);
    const scopeLabel=el('p','chronicle-status',global?'✧ Shared settings · saved for every chat':'✧ Shared settings · first edit or action saves for every chat');settings.append(scopeLabel);
    const auto=field(settings,'Prepare new chronicle automatically',cfg.autoPrepare===true,'checkbox');
-   note(settings,'Settings are shared and auto-saved. Only Chronicle activation belongs to this chat. API generation and approval always require an explicit action.');
+   const autoGen=field(settings,'Automatically generate volumes',global?.autoGenerate!==false,'checkbox'),askGen=field(settings,'Ask before API generation',global?.askBeforeGeneration!==false,'checkbox'),applyGen=field(settings,'Automatically apply completed volumes',global?.autoApplyVolumes!==false,'checkbox');
+   note(settings,'Settings auto-save for every chat. API requests may spend quota. Interrupted or stale generations never auto-apply.');
    const p=s.chronicleStatus,notice=el('div','chronicle-status');settings.append(notice);
    let label='Check the available source messages.';
    if(s.mode!=='chronicle')label='Chronicle is disabled.';else if(p?.state==='stale-draft')label='⚠ Draft source changed · export or copy the text, then discard or undo the story change.';else if(s.draft)label='✦ Draft ready · #'+s.draft.from+'–'+s.draft.to;else if(p?.state==='waiting')label='Waiting for '+Math.max(0,p.target-p.count)+' more eligible recap(s) · '+p.count+'/'+p.target+' ready · '+p.protected+' recent messages protected.';else if(p?.state==='stale')label='⚠ '+p.stale+' volume(s) with changed source. Review or remove before continuing.';else if(p?.state==='paused')label='Preparation paused · Ask again to resume.';else if(p?.state==='error'||p?.state==='limit')label='⚠ '+(p.message??'Source or volume limit reached.');
@@ -145,6 +157,11 @@ export function mountMemory(parent,mode){
    const tools=el('div','chronicle-actions');settings.append(tools);
    button(tools,'Create draft',action({type:'chronicle-prepare'})).disabled=s.mode!=='chronicle'||!!s.draft;
    button(tools,'Ask again',action({type:'chronicle-prepare'})).disabled=s.mode!=='chronicle'||!!s.draft;
+   if(s.draft&&!s.draft.generationJob&&s.mode==='chronicle'&&p?.state!=='stale-draft'){
+    const j=jobState?.job;
+    quickVolume=button(tools,j?.kind==='epoch'?'Epoch generation active':j?(completeJob(j)?'✦ Apply completed volume':'✦ Continue compression'):'✦ Generate volume via API',()=>{const b=j?(completeJob(j)?volumeControls?.commit:volumeControls?.resume):volumeControls?.start;if(b&&!b.disabled)b.click()});
+    quickVolume.disabled=!!jobState?.busy||!!jobState?.error||j?.kind==='epoch'||!!j?.orphan;
+   }
    button(tools,'Cancel API',()=>streamController?.abort());
    const foundation=details(settings,'✧ Memory Foundation'),budget=field(foundation,'Memory budget (estimated)',global?.budget??s.budget,'number'),reserve=field(foundation,'Other-context reserve',cfg.reservePercent??0,'range');reserve.min=0;reserve.max=90;reserve.step=1;
    const reserveLabel=el('p','chronicle-reserve');foundation.append(reserveLabel);const paintReserve=()=>{reserveLabel.textContent=Number(reserve.value)===0?'Reserve disabled':'Other-context reserve '+reserve.value+'% · remaining for memory and other fixed inputs up to '+(100-Number(reserve.value))+'%'};reserve.oninput=paintReserve;paintReserve();
@@ -152,6 +169,8 @@ export function mountMemory(parent,mode){
    const eternal=details(settings,'✧ Eternal Memory'),autoEpoch=field(eternal,'Automatically group approved volumes into epochs',cfg.autoEpoch===true,'checkbox'),perEpoch=field(eternal,'Volumes per epoch',cfg.volumesPerEpoch??5,'number');perEpoch.min=2;perEpoch.max=100;
    note(eternal,'Epochs can be distilled via the auxiliary model. Only approved syntheses replace full volumes; originals stay on disk. Marked-secret or overlapping epochs remain full.');
    const epochEnabled=field(eternal,'Enable Epoch Distillation',global?.epochEnabled??(s.epochConfig?.enabled===true),'checkbox'),epochTarget=field(eternal,'Compression target (%)',global?.epochTarget??s.epochConfig?.target??40,'number');epochTarget.min=10;epochTarget.max=75;
+   const autoEpochGen=field(eternal,'Automatically generate completed epochs',global?.autoGenerateEpochs!==false,'checkbox'),applyEpochGen=field(eternal,'Automatically apply completed epochs',global?.autoApplyEpochs===true,'checkbox');
+   automation={ask:()=>askGen.checked,apply:kind=>kind==='epoch'?applyEpochGen.checked:applyGen.checked,generate:kind=>kind==='epoch'?autoEpochGen.checked&&epochEnabled.checked&&autoEpoch.checked:autoGen.checked&&auto.checked};
    const stable=field(eternal,'Enable Stable Memory & Deep Archive',global?.stableEnabled??s.stableConfig?.enabled??false,'checkbox'),recallBudget=field(eternal,'Deep Archive recall budget',global?.recallBudget??s.stableConfig?.recallBudget??4000,'number'),maxRecall=field(eternal,'Maximum recalled volumes',global?.maxRecall??s.stableConfig?.maxRecall??3,'number');recallBudget.min=0;recallBudget.max=32000;maxRecall.min=0;maxRecall.max=12;
    note(eternal,'Memory settings are automatically saved for all chats. No archive or source messages are changed.');
    note(eternal,'Local bilingual word/concept and unique name matching. Optional private Linguistica pack adds morphology and sense-aware search; absent/unavailable pack falls back to baseline. No embeddings or paid requests. Optional recall never displaces allocated history. Marked secret volumes remain full. Turning this on also enables source-bound branch inheritance.');
@@ -184,8 +203,8 @@ export function mountMemory(parent,mode){
     for(const c of cards.values())navResults.append(c);
     if(d.hierarchy?.issues?.length)note(navResults,'Ambiguous epoch membership · '+d.hierarchy.issues.length+' volumes shown without epoch grouping');
    }));nav.insertBefore(search,navResults);navQuery.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();search.click()}});
-   const collectSettings=()=>({stableEnabled:stable.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
-   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable];
+   const collectSettings=()=>({autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
+   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen];
    chronicleFields=[enabled,...editFields];
    let revision=settingsScope.revision,saved=global?JSON.stringify(collectSettings()):null,timer=null;
    const initial=JSON.stringify(collectSettings());
@@ -218,7 +237,7 @@ export function mountMemory(parent,mode){
     await run(async()=>{story=await saveMemory(story,{type:'chronicle-enable',enabled:desired});committed=true;if(same()){await load();status.textContent=desired?'✧ Chronicle enabled for this chat':'✧ Chronicle disabled for this chat'}})();
     if(!committed)enabled.checked=previous;
    };
-   note(settings,'Create draft and Ask again always save current shared settings first. Existing drafts are preserved; no API requests are made automatically.');
+   note(settings,'Create draft and Ask again save shared settings first. Existing drafts remain intact. Completed volumes can be applied in one action.');
 
   }
   button(settings,'Проверить бюджет и источники',run(async()=>{const r=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка компиляции');if(!same())return;observePreview(v);const a=v.savings?.archive;status.textContent=(v.blocked?'⚠ Требуется проверка · ':'✧ Снимок собран · ')+(a?'Архив: '+a.covered+' сообщений · экономия ≈ '+(a.estimated??'не подтверждена')+' · пропущено '+a.skipped+' · '+a.notes.join(' '):'Память выключена')+' · '+(v.warnings??[]).join(' · ')}));
@@ -228,8 +247,8 @@ export function mountMemory(parent,mode){
   const manual=isBook?field(create,'Текст книги (необязательно)','', 'textarea'):null;
   button(create,'Подготовить черновик',()=>action({type:isBook?'book-draft':'volume-draft',from:Number(from.value),to:Number(to.value),title:title.value,text:manual?.value})()).disabled=!isBook&&!!s.draft;
   const draft=isBook?s.bookDraft:s.draft;
-  if(draft){const d=section(body,'✦ Черновик · '+draft.title);note(d,'#'+draft.from+'–'+draft.to+' · без рекапа: '+draft.fallbacks);const t=field(d,'Текст черновика',draft.text,'textarea');if(isBook)auxiliary(d,draft,t,'palimpest');else if(s.chronicleStatus?.state==='stale-draft')note(d,'⚠ Источник изменился. Текст сохранён, но генерация и применение недоступны до восстановления исходника.');else chronicleGenerator(d,draft,t,jobState?.job?.kind==='epoch'?{...jobState,job:null,busy:true}:jobState,shared);button(d,'Сохранить черновик',()=>action({type:isBook?'book-edit':'draft-edit',id:draft.id,text:t.value})());const applyDraft=button(d,'Применить сохранённый черновик',()=>{if(t.value!==draft.text){status.textContent='Сначала сохрани правки черновика';return}if(!isBook&&jobState?.job?.draftId===draft.id){status.textContent='Сначала сохрани или закрой генерацию тома';return}if(draft.finish&&!['stop','STOP','end_turn','stop_sequence','done'].includes(draft.finish)&&!confirm('Генерация могла быть неполной. Продолжить применение?'))return;if(confirm('Применить этот проверенный текст? Исходные сообщения не будут удалены.'))action({type:isBook?'book-apply':'volume-apply',id:draft.id})()});applyDraft.disabled=!isBook&&s.chronicleStatus?.state==='stale-draft';if(!isBook)button(d,'Закрыть черновик',()=>{if(confirm('Закрыть черновик и приостановить автоматическую подготовку?'))action({type:'volume-discard',id:draft.id})()})}
-  if(!isBook&&jobState?.job&&jobState.job.kind!=='epoch'&&!draft)chronicleGenerator(body,null,null,jobState,shared);
+  if(draft){const d=section(body,'✦ Черновик · '+draft.title);note(d,'#'+draft.from+'–'+draft.to+' · без рекапа: '+draft.fallbacks);const t=field(d,'Текст черновика',draft.text,'textarea');if(isBook)auxiliary(d,draft,t,'palimpest');else if(s.chronicleStatus?.state==='stale-draft')note(d,'⚠ Источник изменился. Текст сохранён, но генерация и применение недоступны до восстановления исходника.');else volumeControls=chronicleGenerator(d,draft,t,jobState?.job?.kind==='epoch'?{...jobState,job:null,busy:true}:jobState,shared,'chronicle',automation);button(d,'Сохранить черновик',()=>action({type:isBook?'book-edit':'draft-edit',id:draft.id,text:t.value})());const applyDraft=button(d,'Применить сохранённый черновик',()=>{if(t.value!==draft.text){status.textContent='Сначала сохрани правки черновика';return}if(!isBook&&jobState?.job?.draftId===draft.id){status.textContent='Сначала сохрани или закрой генерацию тома';return}if(draft.finish&&!['stop','STOP','end_turn','stop_sequence','done'].includes(draft.finish)&&!confirm('Генерация могла быть неполной. Продолжить применение?'))return;if(confirm('Применить этот проверенный текст? Исходные сообщения не будут удалены.'))action({type:isBook?'book-apply':'volume-apply',id:draft.id})()});applyDraft.disabled=!isBook&&s.chronicleStatus?.state==='stale-draft';if(!isBook)button(d,'Закрыть черновик',()=>{if(confirm('Закрыть черновик и приостановить автоматическую подготовку?'))action({type:'volume-discard',id:draft.id})()})}
+  if(!isBook&&jobState?.job&&jobState.job.kind!=='epoch'&&!draft)chronicleGenerator(body,null,null,jobState,shared,'chronicle',automation);
   if(isBook){if(s.book){const c=details(body,'Активная книга · '+s.book.title);note(c,s.book.text)}for(const b of s.bookVersions){const c=details(body,'Версия · '+b.title+' · '+b.approvedAt);note(c,b.text);button(c,'Восстановить версию',action({type:'book-restore',id:b.id}))}}
   else{
    const archive=section(body,'✧ Chronicle volumes · '+s.volumes.length);for(const v of s.volumes){const c=details(archive,v.title+' · #'+v.from+'–'+v.to);lazyNote(c,v.text);const capsule=s.capsules?.find(x=>x.volume===v.id),edit=details(c,'✧ Stable backbone · '+(capsule?'reviewed':'full volume retained')),backbone=field(edit,'Reviewed narrative backbone',capsule?.text??'','textarea'),pins=field(edit,'Protected exact excerpts (one per line)',capsule?.pins?.join('\n')??'','textarea');note(edit,'Keep all milestones, unresolved obligations, knowledge limits and causal context. Marked-secret volumes cannot be compacted. Exact excerpts must occur in the full volume.');button(edit,'Approve backbone',()=>{if(confirm('I reviewed the full volume and the backbone preserves essential facts and secrets. Full volume remains in archive.'))action({type:'stable-capsule',volume:v.id,signature:data.volumeSignatures?.[v.id],text:backbone.value,pins:pins.value.split('\n').filter(x=>x.trim()),reviewed:true})()});if(capsule)button(edit,'Restore full volume',action({type:'stable-remove',volume:v.id}));button(c,'Убрать из активного архива',()=>{if(confirm('Убрать том? Оригинальные сообщения сохранены.'))action({type:'volume-remove',id:v.id})()})}
@@ -238,7 +257,7 @@ export function mountMemory(parent,mode){
    const pending=s.epochConfig?.enabled===true?s.epochs.filter(e=>!e.distillation&&!e.distillationDraft):[];
    if(pending.length){note(epochs,'✦ '+pending.length+' epoch(s) awaiting reviewed synthesis. No API request until confirmed.');epochs.open=true}
    if(activeJob?.kind==='epoch'||s.epochs.some(e=>e.distillationDraft))epochs.open=true;
-   if(activeJob?.kind==='epoch'&&!s.epochs.some(e=>e.id===activeJob.draftId))chronicleGenerator(epochs,null,null,jobState,shared,'epoch');
+   if(activeJob?.kind==='epoch'&&!s.epochs.some(e=>e.id===activeJob.draftId))chronicleGenerator(epochs,null,null,jobState,shared,'epoch',automation);
    for(const e of s.epochs){
     const group=details(epochs,e.title+' · '+e.volumes.length+' томов'+(e.distillation?' · reviewed synthesis':''));
     if(e.id===pending[0]?.id||e.distillationDraft||activeJob?.kind==='epoch'&&activeJob.draftId===e.id)group.open=true;
@@ -255,7 +274,8 @@ export function mountMemory(parent,mode){
     const ownJob=activeJob?.kind==='epoch'&&activeJob.draftId===e.id;
     if(ownJob||s.epochConfig?.enabled===true){
      const state=activeJob&&!ownJob?{...jobState,job:null,busy:true}:jobState;
-     chronicleGenerator(group,{id:e.id,text:e.distillationDraft?.text??'',title:e.title},null,state,shared,'epoch');
+     const controls=chronicleGenerator(group,{id:e.id,text:e.distillationDraft?.text??'',title:e.title},null,state,shared,'epoch',automation);
+     if(!epochOffer&&!e.distillation&&!e.distillationDraft&&!activeJob&&members.length>=2&&!members.some(v=>/\bHIDDEN\b|\bSECRET\b|СКРЫТО|СЕКРЕТ/iu.test(v.text)))epochOffer={id:e.id,controls};
     }
    }if(s.volumes.length){const title=field(epochs,'Название эпохи'),choices=s.volumes.map(v=>[v.id,field(epochs,v.title,false,'checkbox')]);button(epochs,'Создать эпоху',()=>action({type:'epoch',title:title.value,volumes:choices.filter(([,i])=>i.checked).map(([id])=>id)})())}
    const evidence=details(body,'✧ Genesis · Anima · Evidence');
@@ -323,6 +343,11 @@ export function mountMemory(parent,mode){
    note(entities,'Предложенные имена находятся в кандидатах Evidence. Одинаковые имена никогда не объединяются автоматически.');
   }
   button(body,'Экспорт памяти JSON',()=>download(data));
+  // Once per frozen draft, after the panel has rendered and the prior action has released its lock.
+  if(!isBook&&s.mode==='chronicle'&&!jobState?.job&&!jobState?.busy&&!jobState?.error){
+   const next=s.draft&&!s.draft.generationJob&&s.chronicleStatus?.state!=='stale-draft'&&automation?.generate('chronicle')?{id:s.draft.id,controls:volumeControls}:!s.draft&&automation?.generate('epoch')?epochOffer:null;
+   if(next?.controls?.start&&!next.controls.start.disabled){const key=story.id+':'+next.id;setTimeout(()=>{if(!same()||busy||!next.controls.start.isConnected||next.controls.start.disabled||offeredMemoryJobs.has(key))return;offeredMemoryJobs.add(key);next.controls.start.click()},50)}
+  }
  }
  run(load)();
 }

@@ -58,3 +58,7 @@ The dashboard now uses one shared profile for all chats. Legacy local overrides 
 ## Astral Index
 
 Derived per-volume server postings persist under astral-index/<story>/<volume hash>.json, keyed by source/content signature and schema. Atomic replacement, checksums, bounded candidate shortlist and semantic reranking. Invalid/missing cache rebuilds; source validation precedes index use. Browser IndexedDB caches lexical postings in a worker on manual search; diagnostics only, never authoritative prompt data. Reviewed facts, scopes and knowledge checks remain in Semantic Navigator. No provider calls or embeddings. Initial build is lazy; global chat indexing and complete graph indexing are not implemented.
+
+### Automatic Chronicle generation
+
+New shared defaults: automatically generate volumes, ask before API, apply complete volumes; generate epochs automatically, retain explicit review before applying epochs. Automatic jobs only start in the active reader/panel, once per draft per session, with the existing frozen-source checkpoint. `commit` with `autoApply` validates successful finish and atomically applies source-bound memory; truncated/interrupted jobs stay recoverable. Existing settings and manual review remain supported.
