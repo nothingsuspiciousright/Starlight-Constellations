@@ -13,7 +13,7 @@ function note(host,t){host.append(el('p','panel-note',t))}
 function download(data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='starlight-memory.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 export function mountMemory(parent,mode){
  const root=el('div','memory-view'+(mode==='memory'?' chronicle-native':'')),status=el('p','library-status'),body=el('div','memory-body');root.append(status,body);parent.append(root);
- let story=currentStory(),busy=false,seq=0,streamController=null,disposed=false;
+ let story=currentStory(),busy=false,seq=0,streamController=null,disposed=false,pendingChronicleEdits=null;
  if(!story||story.assistant){note(body,'Открой рабочую RP-историю. Для Assistant сюжетная память не используется.');return}
  const same=()=>!disposed&&root.isConnected&&currentStory()?.id===story.id;
  const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){disposed=true;seq++;streamController?.abort();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
@@ -128,13 +128,13 @@ export function mountMemory(parent,mode){
   }else{
    settings=section(body,'✧ Sola Chronicle');settings.classList.add('chronicle-dashboard');
    const cfg=s.chronicleConfig??{},enabled=field(settings,'Enable for this chat',s.mode==='chronicle','checkbox');
-   note(settings,'Original messages and Regex are never edited.');
+   note(settings,'Activation is saved immediately for this chat. Original messages and Regex are never edited.');
    const recaps=field(settings,'Recaps per volume',cfg.recapsPerVolume??20,'number'),recent=field(settings,'Keep recent messages (total)',s.recent,'number');recaps.min=1;recaps.max=200;recent.min=1;recent.max=1000;
    shared=chronicleProfile(settings,s.chronicleAux??null);
    const settingsScope=data.chronicleSettings??{scope:'legacy',revision:0,settings:null};
    const scopeLabel=el('p','chronicle-status',settingsScope.scope==='shared'?'✧ Shared settings · inherited by all chats unless overridden':settingsScope.scope==='local'?'✧ This chat uses a local override':'✧ No shared settings yet · save once for all chats');settings.append(scopeLabel);
    const auto=field(settings,'Prepare new chronicle automatically',cfg.autoPrepare===true,'checkbox');
-   note(settings,'Local preparation only. API generation and approval always require an explicit action.');
+   note(settings,'Saved immediately in the current settings scope. Shared changes require confirmation. Local preparation only; API generation and approval always require an explicit action.');
    const p=s.chronicleStatus,notice=el('div','chronicle-status');settings.append(notice);
    let label='Check the available source messages.';
    if(s.mode!=='chronicle')label='Chronicle is disabled.';else if(p?.state==='stale-draft')label='⚠ Draft source changed · export or copy the text, then discard or undo the story change.';else if(s.draft)label='✦ Draft ready · #'+s.draft.from+'–'+s.draft.to;else if(p?.state==='waiting')label='Waiting for '+Math.max(0,p.target-p.count)+' more eligible recap(s) · '+p.count+'/'+p.target+' ready · '+p.protected+' recent messages protected.';else if(p?.state==='stale')label='⚠ '+p.stale+' volume(s) with changed source. Review or remove before continuing.';else if(p?.state==='paused')label='Preparation paused · Ask again to resume.';else if(p?.state==='error'||p?.state==='limit')label='⚠ '+(p.message??'Source or volume limit reached.');
@@ -193,12 +193,59 @@ export function mountMemory(parent,mode){
     if(!confirm('Remove the local override and use shared settings? Stored memory stays intact.'))return;
     story=await saveMemory(story,{type:'chronicle-scope',scope:'shared',enabled:enabled.checked});if(same()){await load();status.textContent='✧ Shared settings inherited'}
    });
-   const enableOnly=run(async()=>{
-    story=await saveMemory(story,{type:'chronicle-enable',enabled:enabled.checked});if(same()){await load();status.textContent='✧ Chat activation saved'}
+   // Preserve unrelated, unsaved form edits when a switch refreshes the dashboard.
+   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,autoEpoch,perEpoch,recallBudget,maxRecall];
+   const readField=i=>i.type==='checkbox'?i.checked:i.value;
+   const editBaseline=editFields.map(readField);
+   if(pendingChronicleEdits){
+    for(const [index,value] of pendingChronicleEdits){const i=editFields[index];if(i.type==='checkbox')i.checked=value;else i.value=value;i.dispatchEvent(new Event('input'));i.dispatchEvent(new Event('change'))}
+    pendingChronicleEdits=null;
+   }
+   const snapshotEdits=()=>editFields.flatMap((i,index)=>readField(i)!==editBaseline[index]?[[index,readField(i)]]:[]);
+   const saveToggle=(input,previous,persist)=>()=>{
+    const desired=input.checked;
+    if(busy||!same()){input.checked=previous;return}
+    if(desired===previous)return;
+    const savedNotice=notice.textContent;let committed=false;
+    return run(async()=>{
+     enabled.disabled=auto.disabled=true;
+     status.textContent='✧ Saving Chronicle settings…';notice.textContent='Saving…';
+     try{
+      // Never save stale form settings into a newer story revision.
+      if(currentStory()?.revision!==story.revision)throw Error('История изменилась. Открой панель заново.');
+      const message=await persist(desired,()=>{committed=true});
+      if(!committed){input.checked=previous;notice.textContent=savedNotice;status.textContent='Изменение отменено';return}
+      if(same()){
+       pendingChronicleEdits=snapshotEdits();
+       await load();
+       status.textContent=message;
+      }
+     }catch(e){
+      pendingChronicleEdits=null;
+      if(!committed){input.checked=previous;notice.textContent=savedNotice;throw e}
+      notice.textContent='Settings saved · reopen this panel to refresh.';
+      throw Error('Настройки сохранены, но статус не обновлён: '+e.message);
+     }finally{enabled.disabled=auto.disabled=false}
+    })();
+   };
+   enabled.onchange=saveToggle(enabled,s.mode==='chronicle',async(desired,committed)=>{
+    story=await saveMemory(story,{type:'chronicle-enable',enabled:desired});committed();
+    return desired?'✧ Chronicle enabled for this chat':'✧ Chronicle disabled for this chat';
+   });
+   auto.onchange=saveToggle(auto,cfg.autoPrepare===true,async(desired,committed)=>{
+    if(settingsScope.scope==='shared'){
+     if(!confirm('Change automatic preparation for all chats inheriting shared Chronicle settings?'))return;
+     const r=await fetch('/api/chronicle/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({revision:settingsScope.revision,settings:{...settingsScope.settings,autoPrepare:desired}})});
+     const v=await r.json();if(!r.ok)throw Error(v.error||'Shared settings save failed');committed();
+     if(same())story=await saveMemory(story,{type:'chronicle-enable',enabled:s.mode==='chronicle'});
+    }else{
+     story=await saveMemory(story,{type:'chronicle-config',autoPrepare:desired,recapsPerVolume:cfg.recapsPerVolume??20,autoEpoch:cfg.autoEpoch===true,volumesPerEpoch:cfg.volumesPerEpoch??5,reservePercent:cfg.reservePercent??0});committed();
+    }
+    return desired?'✧ Automatic Chronicle preparation enabled':'✧ Automatic Chronicle preparation disabled';
    });
    button(settings,'Save for all chats',saveShared);
-   const overrides=details(settings,'✧ Per-chat settings');button(overrides,'Save for this chat only',saveLocal);const inherit=button(overrides,'Use shared settings',useShared);inherit.disabled=!settingsScope.settings;button(overrides,'Save chat activation only',enableOnly);
-   note(overrides,'Shared settings do not turn Chronicle on in another chat. Local overrides take priority. API keys are never copied.');
+   const overrides=details(settings,'✧ Per-chat settings');button(overrides,'Save for this chat only',saveLocal);const inherit=button(overrides,'Use shared settings',useShared);inherit.disabled=!settingsScope.settings;
+   note(overrides,'Chat activation is saved by its switch. Shared settings do not turn Chronicle on in another chat. Local overrides take priority. API keys are never copied.');
   }
   button(settings,'Проверить бюджет и источники',run(async()=>{const r=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка компиляции');if(!same())return;observePreview(v);const a=v.savings?.archive;status.textContent=(v.blocked?'⚠ Требуется проверка · ':'✧ Снимок собран · ')+(a?'Архив: '+a.covered+' сообщений · экономия ≈ '+(a.estimated??'не подтверждена')+' · пропущено '+a.skipped+' · '+a.notes.join(' '):'Память выключена')+' · '+(v.warnings??[]).join(' · ')}));
   const create=isBook?section(body,'Palimpest · черновик'):details(body,'✧ Manual source range · Create draft');
