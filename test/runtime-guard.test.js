@@ -18,3 +18,19 @@ test('isolated runtime rejects a failed task and remains usable',async()=>{
  const client=createIsolatedClient();
  try{await assert.rejects(client.request('unknown',{}),/Unknown isolated runtime task/);assert.equal((await client.request('measure',{model:'unknown',messages:[]})).status,'unsupported')}finally{client.close()}
 });
+
+test('child failure is contained and next request can start a fresh process',async()=>{
+ const {fork}=await import('node:child_process');
+ const {fileURLToPath}=await import('node:url');
+ const {spawn}=await import('node:child_process');
+ let launches=0;
+ const client=createIsolatedClient({spawnChild(entry,args,options){
+  if(++launches===1)return spawn(process.execPath,['-e','process.on("message",()=>process.exit(1))'],{stdio:['ignore','ignore','ignore','ipc']});
+  return fork(fileURLToPath(entry),args,options);
+ }});
+ try{
+  await assert.rejects(client.request('measure',{model:'unknown',messages:[]}),/stopped/);
+  assert.equal((await client.request('measure',{model:'unknown',messages:[]})).status,'unsupported');
+  assert.equal(launches,2);
+ }finally{client.close()}
+});
