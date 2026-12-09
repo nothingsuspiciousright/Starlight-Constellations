@@ -1,4 +1,5 @@
 import {panelPaint} from './loading.js';
+import {createIdentityAutosave} from './identity-autosave.js';
 import {currentStory,reapplyRecentRegex} from './narrative.js';
 import {scriptList,setScriptList,importedRules,validateRules,nativeFeatures,nativeSettings,effectivePresetId,lastInspectedPreset} from './regex-core.js';
 import {mountDisplayRules} from './display-regex.js';
@@ -74,7 +75,7 @@ export function mountRegexStudio(parent,diagnostic=[]){
  const safe=fn=>async()=>{if(busy)return;busy=true;try{await fn()}catch(e){status.textContent=e.message;status.setAttribute('role','alert')}finally{busy=false}};
  async function paint(){
   const ticket=++epoch,story=currentStory();
-  const [g,shared,catalog]=await Promise.all([api('/api/regex/global'),api('/api/spectrum/shared'),api('/api/spectrum')]);
+  let [g,shared,catalog]=await Promise.all([api('/api/regex/global'),api('/api/spectrum/shared'),api('/api/spectrum')]);
   const activeId=effectivePresetId(story,shared.settings),items=catalog.items??[],recent=lastInspectedPreset();
   if(viewedPreset===undefined)viewedPreset=activeId??(items.some(x=>x.id===recent)?recent:null);
   const presetId=viewedPreset;let p=null,presetError=null;
@@ -88,15 +89,18 @@ export function mountRegexStudio(parent,diagnostic=[]){
   if(p&&presetId!==activeId)selector.append(el('p','panel-note','Viewing saved preset · not active in generation'));
   if(shared.settings?.regex===false||!shared.settings&&story?.spectrum?.regex===false)selector.append(el('p','panel-note','Prompt Regex is disabled in effective RP settings; rules remain visible.'));
 
-  let gs,ps;const all=()=>[...(gs?.enabled()?gs.get():[]),...(ps?.enabled()?ps.get():[])];
+  let gs,ps,auto;const mark=()=>auto?.changed();const all=()=>[...(gs?.enabled()?gs.get():[]),...(ps?.enabled()?ps.get():[])];
   const testing=el('div'),testerView=tester(testing,all),test=r=>testerView.open(r);
-  const saveGlobal=(rules,enabled)=>api('/api/regex/global',{revision:g.revision,rules,enabled});
-  const savePreset=(rules,enabled)=>{if(!p)throw Error('Select a saved preset in Prompt Engine first');const preset=setScriptList(clone(p.preset),rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled};return api('/api/spectrum/'+p.id,{name:p.name,revision:p.revision,preset})};
+  const saveGlobal=async(rules,enabled,native=nativeSettings(g.native))=>{g=await api('/api/regex/global',{revision:g.revision,rules,enabled,native});changed()};
+  const savePreset=async(rules,enabled)=>{if(!p)throw Error('Select a saved preset in Prompt Engine first');const preset=setScriptList(clone(p.preset),rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled};p=await api('/api/spectrum/'+p.id,{name:p.name,revision:p.revision,preset});changed()};
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const nativeValues=()=>Object.fromEntries(controls.map(([k,n])=>[k,n.checked]));
   async function doTransfer(fromGlobal,index,move,rules,enabled){
    if(busy)throw Error('Another save is running');busy=true;
-   try{
+   root.inert=true;try{
+    await auto.flush();
     if(!p)throw Error('Select a saved preset first');const source=fromGlobal?gs:ps,dest=fromGlobal?ps:gs,sourceSaved=fromGlobal?g.rules:scriptList(p.preset),destSaved=fromGlobal?scriptList(p.preset):g.rules;
-    if(JSON.stringify(rules)!==JSON.stringify(sourceSaved)||JSON.stringify(dest.get())!==JSON.stringify(destSaved)||enabled!==(fromGlobal?g.enabled!==false:p.preset.extensions?.starlight_regex_enabled!==false)||dest.enabled()!==(fromGlobal?p.preset.extensions?.starlight_regex_enabled!==false:g.enabled!==false))throw Error('Save both sections before copying or moving.');
+    if(JSON.stringify(rules)!==JSON.stringify(sourceSaved)||JSON.stringify(dest.get())!==JSON.stringify(destSaved)||enabled!==(fromGlobal?g.enabled!==false:p.preset.extensions?.starlight_regex_enabled!==false)||dest.enabled()!==(fromGlobal?p.preset.extensions?.starlight_regex_enabled!==false:g.enabled!==false))throw Error('Scripts changed during transfer; try again.');
     const item=clone(rules[index]),target=dest.get();if(!item)throw Error('Rule no longer exists');
     if(!move)item.id=newId();else if(item.id!=null&&target.some(x=>x.id===item.id))throw Error('Destination ID collision; resolve before moving');
     if(!confirm((move?'Move':'Copy')+' '+item.scriptName+'? '+(!move?'Both enabled copies may execute.':'Destination is saved before removing source.')))return;
@@ -104,7 +108,7 @@ export function mountRegexStudio(parent,diagnostic=[]){
     await writeDest([...target,item],dest.enabled());
     if(move){try{await writeSource(rules.filter((_,i)=>i!==index),enabled)}catch(e){changed();await paint();status.textContent='Destination saved, source retained. Move incomplete: '+e.message;return}}
     changed();await paint();status.textContent=move?'Moved':'Copied';
-   }finally{busy=false}
+   }finally{root.inert=false;busy=false}
   }
   const built=el('details','panel-card regex-list');built.open=true;built.append(el('summary','','✧ Native Scripts · Constellations'),el('p','panel-note','Built-in rendering only · independent of imported scripts. Off = plain readable content. Imported display scripts support isolated HTML, SVG and CSS. Active content is not executed.'));root.append(built);
   const flags=nativeSettings(g.native),nativeRows=el('div','native-regex-rows');built.append(nativeRows);
@@ -113,7 +117,7 @@ export function mountRegexStudio(parent,diagnostic=[]){
   const nativeDoc=(k,title,enabled)=>({type:'starlight-native-regex-rule',schema:1,id:k,scriptName:title,enabled,engine:'native-renderer',example:examples[k],sourceFiles:['public/manuscript-core.js','public/manuscript.js'],source:[...sources[k],renderManuscript].map(fn=>({name:fn.name,code:fn.toString()}))});
   const controls=nativeFeatures.map(([k,title])=>{
    const box=el('div','regex-script native-regex-script'),row=el('div','regex-row'),details=el('div','regex-editor native-regex-detail');details.hidden=true;box.dataset.nativeRule=k;box.append(row,details);nativeRows.append(box);
-   const toggle=el('input');toggle.type='checkbox';toggle.checked=flags[k];toggle.setAttribute('aria-label',title);
+   const toggle=el('input');toggle.type='checkbox';toggle.checked=flags[k];toggle.onchange=mark;toggle.setAttribute('aria-label',title);
    const open=button(title,()=>{details.hidden=!details.hidden;open.setAttribute('aria-expanded',String(!details.hidden));if(!details.hidden&&!details.hasChildNodes())showDetails()},'Open '+title);open.className='regex-name regex-open';open.setAttribute('aria-expanded','false');
    const exportOne=exportIcon('Export '+title,()=>download('native-'+k,nativeDoc(k,title,toggle.checked)));row.append(open,toggle,exportOne);
    function showDetails(){
@@ -124,27 +128,35 @@ export function mountRegexStudio(parent,diagnostic=[]){
    }
    return [k,toggle]
   });
-  const nativeFile=field(built,'Import native settings','','file');nativeFile.accept='.json,application/json';nativeFile.onchange=safe(async()=>{try{const f=nativeFile.files?.[0];if(!f)return;if(f.size>65536)throw Error('Native settings file too large');const v=JSON.parse(await f.text());if(v.type==='starlight-native-regex-rule'&&v.schema===1&&typeof v.enabled==='boolean'&&controls.some(([k])=>k===v.id)){controls.find(([k])=>k===v.id)[1].checked=v.enabled}else{if(v.type!=='starlight-native-regex'||v.schema!==1||!v.settings||typeof v.settings!=='object'||nativeFeatures.some(([k])=>typeof v.settings[k]!=='boolean'))throw Error('Invalid native settings');for(const [k,n] of controls)n.checked=v.settings[k]}status.textContent='Native settings staged · save to apply'}finally{nativeFile.value=''}});built.append(exportIcon('Export native settings',()=>download('native-regex',{type:'starlight-native-regex',schema:1,settings:Object.fromEntries(controls.map(([k,n])=>[k,n.checked]))})),button('Save native scripts',safe(async()=>{if(gs&&(JSON.stringify(gs.get())!==JSON.stringify(g.rules)||gs.enabled()!==(g.enabled!==false))||ps&&(JSON.stringify(ps.get())!==JSON.stringify(scriptList(p.preset))||ps.enabled()!==(p.preset.extensions?.starlight_regex_enabled!==false)))throw Error('Save edited scripts first');await api('/api/regex/global',{revision:g.revision,rules:g.rules,enabled:g.enabled,native:Object.fromEntries(controls.map(([k,n])=>[k,n.checked]))});changed();await paint();status.textContent='Native formatting saved'})));
-  gs=mountScriptList(root,{title:'Global Scripts',rules:g.rules,focusRefs:diagnostic.filter(x=>x.scope==='global'),enabled:g.enabled!==false,test,transfer:p?{copyLabel:'Copy to current preset',moveLabel:'Move to current preset',run:(...args)=>doTransfer(true,...args)}:null});
-  root.append(button('Save global scripts',safe(async()=>{await saveGlobal(gs.get(),gs.enabled());changed();await paint();status.textContent='Global scripts saved'})));
-  if(p){ps=mountScriptList(root,{title:'Preset Scripts · '+p.name,rules:scriptList(p.preset),focusRefs:diagnostic.filter(x=>x.scope==='preset'),enabled:p.preset.extensions?.starlight_regex_enabled!==false,test,transfer:{copyLabel:'Copy to global',moveLabel:'Move to global',run:(...args)=>doTransfer(false,...args)}});root.append(button('Save preset scripts',safe(async()=>{await savePreset(ps.get(),ps.enabled());changed();await paint();status.textContent='Preset scripts saved'})))}else{const empty=el('details','panel-card regex-list');empty.open=true;empty.append(el('summary','','Preset Scripts · '+(story?.assistant?'Assistant mode': 'Built-in preset')+' · 0 scripts'),el('p','panel-note','Select a saved preset in Prompt Engine and save the shared RP settings to show its rules here.'));root.append(empty)}
-  picker.onchange=safe(async()=>{const next=picker.value||null;const dirty=JSON.stringify(gs.get())!==JSON.stringify(g.rules)||gs.enabled()!==(g.enabled!==false)||(p&&(JSON.stringify(ps.get())!==JSON.stringify(scriptList(p.preset))||ps.enabled()!==(p.preset.extensions?.starlight_regex_enabled!==false)))||controls.some(([k,n])=>n.checked!==flags[k]);if(dirty&&!confirm('Discard unsaved regex changes and view another preset?')){picker.value=presetId??'';return}viewedPreset=next;await paint()});
+  const nativeFile=field(built,'Import native settings','','file');nativeFile.accept='.json,application/json';nativeFile.onchange=safe(async()=>{try{const f=nativeFile.files?.[0];if(!f)return;if(f.size>65536)throw Error('Native settings file too large');const v=JSON.parse(await f.text());if(v.type==='starlight-native-regex-rule'&&v.schema===1&&typeof v.enabled==='boolean'&&controls.some(([k])=>k===v.id)){controls.find(([k])=>k===v.id)[1].checked=v.enabled}else{if(v.type!=='starlight-native-regex'||v.schema!==1||!v.settings||typeof v.settings!=='object'||nativeFeatures.some(([k])=>typeof v.settings[k]!=='boolean'))throw Error('Invalid native settings');for(const [k,n] of controls)n.checked=v.settings[k]}mark()}finally{nativeFile.value=''}});built.append(exportIcon('Export native settings',()=>download('native-regex',{type:'starlight-native-regex',schema:1,settings:nativeValues()})));
+  gs=mountScriptList(root,{title:'Global Scripts',rules:g.rules,focusRefs:diagnostic.filter(x=>x.scope==='global'),enabled:g.enabled!==false,onChange:mark,test,transfer:p?{copyLabel:'Copy to current preset',moveLabel:'Move to current preset',run:(...args)=>doTransfer(true,...args)}:null});
+
+  if(p){ps=mountScriptList(root,{title:'Preset Scripts · '+p.name,rules:scriptList(p.preset),focusRefs:diagnostic.filter(x=>x.scope==='preset'),enabled:p.preset.extensions?.starlight_regex_enabled!==false,onChange:mark,test,transfer:{copyLabel:'Copy to global',moveLabel:'Move to global',run:(...args)=>doTransfer(false,...args)}});}else{const empty=el('details','panel-card regex-list');empty.open=true;empty.append(el('summary','','Preset Scripts · '+(story?.assistant?'Assistant mode': 'Built-in preset')+' · 0 scripts'),el('p','panel-note','Select a saved preset in Prompt Engine and save the shared RP settings to show its rules here.'));root.append(empty)}
+  const snapshot=()=>({global:{rules:gs.get(),enabled:gs.enabled(),native:nativeValues()},preset:ps?{rules:ps.get(),enabled:ps.enabled()}:null});
+  const indicator=el('small','identity-autosave-status regex-autosave-status','✧ Автосохранение');indicator.setAttribute('role','status');selector.append(indicator);
+  auto=createIdentityAutosave({snapshot,initial:JSON.stringify(snapshot()),delay:350,write:async value=>{
+   const a=value.global,b=value.preset;
+   if(!same(a.rules,g.rules)||a.enabled!==(g.enabled!==false)||!same(a.native,nativeSettings(g.native)))await saveGlobal(a.rules,a.enabled,a.native);
+   if(b&&(!same(b.rules,scriptList(p.preset))||b.enabled!==(p.preset.extensions?.starlight_regex_enabled!==false)))await savePreset(b.rules,b.enabled);
+  },onState:(state,error)=>{indicator.dataset.state=state;indicator.textContent=state==='pending'?'✧ Есть изменения':state==='saving'?'✧ Сохраняется…':state==='saved'?'✧ Сохранено':'Не сохранено · '+(error?.message??'Ошибка')}});
+  root.starlightDirty=()=>auto.dirty;root.starlightFlush=()=>auto.flush();
+  picker.onchange=safe(async()=>{const next=picker.value||null;root.inert=true;try{await auto.flush();viewedPreset=next;await paint()}catch(e){picker.value=presetId??'';throw e}finally{root.inert=false}});
   root.append(button(presetId===activeId?'Test active chain':'Test displayed chain',()=>testerView.all(all)),testing);
    if(story&&!story.assistant){const recentBox=el('section','panel-card');recentBox.append(el('h3','','Ordinary Regex · history'),el('p','panel-note','Ordinary scripts save transformed text once. Display Only and Prompt Only remain projections. Reapply processes up to 40 recent, unprocessed messages using saved active rules; memory-linked messages are protected. Undo restores the previous revision.'));
     const feedback=el('p','panel-note','');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
     const reapply=button('Reapply Regex · Last 40 messages',async()=>{
      if(busy){feedback.textContent='Another operation is running. Try again.';return}
      if(!confirm('Apply saved ordinary scripts once to up to 40 recent messages? Previously imported messages may already contain changes. Undo is available.'))return;
-     busy=true;reapply.disabled=true;feedback.textContent='Applying ordinary regex…';feedback.setAttribute('role','status');
-     try{const expected=currentStory();if(!expected||expected.id!==story.id)throw Error('Story changed; reopen Regex Studio');
+     busy=true;root.inert=true;reapply.disabled=true;feedback.textContent='Applying ordinary regex…';feedback.setAttribute('role','status');
+     try{await auto.flush();const expected=currentStory();if(!expected||expected.id!==story.id)throw Error('Story changed; reopen Regex Studio');
       const result=await reapplyRecentRegex(expected);if(!result)throw Error('No processing result received');
       feedback.textContent=result.processed===0?'✓ No eligible messages · already processed or protected by memory.':'✓ Regex: '+result.changed+' changed / '+result.processed+' processed';changed();
      }catch(e){feedback.setAttribute('role','alert');feedback.textContent='Regex failed: '+e.message}
-     finally{busy=false;reapply.disabled=false}
+     finally{root.inert=false;busy=false;reapply.disabled=false}
     });recentBox.append(reapply,feedback);root.append(recentBox)}
 
   const legacy=el('details','panel-card');legacy.append(el('summary','','Legacy local display rules'));root.append(legacy);mountDisplayRules(legacy);for(const ref of diagnostic.filter(x=>x.scope==='legacy')){const target=[...legacy.querySelectorAll('.legacy-regex-script')].find(x=>Number(x.dataset.regexIndex)===ref.index);if(target){legacy.open=true;target.classList.add('regex-diagnostic-target')}}
-  legacy.append(button('Import legacy into globals',safe(async()=>{let old;try{old=JSON.parse(localStorage.getItem('starlight-display-rules-v1')||'[]')}catch{throw Error('Invalid legacy rules')};if(!old.length)throw Error('No legacy rules');if(JSON.stringify(gs.get())!==JSON.stringify(g.rules)||gs.enabled()!==(g.enabled!==false))throw Error('Save global edits first');if(!confirm('Copy legacy rules to server globals? Local originals will be retained as a disabled migration backup.'))return;const mapped=old.map(r=>({...sampleRule(),scriptName:r.name,findRegex:'/'+r.pattern+'/'+r.flags,replaceString:r.replacement,disabled:r.enabled===false,markdownOnly:true,promptOnly:false,placement:[1,2]}));await saveGlobal([...g.rules,...mapped],gs.enabled());localStorage.setItem('starlight-display-rules-v1-backup',JSON.stringify(old));localStorage.removeItem('starlight-display-rules-v1');changed();await paint();status.textContent='Legacy rules migrated; local backup retained'})));
+  legacy.append(button('Import legacy into globals',safe(async()=>{let old;try{old=JSON.parse(localStorage.getItem('starlight-display-rules-v1')||'[]')}catch{throw Error('Invalid legacy rules')};if(!old.length)throw Error('No legacy rules');await auto.flush();if(!confirm('Copy legacy rules to server globals? Local originals will be retained as a disabled migration backup.'))return;const mapped=old.map(r=>({...sampleRule(),scriptName:r.name,findRegex:'/'+r.pattern+'/'+r.flags,replaceString:r.replacement,disabled:r.enabled===false,markdownOnly:true,promptOnly:false,placement:[1,2]}));root.inert=true;try{await saveGlobal([...g.rules,...mapped],gs.enabled());localStorage.setItem('starlight-display-rules-v1-backup',JSON.stringify(old));localStorage.removeItem('starlight-display-rules-v1');changed();await paint();status.textContent='Legacy rules migrated; local backup retained'}finally{root.inert=false}})));
   finish();
   if(focusPending){focusPending=false;const targets=root.querySelectorAll('.regex-diagnostic-target');status.textContent=targets.length?targets.length+' scripts highlighted · HTML display compatibility':'Referenced scripts are no longer in the active scopes';const target=targets[0];if(target&&!root.closest('[data-panel-pending]'))requestAnimationFrame(()=>{if(target.isConnected)target.scrollIntoView({block:'center',behavior:'instant'})})}
  }

@@ -134,3 +134,21 @@ test('Velvet keeps the old preset visible but inert during a delayed switch',asy
  const event=page.waitForEvent('download');await download.click();const saved=await event;expect(saved.suggestedFilename()).toBe(name+'-edited.json');
  const chunks=[];for await(const chunk of await saved.createReadStream())chunks.push(chunk);expect(JSON.parse(Buffer.concat(chunks).toString()).prompts[0].content).toBe('Original');
  });
+
+
+test('Regex Studio saves native, global and preset toggles automatically before closing',async({page})=>{
+ await page.goto('/');
+ const id='b'.repeat(32),rule={id:'fixture',scriptName:'Toggle fixture',findRegex:'/moon/g',replaceString:'star',placement:[2],promptOnly:true,disabled:false};
+ let g={revision:0,enabled:true,rules:[{...rule,scriptName:'Global toggle'}],native:{header:true}},p={id,name:'Toggle preset',revision:0,preset:{prompts:[],extensions:{regex_scripts:[{...rule,scriptName:'Preset toggle'}]}}};
+ await page.route('**/api/spectrum/shared',r=>r.fulfill({json:{settings:{preset:id}}}));
+ await page.route('**/api/spectrum',r=>r.fulfill({json:{items:[{id,name:p.name}]}}));
+ await page.route('**/api/regex/global',async r=>{if(r.request().method()==='POST'){const body=r.request().postDataJSON();expect(body.revision).toBe(g.revision);g={...body,revision:g.revision+1}}await r.fulfill({json:g})});
+ await page.route('**/api/spectrum/'+id,async r=>{if(r.request().method()==='POST'){const body=r.request().postDataJSON();expect(body.revision).toBe(p.revision);p={...body,id,revision:p.revision+1}}await r.fulfill({json:p})});
+ await page.locator('.header-actions [data-panel="settings"]').click();await page.locator('[data-section-key="regex"]').click();
+ const studio=page.locator('.regex-studio');
+ await expect(studio.getByRole('button',{name:/^Save (native|global|preset) scripts$/})).toHaveCount(0);
+ await studio.getByLabel('Scene Header',{exact:true}).uncheck();await studio.getByLabel('Enable Global toggle',{exact:true}).uncheck();await studio.getByLabel('Enable Preset toggle',{exact:true}).uncheck();
+ await page.locator('#panel-close').click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');
+ expect(g.native.header).toBe(false);expect(g.rules[0].disabled).toBe(true);expect(p.preset.extensions.regex_scripts[0].disabled).toBe(true);
+ await page.locator('[data-section-key="regex"]').click();await expect(studio.getByLabel('Scene Header',{exact:true})).not.toBeChecked();await expect(studio.getByLabel('Enable Global toggle',{exact:true})).not.toBeChecked();await expect(studio.getByLabel('Enable Preset toggle',{exact:true})).not.toBeChecked();
+});
