@@ -1,8 +1,8 @@
 // Adapted from ST-weather-effects-extension @ 9587be9edfc1b98df83397f4bfa9d43eebb7fe1c.
 // Original visual algorithms, one visible header, bounded particles.
 import {createCinematicWeather} from './cinematic-weather.js';
-const imported=new Set(['fireflies','embers','sun','petals','leaves','frost','starfall','vhs','snow','fog']);
-const atmospheric=new Set(['moonveil','aurora','tempest','rainveil','sylph','abyss','dust','vesper','arcana','ashen','rosarium','sirocco','stars','rain']);
+const imported=new Set(['fireflies','embers','sun','petals','leaves','frost','starfall','vhs','snow','fog','rain']);
+const atmospheric=new Set(['moonveil','aurora','tempest','rainveil','sylph','abyss','dust','vesper','arcana','ashen','rosarium','sirocco','stars']);
 let host=null,layer=null,frame=0,resize=null,kind='',smokeSprites=null;
 const stillframes=new Map();
 const STILL_LIMIT=6,STILL_PIXELS=48000;
@@ -82,7 +82,7 @@ function weatherKinds(node){
  const names=[...node.classList],first=names.find(c=>c.startsWith('header-weather-'))?.slice('header-weather-'.length),second=names.find(c=>c.startsWith('header-atmosphere-'))?.slice('header-atmosphere-'.length);
  return [...new Set([first,second].filter(k=>imported.has(k)||atmospheric.has(k)))].slice(0,2);
 }
-function mountedKinds(node){const kinds=weatherKinds(node);return kinds.length===1&&kinds[0]==='rain'?[]:kinds}
+function mountedKinds(node){return weatherKinds(node)}
 function attach(){
  stop();if(!host?.isConnected||!enabled())return;const kinds=mountedKinds(host);if(!kinds.length)return;kind=kinds.join(' ');
  layer=document.createElement('div');layer.className='original-weather-layer';layer.dataset.effect=kind;layer.setAttribute('aria-hidden','true');host.append(layer);
@@ -94,7 +94,7 @@ function attach(){
   for(const k of kinds){
    const sub=document.createElement('div');sub.className='atmosphere-sublayer';sub.dataset.effect=k;mounted.append(sub);
    if(atmospheric.has(k)){const cinematic=createCinematicWeather(sub,k,w,h,{light:document.body.dataset.theme==='light'});if(cinematic)draws.push(cinematic);else atmosphereParticles(sub,k);continue}
-   if(['petals','leaves','starfall','snow'].includes(k)){particles(sub,k);continue}
+   if(['petals','leaves','starfall','snow','rain'].includes(k)){particles(sub,k,w,h);continue}
    const draw=canvasEffect(sub,k,w,h);if(draw)draws.push(draw);
   }
   if(!draws.length)return;
@@ -115,26 +115,33 @@ export function stillSeed(value){
  let h=2166136261;for(const ch of String(value)){h=Math.imul(h^ch.codePointAt(0),16777619)}return h>>>0||1;
 }
 function stillRandom(seed){let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}}
-function stillGlow(ctx,x,y,r,color,alpha){
- if(r<=0)return;const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba('+color+','+alpha+')');g.addColorStop(1,'rgba('+color+',0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
-}
+
+const petalShape="M15,0 C8,8 2,16 8,25 C11,29 15,30 15,26 C15,30 19,29 22,25 C28,16 22,8 15,0 Z",leafShape="M32,2 L36,15 L39,13 L36,24 L52,10 L47,22 L51,22 L41,31 L61,27 L49,36 L52,39 L39,40 L52,50 L39,46 L35,44 L33,46 C33,53 35,58 37,62 L34,62 C32,57 31,52 31,46 L29,44 L25,46 L12,50 L25,40 L12,39 L15,36 L3,27 L23,31 L13,22 L17,22 L12,10 L28,24 L25,13 L28,15 Z",leafVeins="M32,44 L32,10 M32,37 L49,14 M32,37 L15,14 M32,40 L56,29 M32,40 L8,29 M32,42 L48,48 M32,42 L16,48";
 function legacyStill(ctx,k,w,h,random){
- const colors={snow:'242,247,255',rain:'180,207,236',fireflies:'220,241,143',embers:'255,171,95',petals:'240,175,197',leaves:'196,131,76',starfall:'227,235,255',frost:'213,236,255',vhs:'188,190,206'};
- if(k==='sun'){
-  stillGlow(ctx,w*.12,0,h*1.5,'255,226,165',.28);
-  for(let i=0;i<4;i++){const x=w*(.04+i*.17),g=ctx.createLinearGradient(x,0,x+w*.28,h);g.addColorStop(0,'rgba(255,239,197,.18)');g.addColorStop(1,'rgba(255,239,197,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+w*.08,0);ctx.lineTo(x+w*.46,h);ctx.lineTo(x+w*.27,h);ctx.closePath();ctx.fill()}return;
+ const tune=legacyWeatherTuning(k,w,h);
+ if(['sun','fog','frost','fireflies','embers','vhs'].includes(k)){
+  let temporary=null;const draw=canvasEffect({append(c){if(c.tagName==='CANVAS')temporary=c}},k,Math.max(1,Math.round(w)),Math.max(1,Math.round(h)),{random,staticFrame:true});
+  if(draw)draw(0);if(temporary){ctx.drawImage(temporary,0,0,w,h);temporary.width=0;temporary.height=0}return;
  }
- if(k==='fog'){for(let i=0;i<5;i++)stillGlow(ctx,w*(.1+random()*.8),h*(.1+random()*.8),Math.max(h*.85,w*.18),'209,218,228',.13);return}
- if(k==='vhs'){ctx.fillStyle='rgba(188,190,206,.07)';for(let y=1;y<h;y+=4)ctx.fillRect(0,y,w,1);return}
- if(k==='frost'){for(let i=0;i<12;i++){const x=i%2?random()*w*.18:w-random()*w*.18,y=random()*h;ctx.strokeStyle='rgba(211,234,255,.32)';ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x,y);const d=i%2?1:-1;ctx.lineTo(x+d*(8+random()*18),y-7);ctx.moveTo(x+d*6,y-3);ctx.lineTo(x+d*14,y+3);ctx.stroke()}return}
- const color=colors[k]||'225,231,245',n=k==='rain'?40:k==='starfall'?9:k==='petals'||k==='leaves'?9:k==='snow'?24:22;
- for(let i=0;i<n;i++){
-  const x=random()*w,y=random()*h,z=random(),a=.2+z*.45,r=.5+z*1.8;
-  ctx.fillStyle='rgba('+color+','+a+')';ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.55+z*.5;
-  if(k==='rain'||k==='starfall'){const l=k==='rain'?5+14*z:9+20*z;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(k==='rain'?-l*.22:l*.6),y+l);ctx.stroke();continue}
-  if(k==='petals'||k==='leaves'){ctx.save();ctx.translate(x,y);ctx.rotate(random()*Math.PI*2);ctx.beginPath();ctx.ellipse(0,0,2+z*3,4+z*4,0,0,Math.PI*2);ctx.fill();ctx.restore();continue}
-  if(k==='embers'||k==='fireflies')stillGlow(ctx,x,y,r*3,color,a*.65);
-  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ for(let i=0;i<tune.count;i++){
+  const f=fallProfile(k,w,h,random,tune),x=f.x*w/100,y=random()*h;
+  ctx.save();
+  if(k==='snow'){ctx.globalAlpha*=f.alpha;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,f.size*.5,0,Math.PI*2);ctx.fill()}
+  else if(k==='rain'){ctx.globalAlpha*=f.alpha*(1-f.phase);ctx.fillStyle='#A1C6CC';ctx.fillRect(x,y,2,15)}
+  else if(k==='starfall'){
+   const len=18+random()*34,r=.75+random()*1.1;ctx.translate(x,y);ctx.rotate(-14*Math.PI/180);
+   const g=ctx.createLinearGradient(0,0,0,-len);g.addColorStop(0,'rgba(230,244,255,.72)');g.addColorStop(.55,'rgba(199,226,255,.22)');g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(-.5,-len,1,len);ctx.fillStyle='#e4f2ff';ctx.shadowBlur=6;ctx.shadowColor='#e4f2ff';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  }else if(k==='petals'||k==='leaves'){
+   const petal=k==='petals',size=petal?18:28,units=petal?30:64;
+   ctx.translate(x,y);ctx.rotate(random()*Math.PI*2);ctx.scale(size/units,size/units);ctx.translate(-units/2,-units/2);ctx.globalAlpha*=.9;
+   if(typeof Path2D==='function'){
+    const g=petal?ctx.createLinearGradient(0,0,30,30):ctx.createRadialGradient(32,35,0,32,35,35.2);
+    if(petal){g.addColorStop(0,'#ffc0cb');g.addColorStop(1,'#ff8da1')}else{g.addColorStop(0,'#ff1e1e');g.addColorStop(.65,'#cc0011');g.addColorStop(1,'#7a0008')}
+    ctx.fillStyle=g;ctx.fill(new Path2D(petal?petalShape:leafShape));
+    if(!petal){ctx.strokeStyle='rgba(82,0,5,.65)';ctx.lineWidth=.9;ctx.lineCap='round';ctx.stroke(new Path2D(leafVeins))}
+   }else{ctx.fillStyle=petal?'#ffc0cb':'#cc0011';ctx.beginPath();ctx.ellipse(units/2,units/2,units*.27,units*.43,0,0,Math.PI*2);ctx.fill()}
+  }
+  ctx.restore();
  }
 }
 function removeStill(node,record){
@@ -158,7 +165,7 @@ export function syncStillWeather(visible,active,{scrolling=false}={}){
    // Render the actual cinematic algorithm once, using a fixed seed.
    const draw=atmospheric.has(k)&&createCinematicWeather({append(c){temporary=c}},k,sw,sh,{random,dpr:1,light});
    if(draw&&temporary){draw(0);ctx.globalAlpha=light?.68:1;ctx.drawImage(temporary,0,0,sw,sh);ctx.globalAlpha=1;temporary.width=0;temporary.height=0}
-   else{ctx.save();ctx.globalAlpha=light?.65:1;legacyStill(ctx,k,sw,sh,random);ctx.restore()}
+   else{ctx.save();ctx.globalAlpha=light?.65:1;if(['sun','fog','frost','fireflies','embers','vhs'].includes(k)){legacyStill(ctx,k,sw,sh,random)}else{ctx.scale(sw/w,sh/height);legacyStill(ctx,k,w,height,random)}ctx.restore()}
   }
   h.append(canvas);h.setAttribute('data-weather-still','true');stillframes.set(h,{canvas,key});
  }
@@ -183,10 +190,33 @@ function atmosphereParticles(layer,k){
 }
 const mq=matchMedia('(prefers-reduced-motion: reduce)');mq.addEventListener('change',attach);document.addEventListener('visibilitychange',()=>{attach();if(document.hidden)syncStillWeather([],null)});
 new MutationObserver(attach).observe(document.body,{attributes:true,attributeFilter:['data-weather-effects','data-motion','data-reading','data-theme']});
-function particles(layer,k){const fragment=document.createDocumentFragment(),count=k==='starfall'?8:k==='snow'?22:6;for(let i=0;i<count;i++){if(k==='starfall'){            const star = document.createElement('span');
+
+// Original ST Weather particle distributions, adapted to a clipped scene header.
+// Full-screen reference uses the original mobile/desktop counts. Square-root
+// scaling retains readable depth in a short header without full-screen cost.
+export function legacyWeatherTuning(k,w,h,viewportWidth=globalThis.innerWidth||w,viewportHeight=globalThis.innerHeight||h){
+ const mobile=viewportWidth<=768,vw=Math.max(1,viewportWidth),vh=Math.max(1,viewportHeight);
+ const area=Math.max(0,Math.min(1,w*h/(vw*vh))),density=Math.sqrt(area);
+ const source={snow:mobile?110:200,rain:mobile?120:220,petals:35,leaves:30,starfall:mobile?16:28,embers:mobile?55:95,fireflies:85,sun:30,fog:16,frost:mobile?30:46};
+ const limits={snow:[24,90],rain:[24,96],petals:[7,26],leaves:[7,24],starfall:[5,20],embers:[16,48],fireflies:[12,56],sun:[10,26],fog:[8,16],frost:[12,34]};
+ const [lo,hi]=limits[k]||[1,1],count=Math.min(hi,Math.max(lo,Math.round((source[k]||1)*density)));
+ return {count,density,travelScale:Math.min(1,Math.max(.05,(h+24)/(vh*1.05))),referenceWidth:Math.min(vw,w)};
+}
+function fallProfile(k,w,h,random,tune=legacyWeatherTuning(k,w,h)){
+ const duration=(10+random()*20)*tune.travelScale;
+ if(k==='snow'){
+  return {x:random()*100,drift:(random()*2-1)*tune.referenceWidth*tune.travelScale,size:Math.max(.15,5*random()),alpha:random(),duration:Math.max(.65,duration),phase:random()};
+ }
+ if(k==='rain'){
+  const speed=.5+random();return {x:Math.floor(random()*100),alpha:random(),duration:Math.max(.18,2*speed*tune.travelScale),phase:random(),size:2};
+ }
+ return {x:random()*100,duration:Math.max(.65,duration),phase:random()};
+}
+
+function particles(layer,k,w,h){const fragment=document.createDocumentFragment(),tune=legacyWeatherTuning(k,w,h),count=k==='petals'?Math.min(26,Math.max(7,Math.round((20+Math.random()*29)*tune.density))):tune.count;for(let i=0;i<count;i++){if(k==='starfall'){            const star = document.createElement('span');
             star.className = 'st-starfall-particle';
 
-            const duration = 6.5 + Math.random() * 6;
+            const duration = Math.max(.65,(6.5 + Math.random() * 6)*tune.travelScale);
 
             star.style.setProperty(
                 '--star-x',
@@ -222,32 +252,40 @@ function particles(layer,k){const fragment=document.createDocumentFragment(),cou
             );
 
 
- fragment.append(star)}else{const p=document.createElement('span');p.className=k==='petals'?'petal':k==='leaves'?'leaf':'snowflake';p.style.left=Math.random()*100+'%';p.style.animationDuration=(10+Math.random()*20)+'s';p.style.animationDelay=(-Math.random()*25)+'s';if(k==='snow'){p.style.setProperty('--snow-drift',(Math.random()*60-30)+'px');p.style.setProperty('--snow-size',(1+Math.random()*4)+'px');p.style.opacity=Math.random()}fragment.append(p)}}layer.append(fragment)}
-function canvasEffect(layer,k,width,height){const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;layer.append(canvas);const ctx=canvas.getContext('2d');if(!ctx)return;let draw;
+ fragment.append(star)}else{
+ const p=document.createElement('span'),f=fallProfile(k,w,h,Math.random,tune);
+ p.className=k==='petals'?'petal':k==='leaves'?'leaf':k==='rain'?'rain__drop':'snowflake';
+ p.style.left=f.x+'%';p.style.animationDuration=f.duration+'s';p.style.animationDelay=(-f.phase*f.duration)+'s';
+ if(k==='snow'){p.style.setProperty('--snow-drift',f.drift+'px');p.style.setProperty('--snow-size',f.size+'px');p.style.opacity=f.alpha}
+ if(k==='rain'){p.style.setProperty('--rain-alpha',f.alpha);p.style.opacity=f.alpha}
+ fragment.append(p)
+ }}layer.append(fragment)}
+
+function canvasEffect(layer,k,width,height,{random=Math.random,staticFrame=false}={}){const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;layer.append(canvas);const ctx=canvas.getContext('2d');if(!ctx)return;let draw,step=1;const tune=legacyWeatherTuning(k,width,height);
  if(k==='embers'){const eCanvas=canvas,eCtx=ctx;
      class EmberParticle {
         constructor(startAnywhere = false) {
             this.reset(startAnywhere);
         }
         reset(startAnywhere = false) {
-            this.x = Math.random() * eCanvas.width;
-            this.y = startAnywhere ? Math.random() * eCanvas.height : eCanvas.height + 10 + Math.random() * 40;
-            this.isAsh = Math.random() < 0.35;
-            this.size = this.isAsh ? (1.5 + Math.random() * 2.2) : (1.0 + Math.random() * 2.2);
-            this.vy = -(0.3 + Math.random() * 0.65);
-            this.vx = (Math.random() - 0.5) * 0.4;
-            this.swaySpeed = 0.01 + Math.random() * 0.025;
-            this.swayAmp = 0.25 + Math.random() * 0.55;
-            this.phase = Math.random() * Math.PI * 2;
+            this.x = random() * eCanvas.width;
+            this.y = startAnywhere ? random() * eCanvas.height : eCanvas.height + 10 + random() * 40;
+            this.isAsh = random() < 0.35;
+            this.size = this.isAsh ? (1.5 + random() * 2.2) : (1.0 + random() * 2.2);
+            this.vy = -(0.3 + random() * 0.65);
+            this.vx = (random() - 0.5) * 0.4;
+            this.swaySpeed = 0.01 + random() * 0.025;
+            this.swayAmp = 0.25 + random() * 0.55;
+            this.phase = random() * Math.PI * 2;
             this.age = 0;
-            this.maxLife = 350 + Math.random() * 450;
-            this.hue = Math.round(12 + Math.random() * 32);
+            this.maxLife = 350 + random() * 450;
+            this.hue = Math.round(12 + random() * 32);
         }
         update() {
-            this.age++;
-            this.phase += this.swaySpeed;
-            this.x += this.vx + Math.sin(this.phase) * this.swayAmp;
-            this.y += this.vy;
+            this.age+=step;
+            this.phase += this.swaySpeed*step;
+            this.x += (this.vx + Math.sin(this.phase) * this.swayAmp)*step;
+            this.y += this.vy*step;
 
             if (this.age >= this.maxLife || this.y < -20 || this.x < -20 || this.x > eCanvas.width + 20) {
                 this.reset(false);
@@ -278,24 +316,24 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
     }
 
 
- const list=Array.from({length:16},()=>new EmberParticle(true));for(const p of list)p.age=50+Math.random()*100;
+ const list=Array.from({length:tune.count},()=>new EmberParticle(true));for(const p of list)p.age=50+random()*100;
  draw=()=>{eCtx.clearRect(0,0,width,height);const hearthGrad=eCtx.createLinearGradient(0,height,0,height*.72);hearthGrad.addColorStop(0,'rgba(255, 65, 10, 0.10)');hearthGrad.addColorStop(1,'rgba(255, 65, 10, 0)');eCtx.fillStyle=hearthGrad;eCtx.fillRect(0,height*.72,width,height*.28);for(const p of list){p.update();p.draw()}}}
  else if(k==='fireflies'){const firefliesCanvas=canvas,fCtx=ctx;
      class Firefly {
         constructor() {
-            this.x = Math.random() * firefliesCanvas.width;
-            this.y = Math.random() * firefliesCanvas.height;
-            this.s = 1.2 + Math.random() * 1.6;
-            this.ang = Math.random() * 2 * Math.PI;
-            this.v = 0.08 + Math.random() * 0.2;
+            this.x = random() * firefliesCanvas.width;
+            this.y = random() * firefliesCanvas.height;
+            this.s = 1.2 + random() * 1.6;
+            this.ang = random() * 2 * Math.PI;
+            this.v = 0.08 + random() * 0.2;
             this.age = 0;
-            this.maxLife = 400 + Math.random() * 600;
+            this.maxLife = 400 + random() * 600;
         }
         move() {
-            this.x += this.v * Math.cos(this.ang);
-            this.y += this.v * Math.sin(this.ang);
-            this.ang += (Math.random() * 6 - 3) * Math.PI / 180;
-            this.age++;
+            this.x += this.v * Math.cos(this.ang)*step;
+            this.y += this.v * Math.sin(this.ang)*step;
+            this.ang += (random() * 6 - 3) * Math.PI / 180*Math.sqrt(step);
+            this.age+=step;
         }
         show() {
             let alpha = 0.85;
@@ -317,7 +355,7 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
     }
 
 
- let list=Array.from({length:10},()=>new Firefly());for(const p of list)p.age=80+Math.random()*100;
+ let list=Array.from({length:tune.count},()=>new Firefly());for(const p of list)p.age=80+random()*100;
  draw=()=>{fCtx.clearRect(0,0,width,height);list=list.map(p=>{p.move();p.show();return p.age>=p.maxLife||p.x<-10||p.x>width+10||p.y<-10||p.y>height+10?new Firefly():p})}}
  else if(k==='sun'){const rCanvas=canvas,rCtx=ctx,osCtx=ctx;
      function wave(t, a) {
@@ -331,18 +369,18 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
             this.init();
         }
         init() {
-            this.velocity = 0.07 - Math.random() * 0.14;
-            this.len = rCanvas.height / 2 + Math.random() * (rCanvas.height / 2);
-            this.start = { x: Math.random() * (rCanvas.width + 100) - 50, y: 0 };
+            this.velocity = 0.07 - random() * 0.14;
+            this.len = rCanvas.height / 2 + random() * (rCanvas.height / 2);
+            this.start = { x: random() * (rCanvas.width + 100) - 50, y: 0 };
             this.end = {
                 x: this.start.x + this.len * Math.cos(this.angle),
                 y: this.start.y + this.len * Math.sin(this.angle)
             };
-            this.ttl = 400 + Math.random() * 500;
+            this.ttl = 400 + random() * 500;
             this.life = 0;
-            this.width = 0.5 + Math.random() * 4;
-            this.hue = Math.round(45 + Math.random() * 15).toString();
-            this.saturation = Math.round(20 + Math.random() * 40).toString();
+            this.width = 0.5 + random() * 4;
+            this.hue = Math.round(45 + random() * 15).toString();
+            this.saturation = Math.round(20 + random() * 40).toString();
         }
         color() {
             const alpha = wave(this.life, this.ttl) * 0.0016;
@@ -364,30 +402,30 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
         }
         update() {
             if (this.life > this.ttl) this.init();
-            this.life++;
-            this.start.x += this.velocity;
-            this.end.x += this.velocity;
+            this.life+=step;
+            this.start.x += this.velocity*step;
+            this.end.x += this.velocity*step;
         }
     }
 
 
- const list=Array.from({length:10},()=>new Ray());for(const p of list)p.life=p.ttl*Math.random();draw=()=>{ctx.clearRect(0,0,width,height);ctx.shadowBlur=12;ctx.shadowColor='white';ctx.globalCompositeOperation='lighter';for(const p of list){p.update();p.draw()}}}
- else if(k==='fog'){const fogCanvas=canvas,fogCtx=ctx;smokeSprites??=[12.3,45.8,78.1,109.4].map(seed=>createSmokeSprite(96,seed));
+ const list=Array.from({length:tune.count},()=>new Ray());for(const p of list)p.life=p.ttl*random();draw=()=>{ctx.clearRect(0,0,width,height);ctx.shadowBlur=30;ctx.shadowColor='white';ctx.globalCompositeOperation='lighter';for(const p of list){p.update();p.draw()}}}
+ else if(k==='fog'){const fogCanvas=canvas,fogCtx=ctx;smokeSprites??=[12.3,45.8,78.1,109.4].map(seed=>createSmokeSprite(256,seed));
      class SmokeCloud {
         constructor() {
-            this.sprite = smokeSprites[Math.floor(Math.random() * smokeSprites.length)];
-            this.w = width * (0.45 + Math.random() * 0.45);
-            this.h = height * (0.35 + Math.random() * 0.40);
-            this.x = Math.random() * (width + this.w) - this.w * 0.5;
-            this.y = height * (0.25 + Math.random() * 0.65) - this.h * 0.5;
-            this.vx = -(0.12 + Math.random() * 0.22);
-            this.opacity = 0.22 + Math.random() * 0.22;
+            this.sprite = smokeSprites[Math.floor(random() * smokeSprites.length)];
+            this.w = width * (0.45 + random() * 0.45);
+            this.h = height * (0.35 + random() * 0.40);
+            this.x = random() * (width + this.w) - this.w * 0.5;
+            this.y = height * (0.25 + random() * 0.65) - this.h * 0.5;
+            this.vx = -(0.12 + random() * 0.22);
+            this.opacity = 0.22 + random() * 0.22;
         }
         update() {
-            this.x += this.vx;
+            this.x += this.vx*step;
             if (this.x + this.w < -50) {
                 this.x = fogCanvas.width + 50;
-                this.y = fogCanvas.height * (0.25 + Math.random() * 0.65) - this.h * 0.5;
+                this.y = fogCanvas.height * (0.25 + random() * 0.65) - this.h * 0.5;
             }
         }
         draw() {
@@ -399,7 +437,7 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
     }
 
 
- const list=Array.from({length:8},()=>new SmokeCloud());draw=()=>{ctx.clearRect(0,0,width,height);for(const p of list){p.update();p.draw()}}}
+ const list=Array.from({length:tune.count},()=>new SmokeCloud());draw=()=>{ctx.clearRect(0,0,width,height);for(const p of list){p.update();p.draw()}}}
  else if(k==='frost'){const frostCanvas=canvas,frostContext=ctx;
      function createFrostRandom(seed) {
         return () => {
@@ -428,7 +466,7 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
         const h = height;
 
         const scale = Math.min(
-            window.devicePixelRatio || 1,
+            staticFrame?1:window.devicePixelRatio || 1,
             1.25
         );
 
@@ -680,7 +718,14 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
     }
 
 
- drawSilverFrost();for(let i=0;i<8;i++){const p=document.createElement('span');p.className='st-frost-glint';const corner=i%4;p.style.left=(corner%2?85+Math.random()*12:3+Math.random()*12)+'%';p.style.top=(corner>=2?85+Math.random()*12:3+Math.random()*12)+'%';p.style.setProperty('--glint-size',(1.2+Math.random()*1.8)+'px');p.style.setProperty('--glint-duration',(3.5+Math.random()*5.5)+'s');p.style.setProperty('--glint-delay',(-Math.random()*12)+'s');p.style.setProperty('--glint-scale',(.7+Math.random()*.65));layer.append(p)}return}
+ drawSilverFrost();if(!staticFrame)for(let i=0;i<tune.count;i++){
+ const p=document.createElement('span');p.className='st-frost-glint';const corner=i%4,horizontal=random()<.58;
+ const dx=horizontal?8+random()*Math.min(145,width*.32):4+random()*Math.min(34,width*.15);
+ const dy=horizontal?4+random()*Math.min(95,height*.13):8+random()*Math.min(175,height*.20);
+ p.style.left=((corner%2?width-dx:dx)/width*100)+'%';p.style.top=((corner>=2?height-dy:dy)/height*100)+'%';
+ p.style.setProperty('--glint-size',(1.2+random()*1.8)+'px');p.style.setProperty('--glint-duration',(3.5+random()*5.5)+'s');p.style.setProperty('--glint-delay',(-random()*12)+'s');p.style.setProperty('--glint-scale',(.7+random()*.65));layer.append(p)
+ }return}
+
  else if(k==='vhs'){const vhsCanvas=canvas,vhsCtx=ctx;let vhsTime=0;
      const grainCanvas = document.createElement('canvas');
     grainCanvas.width = 128;
@@ -696,8 +741,8 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
                 grainData.data[i + 1] = 0;
                 grainData.data[i + 2] = 0;
                 grainData.data[i + 3] = 28;
-            } else if (Math.random() < 0.28) {
-                const val = Math.random() * 255;
+            } else if (random() < 0.28) {
+                const val = random() * 255;
                 grainData.data[i] = val;
                 grainData.data[i + 1] = val * 0.95;
                 grainData.data[i + 2] = val * 0.85;
@@ -712,7 +757,7 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
  draw=()=>{        const w = vhsCanvas.width;
         const h = vhsCanvas.height;
         vhsCtx.clearRect(0, 0, w, h);
-        vhsTime += 0.033;
+        vhsTime += step/60;
 
         const pulse = Math.sin(vhsTime * 1.2) * 0.03 + Math.sin(vhsTime * 3.7) * 0.015;
         const radGrad = vhsCtx.createRadialGradient(w * 0.5, h * 0.5, h * 0.15, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
@@ -732,15 +777,15 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
         vhsCtx.fillStyle = trackGrad;
         vhsCtx.fillRect(0, trackY - 70, w, 140);
 
-        if (Math.random() < 0.15) {
-            const scratchX = Math.random() * w;
-            vhsCtx.fillStyle = `rgba(255, 235, 205, ${0.04 + Math.random() * 0.05})`;
+        if (random() < 0.15) {
+            const scratchX = random() * w;
+            vhsCtx.fillStyle = `rgba(255, 235, 205, ${0.04 + random() * 0.05})`;
             vhsCtx.fillRect(scratchX, 0, 1, h);
         }
 
         if (vhsPattern) {
-            const ox = Math.floor(Math.random() * 128);
-            const oy = Math.floor((vhsTime * 8) % 4) + Math.floor(Math.random() * 32) * 4;
+            const ox = Math.floor(random() * 128);
+            const oy = Math.floor((vhsTime * 8) % 4) + Math.floor(random() * 32) * 4;
             vhsCtx.save();
             vhsCtx.translate(ox, oy);
             vhsCtx.fillStyle = vhsPattern;
@@ -749,5 +794,6 @@ function canvasEffect(layer,k,width,height){const canvas=document.createElement(
         }
 
 }}
- return draw;
+ if(!draw)return;
+ let last=null;return (now=performance.now())=>{step=staticFrame?0:last===null?1:Math.min(6,Math.max(0,(now-last)/1000*60));last=now;draw()};
 }
