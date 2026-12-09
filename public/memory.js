@@ -14,6 +14,7 @@ function note(host,t){host.append(el('p','panel-note',t))}
 function lazyNote(host,t){let loaded=false;const render=()=>{if(!loaded&&host.open){loaded=true;note(host,t);host.removeEventListener('toggle',render)}};host.addEventListener('toggle',render);render()}
 function download(data){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='starlight-memory.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 let sharedSettingsQueue=Promise.resolve();
+const offeredEvidence=new Set();
 const offeredMemoryJobs=new Set();
 const completeJob=j=>j?.status==='ready'&&!!j.text?.trim()&&['stop','STOP','end_turn','stop_sequence','done'].includes(j.finish);
 export function mountMemory(parent,mode){
@@ -135,7 +136,7 @@ export function mountMemory(parent,mode){
  function paint(data,jobState){
   const s=data.memory;body.replaceChildren();note(body,story.title+' · '+data.messages+' сообщений · ревизия '+data.revision);if(mode==='summary'){renderSummary(data,s);return}
   if(data.migrationMemory){const m=data.migrationMemory,d=details(body,'✧ Migration · '+(m.state==='review'?'память восстановлена':'память отложена'));note(d,'Тома: '+(m.imported??0)+' · пропущено: '+(m.skipped??0)+' · кандидаты Evidence: '+(m.evidenceCandidates??0));note(d,'Эпохи: '+(m.epochsImported??0)+' · пропущено: '+(m.epochsSkipped??0));note(d,m.reason);for(const v of m.volumeIssues??[])note(d,'Том #'+(v.from??'?')+'–'+(v.to??'?')+' · '+v.reason);for(const e of m.epochIssues??[])note(d,'Эпоха #'+e.index+' · '+e.reason);if(m.evidenceDeferred)note(d,'Не преобразовано: '+Object.entries(m.evidenceDeferred).map(([k,v])=>k+' '+v).join(' · '));note(d,'Исходный экспорт сохранён. Проверь память перед включением.');}
-  const isBook=mode==='palimpest';let shared=null,settings,automation=null,volumeControls=null,quickVolume=null,epochOffer=null;
+  const isBook=mode==='palimpest';let shared=null,settings,automation=null,volumeControls=null,quickVolume=null,epochOffer=null,evidenceOffer=null;
   if(isBook){
    settings=section(body,'✧ Источник памяти');const source=select(settings,'Режим',[['off','Выключена'],['chronicle','Chronicle'],['palimpest','Palimpest']],s.mode),recent=field(settings,'Защищённые последние сообщения',s.recent,'number'),budget=field(settings,'Бюджет памяти (оценка)',s.budget,'number');
    button(settings,'Сохранить настройки',()=>action({type:'settings',mode:source.value,recent:Number(recent.value),budget:Number(budget.value)})());
@@ -177,6 +178,7 @@ export function mountMemory(parent,mode){
    button(eternal,'Inspect current recall',run(async()=>{const r=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:story.id,revision:story.revision})});const v=await r.json();if(!r.ok)throw Error(v.error||'Preview failed');const d=v.memory?.stable;status.textContent=d?'Epochs: '+(d.epochs??0)+' · epoch savings ≈ '+(d.epochSavings??0)+' · Stable: '+d.stable+' · full: '+d.full+' · protected: '+d.protectedFull+' · recalled: '+(d.included??0)+' · Linguistica: '+(d.linguistic?.state??'not requested')+' · '+d.recall.map(x=>x.volume.slice(0,8)+': '+x.status+' ('+x.score+')').join(' · '):'No Stable Memory projection'}));
    mountLinguisticInstall(eternal);
    const nav=details(eternal,'✧ Astral Index · Semantic Navigator'),navQuery=field(nav,'Search memory by meaning','','textarea'),navScope=select(nav,'Narrative scope',[['all','All scopes'],['current','Current timeline'],['flashback','Flashback'],['dream','Dream'],['meanwhile','Meanwhile'],['interlude','Interlude'],['alternate','Alternate'],['unknown','Unclassified volume excerpts']],'all');
+   const navCategory=select(nav,'Verified record category',[['all','All records / passages'],...['event','relationship','obligation','object','secret','world','location','time','weather','atmosphere','scene','condition','other'].map(x=>[x,x])],'all');
    navQuery.rows=2;navQuery.maxLength=4000;navQuery.placeholder='A familiar gesture, a lost object, a promise…';
    note(nav,'Local read-only search of approved facts and source-validated volumes. A → B: trust searches explicitly reviewed relationship direction or matching reviewed emotional search hints, with unique confirmed names. Unclassified excerpts are not assumed to be current events. HIDDEN results are author-only; no NPC knowledge is granted.');
    const indexStatus=el('p','panel-note','✧ Astral Index · local cache builds on search; server verifies results'),navResults=el('div','navigator-results');nav.append(indexStatus,navResults);
@@ -184,8 +186,9 @@ export function mountMemory(parent,mode){
     if(!navQuery.value.trim())throw Error('Enter a memory query');const expected={...story};navResults.replaceChildren();note(navResults,'Searching local memory…');
     const query=navQuery.value;indexStatus.textContent='✧ Astral Index · synchronizing local cache…';
     browserAstralIndex(expected.id,s.volumes,data.volumeSignatures,query).then(x=>{if(same()&&indexStatus.isConnected&&navQuery.value===query)indexStatus.textContent='✧ IndexedDB · '+x.total+' passages · '+x.reused+' reused / '+x.built+' rebuilt · '+x.matched+' local lexical candidates (server verified separately)'}).catch(()=>{if(indexStatus.isConnected)indexStatus.textContent='✧ Local cache unavailable · server search remains available'});
-    const r=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:expected.id,revision:expected.revision,navigatorQuery:navQuery.value,navigatorScope:navScope.value})});const v=await r.json();if(!r.ok)throw Error(v.error||'Navigator failed');if(!same()||!navResults.isConnected||currentStory()?.revision!==expected.revision)return;
+    const r=await fetch('/api/spectrum/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({story:expected.id,revision:expected.revision,navigatorQuery:navQuery.value,navigatorScope:navScope.value,navigatorCategory:navCategory.value})});const v=await r.json();if(!r.ok)throw Error(v.error||'Navigator failed');if(!same()||!navResults.isConnected||currentStory()?.revision!==expected.revision)return;
     const d=v.navigator;if(!d)throw Error('Navigator unavailable');navResults.replaceChildren();note(navResults,(d.hits?.length??0)+' matches · '+(d.scanned??0)+' records searched · '+(d.mnemonicMatches??0)+' mnemonic matches · '+(d.linguistic?.state??'core only')+(d.partial?' · bounded shortlist / partial search':'')+(d.archiveIssues?.length?' · '+d.archiveIssues.length+' invalid or protected volumes omitted':'')+(d.astral?' · Astral Index: '+d.astral.reused+' reused / '+d.astral.built+' rebuilt · '+d.astral.shortlisted+'/'+d.astral.total+' passages shortlisted':''));
+    if(d.factIndex)note(navResults,'✧ Evidence index · '+Object.entries(d.factIndex.categories).map(([k,v])=>k+' '+v).join(' · ')+' · '+d.factIndex.directions+' directions · '+d.factIndex.links+' reviewed links · '+(d.factIndex.reused?'cached':'rebuilt'));
     if(d.blocked)note(navResults,(d.notes??[]).join(' · '));if(d.direction==='ambiguous or unknown identity')note(navResults,'Direction not resolved: use unique, confirmed names.');
     const cards=new Map(),hits=d.hits??[];
     function go(number){if(!same()||currentStory()?.revision!==expected.revision){status.textContent='Story changed; repeat search';return}const n=document.getElementById('number'),j=document.getElementById('jump');if(!n||!j||j.disabled)return;n.value=String(number);dialog?.close();j.click()}
@@ -204,9 +207,10 @@ export function mountMemory(parent,mode){
     if(d.hierarchy?.issues?.length)note(navResults,'Ambiguous epoch membership · '+d.hierarchy.issues.length+' volumes shown without epoch grouping');
    }));nav.insertBefore(search,navResults);navQuery.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();search.click()}});
    const evidenceToggles=details(settings,'✧ Genesis · Anima settings'),gEnabled=field(evidenceToggles,'Genesis · постоянные факты',global?.genesisEnabled!==false,'checkbox'),aEnabled=field(evidenceToggles,'Anima · состояние сцены',global?.animaEnabled!==false,'checkbox');
-   note(evidenceToggles,'Shared and auto-saved. Only reviewed evidence enters the prompt. No automatic extraction or API charges. Explicit Summary-only mode pauses both modules for that story.');
-   const collectSettings=()=>({genesisEnabled:gEnabled.checked,animaEnabled:aEnabled.checked,autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
-   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen,gEnabled,aEnabled];
+   const autoEvidence=field(evidenceToggles,'Extract Genesis / Anima after completed volume',global?.autoExtractEvidence!==false,'checkbox');
+   note(evidenceToggles,'Shared and auto-saved. Extraction may use an extra API request; only reviewed records enter the prompt. Summary-only pauses evidence.');
+   const collectSettings=()=>({autoExtractEvidence:autoEvidence.checked,genesisEnabled:gEnabled.checked,animaEnabled:aEnabled.checked,autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
+   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen,gEnabled,aEnabled,autoEvidence];
    chronicleFields=[enabled,...editFields];
    let revision=settingsScope.revision,saved=global?JSON.stringify(collectSettings()):null,timer=null;
    const initial=JSON.stringify(collectSettings());
@@ -283,6 +287,17 @@ export function mountMemory(parent,mode){
    const evidence=details(body,'✧ Genesis · Anima · Evidence');
    note(evidence,'Genesis / Anima: '+(s.evidenceConfig?.genesis??(s.mode!=='off')?'Genesis on':'Genesis off')+' · '+(s.evidenceConfig?.anima??(s.mode!=='off')?'Anima on':'Anima off')+' · shared switches above.');
    note(evidence,'Модули независимы от архивных томов. Проверенная цитата подтверждает источник, а не автоматически истинность интерпретации. Только подтверждённые записи попадают в контекст.');
+   const plan=data.evidenceAutoPlan;
+   if(plan&&shared){
+    const extractNext=run(async()=>{
+     const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
+     if(automation.ask()&&!confirm('Извлечь Genesis и Anima из #'+plan.from+'–'+plan.to+'? Это отдельный API-запрос. Факты не будут утверждены автоматически.'))return;
+     const expected={...story};streamController=new AbortController();status.textContent='✧ Genesis / Anima · извлечение кандидатов…';
+     try{const r=await fetch('/api/evidence/extract',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({story:expected.id,revision:expected.revision,automatic:true,signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),prompt:'',mnemonic:true,connection})});const v=await r.json();if(!r.ok)throw Error(v.error||'Evidence extraction failed');if(!same()||currentStory()?.revision!==expected.revision)return;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent='✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{streamController=null}
+    });
+    const quick=button(evidence,'✦ Extract from latest approved volume · #'+plan.from+'–'+plan.to,extractNext);
+    if(data.chronicleSettings?.settings?.autoExtractEvidence!==false)evidenceOffer={id:plan.signature,button:quick};
+   }
    const extract=details(evidence,'✦ Извлечь кандидатов · независимая модель');
    const key='starlight-evidence-profile:'+story.id;let pref={};try{pref=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
    const xKind=select(extract,'Модуль извлечения',[['both','Genesis + Anima'],['genesis','Genesis'],['anima','Anima']],'both');
@@ -346,6 +361,8 @@ export function mountMemory(parent,mode){
   button(body,'Экспорт памяти JSON',()=>download(data));
   // Once per frozen draft, after the panel has rendered and the prior action has released its lock.
   if(!isBook&&s.mode==='chronicle'&&!jobState?.job&&!jobState?.busy&&!jobState?.error){
+   const evidenceKey=evidenceOffer?story.id+':'+evidenceOffer.id:null;
+   if(evidenceOffer&&!offeredEvidence.has(evidenceKey)){const offer=evidenceOffer;setTimeout(()=>{if(!same()||busy||!offer.button.isConnected||offeredEvidence.has(evidenceKey))return;offeredEvidence.add(evidenceKey);offer.button.click()},50);return}
    const next=s.draft&&!s.draft.generationJob&&s.chronicleStatus?.state!=='stale-draft'&&automation?.generate('chronicle')?{id:s.draft.id,controls:volumeControls}:!s.draft&&automation?.generate('epoch')?epochOffer:null;
    if(next?.controls?.start&&!next.controls.start.disabled){const key=story.id+':'+next.id;setTimeout(()=>{if(!same()||busy||!next.controls.start.isConnected||next.controls.start.disabled||offeredMemoryJobs.has(key))return;offeredMemoryJobs.add(key);next.controls.start.click()},50)}
   }

@@ -45,7 +45,7 @@ const quickReplies=createQuickReplyStore(root);
 const backups=createBackupManager(selection,root);
 const drafts=createDraftStore(root),draftScope=createHash('sha256').update(root).digest('hex');
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
-const sceneFinder=createSceneFinder(narrative),luminance=createLuminance(root,narrative);
+const sceneFinder=createSceneFinder(narrative,root),luminance=createLuminance(root,narrative);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
 const promptTokenizer=createIsolatedTokenizer();let promptCounting=false;
