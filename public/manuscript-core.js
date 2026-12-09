@@ -8,6 +8,22 @@ export function headerStarfall(value){
  const s=displaySpaces(value).normalize('NFC').toLowerCase().slice(0,1000);
  return s.split(/[·;,\n]/u).some(part=>!/(?:^|\s)(?:без|нет|no|without|not)\s+(?:[а-яёa-z]+\s+){0,2}(?:зв[её]зд|метеор|star|meteor)/iu.test(part)&&/(?:зв[её]здопад[а-яё]*|метеорн[а-яё]*\s+(?:дожд[а-яё]*|поток[а-яё]*)|падающ[а-яё]*\s+зв[её]зд[а-яё]*|зв[её]здн[а-яё]*\s+неб[а-яё]*|млечн[а-яё]*\s+пут[а-яё]*|космическ[а-яё]*\s+пыл[а-яё]*|\bstarfall\b|\bshooting stars?\b|\bfalling stars?\b|\bmeteor showers?\b|\bmeteor showers?\b|\b(?:starlit|starry) sk(?:y|ies)\b|\bcosmic dust\b|\bmilky way\b|🌠)/iu.test(part))
 }
+// A sun icon is not evidence of visible sunlight when the text says otherwise.
+const solarAbsent=[
+ /(?:^|[^\p{L}])(?:после\s+заката|до\s+восхода|послезакатн[а-яё]*|предрассветн[а-яё]*|after sunset|before sunrise|pre-dawn|predawn)(?![\p{L}])/iu,
+ /(?:^|[^\p{L}])(?:без|нет|ни|no|without|not)\s+(?:[\p{L}-]+\s+){0,3}(?:солнц[аеуы]|солнечн[а-яё]*\s+(?:луч[а-яё]*|свет[а-яё]*)|луч[а-яё]*\s+солнца|sun(?:light|beams?|rays?)?)(?![\p{L}])/iu,
+ /(?:^|[^\p{L}])(?:солнц[ае]|солнечн[а-яё]*\s+(?:луч[а-яё]*|свет[а-яё]*)|луч[а-яё]*\s+солнца|sun(?:light|beams?|rays?)?)(?![\p{L}])\s+(?:[\p{L}-]+\s+){0,3}(?:село|зашло|закатилось|скрыл[а-яё]*|скрыт[а-яё]*|спрятал[а-яё]*|спрятан[а-яё]*|исчез[а-яё]*|погас[а-яё]*|померк[а-яё]*|не\s+(?:видно|виден|видны|взошло|светит|пробивает[а-яё]*|пробивается|достига[а-яё]*|проника[а-яё]*)|нет|set|gone\s+down|hidden|obscured|blocked|disappeared|not\s+(?:visible|shining|risen)|below\s+the\s+horizon)(?![\p{L}])/iu,
+ /(?:^|[^\p{L}])(?:село|зашло|скрылось|скрыто|спряталось|не\s+видно)\s+(?:[\p{L}-]+\s+){0,3}солнце(?![\p{L}])/iu,
+ /(?:^|[^\p{L}])(?:солнце\s+за\s+(?:(?:густ[а-яё]*|плотн[а-яё]*|тяж[её]л[а-яё]*)\s+)?(?:облаками|тучами|горизонтом)|sun\s+behind\s+(?:the\s+)?(?:clouds|horizon))(?![\p{L}])/iu
+];
+function solarState(value,{weather=false}={}){
+ const s=displaySpaces(value).normalize('NFC').slice(0,1000);
+ if(solarAbsent.some(re=>re.test(s)))return -1;
+ const explicit=/(?:^|[^\p{L}])(?:солнечно|солнечн[а-яё]*\s+(?:луч[а-яё]*|свет[а-яё]*|сияни[а-яё]*|блик[а-яё]*|день|погода|утро)|луч[а-яё]*\s+солнца|солнце\s+(?:светит|сияет|пригревает|взошло|восходит|пробивается|выглянуло|выглядывает)|sunny|sunlight|sunbeams?|sunrays?|sun rays?|golden rays|shafts of light|morning sun|sun\s+(?:shines|shining|rises|rose|breaks through))(?![\p{L}])/iu;
+ if(explicit.test(s))return 1;
+ if(weather&&(/(?:^|[^\p{L}])(?:солнце|солнца|sun)(?![\p{L}])/iu.test(s)||/[☀🌤⛅🌥]/u.test(s)))return 1;
+ return 0;
+}
 export function headerWeather(value){
  const s=displaySpaces(value).normalize('NFC').toLowerCase().slice(0,500).trim();
  if(!s||/^(?:[-—–]+|none|unknown|n\/a|нет|неизвестно)$/u.test(s))return '';
@@ -21,7 +37,7 @@ export function headerWeather(value){
  if(has(/^(?:сакур[а-яё]*|sakura)$/u))return 'petals';
  if(has(/^(?:листопад[а-яё]*|момидзи|momiji)$/u)||s.includes('🍁'))return 'leaves';
  if(has(/^(?:пепел|пепл[а-яё]*|угольк[а-яё]*|ember[s]?|ash)$/u))return 'embers';
- if(has(/^(?:солнечн[а-яё]*|sunbeam[s]?|sunlight|sunny)$/u)||s.includes('☀'))return 'sun';
+ if(solarState(s,{weather:true})===1)return 'sun';
  return '';
 }
 export function headerFields(s){
@@ -249,6 +265,9 @@ export function headerEffects(fields){
  const relevant=new Set(['weather','atmosphere','location','ambience','ambient','sensory_palette','senses','effect','effects']);
  const values=fields.filter(([k])=>relevant.has(k.toLowerCase())).flatMap(([,v])=>displaySpaces(v).slice(0,1000).split(/[·;,\n]/u)).map(v=>v.trim()).filter(v=>! /^(?:без|нет|no|without|not)\s+/iu.test(v));
  const weather=headerWeather(fields.find(([k])=>k.toLowerCase()==='weather')?.[1]);
+ const solarFields=fields.filter(([k])=>relevant.has(k.toLowerCase())&&k.toLowerCase()!=='location').map(([k,v])=>solarState(v,{weather:k.toLowerCase()==='weather'}));
+ const night=fields.some(([k,v])=>['time','time_of_day'].includes(k.toLowerCase())&&/(?:^|[^\p{L}])(?:ночь|полночь|night|midnight)(?![\p{L}])/iu.test(displaySpaces(v)));
+ const solar=!night&&!solarFields.includes(-1)&&solarFields.includes(1);
  const matches=k=>values.some(v=>atmospherePatterns[k]?.test(v));
  const old=k=>values.some(v=>originalWeatherRegex[k]?.test(v));
  const out=[];const add=k=>{if(k&&!out.includes(k)&&out.length<2)out.push(k)};
@@ -262,9 +281,9 @@ export function headerEffects(fields){
  if(specific)add(specific);
  const meteor=values.some(v=>/зв[её]здопад|метеорн[а-яё]*\s+(?:дожд|поток)|падающ[а-яё]*\s+зв[её]зд|starfall|shooting stars?|falling stars?|meteor shower|🌠/iu.test(v));
  if(meteor)add('starfall');
- if(weather&&!(weather==='rain'&&['tempest','rainveil'].some(k=>out.includes(k)))&&!(weather==='embers'&&matches('ashen'))&&!(weather==='starfall'&&matches('stars')&&!meteor)&&!(weather==='fog'&&['sirocco','ashen'].some(k=>out.includes(k))))add(weather);
+ if(weather&&(weather!=='sun'||solar)&&!(weather==='rain'&&['tempest','rainveil'].some(k=>out.includes(k)))&&!(weather==='embers'&&matches('ashen'))&&!(weather==='starfall'&&matches('stars')&&!meteor)&&!(weather==='fog'&&['sirocco','ashen'].some(k=>out.includes(k))))add(weather);
  for(const k of ['vesper','dust','arcana','rosarium','sylph','moonveil','stars','aurora','abyss','rainveil','tempest','ashen','sirocco'])if(matches(k)&&!(k==='rainveil'&&out.includes('tempest'))&&!(k==='vesper'&&out.includes('embers')))add(k);
- for(const k of ['leaves','petals','fireflies','sun','vhs'])if(old(k)&&!(k==='petals'&&out.includes('rosarium')))add(k);
+ for(const k of ['leaves','petals','fireflies','sun','vhs'])if((k==='sun'?solar:old(k))&&!(k==='petals'&&out.includes('rosarium')))add(k);
  if(!out.length&&values.some(headerStarfall))add('starfall');
  return out;
 }
