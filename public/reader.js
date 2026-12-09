@@ -434,7 +434,7 @@ function syncHeaderWeather(){
  syncStillWeather(visible.map(v=>v.h),next,{scrolling});
 }
 new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['data-weather-mode','data-weather-effects','data-motion','data-reading','data-theme']});
-document.addEventListener('visibilitychange',schedule);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);syncStillWeather([],null)}else schedule()});
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',schedule);
 
 function render(){
