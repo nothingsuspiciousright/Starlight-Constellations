@@ -99,3 +99,13 @@ test('Celestial Atmospherium layers are bounded and stop when motion is disabled
  await page.evaluate(()=>document.body.dataset.motion='on');
  await expect(h.locator('.original-weather-layer > .atmosphere-sublayer')).toHaveCount(2);
 });
+
+test('recap displays parenthesized backtick transitions as silver accents',async({page})=>{
+ await page.goto('/');
+ const mes="<ru>Тихо.</ru><en><details><summary>recap</summary>Eleven⠀hours⠀later⠀(`[TIMESKIP⠀-⠀ОДИННАДЦАТЬ⠀ЧАСОВ⠀СПУСТЯ]`,⠀`[DATE⠀CHANGE⠀-⠀ПЯТНИЦА,⠀5⠀СЕНТЯБРЯ⠀1890]`,⠀`[TIME⠀OF⠀DAY⠀CHANGE⠀-⠀УТРО]`),⠀at⠀09:18⠀in⠀the⠀Potions⠀Classroom⠀(`[LOCATION⠀CHANGE⠀-⠀ХОГВАРТС⠀·⠀КАБИНЕТ⠀ЗЕЛЬЕВАРЕНИЯ]`). Ordinary `x = [1, 2]`.</details></en>";
+ await page.locator('#file').setInputFiles({name:'recap-nested-transitions.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes,is_user:false}))});
+ const recap=page.locator('.message .manuscript-recap');await recap.locator('summary').click();
+ const chips=recap.locator('.st-recap-bracket');await expect(chips).toHaveText(["[TIMESKIP - ОДИННАДЦАТЬ ЧАСОВ СПУСТЯ]","[DATE CHANGE - ПЯТНИЦА, 5 СЕНТЯБРЯ 1890]","[TIME OF DAY CHANGE - УТРО]","[LOCATION CHANGE - ХОГВАРТС · КАБИНЕТ ЗЕЛЬЕВАРЕНИЯ]"]);
+ await expect(chips.first()).toHaveCSS('border-top-style','solid');await expect(recap.locator('code')).toHaveText('x = [1, 2]');
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect(page.locator('.message .body')).toHaveText(mes);
+});
