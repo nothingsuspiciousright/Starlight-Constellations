@@ -445,3 +445,20 @@ test('legacy choice text is readable without weakening provider outcome checks',
 test('legacy streaming text does not turn incomplete SSE into a successful answer',async()=>{
  await assert.rejects(requestCompletion(connection(config),[{role:'user',content:'Describe a garden.'}],100,signal(),()=>{},async()=>streamResponse([event({choices:[{text:'Partial'}]})])),/before completion/);
 });
+
+
+test('provider rejection remains authoritative if a later SSE event fails or changes finish reason',async()=>{
+ const cases=[
+  {protocol:'openai',frame:{choices:[{delta:{refusal:'Request declined'}}]},late:{choices:[{delta:{},finish_reason:'stop'}]},outcome:'structured_refusal'},
+  {protocol:'openai',frame:{choices:[{delta:{content:'Partial'},finish_reason:'content_filter'}]},late:{choices:[{delta:{},finish_reason:'stop'}]},outcome:'provider_block'},
+  {protocol:'gemini',frame:{candidates:[{content:{parts:[{text:'Partial'}]},finishReason:'SAFETY'}]},late:{candidates:[{finishReason:'STOP'}]},outcome:'provider_block'},
+  {protocol:'anthropic',frame:{type:'message_delta',delta:{stop_reason:'refusal'}},late:{type:'message_delta',delta:{stop_reason:'end_turn'}},outcome:'provider_block'}
+ ];
+ const {recoverableInterruption}=await import('../lib/recovery-vault.js');
+ for(const {protocol,frame,late,outcome} of cases){
+  const c={...connection(config),protocol,params:{}};
+  for(const tail of ['data: not-json\n\n',event({error:{message:'Gateway failure'}}),event(late)+'data: [DONE]\n\n']){
+   await assert.rejects(requestCompletion(c,[{role:'user',content:'Describe a garden.'}],100,signal(),()=>{},async()=>streamResponse([event(frame),tail])),e=>e.providerOutcome===outcome&&!recoverableInterruption(e,signal()));
+  }
+ }
+});
