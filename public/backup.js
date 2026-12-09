@@ -106,8 +106,8 @@ async function applyCheckpoint(saved,before,actions,scope,progress){
  restoreBrowser(saved.browser,scope);
 }
 export function mountSettingsCheckpoint(parent,actions){
- const root=el('section','panel-card settings-checkpoint'),status=el('p','panel-note'),bar=el('div','backup-controls');
- root.append(el('h3','','✧ Контрольная точка настроек'),el('p','panel-note','Локальный снимок активного чата: пресет, Regex, модель, Prompt Engine, Chronicle, Summary и основные переключатели. Не откатывает сообщения и содержимое памяти. Ключи API и настройки защиты остаются текущими.'),bar,status);parent.append(root);status.setAttribute('role','status');
+ const root=el('details','panel-card settings-checkpoint'),summary=el('summary','checkpoint-summary','✧ Контрольная точка настроек'),body=el('div','checkpoint-body'),status=el('p','panel-note'),bar=el('div','backup-controls');
+ body.append(el('p','panel-note','Локальный снимок активного чата: пресет, Regex, модель, Prompt Engine, Chronicle, Summary и основные переключатели. Не откатывает сообщения и содержимое памяти. Ключи API и настройки защиты остаются текущими.'),bar,status);root.append(summary,body);root.open=false;parent.append(root);status.setAttribute('role','status');
  const scope=document.querySelector('meta[name="starlight-draft-scope"]')?.content;
  let busy=false,record=null,previous=null;
  const key=s=>scope+':'+s.id,storyNow=()=>{const s=actions.currentStory();if(!scope||!s||s.assistant)throw Error('Открой RP-чат');if(document.getElementById('narrative-send')?.disabled)throw Error('Заверши текущую операцию или генерацию');return s};
