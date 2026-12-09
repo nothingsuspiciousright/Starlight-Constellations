@@ -1199,7 +1199,10 @@ body[data-weather-effects="off"] .scene-header.header-weather-starfall::before,b
  box-sizing:border-box;min-height:44px;padding:3px 10px;gap:7px;
  align-items:center;flex-wrap:nowrap
 }
-#panel .panel-top>svg{width:23px;height:23px;flex:0 0 23px;opacity:.75}
+#panel .panel-top #panel-orbit-close{display:grid;place-items:center;flex:0 0 31px;width:31px;min-width:31px;height:37px;min-height:37px;margin:0 -4px;padding:0;border:0;background:transparent;box-shadow:none;color:var(--accent);cursor:pointer}
+#panel .panel-top #panel-orbit-close svg{width:23px;height:23px;opacity:.75;pointer-events:none;transition:opacity .15s,filter .15s}
+#panel .panel-top #panel-orbit-close:is(:hover,:active,:focus-visible){background:transparent;border:0;box-shadow:none}
+#panel .panel-top #panel-orbit-close:is(:hover,:active,:focus-visible) svg{opacity:1;filter:drop-shadow(0 0 4px currentColor)}
 #panel .panel-top>div{flex:1;min-width:0}
 #panel .panel-top #panel-kicker{display:none}
 #panel .panel-top h2,#narrative-dialog .panel-top h2{
@@ -1217,7 +1220,8 @@ body[data-weather-effects="off"] .scene-header.header-weather-starfall::before,b
 }
 @media(max-width:760px){
  #panel .panel-top,#narrative-dialog .panel-top{min-height:40px;padding:2px 8px;gap:6px}
- #panel .panel-top>svg{width:21px;height:21px;flex-basis:21px}
+ #panel .panel-top #panel-orbit-close{flex-basis:29px;width:29px;min-width:29px;height:36px;min-height:36px}
+ #panel .panel-top #panel-orbit-close svg{width:21px;height:21px}
  #panel .panel-top h2,#narrative-dialog .panel-top h2{font-size:15px}
  #panel .panel-top #panel-close,#narrative-dialog .panel-top #narrative-close{height:36px;min-height:36px}
 }
