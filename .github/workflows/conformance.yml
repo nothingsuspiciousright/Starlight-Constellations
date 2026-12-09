@@ -1,0 +1,49 @@
+name: Starlight Conformance Suite
+on:
+  workflow_dispatch:
+  push:
+    branches: ['fix/compatibility-audit']
+permissions:
+  contents: read
+concurrency:
+  group: conformance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  history:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[conformance-ci]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: starlight
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: SillyTavern/SillyTavern
+          ref: 9c9be90821ffd6132b40b5f04982522a61d7ad30
+          path: sillytavern
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned reference
+        working-directory: sillytavern
+        run: npm ci --no-audit --no-fund
+      - name: Run both local servers and compare history
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/conformance/logs" "$RUNNER_TEMP/conformance/starlight" "$RUNNER_TEMP/conformance/sillytavern"
+          (cd starlight && exec env PORT=8787 STARLIGHT_DATA="$RUNNER_TEMP/conformance/starlight" node server.js --no-open) > "$RUNNER_TEMP/conformance/logs/starlight.log" 2>&1 &
+          star=$!
+          (cd sillytavern && exec node server.js --dataRoot "$RUNNER_TEMP/conformance/sillytavern" --port 8000 --listen false) > "$RUNNER_TEMP/conformance/logs/sillytavern.log" 2>&1 &
+          silly=$!
+          trap 'kill "$star" "$silly" 2>/dev/null || true' EXIT
+          node --test starlight/scripts/conformance-history.mjs | tee "$RUNNER_TEMP/conformance/logs/results.tap"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conformance-history-report
+          path: ${{ runner.temp }}/conformance/logs
+          retention-days: 7
