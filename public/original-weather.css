@@ -276,3 +276,18 @@
 .atmosphere-sublayer[data-effect="sirocco"] .atmosphere-particle{left:-35%;width:70%;height:1px;border-radius:0;background:linear-gradient(90deg,transparent,#d6b07a55,transparent);animation:atmo-wind var(--ad) var(--al) linear infinite}
 .atmosphere-sublayer[data-effect="stars"] .atmosphere-particle{background:#f2f1ff;box-shadow:0 0 6px #d7e4ff;animation:atmo-twinkle var(--ad) var(--al) ease-in-out infinite}
 body[data-theme="light"] .atmosphere-sublayer{opacity:.65}
+
+/* Celestial Stillframes: one composed, non-animated canvas per visible scene. */
+.scene-header[data-weather-still="true"]{position:relative;overflow:hidden;isolation:isolate}
+.scene-header>.weather-stillframe{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;border-radius:inherit}
+body[data-weather-effects="off"] .weather-stillframe,body[data-motion="off"] .weather-stillframe,body[data-reading="book"] .weather-stillframe{display:none!important}
+@media(prefers-reduced-motion:reduce){.weather-stillframe{display:none!important}}
+#viewport[data-scrolling="true"] .original-weather-layer *,#viewport[data-scrolling="true"] .scene-header[data-weather-active]::before,#viewport[data-scrolling="true"] .scene-header[data-weather-active]::after{animation-play-state:paused!important}
+body[data-weather-mode="still"] .demo-winter-header::before,body[data-weather-mode="still"] .demo-winter-header::after{animation-play-state:paused!important}
+.weather-mode-options{min-width:0;border:0;border-top:1px solid var(--line);padding:6px 0 0;margin:4px 0}
+.weather-mode-options legend{font:normal 13px Georgia,serif;color:var(--muted);padding-right:6px}
+.weather-mode-choice{display:flex;align-items:center;gap:10px;min-height:43px;padding:5px 2px;cursor:pointer}
+.weather-mode-choice input{flex:none;accent-color:var(--accent)}
+.weather-mode-choice span{display:grid;gap:2px;min-width:0}
+.weather-mode-choice strong{font-size:12px;font-weight:400}
+.weather-mode-choice small{font-size:10px;color:var(--muted);line-height:1.4}
