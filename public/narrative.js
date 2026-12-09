@@ -70,9 +70,9 @@ async function newStoryPersona(){
 export async function bindStory(expected,binding,{rememberPersona=false}={}){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась. Откройте настройки заново.');if(!await operation({op:'identity',binding},Math.max(0,Number($('number').value)-1)))throw Error('Не удалось сохранить привязку. Проверьте статус истории.');const saved=currentStory();if(rememberPersona||(expected.identity?.persona??null)!==(saved.identity?.persona??null)||(expected.identity?.facet??null)!==(saved.identity?.facet??null))rememberLastPersona(saved.identity);return saved}
 
 const draft=$('narrative-draft'),tools=$('narrative-tools'),send=$('narrative-send'),dialog=$('narrative-dialog');
-// Scroll-only edge indicators: never change the draft, caret or scroll position.
+// Top scroll-edge indicator: never change the draft, caret or scroll position.
 let draftEdgeFrame=0;
-function scheduleDraftEdges(){if(draftEdgeFrame)return;draftEdgeFrame=requestAnimationFrame(()=>{draftEdgeFrame=0;const max=Math.max(0,draft.scrollHeight-draft.clientHeight),top=Math.max(0,draft.scrollTop),hasText=!!draft.value&&draft.clientHeight>0;draft.dataset.overflowAbove=String(hasText&&max>1&&top>1);draft.dataset.overflowBelow=String(hasText&&max-top>1)})}
+function scheduleDraftEdges(){if(draftEdgeFrame)return;draftEdgeFrame=requestAnimationFrame(()=>{draftEdgeFrame=0;const max=Math.max(0,draft.scrollHeight-draft.clientHeight),top=Math.max(0,draft.scrollTop),hasText=!!draft.value&&draft.clientHeight>0;draft.dataset.overflowAbove=String(hasText&&max>1&&top>1)})}
 draft.addEventListener('scroll',scheduleDraftEdges,{passive:true});
 new ResizeObserver(scheduleDraftEdges).observe(draft);
 document.fonts?.ready.then(scheduleDraftEdges);

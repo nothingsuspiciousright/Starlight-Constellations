@@ -71,19 +71,19 @@ test('reading ribbon stays attached to the message top seam in every portrait co
 });
 
 
-test('composer clips complete rows and fades only the scrolled draft edges',async({page})=>{
+test('composer clips complete rows and fades only the upper scrolled draft edge',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/');
  const draft=page.locator('#narrative-draft');
  await draft.evaluate(e=>{document.documentElement.style.setProperty('--composer-height','62px');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))});
- await expect(draft).toHaveAttribute('data-overflow-above','false');await expect(draft).toHaveAttribute('data-overflow-below','false');
+ await expect(draft).toHaveAttribute('data-overflow-above','false');
  const geometry=await draft.evaluate(e=>{const c=getComputedStyle(e);return {height:e.clientHeight,line:parseFloat(c.lineHeight),top:parseFloat(c.paddingTop),bottom:parseFloat(c.paddingBottom),mask:c.maskImage,round:CSS.supports('height','round(down,50px,20px)')}});
  expect(geometry.top).toBe(0);expect(geometry.bottom).toBe(0);expect(geometry.mask).toBe('none');if(geometry.round)expect(geometry.height%geometry.line).toBe(0);
  const value=Array.from({length:18},(_,i)=>'Draft line '+i).join('\n');
  await draft.evaluate((e,value)=>{e.value=value;e.scrollTop=0;e.dispatchEvent(new Event('input',{bubbles:true}))},value);
- await expect(draft).toHaveAttribute('data-overflow-above','false');await expect(draft).toHaveAttribute('data-overflow-below','true');
+ await expect(draft).toHaveAttribute('data-overflow-above','false');await expect(draft).toHaveCSS('mask-image','none');
  await draft.evaluate(e=>{e.scrollTop=e.scrollHeight;e.dispatchEvent(new Event('scroll'))});
- await expect(draft).toHaveAttribute('data-overflow-above','true');await expect(draft).toHaveAttribute('data-overflow-below','false');
+ await expect(draft).toHaveAttribute('data-overflow-above','true');await expect(draft).toHaveCSS('mask-image',/linear-gradient/);
  await expect(draft).toHaveValue(value);
  await draft.evaluate(e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))});
- await expect(draft).toHaveAttribute('data-overflow-above','false');await expect(draft).toHaveAttribute('data-overflow-below','false');
+ await expect(draft).toHaveAttribute('data-overflow-above','false');
 });

@@ -1651,9 +1651,7 @@ body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{
  overflow-y:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 24%,transparent) transparent;
  overscroll-behavior-y:contain;
 }
-.composer-line #narrative-draft[data-overflow-above="true"]{--draft-fade-top:6px}
-.composer-line #narrative-draft[data-overflow-below="true"]{--draft-fade-bottom:6px}
-.composer-line #narrative-draft:is([data-overflow-above="true"],[data-overflow-below="true"]){
- -webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--draft-fade-top,0px),#000 calc(100% - var(--draft-fade-bottom,0px)),transparent);
- mask-image:linear-gradient(to bottom,transparent,#000 var(--draft-fade-top,0px),#000 calc(100% - var(--draft-fade-bottom,0px)),transparent);
+.composer-line #narrative-draft[data-overflow-above="true"]{
+ -webkit-mask-image:linear-gradient(to bottom,transparent,#000 6px,#000 100%);
+ mask-image:linear-gradient(to bottom,transparent,#000 6px,#000 100%);
 }
