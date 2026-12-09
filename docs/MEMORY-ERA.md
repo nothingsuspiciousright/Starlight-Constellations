@@ -54,3 +54,7 @@ The local Semantic Navigator now supplies bounded literal passages of compressed
 ### Shared Chronicle settings
 
 The dashboard now uses one shared profile for all chats. Legacy local overrides remain in historical revisions but no longer override shared settings. Numeric fields, auxiliary API profile, memory and epoch settings autosave; draft preparation waits for the save. Chronicle activation and approved archives remain independent by story. Palimpest retains its independent settings.
+
+## Astral Index
+
+Derived per-volume server postings persist under astral-index/<story>/<volume hash>.json, keyed by source/content signature and schema. Atomic replacement, checksums, bounded candidate shortlist and semantic reranking. Invalid/missing cache rebuilds; source validation precedes index use. Browser IndexedDB caches lexical postings in a worker on manual search; diagnostics only, never authoritative prompt data. Reviewed facts, scopes and knowledge checks remain in Semantic Navigator. No provider calls or embeddings. Initial build is lazy; global chat indexing and complete graph indexing are not implemented.
