@@ -152,3 +152,23 @@ test('Regex Studio saves native, global and preset toggles automatically before 
  expect(g.native.header).toBe(false);expect(g.rules[0].disabled).toBe(true);expect(p.preset.extensions.regex_scripts[0].disabled).toBe(true);
  await page.locator('[data-section-key="regex"]').click();await expect(studio.getByLabel('Scene Header',{exact:true})).not.toBeChecked();await expect(studio.getByLabel('Enable Global toggle',{exact:true})).not.toBeChecked();await expect(studio.getByLabel('Enable Preset toggle',{exact:true})).not.toBeChecked();
 });
+
+
+test('native dialogue before and after a display-regex letter retains its styling',async({page})=>{
+ const rule={id:'mixed-letter',scriptName:'Letter card',findRegex:'/\\[LETTER\\]\\s*\\{letter\\|[^}]+\\}/g',replaceString:'<style>.letter-card{color:rgb(12, 34, 56)}</style><details class="letter-card"><summary>2 сентября 1890</summary><div>Письмо из дома.</div></details>',placement:[2],markdownOnly:true,promptOnly:false,disabled:false};
+ await page.route('**/api/regex/global',route=>route.fulfill({json:{revision:0,enabled:true,rules:[rule]}}));
+ await page.goto('/');
+ const mes='<ru>"До письма," — сказала Энн.\n\n[TIMESKIP - ВЕЧЕР]\n\n[LETTER]\n{letter|2 сентября 1890|Письмо из дома.|Ферма|Семья}\n\nЭнн⠀прижала⠀лист.⠀"Письмо⠀из⠀дома?"⠀—⠀спросила⠀Саманта. Никакая «Теория притяжения» на столе не лежала.\n\n"От⠀дедушки⠀и⠀мамы,"⠀—⠀ответила⠀Энн.</ru>';
+ await page.locator('#file').setInputFiles({name:'mixed-letter.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes,is_user:false}))});
+ const row=page.locator('.message[data-id="0"]'),card=row.locator('.letter-card'),speech=row.locator('.celestial-whisper');
+ await expect(card).toBeVisible();await expect(card).toHaveCSS('color','rgb(12, 34, 56)');
+ await expect(speech).toHaveCount(3);
+ await expect(speech.nth(1)).toHaveText('"Письмо из дома?"');
+ await expect(speech.nth(2)).toHaveText('"От дедушки и мамы,"');
+ expect(await speech.evaluateAll(nodes=>nodes.every(n=>n.getRootNode()===document))).toBe(true);
+ const style=await speech.evaluateAll(nodes=>nodes.map(n=>({background:getComputedStyle(n).backgroundImage,border:getComputedStyle(n).borderLeftStyle,padding:getComputedStyle(n).paddingLeft})));
+ expect(style[1]).toEqual(style[0]);expect(style[2]).toEqual(style[0]);
+ await expect(row.locator('.body')).toContainText('Никакая «Теория притяжения» на столе не лежала.');
+ await card.locator('summary').click();await expect(card.locator('div')).toBeVisible();
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect(row.locator('.body')).toHaveText(mes);
+});
