@@ -58,7 +58,7 @@ test('explicit narrator-only secret survives without granting knowledge; fabrica
  let q=await memoryAction(s,{type:'evidence-audit',items:[bad]},refs,read);
  assert.equal(q.facts.length,0);assert.equal(q.evidenceQuarantine.length,1);
  s=await memoryAction(s,{type:'evidence-audit',items:[{...bad,confirmedKnows:[],permissionProof:[]}]},refs,read);
- assert.equal(s.facts.length,0);assert.equal(s.evidenceQuarantine.length,1);assert.deepEqual(s.evidenceQuarantine[0].knows,['A']);
+ assert.equal(s.facts.length,1);assert.deepEqual(s.facts[0].knows,[]);assert.deepEqual(s.facts[0].unconfirmedKnows,['A']);
 });
 
 test('original prose packet excludes headers, statblocks and recaps; incomplete passage is explicit',async()=>{
@@ -86,4 +86,32 @@ test('sensitive recap citation supplies actual original prose and omits unrelate
  const data=JSON.parse(p.messages[1].content);
  assert.equal(data.evidence[0].original.text,'Ominis knew the secret.');
  assert.equal(data.evidence[0].original.complete,true);assert.equal(data.existing.length,0);
+});
+
+test('partially confirmed permission keeps unconfirmed names outside permissions',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A secret was whispered.','A secret was whispered.',{category:'secret',hidden:true,knows:['A','B']})]},refs,read);
+ const c=s.candidates[0];s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'A knows; B not proven.',confirmedKnows:['A'],permissionProof:[{name:'A',message:1,quote:'A secret was whispered.'}]}]},refs,read);
+ assert.equal(s.facts.length,1);assert.deepEqual(s.facts[0].knows,['A']);assert.deepEqual(s.facts[0].unconfirmedKnows,['B']);
+});
+test('recap-only secret retains narrator context, never permissions',async()=>{
+ const readRecap=async()=>({mes:'<ru>She remembered a cold.</ru><en>Secret resurrection.</en>'});
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'Secret resurrection.','Secret resurrection.',{category:'secret',hidden:true,knows:['A']})]},refs,readRecap);
+ const c=s.candidates[0];s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Recap only.',replacement:'The recap states a secret resurrection.',sourceBasis:'recap',confirmedKnows:[],permissionProof:[]}]},refs,readRecap);
+ assert.equal(s.facts[0].sourceBasis,'recap');assert.deepEqual(s.facts[0].knows,[]);
+});
+test('history-only Anima suppresses prior state and never becomes active',async()=>{
+ const {evidenceProjection}=await import('../lib/evidence-core.js');
+ const older={id:'old',kind:'anima',scope:'current',slot:'object:lantern',source:refs[0],text:'Has lantern.'};
+ const past={...older,id:'new',source:refs[1],text:'Received lantern earlier.',historyOnly:true};
+ const projection=evidenceProjection([older,past],new Map([['one',{index:0}],['two',{index:1}]]));
+ assert.deepEqual(projection.active,[]);assert.equal(projection.historical.length,2);
+});
+test('restricted public verdict is quarantined; exact public substring can be retained',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A secret was whispered.','A blue lantern was found while hiding a secret.')]},refs,read);
+ const c=s.candidates[0],base={id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Mixed public and secret.'};
+ let q=await memoryAction(s,{type:'evidence-audit',items:[{...base,privacy:'restricted'}]},refs,read);assert.equal(q.facts.length,0);
+ q=await memoryAction(s,{type:'evidence-audit',items:[{...base,privacy:'redacted',replacement:'A blue lantern was found'}]},refs,read);assert.equal(q.facts[0].text,'A blue lantern was found');
 });
