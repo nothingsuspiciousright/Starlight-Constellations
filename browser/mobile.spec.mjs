@@ -84,6 +84,9 @@ test('composer clips complete rows and fades only the upper scrolled draft edge'
  await draft.evaluate(e=>{e.scrollTop=e.scrollHeight;e.dispatchEvent(new Event('scroll'))});
  await expect(draft).toHaveAttribute('data-overflow-above','true');await expect(draft).toHaveCSS('mask-image',/linear-gradient/);
  await expect(draft).toHaveValue(value);
+ await expect(draft).toHaveCSS('scrollbar-width','none');
+ await expect(draft).toHaveCSS('overflow-y','auto');
+ expect(await draft.evaluate(e=>e.scrollTop>0&&e.scrollHeight>e.clientHeight)).toBe(true);
  await draft.evaluate(e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))});
  await expect(draft).toHaveAttribute('data-overflow-above','false');
 });
