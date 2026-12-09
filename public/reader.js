@@ -1,5 +1,5 @@
 import {syncSoundscapeScene} from './soundscape.js';
-import {syncOriginalWeather} from './original-weather.js';
+import {syncOriginalWeather,syncStillWeather} from './original-weather.js';
 import {HeightIndex,recentStart,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection,diagnosticCopy} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
@@ -415,13 +415,28 @@ view.addEventListener('click',e=>{
 document.addEventListener('starlight:swipe-state',()=>{for(const [id,node] of nodes){node.refreshSwipes?.();const resume=node.querySelector('.saved-continue-action');if(resume){resume.hidden=id!==count-1;resume.disabled=!working?.swipeState?.(cache.get(id)??{id,role:'assistant'})?.connected||working?.swipeState?.(cache.get(id)??{id,role:'assistant'})?.busy;resume.style.display=resume.hidden?'none':''}}});
 let activeWeather=null,activeHeader=null;
 function syncHeaderWeather(){
-
- const bounds=view.getBoundingClientRect();let visible=null;for(const [,node] of [...nodes].sort((a,b)=>b[0]-a[0])){for(const h of [...node.querySelectorAll('.manuscript-header')].reverse()){const r=h.getBoundingClientRect();if(r.bottom>bounds.top&&r.top<bounds.bottom){visible=h;break}}if(visible)break}if(activeHeader!==visible){activeHeader?.removeAttribute('data-header-current');activeHeader=visible;activeHeader?.setAttribute('data-header-current','true')}
- const next=visible&&[...visible.classList].some(c=>c.startsWith('header-weather-'))?visible:null;
- if(activeWeather===next){syncOriginalWeather(next);return;}
- activeWeather?.removeAttribute('data-weather-active');activeWeather=next;
- activeWeather?.setAttribute('data-weather-active','true');syncOriginalWeather(activeWeather);
+ const bounds=view.getBoundingClientRect(),visible=[];
+ for(const [id,node] of [...nodes].sort((a,b)=>b[0]-a[0]))for(const h of [...node.querySelectorAll('.manuscript-header')].reverse()){
+  const r=h.getBoundingClientRect();if(r.bottom>bounds.top&&r.top<bounds.bottom&&r.width>0&&r.height>0)visible.push({id,h});
+ }
+ const current=visible[0]?.h??null;if(activeHeader!==current){activeHeader?.removeAttribute('data-header-current');activeHeader=current;activeHeader?.setAttribute('data-header-current','true')}
+ const weatherMode=document.body.dataset.weatherMode||'living',scrolling=view.dataset.scrolling==='true';
+ const available=h=>h&&[...h.classList].some(c=>c.startsWith('header-weather-'));
+ // In living mode never revive an old scene just because it scrolls into view.
+ // A trailing user turn may leave the immediately preceding scene current.
+ let tail=count-1;
+ while(tail>=0&&(liveRow(tail)||cache.get(tail))?.role==='user')tail--;
+ let next=weatherMode==='still'?null:weatherMode==='visible'?(available(current)?current:null):visible.find(v=>v.id===tail&&available(v.h))?.h??null;
+ if(document.hidden)next=null;
+ if(scrolling&&activeWeather!==next)next=null;
+ if(activeWeather!==next){activeWeather?.removeAttribute('data-weather-active');activeWeather=next;activeWeather?.setAttribute('data-weather-active','true')}
+ syncOriginalWeather(next);
+ syncStillWeather(visible.map(v=>v.h),next,{scrolling});
 }
+new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:['data-weather-mode','data-weather-effects','data-motion','data-reading','data-theme']});
+document.addEventListener('visibilitychange',schedule);
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',schedule);
+
 function render(){
  syncRecentControl();if(!count){syncHeaderWeather();syncSoundscapeScene([]);return}
  place(logicalTop());
@@ -471,7 +486,7 @@ function render(){
 function reset(){
  clearCopyNotice();
  expandedHistory=false;recentControl.hidden=true;clearErase();closeMargin();closePostMenu();
- activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);syncSoundscapeScene([]);activeHeader?.removeAttribute('data-header-current');activeHeader=null;
+ activeWeather?.removeAttribute('data-weather-active');activeWeather=null;syncOriginalWeather(null);syncStillWeather([],null);syncSoundscapeScene([]);activeHeader?.removeAttribute('data-header-current');activeHeader=null;
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.close();clearSwipe();swipeClick=null;
  for(const node of nodes.values())observer.unobserve(node);
@@ -506,7 +521,7 @@ export function openHistory(f,options=null){
  status.classList.remove('quiet-status');status.textContent='Индексирование…';worker.postMessage({type:'open',epoch,file:f,allowEmpty:!!options});
 }
 $('file').addEventListener('change',()=>openHistory($('file').files?.[0]));
-view.addEventListener('scroll',()=>{if(!selectionBox.contains(document.activeElement))clearErase();if(!marginBox.contains(document.activeElement))closeMargin();if(!view.dataset.scrolling)view.dataset.scrolling='true';clearTimeout(scrollIdle);scrollIdle=setTimeout(()=>{delete view.dataset.scrolling;scrollIdle=0},140);schedule()},{passive:true});
+view.addEventListener('scroll',()=>{if(!selectionBox.contains(document.activeElement))clearErase();if(!marginBox.contains(document.activeElement))closeMargin();if(!view.dataset.scrolling)view.dataset.scrolling='true';clearTimeout(scrollIdle);scrollIdle=setTimeout(()=>{delete view.dataset.scrolling;scrollIdle=0;schedule()},140);schedule()},{passive:true});
 for(const event of ['wheel','touchstart','pointerdown','keydown'])view.addEventListener(event,()=>{restore=null;tailHold=false},{passive:true});
 function reflow(){
  clearErase();closeMargin();
