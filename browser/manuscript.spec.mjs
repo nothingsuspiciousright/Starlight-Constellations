@@ -109,3 +109,15 @@ test('recap displays parenthesized backtick transitions as silver accents',async
  await expect(chips.first()).toHaveCSS('border-top-style','solid');await expect(recap.locator('code')).toHaveText('x = [1, 2]');
  await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect(page.locator('.message .body')).toHaveText(mes);
 });
+
+test('cinematic atmosphere uses a bounded canvas and honors motion controls',async({page})=>{
+ await page.goto('/');
+ const mes='<mobile_header location="Башня" weather="Лунный свет" atmosphere="Мерцание звёзд" /><ru>Тихо.</ru>';
+ await page.locator('#file').setInputFiles({name:'cinematic-weather.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes,is_user:false}))});
+ const h=page.locator('.message[data-id="0"] .manuscript-header');
+ const canvases=h.locator('.cinematic-weather-canvas');
+ await expect(canvases).toHaveCount(2);
+ expect(await canvases.evaluateAll(xs=>xs.every(c=>c.width*c.height<=725000))).toBe(true);
+ await page.evaluate(()=>document.body.dataset.motion='off');await expect(canvases).toHaveCount(0);
+ await page.evaluate(()=>document.body.dataset.motion='on');await expect(canvases).toHaveCount(2);
+});
