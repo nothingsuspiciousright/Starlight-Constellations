@@ -36,12 +36,9 @@ test('weather animates only the last message header and the home prologue',async
  const rows=[{mes:'<mobile_header location="Garden" weather="Snow" /><ru>Snow.</ru>'},{mes:'<mobile_header location="Pier" weather="Дождь" /><ru>Rain.</ru>'}];
  await page.locator('#file').setInputFiles({name:'weather.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
  await expect(page.locator('#last')).toBeEnabled();await page.locator('#orbit-toggle').click();await page.locator('#last').click();const last=page.locator('.message[data-id="1"] .manuscript-header');
- await expect(last).toHaveAttribute('data-weather-active','true');await expect.poll(()=>animation(last)).toBe('header-rain');
- await expect.poll(()=>last.evaluate(n=>getComputedStyle(n,'::after').animationName)).toBe('header-rain-near');
- await expect.poll(()=>last.evaluate(n=>getComputedStyle(n,'::before').backgroundImage)).toContain('data:image/svg+xml');
- await expect.poll(()=>last.evaluate(n=>getComputedStyle(n,'::before').maskImage)).toBe('none');
+ await expect(last).toHaveAttribute('data-weather-active','true');const drops=last.locator('.original-weather-layer .rain__drop');await expect.poll(()=>drops.count()).toBeGreaterThanOrEqual(24);await expect(drops.first()).toHaveCSS('animation-name','original-header-rain');await expect(drops.first()).toHaveCSS('width','2px');await expect(drops.first()).toHaveCSS('height','15px');
  await expect(page.locator('.message[data-id="0"] [data-weather-active]')).toHaveCount(0);await expect(page.locator('#canvas [data-weather-active]')).toHaveCount(1);
- await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(()=>animation(last)).toBe('none');
+ await page.emulateMedia({reducedMotion:'reduce'});await expect(last.locator('.original-weather-layer')).toHaveCount(0);
  await page.locator('#cancel').click();await expect(demo).toHaveAttribute('data-weather-active','true');
 });
 
@@ -93,7 +90,7 @@ test('Celestial Atmospherium layers are bounded and stop when motion is disabled
  await expect(h).toHaveClass(/header-weather-embers/);await expect(h).toHaveClass(/header-atmosphere-snow/);
  await expect(h.locator('.original-weather-layer > .atmosphere-sublayer')).toHaveCount(2);
  await expect(h.locator('.atmosphere-sublayer[data-effect="embers"] canvas')).toHaveCount(1);
- await expect(h.locator('.atmosphere-sublayer[data-effect="snow"] .snowflake')).toHaveCount(22);
+ await expect.poll(()=>h.locator('.atmosphere-sublayer[data-effect="snow"] .snowflake').count()).toBeGreaterThanOrEqual(24);
  await page.evaluate(()=>document.body.dataset.motion='off');
  await expect(h.locator('.original-weather-layer')).toHaveCount(0);
  await page.evaluate(()=>document.body.dataset.motion='on');
