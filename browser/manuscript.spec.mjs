@@ -129,3 +129,30 @@ test('visible sun activates rays, completed sunset does not',async({page})=>{
  await expect(page.locator('.message[data-id="0"] .manuscript-header')).toHaveClass(/header-weather-sun/);
  await expect(page.locator('.message[data-id="1"] .manuscript-header')).not.toHaveClass(/header-weather-sun/);
 });
+
+test('Celestial Stillframes preserves only one live scene, with bounded visible snapshots and persisted modes',async({page})=>{
+ await page.goto('/');
+ const rows=Array.from({length:8},(_,i)=>({mes:'<mobile_header location="Room '+i+'" weather="Снежная погода" /><ru>'+('Снег. '.repeat(90))+'</ru>',is_user:false}));
+ await page.locator('#file').setInputFiles({name:'stillframes.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
+ await expect(page.locator('#last')).toBeEnabled();
+ await expect(page.locator('body')).toHaveAttribute('data-weather-mode','living');
+ await page.locator('#orbit-toggle').click();await page.locator('#first').click();
+ const first=page.locator('.message[data-id="0"] .manuscript-header');
+ await expect(first.locator('.weather-stillframe')).toHaveCount(1);
+ await expect(page.locator('#canvas [data-weather-active]')).toHaveCount(0);
+ const snapshot=await first.locator('canvas.weather-stillframe').evaluate(c=>c.toDataURL());
+ await page.locator('#last').click();
+ await expect(page.locator('.message[data-id="7"] .manuscript-header')).toHaveAttribute('data-weather-active','true');
+ await expect(page.locator('#canvas .original-weather-layer')).toHaveCount(1);
+ await expect(first.locator('.weather-stillframe')).toHaveCount(0);
+ await page.locator('#first').click();await expect(first.locator('.weather-stillframe')).toHaveCount(1);
+ expect(await first.locator('canvas.weather-stillframe').evaluate(c=>c.toDataURL())).toBe(snapshot);
+ await page.evaluate(()=>document.body.dataset.weatherMode='visible');
+ await expect(first).toHaveAttribute('data-weather-active','true');
+ await page.evaluate(()=>document.body.dataset.weatherMode='still');
+ await expect(page.locator('#canvas .original-weather-layer')).toHaveCount(0);
+ await expect(first.locator('.weather-stillframe')).toHaveCount(1);
+ expect(await page.locator('.weather-stillframe').evaluateAll(cs=>cs.length<=6&&cs.every(c=>c.width*c.height<=48000))).toBe(true);
+ await page.evaluate(()=>document.body.dataset.weatherEffects='off');
+ await expect(page.locator('.weather-stillframe')).toHaveCount(0);
+});
