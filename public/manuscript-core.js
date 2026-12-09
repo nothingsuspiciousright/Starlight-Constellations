@@ -124,6 +124,15 @@ export function streamProjection(source){
  for(const tag of stack.reverse())s+='</'+tag+'>';
  return s;
 }
+// Russian guillemets may denote titles and mentioned words, not just speech.
+function guillemetSpeech(s,start,close){
+ const before=s.slice(Math.max(0,start-240),start),after=s.slice(close,close+240);
+ const cue=/(?:^|[^\p{L}])(?:сказал[аи]?|сказав|ответил[аи]?|спросил[аи]?|прошептал[аи]?|шепнул[аи]?|произн[её]с(?:ла|ли)?|воскликнул[аи]?|добавил[аи]?|заметил[аи]?|пробормотал[аи]?|признал(?:ся|ась|ись)|отозвал(?:ся|ась|ись)|крикнул[аи]?|буркнул[аи]?|проговорил[аи]?|продолжил[аи]?|промолвил[аи]?|поинтересовал(?:ся|ась|ись)|переспросил[аи]?|уточнил[аи]?|выпалил[аи]?|говорит|спрашивает|said|asked|replied|whispered|answered|murmured|added)(?![\p{L}])/iu;
+ if(/:\s*$/u.test(before)&&cue.test(before.split(/[.!?;\n]/u).at(-1)))return true;
+ const attribution=/^[\t \u00a0]*[,!?….]*[\t \u00a0]*[—–-][\t \u00a0]*([^.!?;:\n]{1,140})/u.exec(after);
+ if(attribution&&cue.test(attribution[1]))return true;
+ return (start===0||/^\s*$/u.test(s.slice(0,start)))&&/^[\t \u00a0]*(?:[.!?…]+(?:\s|$)|$)/u.test(after);
+}
 export function speechParts(s){
  const out=[];let end=0;
  // A complete Markdown span owns its contents: quotation marks inside an
@@ -132,6 +141,7 @@ export function speechParts(s){
  const re=/(\x60[^\x60\n]*\x60|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|~~[^~\n]+~~)|«[^»\n]+»|“[^”\n]+”|„[^“\n]+“|"[^"\n]+"/g;
  for(const hit of s.matchAll(re)){
   if(hit.index<end||hit[1]!==undefined)continue;
+  if(hit[0].startsWith('«')&&!guillemetSpeech(s,hit.index,hit.index+hit[0].length))continue;
   if(hit.index>end)out.push({kind:'text',text:s.slice(end,hit.index)});
   const close=hit.index+hit[0].length,suffix=/^[\t \u00a0]*[,.!?;:…]+/u.exec(s.slice(close))?.[0]??'';out.push({kind:'speech',text:hit[0]+suffix});end=close+suffix.length;
  }
