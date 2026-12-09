@@ -346,9 +346,9 @@ function canvasEffect(layer,k,width,height,{random=Math.random,staticFrame=false
             fCtx.save();
             fCtx.beginPath();
             fCtx.arc(this.x, this.y, this.s, 0, 2 * Math.PI);
-            fCtx.fillStyle = `rgba(253, 219, 163, ${Math.max(0, alpha)})`;
+            fCtx.fillStyle = `rgba(218, 245, 164, ${Math.max(0, alpha)})`;
             fCtx.shadowBlur = 8;
-            fCtx.shadowColor = "#fddba3";
+            fCtx.shadowColor = "#b4e67c";
             fCtx.fill();
             fCtx.restore();
         }
