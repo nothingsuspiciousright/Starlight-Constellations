@@ -59,3 +59,21 @@ test('global edits replace old local configuration and prepare uses new threshol
  const m=(await n.memory(a.id)).memory;assert.equal(m.chronicleStatus.target,40);assert.equal(m.draft,null);assert.equal((await n.memory(b.id)).memory.mode,'off');
  const restarted=createNarrative(root,createLibrary(root));assert.equal((await restarted.memory(a.id)).memory.chronicleAux.maxOutput,16000);
 });
+
+test('Genesis and Anima default on globally, survive restart and respect explicit Summary-only mode',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-evidence-shared-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root));let a=await n.create({title:'A',text:'Scene'}),b=await n.create({title:'B',text:'Other'});
+ await n.chronicleSettings.save({revision:0,settings});
+ const mem=async v=>(await n.memory(v.id)).memory;
+ for(const v of [a,b])assert.deepEqual((await mem(v)).evidenceConfig,{genesis:true,anima:true});
+ a=await n.mutate(a.id,{revision:a.revision,op:'memory',action:{type:'summary-only'}});
+ assert.deepEqual((await mem(a)).evidenceConfig,{genesis:false,anima:false});
+ assert.deepEqual((await mem(b)).evidenceConfig,{genesis:true,anima:true});
+ await n.chronicleSettings.save({revision:1,settings:{...settings,genesisEnabled:false,animaEnabled:true}});
+ assert.deepEqual((await mem(b)).evidenceConfig,{genesis:false,anima:true});
+ const restarted=createNarrative(root,createLibrary(root));
+ assert.deepEqual((await restarted.memory(b.id)).memory.evidenceConfig,{genesis:false,anima:true});
+ a=await n.mutate(a.id,{revision:a.revision,op:'memory',action:{type:'chronicle-enable',enabled:true}});
+ assert.deepEqual((await mem(a)).evidenceConfig,{genesis:false,anima:true});
+ assert.equal((await mem(a)).candidates.length,0);
+});

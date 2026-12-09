@@ -203,8 +203,10 @@ export function mountMemory(parent,mode){
     for(const c of cards.values())navResults.append(c);
     if(d.hierarchy?.issues?.length)note(navResults,'Ambiguous epoch membership · '+d.hierarchy.issues.length+' volumes shown without epoch grouping');
    }));nav.insertBefore(search,navResults);navQuery.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();search.click()}});
-   const collectSettings=()=>({autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
-   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen];
+   const evidenceToggles=details(settings,'✧ Genesis · Anima settings'),gEnabled=field(evidenceToggles,'Genesis · постоянные факты',global?.genesisEnabled!==false,'checkbox'),aEnabled=field(evidenceToggles,'Anima · состояние сцены',global?.animaEnabled!==false,'checkbox');
+   note(evidenceToggles,'Shared and auto-saved. Only reviewed evidence enters the prompt. No automatic extraction or API charges. Explicit Summary-only mode pauses both modules for that story.');
+   const collectSettings=()=>({genesisEnabled:gEnabled.checked,animaEnabled:aEnabled.checked,autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
+   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen,gEnabled,aEnabled];
    chronicleFields=[enabled,...editFields];
    let revision=settingsScope.revision,saved=global?JSON.stringify(collectSettings()):null,timer=null;
    const initial=JSON.stringify(collectSettings());
@@ -279,8 +281,7 @@ export function mountMemory(parent,mode){
     }
    }if(s.volumes.length){const title=field(epochs,'Название эпохи'),choices=s.volumes.map(v=>[v.id,field(epochs,v.title,false,'checkbox')]);button(epochs,'Создать эпоху',()=>action({type:'epoch',title:title.value,volumes:choices.filter(([,i])=>i.checked).map(([id])=>id)})())}
    const evidence=details(body,'✧ Genesis · Anima · Evidence');
-   const gEnabled=field(evidence,'Genesis · постоянные факты',s.evidenceConfig?.genesis??(s.mode!=='off'),'checkbox'),aEnabled=field(evidence,'Anima · состояние сцены',s.evidenceConfig?.anima??(s.mode!=='off'),'checkbox');
-   button(evidence,'Сохранить переключатели',()=>action({type:'evidence-config',genesis:gEnabled.checked,anima:aEnabled.checked})());
+   note(evidence,'Genesis / Anima: '+(s.evidenceConfig?.genesis??(s.mode!=='off')?'Genesis on':'Genesis off')+' · '+(s.evidenceConfig?.anima??(s.mode!=='off')?'Anima on':'Anima off')+' · shared switches above.');
    note(evidence,'Модули независимы от архивных томов. Проверенная цитата подтверждает источник, а не автоматически истинность интерпретации. Только подтверждённые записи попадают в контекст.');
    const extract=details(evidence,'✦ Извлечь кандидатов · независимая модель');
    const key='starlight-evidence-profile:'+story.id;let pref={};try{pref=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}

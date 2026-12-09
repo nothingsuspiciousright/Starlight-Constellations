@@ -62,3 +62,5 @@ Derived per-volume server postings persist under astral-index/<story>/<volume ha
 ### Automatic Chronicle generation
 
 New shared defaults: automatically generate volumes, ask before API, apply complete volumes; generate epochs automatically, retain explicit review before applying epochs. Automatic jobs only start in the active reader/panel, once per draft per session, with the existing frozen-source checkpoint. `commit` with `autoApply` validates successful finish and atomically applies source-bound memory; truncated/interrupted jobs stay recoverable. Existing settings and manual review remain supported.
+
+Genesis and Anima shared switches default on (including profiles saved before these keys existed) and use dashboard autosave. Explicit Summary-only mode pauses evidence for that story. No automatic extraction, API requests or approval of candidates is introduced.
