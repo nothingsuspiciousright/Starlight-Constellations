@@ -30,3 +30,19 @@ test('shared Chronicle defaults inherit across chats, preserve local override an
  const backup=join(root,'backup'),restored=join(root,'restored');await makeBackup(data,backup);await restoreBackup(backup,restored);
  const r=createNarrative(restored,createLibrary(restored));assert.equal((await r.chronicleSettings.get()).revision,2);assert.equal((await r.memory(a.id)).memory.chronicleAux.prompt,'Shared prompt');assert.equal((await r.memory(b.id)).memory.draft,null);
 });
+
+test('Chronicle activation immediately plans existing sources without changing shared settings or another chat',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-activation-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const data=join(root,'data'),n=createNarrative(data,createLibrary(data));
+ let a=await n.create({title:'A',text:'<en>A first</en>'}),b=await n.create({title:'B',text:'<en>B first</en>'});
+ await n.chronicleSettings.save({revision:0,settings});
+ for(const text of ['<en>A second</en>','Tail'])a=await n.mutate(a.id,{revision:a.revision,op:'append',text});
+ const mem=async v=>(await n.memory(v.id)).memory;
+ const toggle=async(v,enabled)=>n.mutate(v.id,{revision:v.revision,op:'memory',action:{type:'chronicle-enable',enabled}});
+ assert.equal((await mem(a)).mode,'off');assert.equal((await mem(a)).draft,null);
+ a=await toggle(a,true);
+ const activated=await mem(a);assert.equal(activated.mode,'chronicle');assert.equal(activated.draft.to,2);
+ assert.equal((await mem(b)).mode,'off');assert.equal((await n.chronicleSettings.get()).revision,1);
+ a=await toggle(a,false);assert.equal((await mem(a)).mode,'off');assert.equal((await mem(a)).draft.id,activated.draft.id);
+ a=await toggle(a,true);assert.equal((await mem(a)).draft.id,activated.draft.id);
+});
