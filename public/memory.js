@@ -141,10 +141,11 @@ export function mountMemory(parent,mode){
   }
   if(s.summary){const a=section(body,'Активный Summary');note(a,s.summary.text);note(a,'#'+s.summary.from+'–'+s.summary.to+' · '+s.summary.approvedAt)}
   for(const v of s.summaryVersions){const a=details(body,'Предыдущий Summary · '+v.approvedAt);note(a,v.text);button(a,'Восстановить',action({type:'summary-restore',id:v.id}))}
+  const diagnostics=details(body,'Техническая диагностика');note(diagnostics,'Ревизия истории: '+data.revision);
   button(body,'Экспорт памяти JSON',()=>download(data));
  }
  function paint(data,jobState){
-  const s=data.memory;body.replaceChildren();note(body,story.title+' · '+data.messages+' сообщений · ревизия '+data.revision);if(mode==='summary'){renderSummary(data,s);return}
+  const s=data.memory;body.replaceChildren();note(body,story.title+' · '+data.messages+' сообщений');if(mode==='summary'){renderSummary(data,s);return}
   if(data.migrationMemory){const m=data.migrationMemory,d=details(body,'✧ Migration · '+(m.state==='review'?'память восстановлена':'память отложена'));note(d,'Тома: '+(m.imported??0)+' · пропущено: '+(m.skipped??0)+' · кандидаты Evidence: '+(m.evidenceCandidates??0));note(d,'Эпохи: '+(m.epochsImported??0)+' · пропущено: '+(m.epochsSkipped??0));note(d,m.reason);for(const v of m.volumeIssues??[])note(d,'Том #'+(v.from??'?')+'–'+(v.to??'?')+' · '+v.reason);for(const e of m.epochIssues??[])note(d,'Эпоха #'+e.index+' · '+e.reason);if(m.evidenceDeferred)note(d,'Не преобразовано: '+Object.entries(m.evidenceDeferred).map(([k,v])=>k+' '+v).join(' · '));note(d,'Исходный экспорт сохранён. Проверь память перед включением.');}
   const isBook=mode==='palimpest';let shared=null,settings,automation=null,volumeControls=null,quickVolume=null,epochOffer=null,evidenceOffer=null,evidenceAutomation=()=>false,auditorSetting=()=> 'manual';
   if(isBook){
@@ -391,6 +392,7 @@ export function mountMemory(parent,mode){
    const entities=details(body,'✧ Bilingual name registry · EN / RU');for(const e of s.entities){const d=details(entities,e.en+' · '+e.ru+' · '+e.id.slice(0,8));note(d,'EN: '+e.aliases_en.join(', ')+' · RU: '+e.aliases_ru.join(', '));if(e.quote)note(d,'Evidence: '+e.quote);button(d,'Убрать сущность',()=>{if(confirm('Убрать эту сущность? Другие записи не объединяются.'))action({type:'evidence-entity-remove',id:e.id})()})}
    note(entities,'Предложенные имена находятся в кандидатах Evidence. Одинаковые имена никогда не объединяются автоматически.');
   }
+  const diagnostics=details(body,'Техническая диагностика');note(diagnostics,'Ревизия истории: '+data.revision);
   button(body,'Экспорт памяти JSON',()=>download(data));
   // Once per frozen draft, after the panel has rendered and the prior action has released its lock.
   if(!isBook&&s.mode==='chronicle'&&!jobState?.job&&!jobState?.busy&&!jobState?.error){
