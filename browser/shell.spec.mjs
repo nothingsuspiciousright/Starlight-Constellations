@@ -3,21 +3,21 @@ test('shell navigation, live appearance and saved settings',async({page})=>{
  await page.goto('/');await expect(page.locator('.demo')).toBeVisible();await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();
  await expect(page.locator('#panel')).toBeVisible();await expect(page.locator('#panel-title')).toHaveText('Appearance Studio');
  await page.getByLabel('Размер текста',{exact:true}).fill('20');await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--prose-size').trim())).toBe('20px');
- await page.getByRole('button',{name:'Закрыть меню'}).click();await page.reload();await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--prose-size').trim())).toBe('20px');
+ await page.getByRole('button',{name:'Закрыть меню',exact:true}).click();await page.reload();await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--prose-size').trim())).toBe('20px');
  await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');await expect(page.locator('#panel-content')).toContainText('Celestial Gallery');
 });
 test('demo stays separate from reader and returns after close',async({page})=>{
  await page.goto('/');const raw=Buffer.from(JSON.stringify({mes:'Actual story'}));await page.locator('#file').setInputFiles({name:'one.jsonl',mimeType:'text/plain',buffer:raw});await expect(page.locator('.message .body')).toHaveText('Actual story');await expect(page.locator('.demo')).toHaveCount(0);await page.locator('#cancel').click();await expect(page.locator('.demo')).toBeVisible();
 });
-for(const width of [320,360,390,430])test('narrow shell '+width,async({page})=>{await page.setViewportSize({width,height:720});await page.goto('/');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await expect(page.locator('.mobile-nav')).toHaveCount(0);await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');await page.getByRole('button',{name:'Закрыть меню'}).click();await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();await expect(page.locator('#panel')).toBeVisible();expect(await page.locator('#panel').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy()});
+for(const width of [320,360,390,430])test('narrow shell '+width,async({page})=>{await page.setViewportSize({width,height:720});await page.goto('/');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await expect(page.locator('.mobile-nav')).toHaveCount(0);await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');await page.getByRole('button',{name:'Закрыть меню',exact:true}).click();await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();await expect(page.locator('#panel')).toBeVisible();expect(await page.locator('#panel').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy()});
 
 test('Velvet has bounded motion and respects reduced motion',async({page})=>{
  await page.goto('/');await expect(page.locator('.demo')).toBeVisible();
  const b=page.locator('#preset-shortcut');const duration=await b.evaluate(e=>getComputedStyle(e).transitionDuration);expect(duration).not.toBe('0s');
  await b.click();await expect(page.locator('#panel')).toBeVisible();
- await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.locator('#panel')).toBeHidden();
+ await page.getByRole('button',{name:'Закрыть меню',exact:true}).click();await expect(page.locator('#panel')).toBeHidden();
  await page.emulateMedia({reducedMotion:'reduce'});expect(await b.evaluate(e=>getComputedStyle(e).transitionDuration)).toBe('0s');
- await b.click();await expect(page.locator('#panel')).toBeVisible();await page.getByRole('button',{name:'Закрыть меню'}).click();await expect(page.locator('#panel')).toBeHidden();
+ await b.click();await expect(page.locator('#panel')).toBeVisible();await page.getByRole('button',{name:'Закрыть меню',exact:true}).click();await expect(page.locator('#panel')).toBeHidden();
 });
 
 test('native updater checks configured branch and requires explicit confirmation',async({page})=>{
@@ -92,7 +92,7 @@ test('presets occupy the old library slot; legacy archive is lazy and has no sta
  await expect(shortcut).toBeVisible();await expect(shortcut).toHaveAttribute('data-panel','prompt');
  await expect(page.locator('.masthead > #preset-shortcut + .brand')).toHaveCount(1);
  await expect(page.locator('.header-actions > [data-panel="prompt"],.horizon-nav > [data-panel="prompt"],[data-panel="library"],[data-home="library"],[data-shortcut="library"]')).toHaveCount(0);
- await shortcut.click();await expect(page.locator('#panel-title')).toHaveText('Prompt Engine');await expect(page.locator('.spectrum-view')).toBeVisible();await page.getByRole('button',{name:'Закрыть меню'}).click();
+ await shortcut.click();await expect(page.locator('#panel-title')).toHaveText('Prompt Engine');await expect(page.locator('.spectrum-view')).toBeVisible();await page.getByRole('button',{name:'Закрыть меню',exact:true}).click();
  await page.locator('.header-actions [data-panel="settings"]').click();await expect(page.locator('[data-section-key="library"]')).toHaveCount(0);
  await page.locator('[data-section-key="migration"]').click();
  await expect(page.locator('.migration-legacy-archive')).toBeVisible();await expect(page.locator('.library-view')).toHaveCount(0);

@@ -7,7 +7,8 @@ import {randomUUID,createHash} from 'node:crypto';
 const star='http://127.0.0.1:8787',silly='http://127.0.0.1:8000';
 async function request(base,path,options={}){
  assert.ok(path.startsWith('/')&&!path.startsWith('//'));
- const response=await fetch(base+path,{...options,redirect:'error',signal:AbortSignal.timeout(15000)});
+ const headers=base===star?{...(starHeaders['X-Starlight-Instance']?{'X-Starlight-Instance':starHeaders['X-Starlight-Instance']}:{}),...options.headers}:options.headers;
+ const response=await fetch(base+path,{...options,headers,redirect:'error',signal:AbortSignal.timeout(15000)});
  assert.ok(response.ok,base+path+' returned HTTP '+response.status+' '+(response.ok?'':(await response.text()).slice(0,300)));
  return response;
 }
