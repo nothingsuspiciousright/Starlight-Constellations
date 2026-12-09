@@ -121,3 +121,11 @@ test('cinematic atmosphere uses a bounded canvas and honors motion controls',asy
  await page.evaluate(()=>document.body.dataset.motion='off');await expect(canvases).toHaveCount(0);
  await page.evaluate(()=>document.body.dataset.motion='on');await expect(canvases).toHaveCount(2);
 });
+
+test('visible sun activates rays, completed sunset does not',async({page})=>{
+ await page.goto('/');
+ const rows=[{mes:'<mobile_header location="Дворик" time="09:36 · Утро" weather="🌤️ Прохладное солнце, свежий ветер" /><ru>Утро.</ru>',is_user:false},{mes:'<mobile_header location="Дворик" time="Вечер" weather="☀️ Солнце уже село" /><ru>Вечер.</ru>',is_user:false}];
+ await page.locator('#file').setInputFiles({name:'solar-context.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
+ await expect(page.locator('.message[data-id="0"] .manuscript-header')).toHaveClass(/header-weather-sun/);
+ await expect(page.locator('.message[data-id="1"] .manuscript-header')).not.toHaveClass(/header-weather-sun/);
+});
