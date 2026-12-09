@@ -414,8 +414,14 @@ view.addEventListener('click',e=>{
 },true);
 document.addEventListener('starlight:swipe-state',()=>{for(const [id,node] of nodes){node.refreshSwipes?.();const resume=node.querySelector('.saved-continue-action');if(resume){resume.hidden=id!==count-1;resume.disabled=!working?.swipeState?.(cache.get(id)??{id,role:'assistant'})?.connected||working?.swipeState?.(cache.get(id)??{id,role:'assistant'})?.busy;resume.style.display=resume.hidden?'none':''}}});
 let activeWeather=null,activeHeader=null;
+export function refreshHeaderWeather(){schedule()}
 function syncHeaderWeather(){
  const bounds=view.getBoundingClientRect(),visible=[];
+ // The welcome scene shares the same bounded weather lifecycle as chat.
+ const demo=!count?canvas.querySelector('.demo-winter-header'):null;
+ if(demo&&demo.isConnected&&getComputedStyle(demo).visibility==='visible'){
+  const r=demo.getBoundingClientRect();if(r.bottom>bounds.top&&r.top<bounds.bottom&&r.width>0&&r.height>0)visible.push({id:-1,h:demo});
+ }
  for(const [id,node] of [...nodes].sort((a,b)=>b[0]-a[0]))for(const h of [...node.querySelectorAll('.manuscript-header')].reverse()){
   const r=h.getBoundingClientRect();if(r.bottom>bounds.top&&r.top<bounds.bottom&&r.width>0&&r.height>0)visible.push({id,h});
  }
@@ -530,7 +536,7 @@ function reflow(){
  for(const id of nodes.keys())remove(id);
  pendingSizes.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=new HeightIndex(heights);if(follow){tailHold=true;place(tailTop());schedule()}else restoreAnchor(a);
 }
-window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(!count)return;if(view.clientWidth!==width){width=view.clientWidth;reflow()}else{place(tailHold?tailTop():logicalTop());schedule()}})});
+window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(!count){schedule();return}if(view.clientWidth!==width){width=view.clientWidth;reflow()}else{place(tailHold?tailTop():logicalTop());schedule()}})});
 $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);
 $('jump').onclick=()=>{const n=Number($('number').value);if(Number.isFinite(n))jump(Math.trunc(n)-1)};
 $('number').addEventListener('keydown',e=>{if(e.key==='Enter')$('jump').click()});
