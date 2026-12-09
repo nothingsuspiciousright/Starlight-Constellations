@@ -85,7 +85,7 @@ export function mountMemory(parent,mode){
   const result=field(aux,'Результат генерации',job?.text??'','textarea'),meta=el('p','panel-note');aux.append(meta);
   const local=()=>!t||t.value===draft.text;
   async function jobAction(op,extra={}){if(!job)throw Error('Нет сохранённой генерации');const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify({op,story:story.id,revision:story.revision,jobId:job.id,...extra})});const v=await r.json();if(!r.ok)throw Error(v.error||'Ошибка Chronicle');return v}
-  function show(v){job=v;result.value=v?.text??'';meta.textContent=v?'#'+v.from+'–'+v.to+' · '+(v.orphan?'⚠ исходный черновик изменён · ': '')+(v.finish??v.status)+' · '+v.text.length+' символов': 'Готово к отдельному запросу';result.readOnly=!!streamController;}
+  function show(v){job=v;result.value=v?.text??'';meta.textContent=v?'#'+v.from+'–'+v.to+' · '+(v.orphan?'⚠ исходный черновик изменён · ': '')+(v.finish??v.status)+' · '+v.text.length+' символов'+(v.evidenceCount?' · Genesis/Anima '+v.evidenceCount:'')+(v.evidenceWarning?' · '+v.evidenceWarning:''): 'Готово к отдельному запросу';result.readOnly=!!streamController;}
   const generate=op=>run(async()=>{
    if(!local())throw Error('Сначала сохрани правки локального черновика');
    if(!draft||job?.orphan)throw Error('Исходный черновик недоступен');
@@ -94,7 +94,7 @@ export function mountMemory(parent,mode){
    if((automation?.ask()??true)&&!confirm('Сжать '+(kind==='epoch'?'эпоху':'том')+' через API модели '+connection.model+'? Запрос расходует квоту.'))return;
    savePrefs();const expected={...story};streamController=new AbortController();result.readOnly=true;stop.hidden=false;status.textContent='✧ Генерация тома…';
    try{
-    const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({op,kind,story:expected.id,revision:expected.revision,draftId:draft.id,jobId:job?.id,connection,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value})});
+    const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({op,kind,story:expected.id,revision:expected.revision,draftId:draft.id,jobId:job?.id,connection,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value,includeEvidence:kind==='chronicle'&&!!automation?.includeEvidence?.()})});
     if(!r.ok){const v=await r.json();throw Error(v.error||'Ошибка Chronicle')}
     const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',error=null,saved=false;
     try{for(;;){const {value,done}=await reader.read();buffer+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);if(!line)continue;const e=JSON.parse(line);
@@ -181,7 +181,7 @@ export function mountMemory(parent,mode){
    note(eternal,'Epochs can be distilled via the auxiliary model. Only approved syntheses replace full volumes; originals stay on disk. Marked-secret or overlapping epochs remain full.');
    const epochEnabled=field(eternal,'Enable Epoch Distillation',global?.epochEnabled??(s.epochConfig?.enabled===true),'checkbox'),epochTarget=field(eternal,'Compression target (%)',global?.epochTarget??s.epochConfig?.target??40,'number');epochTarget.min=10;epochTarget.max=75;
    const autoEpochGen=field(eternal,'Automatically generate completed epochs',global?.autoGenerateEpochs!==false,'checkbox'),applyEpochGen=field(eternal,'Automatically apply completed epochs',global?.autoApplyEpochs===true,'checkbox');
-   automation={ask:()=>askGen.checked,apply:kind=>kind==='epoch'?applyEpochGen.checked:applyGen.checked,generate:kind=>kind==='epoch'?autoEpochGen.checked&&epochEnabled.checked&&autoEpoch.checked:autoGen.checked&&auto.checked};
+   automation={includeEvidence:()=>evidenceAutomation(),ask:()=>askGen.checked,apply:kind=>kind==='epoch'?applyEpochGen.checked:applyGen.checked,generate:kind=>kind==='epoch'?autoEpochGen.checked&&epochEnabled.checked&&autoEpoch.checked:autoGen.checked&&auto.checked};
    const stable=field(eternal,'Enable Stable Memory & Deep Archive',global?.stableEnabled??s.stableConfig?.enabled??false,'checkbox'),recallBudget=field(eternal,'Deep Archive recall budget',global?.recallBudget??s.stableConfig?.recallBudget??4000,'number'),maxRecall=field(eternal,'Maximum recalled volumes',global?.maxRecall??s.stableConfig?.maxRecall??3,'number');recallBudget.min=0;recallBudget.max=32000;maxRecall.min=0;maxRecall.max=12;
    note(eternal,'Memory settings are automatically saved for all chats. No archive or source messages are changed.');
    note(eternal,'Local bilingual word/concept and unique name matching. Optional private Linguistica pack adds morphology and sense-aware search; absent/unavailable pack falls back to baseline. No embeddings or paid requests. Optional recall never displaces allocated history. Marked secret volumes remain full. Turning this on also enables source-bound branch inheritance.');
@@ -217,9 +217,9 @@ export function mountMemory(parent,mode){
     if(d.hierarchy?.issues?.length)note(navResults,'Ambiguous epoch membership · '+d.hierarchy.issues.length+' volumes shown without epoch grouping');
    }));nav.insertBefore(search,navResults);navQuery.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();search.click()}});
    const evidenceToggles=details(settings,'✧ Genesis · Anima settings'),gEnabled=field(evidenceToggles,'Genesis · постоянные факты',global?.genesisEnabled!==false,'checkbox'),aEnabled=field(evidenceToggles,'Anima · состояние сцены',global?.animaEnabled!==false,'checkbox');
-   const autoEvidence=field(evidenceToggles,'Extract Genesis / Anima after completed volume',global?.autoExtractEvidence!==false,'checkbox');evidenceAutomation=()=>autoEvidence.checked;
+   const autoEvidence=field(evidenceToggles,'Generate Genesis / Anima together with volume',global?.autoExtractEvidence!==false,'checkbox');evidenceAutomation=()=>autoEvidence.checked;
    const auditor=select(evidenceToggles,'✧ Astral Auditor',[['intelligent','Intelligent Autopilot'],['silent','Silent Autopilot'],['manual','Manual']],global?.auditorMode??'intelligent');auditorSetting=()=>auditor.value;
-   note(evidenceToggles,'Shared and auto-saved. Extraction may use an extra API request; only reviewed records enter the prompt. Summary-only pauses evidence.');
+   note(evidenceToggles,'Shared and auto-saved. New volumes include a structured Evidence appendix in the same request. Independent audit or legacy fallback extraction may use extra requests; only reviewed records enter the prompt. Summary-only pauses evidence.');
    const collectSettings=()=>({auditorMode:auditor.value,autoExtractEvidence:autoEvidence.checked,genesisEnabled:gEnabled.checked,animaEnabled:aEnabled.checked,autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
    const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen,gEnabled,aEnabled,autoEvidence,auditor];
    chronicleFields=[enabled,...editFields];
@@ -355,12 +355,13 @@ export function mountMemory(parent,mode){
    const auditorPanel=details(evidence,'✧ Astral Auditor · '+(s.evidenceQuarantine?.length??0)+' quarantined');
    note(auditorPanel,'Independent semantic review. Quarantined and rejected records never enter the prompt. Exact duplicate Genesis assertions can be consolidated; historical Anima stays in storage.');
    if(shared&&pendingAudit.length&&auditorSetting()!=='manual'){
-    button(auditorPanel,'✦ Audit pending candidates · '+pendingAudit.length,run(async()=>{
+    const auditButton=button(auditorPanel,'✦ Audit pending candidates · '+pendingAudit.length,run(async()=>{
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Choose Chronicle API profile');
      if(automation.ask()&&!confirm('Проверить кандидатов дополнительным API-запросом?'))return;
      const expected={...story};streamController=new AbortController();status.textContent='✧ Astral Auditor · reviewing sources…';
      try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,auditOnly:true,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});if(same()&&currentStory()?.revision===expected.revision){story=await adoptMemoryRevision(expected,v.revision);await load();status.textContent='✧ Astral Auditor · '+v.auditStatus}}finally{streamController=null}
     }));
+    const bundled=pendingAudit.filter(c=>c.bundled);if(bundled.length&&evidenceAutomation()&&!plan)evidenceOffer={id:'bundled-audit:'+bundled.map(c=>c.id).join(','),button:auditButton};
    }
    const quarantined=s.evidenceQuarantine??[];
    if(quarantined.length){
