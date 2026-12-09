@@ -145,7 +145,7 @@ export function mountMemory(parent,mode){
   button(body,'Экспорт памяти JSON',()=>download(data));
  }
  function paint(data,jobState){
-  const s=data.memory;body.replaceChildren();note(body,story.title+' · '+data.messages+' сообщений');if(mode==='summary'){renderSummary(data,s);return}
+  const s=data.memory;body.replaceChildren();note(body,(story.title.replace(/(?:\s+·\s+(?:история|ветка))+$/u,'').trim()||story.title)+' · '+data.messages+' сообщений');if(mode==='summary'){renderSummary(data,s);return}
   if(data.migrationMemory){const m=data.migrationMemory,d=details(body,'✧ Migration · '+(m.state==='review'?'память восстановлена':'память отложена'));note(d,'Тома: '+(m.imported??0)+' · пропущено: '+(m.skipped??0)+' · кандидаты Evidence: '+(m.evidenceCandidates??0));note(d,'Эпохи: '+(m.epochsImported??0)+' · пропущено: '+(m.epochsSkipped??0));note(d,m.reason);for(const v of m.volumeIssues??[])note(d,'Том #'+(v.from??'?')+'–'+(v.to??'?')+' · '+v.reason);for(const e of m.epochIssues??[])note(d,'Эпоха #'+e.index+' · '+e.reason);if(m.evidenceDeferred)note(d,'Не преобразовано: '+Object.entries(m.evidenceDeferred).map(([k,v])=>k+' '+v).join(' · '));note(d,'Исходный экспорт сохранён. Проверь память перед включением.');}
   const isBook=mode==='palimpest';let shared=null,settings,automation=null,volumeControls=null,quickVolume=null,epochOffer=null,evidenceOffer=null,evidenceAutomation=()=>false,auditorSetting=()=> 'manual';
   if(isBook){
