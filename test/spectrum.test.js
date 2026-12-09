@@ -189,3 +189,15 @@ test('ST author notes and historical speaker names survive JSONL import and loca
  const dest=join(root,'backup'),restored=join(root,'restored');await makeBackup(data,dest);await restoreBackup(dest,restored);const i2=createIdentity(restored),s2=createSpectrum(restored,createNarrative(restored,createLibrary(restored),i2),i2);assert.deepEqual((await s2.list({trash:true})).items.map(x=>x.id),[b.id,c.id]);
  await s2.bulk({op:'restore',ids:[b.id,c.id]});assert.equal((await s2.list()).items.length,3);assert.equal((await s2.list({trash:true})).items.length,0);assert.equal((await s2.get(b.id)).revision,b.revision);
  });
+
+
+test('macro output budget is enforced before later tokens or variable writes',()=>{
+ const env={description:'x'.repeat(100000)},warnings=new Set(),vars=new Map();
+ const run=s=>macro(s,env,warnings,'budget fixture',vars);
+ assert.equal(run('{{description}}'.repeat(40)).length,4000000);
+ assert.throws(()=>run('{{description}}'.repeat(41)+'{{setvar::after::unexpected}}'),/Macro output limit/);
+ assert.equal(vars.has('after'),false);
+ assert.throws(()=>run('x'.repeat(4000001)+'{{setvar::after::unexpected}}'),/Macro output limit/);
+ assert.equal(vars.has('after'),false);
+ assert.equal(run('{{setvar::greeting::Hello}}{{getvar::greeting}} {{upper::garden}}'),'Hello GARDEN');
+});
