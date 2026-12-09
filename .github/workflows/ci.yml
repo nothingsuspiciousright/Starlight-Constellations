@@ -2,7 +2,7 @@ name: First Light checks
 on:
   workflow_dispatch:
   push:
-    branches: ['dev/first-light-0.0.2']
+    branches: ['dev/first-light-0.0.2', 'fix/compatibility-audit']
 concurrency:
   group: first-light-${{ github.ref }}
   cancel-in-progress: true
