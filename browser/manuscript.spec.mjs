@@ -130,9 +130,9 @@ test('visible sun activates rays, completed sunset does not',async({page})=>{
  await expect(page.locator('.message[data-id="1"] .manuscript-header')).not.toHaveClass(/header-weather-sun/);
 });
 
-test('Celestial Stillframes preserves only one live scene, with bounded visible snapshots and persisted modes',async({page})=>{
+test('Celestial Stillframes preserves only one live scene, with bounded visible snapshots and mode switching',async({page})=>{
  await page.goto('/');
- const rows=Array.from({length:8},(_,i)=>({mes:'<mobile_header location="Room '+i+'" weather="Снежная погода" /><ru>'+('Снег. '.repeat(90))+'</ru>',is_user:false}));
+ const rows=Array.from({length:8},(_,i)=>({mes:'<mobile_header location="Room '+i+'" weather="Снежная погода" /><ru>'+('Снег. '.repeat(i===7?2:90))+'</ru>',is_user:false}));
  await page.locator('#file').setInputFiles({name:'stillframes.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
  await expect(page.locator('#last')).toBeEnabled();
  await expect(page.locator('body')).toHaveAttribute('data-weather-mode','living');
@@ -155,4 +155,14 @@ test('Celestial Stillframes preserves only one live scene, with bounded visible 
  expect(await page.locator('.weather-stillframe').evaluateAll(cs=>cs.length<=6&&cs.every(c=>c.width*c.height<=48000))).toBe(true);
  await page.evaluate(()=>document.body.dataset.weatherEffects='off');
  await expect(page.locator('.weather-stillframe')).toHaveCount(0);
+});
+
+test('atmosphere playback mode persists in the browser settings',async({page})=>{
+ await page.goto('/');
+ await page.locator('.header-actions [data-panel="settings"]').click();
+ await page.locator('[data-section-key="atmosphere"]').click();
+ const still=page.getByRole('radio',{name:/Застывшее время/});await expect(still).toBeVisible();await still.check();
+ await expect(page.locator('body')).toHaveAttribute('data-weather-mode','still');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-atmosphere-v1')).weatherMode)).toBe('still');
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-weather-mode','still');
 });
