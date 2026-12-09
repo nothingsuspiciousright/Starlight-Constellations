@@ -84,7 +84,7 @@ test('prompt list shows honest character size and retains scroll/focus on expans
  await page.setViewportSize({width:360,height:720});await page.goto('/');await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu').getByRole('button',{name:'Промпт'}).click();
  const prompts=Array.from({length:32},(_,i)=>({identifier:'p'+i,name:'Module '+i,role:'system',content:'Привет',enabled:true}));
  await page.getByLabel('Импорт пресета SillyTavern').setInputFiles({name:'Polish-'+randomUUID()+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({prompts}))});
- const list=page.locator('.spectrum-blocks'),row=list.locator('[data-prompt-id="p18"]'),title=row.locator('.prompt-row-title');await expect(row.locator('.prompt-amount')).toHaveText(/^≈?\s*\d+\s*t$/);
+ const list=page.locator('.spectrum-editor .spectrum-blocks'),row=list.locator('[data-prompt-id="p18"]'),title=row.locator('.prompt-row-title');await expect(row.locator('.prompt-amount')).toHaveText(/^≈?\s*\d+\s*t$/);
  await title.scrollIntoViewIfNeeded();const before=await list.evaluate(e=>e.scrollTop);expect(before).toBeGreaterThan(0);await title.click();await expect(title).toHaveAttribute('aria-expanded','true');await expect(title).toBeFocused();
  expect(Math.abs(await list.evaluate(e=>e.scrollTop)-before)).toBeLessThanOrEqual(3);
  await row.getByLabel('Текст блока').fill('Привет мир');await expect(row.locator('.prompt-amount')).toHaveText(/^≈?\s*\d+\s*t$/);

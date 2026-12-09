@@ -421,3 +421,35 @@ test('reasoning stays out of subsequent context and disabled retention preserves
  v=await generate({story:v.id,revision:v.revision,connection:{...config,saveReasoning:false},draft:'Next'},signal(),()=>{});
  assert.ok(!JSON.stringify(outgoing.messages).includes('fixture'));assert.equal((await history(n,v)).at(-1).extra.reasoning,'');
 });
+
+test('error diagnostics count serialized roles after merging, and omit the private text',async t=>{
+ const {id,n,s,story}=await setup(t);
+ const logs=[];
+ const generate=createGeneration(n,s,id,async(_url,opts)=>{
+  assert.deepEqual(JSON.parse(opts.body).messages.map(m=>m.role),['user']);
+  return Response.json({error:{message:'unavailable'}},{status:503});
+ },null,line=>logs.push(line));
+ await assert.rejects(generate({story:story.id,revision:0,draft:'Private text',connection:{...config,promptPostProcessing:'single'}},signal(),()=>{}),/HTTP 503/);
+ assert.equal(logs.length,1);
+ const row=JSON.parse(logs[0].slice(logs[0].indexOf('{')));
+ assert.deepEqual(row.roles,{system:0,user:1,assistant:0,model:0,other:0});
+ assert.equal(row.params.include_usage,true);
+ assert.equal(logs[0].includes('Private text'),false);
+});
+
+test('swipe trigger leaves explicit opening overrides, manual regeneration and native routes intact',async t=>{
+ const {s,story}=await setup(t);
+ const {defaultPreset}=await import('../lib/spectrum-core.js');
+ const preset=defaultPreset();
+ const active=await s.save({name:'Neutral',preset});
+ await s.saveShared({settings:{preset:active.id}});
+ const preview=extra=>s.preview({story:story.id,revision:0,generationMode:'regenerate',swipe:true,protocol:'openai',promptPostProcessing:'preset',...extra});
+ assert.equal((await preview({swipe:false})).utilityMode,'openingSwipe');
+ assert.equal((await preview({protocol:'gemini'})).utilityMode,'openingSwipe');
+ assert.equal((await preview({promptPostProcessing:'none'})).utilityMode,'openingSwipe');
+ preset.extensions.starlight_utility_prompts={openingSwipe:'Use a different map.'};
+ await s.save({name:'Neutral',revision:active.revision,preset},active.id);
+ const current=await preview({});
+ assert.equal(current.utilityMode,'openingSwipe');
+ assert.equal(current.messages.at(-1).content,'Use a different map.');
+});

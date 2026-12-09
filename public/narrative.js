@@ -311,7 +311,7 @@ async function action(op,row,variant){
   if(typeof variant.text!=='string'||!variant.text.trim())throw Error('Сообщение не может быть пустым. Для удаления целиком используй действие удаления.');
   return operation({op:'edit',message,text:variant.text},row.id);
  }
- if(op==='regenerate'){if(swipeState(row).connected)await generate('regenerate');return}
+ if(op==='regenerate'){if(swipeState(row).connected)await generate('regenerate',false,true);return}
  if(op==='select'){await operation({...base,variant},row.id);return}
  let args;
  if(op==='edit'||op==='alternate')args=await ask(op==='edit'?'Редактировать исходный текст':'Добавить альтернативный ответ',{value:op==='edit'?row.text:'',note:'Сохраняется новая ревизия. Оригинальный импорт не меняется.'});
@@ -321,7 +321,7 @@ async function action(op,row,variant){
  await operation({...base,...args},row.id);
 }
 async function manualSend(){if(!active||busy||!draft.value.trim())return;const id=active.id,value=draft.value;if(await operation({op:'append',role:$('narrative-role').value,text:value},active.messages)){if(active?.id===id&&draft.value===value){draft.value='';saveDraft(true)}}}
-async function generate(mode,clearCommand=false){
+async function generate(mode,clearCommand=false,swipe=false){
  if(!active||busy)return;
  if(hasPendingIdentityEdits()){const expected=active;try{await flushIdentityEdits()}catch(e){$('status').textContent='Правки карточки не сохранены: '+e.message;return}if(active?.id!==expected.id||busy)return}
  const a=active,config=selectedConnection(a.id),value=draft.value;
@@ -346,7 +346,7 @@ async function generate(mode,clearCommand=false){
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
-  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,draft:mode==='send'?value:'',connection:config,magic,allowMedia:config.media&&count>0})});
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,magic,allowMedia:config.media&&count>0})});
   if(!response.ok||!response.body){let detail='';try{const v=await response.json();if(typeof v.error==='string')detail=v.error.slice(0,600)}catch{}throw Error('Локальный HTTP '+response.status+(detail?' · '+detail:''))}
   const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
   const event=line=>{

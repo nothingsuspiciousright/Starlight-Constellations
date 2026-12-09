@@ -28,7 +28,7 @@ test('left swipe generates at the end, including first answer; existing swipes s
  await expect(next()).toBeEnabled();await expect(row.locator('.swipes span')).toHaveText('1 / 1');
  let calls=0;
  await page.route('**/api/generate',async route=>{
-  calls++;const b=route.request().postDataJSON();expect(b.mode).toBe('regenerate');expect(b.draft).toBe('');
+  calls++;const b=route.request().postDataJSON();expect(b.mode).toBe('regenerate');expect(b.swipe).toBe(true);expect(b.draft).toBe('');
   const origin=new URL(route.request().url()).origin;
   const current=await (await page.request.get(origin+'/api/stories/'+b.story)).json();
   const response=await page.request.post(origin+'/api/stories/'+b.story,{headers:{Origin:origin,'X-Starlight-Import':'1','Content-Type':'application/json'},data:{revision:b.revision,op:'alternate',message:current.rowIds[0],text:'Generated '+calls}});

@@ -1,12 +1,12 @@
 // Compare parsed JSON values. Only fixed labels, allowlisted values and counts leave this module.
 const roles = new Set(['system', 'developer', 'user', 'assistant', 'model', 'tool', 'function']);
-const knownModels = new Set(['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-neon-szn', 'gemini-4-argon', 'gemini-4-hydrogen']);
+const knownModels = new Set(['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-neon-szn', 'gemini-4-argon', 'gemini-4-argon-szn', 'gemini-4-hydrogen']);
 const levels = new Set(['minimal', 'low', 'medium', 'high', 'xhigh', 'auto', 'none']);
 const parameters = {
     model: knownModels,
     temperature: 'number', top_p: 'number', top_k: 'number', max_tokens: 'number',
     max_completion_tokens: 'number', frequency_penalty: 'number', presence_penalty: 'number',
-    seed: 'number', n: 'number', stream: 'boolean', 'stream_options.include_usage': 'boolean',
+    seed: 'number', n: 'number', logprobs: 'boolean', top_logprobs: 'number', stream: 'boolean', 'stream_options.include_usage': 'boolean',
     reasoning_effort: levels, verbosity: levels, stop: null, tools: null, tool_choice: null,
     response_format: null, safetySettings: null,
     'generationConfig.temperature': 'number', 'generationConfig.topP': 'number',
