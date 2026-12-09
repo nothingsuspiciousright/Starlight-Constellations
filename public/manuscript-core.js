@@ -227,16 +227,44 @@ export function headerGlitch(fields){
 
 const originalHeaderPatterns={"embers":"embers|ash|ashes|sparks|flames|campfire|bonfire|inferno|burning|blaze|искры|искр|пепел|пепла|пламя|костер|костёр|костра|пожар|угли|углей|очаг[а-яё]*|камин[а-яё]*|жаровн[а-яё]*|угольк[а-яё]*|тлеющ[а-яё]*|зол[а-яё]*|hearth|fireplace|coals|glowing coals|smouldering|smoldering","petals":"sakura|cherry blossom|cherry blossoms|pink petals|сакур[а-я]+|лепестк[а-я]+ сакуры|лепестки|cherry blossom petals","leaves":"autumn leaves|fallen leaves|falling leaves|maple leaves|momiji|осенние листья|листопад|кленовые листья|момидзи|кленов[а-яё]* лист[а-яё]*|кл[её]нов[а-яё]* лист[а-яё]*|fall foliage","sun":"sunbeams|sunrays|golden rays|shafts of light|morning sun|sunlight|солнечные лучи|лучи солнца|солнечный свет|солнечно","fireflies":"fireflies|firefly|glowworms|светляч[а-я]+","frost":"frost|frosty|frosted|hoarfrost|rime|ice crystals|frost patterns|иней|инея|инеем|инее|изморозь|изморози|изморозью|морозные узоры|ледяные узоры","vhs":"vhs|retro film|film grain|old film|старая пл[её]нка|пл[её]ночное зерно|видеокассет[а-яё]*"};
 const originalWeatherRegex=Object.fromEntries(Object.entries(originalHeaderPatterns).map(([k,v])=>[k,new RegExp('(?:^|[^\\p{L}\\p{N}])(?:'+v+')(?=$|[^\\p{L}\\p{N}])','iu')]));
-export function headerEffect(fields){
+const atmospherePatterns={
+ moonveil:/лунн[а-яё]*\s+(?:свет[а-яё]*|луч[а-яё]*|ноч[а-яё]*|сияни[а-яё]*|дорожк[а-яё]*|вуал[а-яё]*)|moonlight|moonlit|lunar glow|moonveil|🌙/iu,
+ aurora:/северн[а-яё]*\s+сияни[а-яё]*|полярн[а-яё]*\s+сияни[а-яё]*|aurora|northern lights/iu,
+ tempest:/гроза|гроз[а-яё]*\s+(?:неб[а-яё]*|туч[а-яё]*|облак[а-яё]*)|молни[а-яё]*|thunderstorm|lightning|⛈/iu,
+ rainveil:/дожд[а-яё]*\s+(?:за стеклом|за окном|по стеклу)|капл[а-яё]*\s+(?:на стекле|на окне|по стеклу)|rain on (?:the )?(?:window|glass)|rainveil|raindrops on glass/iu,
+ sylph:/пушинк[а-яё]*|одуванчик[а-яё]*|тополин[а-яё]*\s+пух|летн[а-яё]*\s+(?:ветер|ветерок)|dandelion|floating seeds|summer breeze|sylph/iu,
+ abyss:/подводн[а-яё]*|под водой|толщ[а-яё]*\s+воды|underwater|submerged|water caustics/iu,
+ dust:/золот[а-яё]*\s+пыл[а-яё]*|пыл[а-яё]*\s+в луч[а-яё]*|пылинк[а-яё]*|пыльн[а-яё]*\s+луч[а-яё]*|golden dust|dust motes|dust in (?:the )?light/iu,
+ vesper:/свеч[а-яё]*|подсвечник[а-яё]*|candle(?:light|s)?|vesper/iu,
+ arcana:/магическ[а-яё]*\s+(?:взвес[а-яё]*|частиц[а-яё]*|искр[а-яё]*|пыл[а-яё]*|сияни[а-яё]*)|волшебн[а-яё]*\s+(?:пыл[а-яё]*|искр[а-яё]*)|магия в воздухе|magical (?:dust|particles|sparks)|arcane motes/iu,
+ ashen:/пепельн[а-яё]*\s+(?:пелен[а-яё]*|дожд[а-яё]*|дымк[а-яё]*)|падающ[а-яё]*\s+пепел|хлопь[а-яё]*\s+пепла|пепел падает|falling ash|ashfall|ashen veil/iu,
+ rosarium:/лепестк[а-яё]*\s+роз|розов[а-яё]*\s+лепестк[а-яё]*|rose petals|rosarium/iu,
+ sirocco:/песчан[а-яё]*\s+(?:бур[а-яё]*|ветер|дымк[а-яё]*)|песок в воздухе|sandstorm|sand wind|sirocco/iu,
+ stars:/зв[её]здн[а-яё]*\s+(?:ноч[а-яё]*|неб[а-яё]*)|мерцани[а-яё]*\s+зв[её]зд|starry (?:night|sky)|twinkling stars|starlit sky/iu
+};
+export function headerEffects(fields){
+ if(!Array.isArray(fields))return [];
  const relevant=new Set(['weather','atmosphere','location','ambience','ambient','sensory_palette','senses','effect','effects']);
- const values=fields.filter(([k])=>relevant.has(k.toLowerCase())).flatMap(([,v])=>displaySpaces(v).split(/[·;,\n]/u)).map(v=>v.trim()).filter(v=>! /^(?:без|нет|no|without|not)\s+/iu.test(v));
+ const values=fields.filter(([k])=>relevant.has(k.toLowerCase())).flatMap(([,v])=>displaySpaces(v).slice(0,1000).split(/[·;,\n]/u)).map(v=>v.trim()).filter(v=>! /^(?:без|нет|no|without|not)\s+/iu.test(v));
  const weather=headerWeather(fields.find(([k])=>k.toLowerCase()==='weather')?.[1]);
- const matches=k=>values.some(v=>originalWeatherRegex[k].test(v));
- // A hearth inside the scene takes priority over generic outside weather.
- if(matches('embers')&&!values.some(v=>/огонь погас|кост[её]р потух|fire went out|flames died|extinguished/iu.test(v)))return 'embers';
- if(matches('frost')&&!values.some(v=>/иней растаял|иней исчез|frost melted|frost vanished/iu.test(v)))return 'frost';
- for(const k of ['leaves','petals','fireflies','sun','vhs'])if(matches(k))return k;
- if(values.some(headerStarfall))return 'starfall';
- return weather;
+ const matches=k=>values.some(v=>atmospherePatterns[k]?.test(v));
+ const old=k=>values.some(v=>originalWeatherRegex[k]?.test(v));
+ const out=[];const add=k=>{if(k&&!out.includes(k)&&out.length<2)out.push(k)};
+ const specific=['tempest','rainveil','aurora','sirocco','ashen','abyss','moonveil','stars','sylph'].find(matches);
+ const stopped=values.some(v=>/огонь погас|кост[её]р потух|fire went out|flames died|extinguished/iu.test(v));
+ const melted=values.some(v=>/иней растаял|иней исчез|frost melted|frost vanished/iu.test(v));
+ // "зол..." used to match golden objects as well as ash; match only actual ash forms.
+ const hearth=values.some(v=>originalWeatherRegex.embers.test(v.replace(/золот[а-яё]*/giu,''))&&!atmospherePatterns.ashen.test(v)&&!atmospherePatterns.arcana.test(v))&&!stopped;
+ if(hearth)add('embers');
+ if(old('frost')&&!melted)add('frost');
+ if(specific)add(specific);
+ const meteor=values.some(v=>/зв[её]здопад|метеорн[а-яё]*\s+(?:дожд|поток)|падающ[а-яё]*\s+зв[её]зд|starfall|shooting stars?|falling stars?|meteor shower|🌠/iu.test(v));
+ if(meteor)add('starfall');
+ if(weather&&!(weather==='rain'&&['tempest','rainveil'].some(k=>out.includes(k)))&&!(weather==='embers'&&matches('ashen'))&&!(weather==='starfall'&&matches('stars')&&!meteor)&&!(weather==='fog'&&['sirocco','ashen'].some(k=>out.includes(k))))add(weather);
+ for(const k of ['vesper','dust','arcana','rosarium','sylph','moonveil','stars','aurora','abyss','rainveil','tempest','ashen','sirocco'])if(matches(k)&&!(k==='rainveil'&&out.includes('tempest'))&&!(k==='vesper'&&out.includes('embers')))add(k);
+ for(const k of ['leaves','petals','fireflies','sun','vhs'])if(old(k)&&!(k==='petals'&&out.includes('rosarium')))add(k);
+ if(!out.length&&values.some(headerStarfall))add('starfall');
+ return out;
 }
+export function headerEffect(fields){return headerEffects(fields)[0]||''}
 export function headerDisplayField(key,value){const k=key.toLowerCase();if(k==='inside'||k==='indoor')return 'I: '+value;if(k==='outside'||k==='outdoor')return 'O: '+value;if(k==='atmosphere'||['location','time','date','weather'].includes(k))return value;return key+' · '+value}
