@@ -170,3 +170,22 @@ test('panel astrolabe mirrors close button for direct and nested navigation',asy
  await orbit.click();await expect(page.locator('#panel-title')).toHaveText('Silver Control Atlas');
  await orbit.focus();await page.keyboard.press('Enter');await expect(panel).toBeHidden();
 });
+
+test('checkpoint controls are hidden until explicitly expanded and updater remains available',async({page})=>{
+ await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
+ const checkpoint=page.locator('#panel details.settings-checkpoint'),save=checkpoint.getByRole('button',{name:'✧ Сохранить сейчас',exact:true});
+ await expect(checkpoint.locator('summary')).toBeVisible();await expect(save).toBeHidden();
+ await expect(page.getByRole('button',{name:'Проверить обновления',exact:true})).toBeVisible();
+ await checkpoint.locator('summary').click();await expect(save).toBeVisible();
+ await checkpoint.locator('summary').click();await expect(save).toBeHidden();
+ await page.locator('#panel-close').click();await page.locator('.header-actions [data-panel="settings"]').click();
+ await expect(save).toBeHidden();
+});
+test('cinematic weather module is served and reader entrypoint starts',async({page})=>{
+ const response=await page.request.get('/cinematic-weather.js');
+ expect(response.ok()).toBe(true);expect(response.headers()['content-type']).toContain('text/javascript');
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{const m=await import('/cinematic-weather.js');return typeof m.createCinematicWeather});
+ expect(result).toBe('function');
+ await expect(page.locator('.demo-message')).toBeVisible();
+});
