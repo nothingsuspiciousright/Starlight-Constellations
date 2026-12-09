@@ -44,7 +44,17 @@ export function appendImportedMarkup(host,text,renderPlain,folds,foldKey=''){
  let nodes=0,detail=0,styles=0;
  function copy(src,dst,depth=0,top=false){
   if(++nodes>16000||depth>64)return;
-  if(src.nodeType===3){if(top&&renderPlain&&src.data.trim())renderPlain(dst,src.data);else dst.append(document.createTextNode(src.data));return}
+  if(src.nodeType===3){
+   if(top&&renderPlain&&src.data.trim()){
+    // Native manuscript markup must remain in light DOM so the application's
+    // dialogue, typography and selection styles still apply. A named slot
+    // preserves its position among the isolated imported cards.
+    const name='native-prose-'+nodes,plain=document.createElement('div'),slot=document.createElement('slot');
+    plain.slot=name;plain.style.display='contents';slot.name=name;
+    renderPlain(plain,src.data);box.append(plain);dst.append(slot);
+   }else dst.append(document.createTextNode(src.data));
+   return;
+  }
   if(src.nodeType!==1)return;
   const name=src.localName.toLowerCase();
   if(name==='style'){if(++styles<=100){const css=cleanSheet(src.textContent);if(css){const n=document.createElement('style');n.textContent=css;shadow.append(n)}}return}
