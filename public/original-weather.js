@@ -89,7 +89,7 @@ function attach(){
  const mounted=layer;let prior='';
  function build(){
   if(layer!==mounted)return;const w=Math.min(900,Math.max(1,host.clientWidth)),h=Math.min(650,Math.max(1,host.clientHeight)),size=w+':'+h;if(size===prior)return;prior=size;
-  cancelAnimationFrame(frame);frame=0;mounted.replaceChildren();mounted.style.setProperty('--weather-travel',h+24+'px');
+  cancelAnimationFrame(frame);frame=0;releaseCanvas(mounted);mounted.replaceChildren();mounted.style.setProperty('--weather-travel',h+24+'px');
   const draws=[];
   for(const k of kinds){
    const sub=document.createElement('div');sub.className='atmosphere-sublayer';sub.dataset.effect=k;mounted.append(sub);
