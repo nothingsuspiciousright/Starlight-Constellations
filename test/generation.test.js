@@ -421,3 +421,27 @@ test('reasoning stays out of subsequent context and disabled retention preserves
  v=await generate({story:v.id,revision:v.revision,connection:{...config,saveReasoning:false},draft:'Next'},signal(),()=>{});
  assert.ok(!JSON.stringify(outgoing.messages).includes('fixture'));assert.equal((await history(n,v)).at(-1).extra.reasoning,'');
 });
+
+
+test('legacy choice text is readable without weakening provider outcome checks',async()=>{
+ for(const stream of [false,true]){
+  const c=connection({...config,stream});
+  const response=choices=>stream?streamResponse([...choices.map(choice=>event({choices:[choice]})),'data: [DONE]\r\n\r\n']):Response.json({choices});
+  const run=(choices,emit=()=>{})=>requestCompletion(c,[{role:'user',content:'Describe a garden.'}],100,signal(),emit,async()=>response(choices));
+  const chunks=[];
+  const legacy=await run(stream?[{text:'A quiet '},{text:'garden.',finish_reason:'stop'}]:[{text:'A quiet garden.',finish_reason:'stop'}],e=>chunks.push(e.text));
+  assert.equal(legacy.text,'A quiet garden.');assert.equal(chunks.join(''),'A quiet garden.');assert.equal(legacy.finish,'stop');
+  const chat=stream?{delta:{content:'Modern'}}:{message:{content:'Modern'}};
+  assert.equal((await run([{...chat,text:'Duplicate',finish_reason:'stop'}])).text,'Modern');
+  for(const [choice,outcome] of [
+   [{text:'Partial',message:{refusal:'Request declined'},finish_reason:'stop'},'structured_refusal'],
+   [{text:'Partial',delta:{},message:{refusal:'Request declined'},finish_reason:'stop'},'structured_refusal'],
+   [{text:'Partial',finish_reason:'content_filter'},'provider_block'],
+   [{text:'',finish_reason:'stop'},'empty_response']
+  ])await assert.rejects(run([choice]),e=>e.providerOutcome===outcome);
+  await assert.rejects(run([{text:'Partial',finish_reason:'error'}]),/Provider ended with error/);
+ }
+});
+test('legacy streaming text does not turn incomplete SSE into a successful answer',async()=>{
+ await assert.rejects(requestCompletion(connection(config),[{role:'user',content:'Describe a garden.'}],100,signal(),()=>{},async()=>streamResponse([event({choices:[{text:'Partial'}]})])),/before completion/);
+});
