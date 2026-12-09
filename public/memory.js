@@ -295,6 +295,7 @@ export function mountMemory(parent,mode){
      if(!epochOffer&&!e.distillation&&!e.distillationDraft&&!activeJob&&members.length>=2&&!members.some(v=>/\bHIDDEN\b|\bSECRET\b|СКРЫТО|СЕКРЕТ/iu.test(v.text)))epochOffer={id:e.id,controls};
     }
    }if(s.volumes.length){const title=field(epochs,'Название эпохи'),choices=s.volumes.map(v=>[v.id,field(epochs,v.title,false,'checkbox')]);button(epochs,'Создать эпоху',()=>action({type:'epoch',title:title.value,volumes:choices.filter(([,i])=>i.checked).map(([id])=>id)})())}
+   const live=details(body,'✧ Live State · текущая сцена');note(live,'Локальное чтение последнего активного хедера; не архивируется и не требует API.');if(data.liveState){note(live,'Сообщение #'+data.liveState.message);for(const [k,v] of Object.entries(data.liveState.fields))note(live,k+' · '+v)}else note(live,'В последнем ответе нет распознанного mobile_header.');
    const evidence=details(body,'✧ Genesis · Anima · Evidence');
    note(evidence,'Genesis / Anima: '+(s.evidenceConfig?.genesis??(s.mode!=='off')?'Genesis on':'Genesis off')+' · '+(s.evidenceConfig?.anima??(s.mode!=='off')?'Anima on':'Anima off')+' · shared switches above.');
    note(evidence,'Модули независимы от архивных томов. Проверенная цитата подтверждает источник, а не автоматически истинность интерпретации. Только подтверждённые записи попадают в контекст.');
@@ -359,13 +360,14 @@ export function mountMemory(parent,mode){
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Choose Chronicle API profile');
      if(automation.ask()&&!confirm('Проверить кандидатов компактным API-запросом? Если весь пакет не помещается, оставшиеся записи сохранятся для следующей проверки.'))return;
      const expected={...story};streamController=new AbortController();status.textContent='✧ Astral Auditor · reviewing sources…';
-     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,auditOnly:true,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});if(same()&&currentStory()?.revision===expected.revision){story=await adoptMemoryRevision(expected,v.revision);await load();status.textContent=v.auditStatus==='partial'?'✧ Astral Auditor · часть проверена · осталось '+v.auditPending+' кандидатов':'✧ Astral Auditor · '+v.auditStatus}}finally{streamController=null}
+     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,auditOnly:true,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});if(same()&&currentStory()?.revision===expected.revision){story=await adoptMemoryRevision(expected,v.revision);await load();status.textContent=(v.auditStatus==='partial'?'✧ Astral Auditor · часть проверена · осталось '+v.auditPending+' кандидатов':'✧ Astral Auditor · '+v.auditStatus)+(v.auditBudget?' · input ≈ '+v.auditBudget.estimated+' · output '+(v.auditUsage?.completion_tokens??'—')+' · '+v.auditBudget.method:'')}}finally{streamController=null}
     }));
     const bundled=pendingAudit.filter(c=>c.bundled);const bundleKey='bundled-audit:'+s.volumes.at(-1)?.id;if(bundled.length&&evidenceAutomation()&&!plan)evidenceOffer={id:bundleKey,button:auditButton};
    }
    const quarantined=s.evidenceQuarantine??[];
    if(quarantined.length){
     const q=details(auditorPanel,'Quarantine · '+quarantined.length);if(auditorSetting()==='intelligent')note(auditorPanel,'Review exceptions when convenient; no need to approve every record.');
+    if(quarantined.some(c=>c.kind==='genesis'&&!c.hidden&&!c.knows?.length&&c.audit?.status==='quarantine'))button(q,'✦ Requeue historical Genesis · без API',run(async()=>{if(!confirm('Вернуть исторические Genesis в очередь аудита? Секреты и отклонённые записи останутся в карантине.'))return;story=await saveMemory(story,{type:'evidence-requeue-history'});await load();status.textContent='✧ Исторические кандидаты возвращены · нажми Audit pending candidates'}));
     for(const c of quarantined){const d=details(q,c.audit.status+' · '+c.text.slice(0,80));note(d,c.text);note(d,c.audit.reason);note(d,c.quote);button(d,'Restore for manual review',action({type:'evidence-quarantine-restore',id:c.id}))}
    }
    const auditLog=details(auditorPanel,'Audit history · '+(s.evidenceAuditLog?.length??0));for(const x of s.evidenceAuditLog??[])note(auditLog,x.status+' · '+x.reason);
