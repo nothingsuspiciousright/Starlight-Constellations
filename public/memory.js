@@ -304,7 +304,7 @@ export function mountMemory(parent,mode){
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
      if(automation.ask()&&!confirm('Извлечь Genesis и Anima из #'+plan.from+'–'+plan.to+'? Это отдельный API-запрос. '+(auditorSetting()==='manual'?'Факты требуют ручного утверждения.':'Astral Auditor выполнит дополнительный запрос и применит проверенные факты.')+''))return;
      const expected={...story};streamController=new AbortController();status.textContent='✧ Genesis / Anima · извлечение кандидатов…';
-     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,automatic:evidenceAutomation(),signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),prompt:'',mnemonic:true,connection});if(!same()||currentStory()?.revision!==expected.revision)return;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.auditStatus==='completed'?'✧ Astral Auditor · проверенные записи применены':v.auditStatus==='deferred'?'✧ Audit deferred · '+v.auditError:'✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{streamController=null}
+     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,automatic:evidenceAutomation(),signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),prompt:'',mnemonic:true,connection});if(!same()||currentStory()?.revision!==expected.revision)return;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.auditStatus==='completed'?'✧ Astral Auditor · проверенные записи применены':v.auditStatus==='deferred'?'✧ Audit deferred · '+v.auditError:v.auditStatus==='partial'?'✧ Astral Auditor · осталось '+v.auditPending+' кандидатов':'✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{streamController=null}
     });
     const quick=button(evidence,'✦ Extract from latest approved volume · #'+plan.from+'–'+plan.to,extractNext);
     button(evidence,'Остановить Evidence / Auditor',()=>streamController?.abort());
@@ -353,15 +353,15 @@ export function mountMemory(parent,mode){
    button(createEvidence,'Создать кандидата',()=>{try{const c=collect();action({type:'evidence-batch',from:c.message,to:c.message,items:[c],origin:'manual'})()}catch(e){status.textContent=e.message}});
    const pendingAudit=s.candidates.filter(c=>c.origin==='model'&&!c.auditRestored);
    const auditorPanel=details(evidence,'✧ Astral Auditor · '+(s.evidenceQuarantine?.length??0)+' quarantined');
-   note(auditorPanel,'Independent semantic review. Quarantined and rejected records never enter the prompt. Exact duplicate Genesis assertions can be consolidated; historical Anima stays in storage.');
+   note(auditorPanel,'Independent semantic review uses compact recaps plus exact cited excerpts. Large batches are split locally, with no automatic paid retry. Quarantined and rejected records never enter the prompt. Exact duplicate Genesis assertions can be consolidated; historical Anima stays in storage.');
    if(shared&&pendingAudit.length&&auditorSetting()!=='manual'){
     const auditButton=button(auditorPanel,'✦ Audit pending candidates · '+pendingAudit.length,run(async()=>{
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Choose Chronicle API profile');
-     if(automation.ask()&&!confirm('Проверить кандидатов дополнительным API-запросом?'))return;
+     if(automation.ask()&&!confirm('Проверить кандидатов компактным API-запросом? Если весь пакет не помещается, оставшиеся записи сохранятся для следующей проверки.'))return;
      const expected={...story};streamController=new AbortController();status.textContent='✧ Astral Auditor · reviewing sources…';
-     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,auditOnly:true,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});if(same()&&currentStory()?.revision===expected.revision){story=await adoptMemoryRevision(expected,v.revision);await load();status.textContent='✧ Astral Auditor · '+v.auditStatus}}finally{streamController=null}
+     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,auditOnly:true,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});if(same()&&currentStory()?.revision===expected.revision){story=await adoptMemoryRevision(expected,v.revision);await load();status.textContent=v.auditStatus==='partial'?'✧ Astral Auditor · часть проверена · осталось '+v.auditPending+' кандидатов':'✧ Astral Auditor · '+v.auditStatus}}finally{streamController=null}
     }));
-    const bundled=pendingAudit.filter(c=>c.bundled);if(bundled.length&&evidenceAutomation()&&!plan)evidenceOffer={id:'bundled-audit:'+bundled.map(c=>c.id).join(','),button:auditButton};
+    const bundled=pendingAudit.filter(c=>c.bundled);const bundleKey='bundled-audit:'+s.volumes.at(-1)?.id;if(bundled.length&&evidenceAutomation()&&!plan)evidenceOffer={id:bundleKey,button:auditButton};
    }
    const quarantined=s.evidenceQuarantine??[];
    if(quarantined.length){

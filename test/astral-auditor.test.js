@@ -25,3 +25,18 @@ test('audit rejects invented or duplicate decision IDs',()=>{
  assert.throws(()=>parseAuditResponse(JSON.stringify({decisions:[{id:'right',decision:'approve',reason:'yes'},{id:'right',decision:'reject',reason:'no'}]}),['right']));
  assert.equal(sameMemoryAssertion(candidate(1,'a','same',{hidden:true,knows:['A']}),candidate(2,'a','same',{hidden:true,knows:['B']})),false);
 });
+
+test('compact audit retains exact quote and timeline without uploading irrelevant original prose',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const raw='Before. A blue lantern was found. After. '+('IRRELEVANT_PROSE '.repeat(15000))+'<en>A lantern was found.</en>';
+ const rows=[{mes:raw,_memoryRef:{id:'one',hash:'a'}},{mes:'<ru>'+('OTHER_PROSE '.repeat(10000))+'</ru><en>The lantern was given away.</en>',_memoryRef:{id:'two',hash:'b'}}];
+ const c={...candidate(1,'A blue lantern was found.','A blue lantern was found.'),id:'c',origin:'model',source:{id:'one',hash:'a'},knows:[]};
+ const record={revision:1,messages:2,memory:{candidates:[c],facts:[],entities:[]}};
+ const n={async *contextRows(){yield* rows}},counter={method:'fixture',measure:async messages=>messages.reduce((n,m)=>n+m.content.length,0)};
+ const p=await buildAuditInput(n,{story:'s',context:10000,maxOutput:1000},counter,record);
+ const data=JSON.parse(p.messages[1].content);
+ assert.equal(p.candidates.length,1);assert.equal(data.evidence[0].excerpts[0].text.includes(c.quote),true);
+ assert(data.records.some(r=>r.text==='The lantern was given away.'));
+ assert(p.budget.estimated<5000);assert(!p.messages[1].content.includes('OTHER_PROSE'));
+ assert.deepEqual(p.omitted,[]);
+});
