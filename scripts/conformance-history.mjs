@@ -31,6 +31,10 @@ async function starHistory(v){return parseLines(await (await request(star,'/api/
 
 test('both live servers preserve the same synthetic JSONL history',async t=>{
  await Promise.all([waitFor(star,'/'),waitFor(silly,'/csrf-token')]);
+ const html=await (await request(star,'/')).text();
+ const instance=html.match(/<meta\s+name="starlight-instance"\s+content="([^"]+)"/i)?.[1];
+ assert.ok(instance,'Starlight instance metadata missing');
+ starHeaders['X-Starlight-Instance']=instance;
  const tokenResponse=await request(silly,'/csrf-token');
  const cookie=tokenResponse.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');
  const {token}=await tokenResponse.json();assert.ok(token,'Reference CSRF token missing');
