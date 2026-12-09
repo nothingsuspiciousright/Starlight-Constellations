@@ -1648,9 +1648,12 @@ body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{
  height:calc(var(--composer-height) - 12px);
  height:max(20px,round(down,calc(var(--composer-height) - 12px),20px));
  min-height:20px;margin-block:5px;padding:0 3px;line-height:20px;
- overflow-y:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 24%,transparent) transparent;
+ overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scrollbar-color:auto;
  overscroll-behavior-y:contain;
 }
+/* Keep touch/keyboard scrolling, but suppress native textarea scrollbar chrome. */
+.composer-line #narrative-draft::-webkit-scrollbar{display:none;width:0;height:0}
+.composer-line #narrative-draft::-webkit-resizer,.composer-line #narrative-draft::-webkit-scrollbar-corner{display:none;background:transparent}
 .composer-line #narrative-draft[data-overflow-above="true"]{
  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 6px,#000 100%);
  mask-image:linear-gradient(to bottom,transparent,#000 6px,#000 100%);
