@@ -84,3 +84,18 @@ test('braced note is a document and nested strike remains inside italic thought'
  await expect(row.locator('.celestial-whisper')).toHaveText('«Добрый вечер».');
  await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
 });
+
+test('Celestial Atmospherium layers are bounded and stop when motion is disabled',async({page})=>{
+ await page.goto('/');
+ const mes='<mobile_header location="Хогвартс" weather="Снег" atmosphere="Камин · свечи · пылинки" /><ru>Тихо.</ru>';
+ await page.locator('#file').setInputFiles({name:'atmospherium.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes,is_user:false}))});
+ const h=page.locator('.message[data-id="0"] .manuscript-header');
+ await expect(h).toHaveClass(/header-weather-embers/);await expect(h).toHaveClass(/header-atmosphere-snow/);
+ await expect(h.locator('.original-weather-layer > .atmosphere-sublayer')).toHaveCount(2);
+ await expect(h.locator('.atmosphere-sublayer[data-effect="embers"] canvas')).toHaveCount(1);
+ await expect(h.locator('.atmosphere-sublayer[data-effect="snow"] .snowflake')).toHaveCount(22);
+ await page.evaluate(()=>document.body.dataset.motion='off');
+ await expect(h.locator('.original-weather-layer')).toHaveCount(0);
+ await page.evaluate(()=>document.body.dataset.motion='on');
+ await expect(h.locator('.original-weather-layer > .atmosphere-sublayer')).toHaveCount(2);
+});
