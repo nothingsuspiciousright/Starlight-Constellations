@@ -4,6 +4,8 @@ import {createCinematicWeather} from './cinematic-weather.js';
 const imported=new Set(['fireflies','embers','sun','petals','leaves','frost','starfall','vhs','snow','fog']);
 const atmospheric=new Set(['moonveil','aurora','tempest','rainveil','sylph','abyss','dust','vesper','arcana','ashen','rosarium','sirocco','stars','rain']);
 let host=null,layer=null,frame=0,resize=null,kind='',smokeSprites=null;
+const stillframes=new Map();
+const STILL_LIMIT=6,STILL_PIXELS=48000;
     function createSmokeSprite(size, seed) {
         const off = document.createElement('canvas');
         off.width = size;
@@ -72,7 +74,8 @@ let host=null,layer=null,frame=0,resize=null,kind='',smokeSprites=null;
     }
 
 
-function stop(){cancelAnimationFrame(frame);frame=0;resize?.disconnect();resize=null;layer?.remove();layer=null;kind=''}
+function releaseCanvas(root){for(const c of root?.querySelectorAll('canvas')??[]){c.width=0;c.height=0}}
+function stop(){cancelAnimationFrame(frame);frame=0;resize?.disconnect();resize=null;releaseCanvas(layer);layer?.remove();layer=null;kind=''}
 function enabled(){return !document.hidden&&document.body.dataset.weatherEffects!=='off'&&document.body.dataset.motion!=='off'&&document.body.dataset.reading!=='book'&&!matchMedia('(prefers-reduced-motion: reduce)').matches}
 function weatherKinds(node){
  if(!node)return [];
@@ -95,7 +98,7 @@ function attach(){
    const draw=canvasEffect(sub,k,w,h);if(draw)draws.push(draw);
   }
   if(!draws.length)return;
-  let last=0;function tick(t){if(layer!==mounted||!mounted.isConnected||!enabled()){frame=0;return}if(t-last>=32){last=t;for(const draw of draws)draw(t)}frame=requestAnimationFrame(tick)}
+  let last=0;function tick(t){if(layer!==mounted||!mounted.isConnected||!enabled()){frame=0;return}if(t-last>=32&&!host?.closest('[data-scrolling="true"]')){last=t;for(const draw of draws)draw(t)}frame=requestAnimationFrame(tick)}
   for(const draw of draws)draw(performance.now());frame=requestAnimationFrame(tick);
  }
  build();resize=new ResizeObserver(build);resize.observe(host);
@@ -105,6 +108,62 @@ export function syncOriginalWeather(next){
  if(host===next){if(shouldMount&&kind===desired&&layer?.isConnected&&layer.parentNode===next)return;if(!shouldMount&&!layer)return}
  host=next;attach();
 }
+
+// Recreate a weather illustration from the message identity; never keep a
+// bitmap cache for history. One low-resolution canvas combines both layers.
+export function stillSeed(value){
+ let h=2166136261;for(const ch of String(value)){h=Math.imul(h^ch.codePointAt(0),16777619)}return h>>>0||1;
+}
+function stillRandom(seed){let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}}
+function stillGlow(ctx,x,y,r,color,alpha){
+ if(r<=0)return;const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba('+color+','+alpha+')');g.addColorStop(1,'rgba('+color+',0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+}
+function legacyStill(ctx,k,w,h,random){
+ const colors={snow:'242,247,255',rain:'180,207,236',fireflies:'220,241,143',embers:'255,171,95',petals:'240,175,197',leaves:'196,131,76',starfall:'227,235,255',frost:'213,236,255',vhs:'188,190,206'};
+ if(k==='sun'){
+  stillGlow(ctx,w*.12,0,h*1.5,'255,226,165',.28);
+  for(let i=0;i<4;i++){const x=w*(.04+i*.17),g=ctx.createLinearGradient(x,0,x+w*.28,h);g.addColorStop(0,'rgba(255,239,197,.18)');g.addColorStop(1,'rgba(255,239,197,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+w*.08,0);ctx.lineTo(x+w*.46,h);ctx.lineTo(x+w*.27,h);ctx.closePath();ctx.fill()}return;
+ }
+ if(k==='fog'){for(let i=0;i<5;i++)stillGlow(ctx,w*(.1+random()*.8),h*(.1+random()*.8),Math.max(h*.85,w*.18),'209,218,228',.13);return}
+ if(k==='vhs'){ctx.fillStyle='rgba(188,190,206,.07)';for(let y=1;y<h;y+=4)ctx.fillRect(0,y,w,1);return}
+ if(k==='frost'){for(let i=0;i<12;i++){const x=i%2?random()*w*.18:w-random()*w*.18,y=random()*h;ctx.strokeStyle='rgba(211,234,255,.32)';ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x,y);const d=i%2?1:-1;ctx.lineTo(x+d*(8+random()*18),y-7);ctx.moveTo(x+d*6,y-3);ctx.lineTo(x+d*14,y+3);ctx.stroke()}return}
+ const color=colors[k]||'225,231,245',n=k==='rain'?40:k==='starfall'?9:k==='petals'||k==='leaves'?9:k==='snow'?24:22;
+ for(let i=0;i<n;i++){
+  const x=random()*w,y=random()*h,z=random(),a=.2+z*.45,r=.5+z*1.8;
+  ctx.fillStyle='rgba('+color+','+a+')';ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.55+z*.5;
+  if(k==='rain'||k==='starfall'){const l=k==='rain'?5+14*z:9+20*z;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(k==='rain'?-l*.22:l*.6),y+l);ctx.stroke();continue}
+  if(k==='petals'||k==='leaves'){ctx.save();ctx.translate(x,y);ctx.rotate(random()*Math.PI*2);ctx.beginPath();ctx.ellipse(0,0,2+z*3,4+z*4,0,0,Math.PI*2);ctx.fill();ctx.restore();continue}
+  if(k==='embers'||k==='fireflies')stillGlow(ctx,x,y,r*3,color,a*.65);
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ }
+}
+function removeStill(node,record){
+ record.canvas.width=0;record.canvas.height=0;record.canvas.remove();node.removeAttribute('data-weather-still');stillframes.delete(node);
+}
+export function syncStillWeather(visible,active,{scrolling=false}={}){
+ const wanted=enabled()?visible.filter(h=>h!==active&&h.isConnected&&weatherKinds(h).length).slice(0,STILL_LIMIT):[];
+ const keep=new Set(wanted);for(const [h,r] of stillframes)if(!keep.has(h)||r.canvas.parentNode!==h)removeStill(h,r);
+ if(scrolling)return;
+ for(const h of wanted){
+  const kinds=weatherKinds(h),w=Math.max(1,h.clientWidth),height=Math.max(1,h.clientHeight),scale=Math.min(1,480/w,Math.sqrt(STILL_PIXELS/(w*height)));
+  const sw=Math.max(1,Math.floor(w*scale)),sh=Math.max(1,Math.floor(height*scale));
+  const text=[...h.querySelectorAll('.header-field')].map(n=>n.textContent).join('|');
+  const row=h.closest('.message'),seed=stillSeed([row?.dataset.id,row?.dataset.chosen,text,kinds.join(',')].join('|'));
+  const light=document.body.dataset.theme==='light',key=[seed,sw,sh,light].join(':');
+  const prior=stillframes.get(h);if(prior?.key===key)continue;if(prior)removeStill(h,prior);
+  const canvas=document.createElement('canvas');canvas.className='weather-stillframe';canvas.setAttribute('aria-hidden','true');canvas.width=sw;canvas.height=sh;
+  const ctx=canvas.getContext('2d');if(!ctx)continue;
+  for(const [i,k] of kinds.entries()){
+   const random=stillRandom(stillSeed(seed+':'+k+':'+i));let temporary=null;
+   // Render the actual cinematic algorithm once, using a fixed seed.
+   const draw=atmospheric.has(k)&&createCinematicWeather({append(c){temporary=c}},k,sw,sh,{random,dpr:1,light});
+   if(draw&&temporary){draw(0);ctx.globalAlpha=light?.68:1;ctx.drawImage(temporary,0,0,sw,sh);ctx.globalAlpha=1;temporary.width=0;temporary.height=0}
+   else{ctx.save();ctx.globalAlpha=light?.65:1;legacyStill(ctx,k,sw,sh,random);ctx.restore()}
+  }
+  h.append(canvas);h.setAttribute('data-weather-still','true');stillframes.set(h,{canvas,key});
+ }
+}
+
 function atmosphereParticles(layer,k){
  const counts={moonveil:9,aurora:3,tempest:17,rainveil:10,sylph:9,abyss:10,dust:14,vesper:3,arcana:12,ashen:12,rosarium:7,sirocco:10,stars:15,rain:18};
  const fragment=document.createDocumentFragment();
@@ -122,7 +181,7 @@ function atmosphereParticles(layer,k){
  }
  layer.append(fragment);
 }
-const mq=matchMedia('(prefers-reduced-motion: reduce)');mq.addEventListener('change',attach);document.addEventListener('visibilitychange',attach);
+const mq=matchMedia('(prefers-reduced-motion: reduce)');mq.addEventListener('change',attach);document.addEventListener('visibilitychange',()=>{attach();if(document.hidden)syncStillWeather([],null)});
 new MutationObserver(attach).observe(document.body,{attributes:true,attributeFilter:['data-weather-effects','data-motion','data-reading','data-theme']});
 function particles(layer,k){const fragment=document.createDocumentFragment(),count=k==='starfall'?8:k==='snow'?22:6;for(let i=0;i<count;i++){if(k==='starfall'){            const star = document.createElement('span');
             star.className = 'st-starfall-particle';
