@@ -1,5 +1,6 @@
 // Adapted from ST-weather-effects-extension @ 9587be9edfc1b98df83397f4bfa9d43eebb7fe1c.
 // Original visual algorithms, one visible header, bounded particles.
+import {createCinematicWeather} from './cinematic-weather.js';
 const imported=new Set(['fireflies','embers','sun','petals','leaves','frost','starfall','vhs','snow','fog']);
 const atmospheric=new Set(['moonveil','aurora','tempest','rainveil','sylph','abyss','dust','vesper','arcana','ashen','rosarium','sirocco','stars','rain']);
 let host=null,layer=null,frame=0,resize=null,kind='',smokeSprites=null;
@@ -89,13 +90,13 @@ function attach(){
   const draws=[];
   for(const k of kinds){
    const sub=document.createElement('div');sub.className='atmosphere-sublayer';sub.dataset.effect=k;mounted.append(sub);
-   if(atmospheric.has(k)){atmosphereParticles(sub,k);continue}
+   if(atmospheric.has(k)){const cinematic=createCinematicWeather(sub,k,w,h,{light:document.body.dataset.theme==='light'});if(cinematic)draws.push(cinematic);else atmosphereParticles(sub,k);continue}
    if(['petals','leaves','starfall','snow'].includes(k)){particles(sub,k);continue}
    const draw=canvasEffect(sub,k,w,h);if(draw)draws.push(draw);
   }
   if(!draws.length)return;
-  let last=0;function tick(t){if(layer!==mounted||!mounted.isConnected||!enabled()){frame=0;return}if(t-last>=32){last=t;for(const draw of draws)draw()}frame=requestAnimationFrame(tick)}
-  for(const draw of draws)draw();frame=requestAnimationFrame(tick);
+  let last=0;function tick(t){if(layer!==mounted||!mounted.isConnected||!enabled()){frame=0;return}if(t-last>=32){last=t;for(const draw of draws)draw(t)}frame=requestAnimationFrame(tick)}
+  for(const draw of draws)draw(performance.now());frame=requestAnimationFrame(tick);
  }
  build();resize=new ResizeObserver(build);resize.observe(host);
 }
@@ -122,7 +123,7 @@ function atmosphereParticles(layer,k){
  layer.append(fragment);
 }
 const mq=matchMedia('(prefers-reduced-motion: reduce)');mq.addEventListener('change',attach);document.addEventListener('visibilitychange',attach);
-new MutationObserver(attach).observe(document.body,{attributes:true,attributeFilter:['data-weather-effects','data-motion','data-reading']});
+new MutationObserver(attach).observe(document.body,{attributes:true,attributeFilter:['data-weather-effects','data-motion','data-reading','data-theme']});
 function particles(layer,k){const fragment=document.createDocumentFragment(),count=k==='starfall'?8:k==='snow'?22:6;for(let i=0;i<count;i++){if(k==='starfall'){            const star = document.createElement('span');
             star.className = 'st-starfall-particle';
 
