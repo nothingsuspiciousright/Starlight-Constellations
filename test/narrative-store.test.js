@@ -125,3 +125,24 @@ test('chat card favorite and recoverable trash preserve history and export',asyn
  v=await story.mutate(id,{revision:v.revision,op:'recover-partial',mode:'continue',text:' completed.</ru>'});
  saved=rows(await exported(story,id,v.revision));assert.equal(saved[2].mes,partial+' completed.</ru>');assert.deepEqual(saved[2].swipes,[partial,partial+' completed.</ru>']);assert.equal(v.messages,3);assert.equal((await story.snapshot(id)).rowIds[2],tail);assert.equal((await story.snapshot(id)).rowIds[0],first);
  });
+
+
+test('selecting imported or manual swipes does not inherit another variant generation metadata',async t=>{
+ const {story,lib}=await setup(t);
+ const meta={model:'mock-A',reasoning:'fixture A',references:[],usage:{total_tokens:42},finish_reason:'stop',audit_id:'audit-A',generation_mode:'regenerate',generation_preset:{name:'Preset A'},generation_identity:{persona:'Alba'},generation_ms:123,recovered_partial:true};
+ const original={mes:'A quiet garden.',is_user:false,swipes:['A quiet garden.','A sunny path.'],swipe_id:0,send_date:'A',gen_started:'start-A',gen_finished:'end-A',extra:{...meta,unknown:'keep me'},swipe_info:[{send_date:'A',gen_started:'start-A',gen_finished:'end-A',extra:{...meta}},{send_date:'B',extra:{model:'mock-B',usage:{total_tokens:7}}}]};
+ const {entry}=await lib.importStream(Readable.from([Buffer.from(JSON.stringify(original)+'\n')]),'Swipe metadata.jsonl');
+ let v=await story.create({source:entry.id});const id=v.id,message=(await story.snapshot(id)).rowIds[0];
+ const get=async()=>rows(await exported(story,id,v.revision)).find(r=>r.mes!==undefined);
+ v=await story.mutate(id,{revision:v.revision,op:'select',message,variant:1});
+ let r=await get();assert.equal(r.mes,'A sunny path.');assert.equal(r.extra.model,'mock-B');assert.deepEqual(r.extra.usage,{total_tokens:7});assert.equal(r.extra.unknown,'keep me');assert.equal(r.send_date,'B');
+ for(const k of Object.keys(meta).filter(k=>!['model','usage'].includes(k)))assert.equal(Object.hasOwn(r.extra,k),false,k);
+ assert.equal(r.gen_started,undefined);assert.equal(r.gen_finished,undefined);
+ v=await story.mutate(id,{revision:v.revision,op:'select',message,variant:0});
+ r=await get();for(const [k,value] of Object.entries(meta))assert.deepEqual(r.extra[k],value,k);assert.equal(r.gen_started,'start-A');assert.equal(r.gen_finished,'end-A');
+ v=await story.mutate(id,{revision:v.revision,op:'alternate',message,text:'A wooden bench.'});
+ r=await get();assert.equal(r.mes,'A wooden bench.');assert.equal(r.extra.unknown,'keep me');for(const k of Object.keys(meta))assert.equal(Object.hasOwn(r.extra,k),false,k);
+ assert.deepEqual(r.swipes,['A quiet garden.','A sunny path.','A wooden bench.']);assert.deepEqual(r.swipe_info.slice(0,2),original.swipe_info);
+ v=await story.mutate(id,{revision:v.revision,op:'select',message,variant:1});v=await story.mutate(id,{revision:v.revision,op:'select',message,variant:2});
+ r=await get();assert.equal(r.mes,'A wooden bench.');assert.equal(r.extra.model,undefined);assert.equal(r.extra.usage,undefined);
+});
