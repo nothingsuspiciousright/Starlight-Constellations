@@ -1670,3 +1670,6 @@ body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{
 #panel .settings-checkpoint .panel-note{margin:5px 0 9px}
 #panel .settings-checkpoint .backup-controls>button{min-height:36px}
 @media(prefers-reduced-motion:reduce){#panel .settings-checkpoint>summary::after{transition:none}}
+
+/* Live memory preview: bounded, plain text and mobile-friendly. */
+#panel .memory-live{min-width:0;margin:7px 0}#panel .memory-live[hidden],#panel .memory-live [hidden],#panel [data-memory-stop][hidden]{display:none!important}#panel .memory-live-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}#panel .memory-live-tabs button{flex:1 1 auto;min-height:30px;font-size:11px;opacity:.66}#panel .memory-live-tabs button[aria-pressed=true]{opacity:1;color:var(--accent)}#panel .memory-live-output{box-sizing:border-box;width:100%;max-height:34vh;min-height:70px;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:12px/1.55 var(--ui-font);color:var(--ink);padding:9px;border:1px solid var(--line);border-radius:var(--round);margin:5px 0;background:color-mix(in srgb,var(--ink) 3%,transparent)}#panel .memory-live-status{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
