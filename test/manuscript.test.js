@@ -180,3 +180,11 @@ test('recap highlights known transitions inside parenthetical lists and inline c
  }
  assert.deepEqual(recapInlineTokens("`x = [1, 2]` and `ordinary`").filter(t=>t.kind==='code').map(t=>t.text),['x = [1, 2]','ordinary']);
 });
+
+test('sunlight recognizes visible sun but never a completed sunset or obscured sun',async()=>{
+ const {headerWeather,headerEffects}=await import('../public/manuscript-core.js');
+ for(const [s,want] of [["🌤️ Прохладное солнце, свежий ветер",true],["Прохладное солнце",true],["солнце",true],["☀️",true],["Солнечные лучи",true],["солнечно",true],["Солнце пробивается сквозь облака",true],["Солнце взошло",true],["Sunlight",true],["Cool sun",true],["Sunbeams",true],["Солнце село",false],["Солнце уже село",false],["🌤️ Солнце скрылось за облаками",false],["Солнце за плотными тучами",false],["Солнца нет",false],["Солнце не видно",false],["Без солнца",false],["Нет солнечных лучей",false],["После заката солнца",false],["До восхода солнца",false],["Солнце ещё не взошло",false],["Солнечные лучи исчезли",false],["Солнце за горизонтом",false],["Sun has set",false],["Sun hidden behind clouds",false],["No sunlight",false],["After sunset",false],["Солнечное сплетение",false],["Подсолнечник",false],["Солнце садится",true],["Закатное солнце",true],["Солнце выглянуло",true]]){
+  assert.equal(headerWeather(s)==='sun',want,s);assert.equal(headerEffects([['weather',s]]).includes('sun'),want,s);
+ }
+ for(const [fields,want] of [[[["weather","☀️"],["atmosphere","Солнце село"]],false],[[["weather","Солнце село"],["atmosphere","солнечные лучи"]],false],[[["location","Храм Солнца"],["weather","Облачно"]],false],[[["weather","Облачно"],["atmosphere","Луч солнца сквозь окно"]],true],[[["time","Полночь"],["weather","☀️"]],false],[[["weather","Снег"],["atmosphere","Солнечные лучи"]],true],[[["weather","Солнце"],["atmosphere","Свечи"]],true],[[["weather","Солнце село, туман"]],false]])assert.equal(headerEffects(fields).includes('sun'),want,JSON.stringify(fields));
+});
