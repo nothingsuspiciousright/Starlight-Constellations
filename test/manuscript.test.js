@@ -165,3 +165,9 @@ test('guillemets in running prose are not dialogue without a speech cue',async()
   assert.deepEqual(parts.filter(x=>x.kind==='speech').map(x=>x.text),want,s);
  }
 });
+
+test('Celestial Atmospherium selects at most two contextual weather layers',async()=>{
+ const {headerEffects,headerEffect}=await import('../public/manuscript-core.js');
+ const cases=[[[["weather","🌙 Ясно"],["atmosphere","мерцание звёзд"]],["moonveil","stars"]],[[["weather","Гроза, сильный дождь"]],["tempest"]],[[["weather","Снег"],["atmosphere","потрескивание дров в камине"]],["embers","snow"]],[[["weather","Густой туман"],["atmosphere","светлячки"]],["fog","fireflies"]],[[["atmosphere","Золотая пыль · свечное мерцание"]],["vesper","dust"]],[[["weather","Листопад, туман"]],["fog","leaves"]],[[["weather","Дождь за стеклом"]],["rainveil"]],[[["weather","Северное сияние"]],["aurora"]],[[["weather","Летний ветер"]],["sylph"]],[[["location","Подводный грот"]],["abyss"]],[[["atmosphere","Магические частицы"]],["arcana"]],[[["weather","Падающий пепел"]],["ashen"]],[[["weather","Лепестки роз"]],["rosarium"]],[[["weather","Песчаная буря"]],["sirocco"]],[[["weather","Дождь"]],["rain"]],[[["weather","Без дождя"]],[]],[[["weather","Ясно"]],[]],[[["weather","Снег"],["atmosphere","Камин · свечи · пылинки"]],["embers","snow"]],[[["weather","Moonlight"],["atmosphere","candlelight"]],["moonveil","vesper"]],[[["atmosphere","без свечей"]],[]]];
+ for(const [fields,want] of cases){assert.deepEqual(headerEffects(fields),want,JSON.stringify(fields));assert.equal(headerEffect(fields),want[0]||'');}
+});
