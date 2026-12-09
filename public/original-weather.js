@@ -192,7 +192,7 @@ const mq=matchMedia('(prefers-reduced-motion: reduce)');mq.addEventListener('cha
 new MutationObserver(attach).observe(document.body,{attributes:true,attributeFilter:['data-weather-effects','data-motion','data-reading','data-theme']});
 
 // Original ST Weather particle distributions, adapted to a clipped scene header.
-// Full-screen reference uses the original mobile/desktop counts. Square-root
+// Reference counts come from the original mobile/desktop effect. Square-root
 // scaling retains readable depth in a short header without full-screen cost.
 export function legacyWeatherTuning(k,w,h,viewportWidth=globalThis.innerWidth||w,viewportHeight=globalThis.innerHeight||h){
  const mobile=viewportWidth<=768,vw=Math.max(1,viewportWidth),vh=Math.max(1,viewportHeight);
