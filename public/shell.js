@@ -2,7 +2,8 @@ import {mountSoundscape} from './soundscape.js';
 import {mountQuickReplies,mountQuickReplyToggle} from './quick-replies.js';
 import {recentMessageLimit,setRecentMessageLimit} from './reader.js';
 import {mountVariables} from './variables.js';
-import {mountBackups} from './backup.js';
+import {mountBackups,mountSettingsCheckpoint} from './backup.js';
+import {flushIdentityEdits} from './identity-autosave.js';
 import {initWorkspace,mountWorkspace,bindPanelReorder,finishPanelReorder} from './workspace.js';
 // Native workspace navigation; only implemented panels are mounted.
 import {mountMagic} from './narrative-magic.js';
@@ -15,7 +16,7 @@ import {beginLoading,restorePanelPosition} from './loading.js';
 import {mountMigration} from './migration.js';
 import {mountUpdater} from './updater.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
-import {openStory,currentStory,generateOpening,createCharacterStory,createEmptyCharacterStory,ASSISTANT_SCOPE,mountCharacterChats,mountSceneFinder,mountStoryLuminance,mountRecoveryVault} from './narrative.js';
+import {openStory,currentStory,saveSpectrum,saveMemory,generateOpening,createCharacterStory,createEmptyCharacterStory,ASSISTANT_SCOPE,mountCharacterChats,mountSceneFinder,mountStoryLuminance,mountRecoveryVault} from './narrative.js';
 import {mountConnections,selectedConnection} from './connections.js';
 import {normalizeTheme,themeDocument,glassPresets} from './theme-core.js';
 import {mountIdentity} from './identity.js';
@@ -146,7 +147,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='providers')ready.push(mountConnections(content,currentStory()));
  if(id==='observatory'){ready.push(mountObservatory(content,currentStory()));realCard('Reader diagnostics','Локальный отчёт без текста истории.','Скачать отчёт',()=>$('report').click());const d=window.starlightReaderDiagnostics?.();if(d){const card=el('div','panel-card');card.append(el('h3','','Локальный читатель'),el('p','',d.messages+' сообщений · max DOM '+d.maxDom+' · max cache '+d.maxCache));content.append(card)}}
  if(id==='migration')ready.push(mountMigration(content));
- if(id==='backup')mountBackups(content,()=>show('migration',false));
+ if(id==='backup'){mountSettingsCheckpoint(content,{currentStory,saveSpectrum,saveMemory,flushIdentityEdits});mountBackups(content,()=>show('migration',false))}
  if(id==='recovery')mountRecoveryVault(content,()=>panel.close());
  if(id==='search')mountSceneFinder(content,()=>panel.close());
  if(id==='luminance')mountStoryLuminance(content,()=>panel.close());
@@ -154,6 +155,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='arcana')mountMagic(content,currentStory(),()=>panel.close());
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]')}
  if(id==='settings'){
+ mountSettingsCheckpoint(content,{currentStory,saveSpectrum,saveMemory,flushIdentityEdits});
  mountWorkspace(content);mountQuickReplyToggle(content);
  const row=el('section','workspace-privacy-compact recent-message-preference'),label=el('label','workspace-incognito-label','Последние сообщения'),input=el('input');
  input.type='number';input.inputMode='numeric';input.min='0';input.step='1';input.value=String(recentMessageLimit());input.title='0 — все сообщения';input.setAttribute('aria-label','Количество последних сообщений, 0 — все');label.append(input);row.append(label);content.append(row);

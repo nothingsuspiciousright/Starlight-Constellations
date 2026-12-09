@@ -15,3 +15,125 @@ export function mountBackups(parent,openLibraries){
  async function run(action,item){if(busy||refreshing||!active)return;busy=true;disabled(true);status.textContent=action==='create'?'Создание и проверка копии…':action==='verify'?'Проверка SHA-256…':'Восстановление в отдельную библиотеку…';try{const result=await api(action,{consent:true,expected:active,id:item?.id});status.textContent=action==='restore'?'Восстановлено '+result.files+' файлов. Открой «Библиотеки», чтобы переключиться.':action==='verify'?'SHA-256 совпадает · '+result.files+' файлов':'Копия создана и проверена · '+result.files+' файлов'}catch(e){status.textContent=e.message}finally{busy=false;if(root.isConnected){if(action!=='verify')await refresh(true);else disabled(false)}}}
  disabled(true);void refresh()
 }
+
+
+
+// Settings checkpoints are local to this browser, library and story.
+// Do not snapshot chat messages, generated memory, API credentials or provider safety policy.
+const checkpointKeys=['starlight-workspace-v1','starlight-appearance-v1','starlight-story-appearance-v1','starlight-theme-profiles-v1','starlight-quick-replies-enabled','starlight-recent-message-limit','starlight-reading-mode','starlight-atmosphere-v1','starlight-soundscape-v1','starlight-summary-settings-v1'];
+const profileFields=['id','name','endpoint','model','stream','consoleTrace','usage','requestTokenProbabilities','keyless','media','reasoning','imageQuality','requestReasoning','saveReasoning','verbosity','webSearch','discoveryMode','adaptSystem','promptPostProcessing','top_k','seed','stopSequences','temperature','top_p','frequency_penalty','presence_penalty'];
+const connectionKey='starlight-connections-v1';
+const sameValue=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function readCheckpointJSON(key){const raw=localStorage.getItem(key);return raw===null?{}:JSON.parse(raw)}
+function captureBrowser(story,scope){
+ const c=readCheckpointJSON(connectionKey),p=(c.profiles??[]).find(x=>x.id===c.selected);
+ if(c.selected&&!p)throw Error('Активный профиль не найден');
+ const profile=p?Object.fromEntries(profileFields.filter(k=>Object.hasOwn(p,k)).map(k=>[k,p[k]])):null;
+ if(profile&&p.selection)profile.selection=Object.fromEntries(['id','name','route','label','protocol','base','key'].filter(k=>Object.hasOwn(p.selection,k)).map(k=>[k,p.selection[k]]));
+ const keys=[...checkpointKeys,'starlight-memory-aux:'+story+':chronicle','starlight-memory-aux:'+story+':palimpest','starlight-evidence-profile:'+story];
+ const magicKey='starlight-magic-v1:'+scope,magic=readCheckpointJSON(magicKey);
+ return {profile,showReasoning:c.showReasoning!==false,values:Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),magicPrefs:magic.prefs??null};
+}
+function restoreBrowser(v,scope){
+ const c=readCheckpointJSON(connectionKey),profiles=Array.isArray(c.profiles)?c.profiles:[];
+ if(v.profile){const i=profiles.findIndex(p=>p.id===v.profile.id);if(i<0&&profiles.length>=30)throw Error('Нет свободного места для сохранённого профиля');if(i<0)profiles.push(v.profile);else profiles[i]=v.profile;}
+ // Preserve the current credential store and safety policy. Never export or set either.
+ localStorage.setItem(connectionKey,JSON.stringify({...c,profiles,selected:v.profile?.id??null,lastEdited:v.profile?.id??c.lastEdited??null,showReasoning:v.showReasoning}));
+ for(const [key,value] of Object.entries(v.values)){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)}
+ const mk='starlight-magic-v1:'+scope,m=readCheckpointJSON(mk);
+ if(v.magicPrefs===null)delete m.prefs;else m.prefs=v.magicPrefs;
+ localStorage.setItem(mk,JSON.stringify(m));
+}
+async function checkpointDB(key,value){
+ const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('starlight-settings-checkpoints',1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('checkpoints'))q.result.createObjectStore('checkpoints')};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('Хранилище контрольных точек занято'))});
+ try{return await new Promise((resolve,reject)=>{const t=db.transaction('checkpoints',value===undefined?'readonly':'readwrite'),s=t.objectStore('checkpoints'),q=value===undefined?s.get(key):s.put(value,key);let result;q.onsuccess=()=>{result=q.result};t.oncomplete=()=>resolve(result);t.onabort=()=>reject(t.error??Error('Запись отменена'));t.onerror=()=>reject(t.error??q.error)})}finally{db.close()}
+}
+async function checkpointApi(path,body){
+ const r=await fetch(path,{method:body===undefined?'GET':'POST',headers,cache:'no-store',...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const v=await r.json();if(!r.ok)throw Error(v.error??('HTTP '+r.status));return v;
+}
+function memorySettings(v){
+ const m=v.memory;
+ return {scope:v.chronicleSettings.scope,mode:m.mode,recent:m.recent,budget:m.budget,chronicleConfig:m.chronicleConfig,chronicleAux:m.chronicleAux??null,stableConfig:m.stableConfig,summaryEnabled:m.summaryEnabled,summaryConfig:m.summaryConfig,evidenceConfig:m.evidenceConfig??null};
+}
+async function captureCheckpoint(story,scope,currentStory){
+ const browser=captureBrowser(story.id,scope);
+ const [s,g,r,c,m]=await Promise.all(['/api/stories/'+story.id,'/api/spectrum/shared','/api/regex/global','/api/chronicle/settings','/api/stories/'+story.id+'/memory'].map(p=>checkpointApi(p)));
+ if(s.revision!==story.revision||m.revision!==story.revision||currentStory()?.id!==story.id||currentStory()?.revision!==story.revision)throw Error('Чат изменился во время сохранения. Повтори после завершения генерации.');
+ const presetIds=[...new Set([g.settings?.preset,s.spectrum?.preset].filter(Boolean))];
+ const presets=await Promise.all(presetIds.map(id=>checkpointApi('/api/spectrum/'+id)));
+ if(currentStory()?.revision!==story.revision||currentStory()?.id!==story.id)throw Error('Чат изменился во время сохранения');
+ // Do not roll the evolving synopsis back when restoring settings.
+ const local=s.spectrum?{...s.spectrum}:null;if(local)delete local.summary;
+ return {schema:1,createdAt:new Date().toISOString(),scope,story:story.id,title:story.title,local,shared:g.settings,regex:r,chronicle:c.settings,memory:memorySettings(m),presets,browser};
+}
+async function applyCheckpoint(saved,before,actions,scope,progress){
+ if(saved.schema!==1||saved.scope!==scope||saved.story!==before.story)throw Error('Контрольная точка относится к другой истории');
+ if(saved.shared===null&&before.shared!==null)throw Error('В момент сохранения общих настроек Prompt Engine не было; автоматический сброс пока не поддерживается');
+ if(saved.chronicle===null&&before.chronicle!==null)throw Error('В момент сохранения общих настроек Chronicle не было; автоматический сброс пока не поддерживается');
+ if(saved.memory.scope==='legacy'&&before.memory.scope!=='legacy')throw Error('Автоматическое восстановление прежней области Chronicle пока не поддерживается');
+ if(saved.memory.scope==='local'&&saved.memory.chronicleAux===null&&before.memory.scope!=='local')throw Error('Нет сохранённых локальных параметров Chronicle');
+ const live=()=>{const s=actions.currentStory();if(!s||s.id!==saved.story)throw Error('Открыт другой чат');return s};
+ const catalog=await checkpointApi('/api/spectrum'),mapping=new Map();
+ progress('Пресет');
+ for(const p of saved.presets){
+  let current=null;if(catalog.items.some(x=>x.id===p.id))current=await checkpointApi('/api/spectrum/'+p.id);
+  // Never overwrite an edited preset: restore an independent copy if necessary.
+  if(current&&sameValue(current.preset,p.preset)&&current.name===p.name)mapping.set(p.id,p.id);
+  else{const copy=await checkpointApi('/api/spectrum',{name:p.name.slice(0,175)+' · checkpoint',preset:p.preset});mapping.set(p.id,copy.id)}
+ }
+ const remap=x=>x?{...x,preset:mapping.get(x.preset)??x.preset}:x;
+ progress('Prompt Engine');
+ const shared=remap(saved.shared);if(shared&&!sameValue(shared,before.shared))await checkpointApi('/api/spectrum/shared',{settings:shared});
+ const local=remap(saved.local),story=live(),currentLocal=story.spectrum?{...story.spectrum}:null;if(currentLocal)delete currentLocal.summary;
+ if(!sameValue(local,currentLocal))await actions.saveSpectrum(story,{...(local??{}),summary:story.spectrum?.summary??''});
+ progress('Regex');
+ const r=await checkpointApi('/api/regex/global');
+ if(!sameValue({enabled:r.enabled,rules:r.rules,native:r.native},{enabled:saved.regex.enabled,rules:saved.regex.rules,native:saved.regex.native}))await checkpointApi('/api/regex/global',{revision:r.revision,enabled:saved.regex.enabled,rules:saved.regex.rules,native:saved.regex.native});
+ progress('Chronicle и Summary');
+ const c=await checkpointApi('/api/chronicle/settings');
+ if(saved.chronicle&&!sameValue(c.settings,saved.chronicle))await checkpointApi('/api/chronicle/settings',{revision:c.revision,settings:saved.chronicle});
+ const a=saved.memory,b=before.memory,mutate=action=>actions.saveMemory(live(),action);
+ if(a.scope==='local'&&a.chronicleAux&&(!sameValue(a.chronicleAux,b.chronicleAux)||!sameValue(a.chronicleConfig,b.chronicleConfig)||a.scope!==b.scope||a.recent!==b.recent||a.budget!==b.budget)){
+  await mutate({type:'chronicle-scope',scope:'local',enabled:a.mode==='chronicle',settings:{...a.chronicleConfig,...a.chronicleAux,recent:a.recent,budget:a.budget,recallBudget:a.stableConfig.recallBudget,maxRecall:a.stableConfig.maxRecall}});
+ }else if(a.scope==='shared'&&a.scope!==b.scope)await mutate({type:'chronicle-scope',scope:'shared',enabled:a.mode==='chronicle'});
+ if(a.mode!==b.mode||a.recent!==b.recent||a.budget!==b.budget)await mutate({type:'settings',mode:a.mode,recent:a.recent,budget:a.budget});
+ if(a.scope==='legacy'&&!sameValue(a.chronicleConfig,b.chronicleConfig))await mutate({type:'chronicle-config',...a.chronicleConfig});
+ if(!sameValue(a.stableConfig,b.stableConfig))await mutate({type:'stable-config',...a.stableConfig});
+ if(a.summaryEnabled!==b.summaryEnabled||!sameValue(a.summaryConfig,b.summaryConfig))await mutate({type:'summary-config',enabled:a.summaryEnabled,config:a.summaryConfig});
+ if(!sameValue(a.evidenceConfig,b.evidenceConfig))await mutate({type:'evidence-config',...(a.evidenceConfig??{})});
+ progress('Настройки браузера и модель');
+ restoreBrowser(saved.browser,scope);
+}
+export function mountSettingsCheckpoint(parent,actions){
+ const root=el('section','panel-card settings-checkpoint'),status=el('p','panel-note'),bar=el('div','backup-controls');
+ root.append(el('h3','','✧ Контрольная точка настроек'),el('p','panel-note','Локальный снимок активного чата: пресет, Regex, модель, Prompt Engine, Chronicle, Summary и основные переключатели. Не откатывает сообщения и содержимое памяти. Ключи API и настройки защиты остаются текущими.'),bar,status);parent.append(root);status.setAttribute('role','status');
+ const scope=document.querySelector('meta[name="starlight-draft-scope"]')?.content;
+ let busy=false,record=null,previous=null;
+ const key=s=>scope+':'+s.id,storyNow=()=>{const s=actions.currentStory();if(!scope||!s||s.assistant)throw Error('Открой RP-чат');if(document.getElementById('narrative-send')?.disabled)throw Error('Заверши текущую операцию или генерацию');return s};
+ const save=button('✧ Сохранить сейчас',()=>void run('save')),restore=button('Восстановить',()=>void run('restore')),undo=button('До восстановления',()=>void run('previous'));
+ bar.append(save,restore,undo);
+ function sync(){save.disabled=busy||!scope||!actions.currentStory()||actions.currentStory()?.assistant===true;restore.disabled=save.disabled||!record;undo.disabled=save.disabled||!previous}
+ function stamp(v){return v?new Date(v.createdAt).toLocaleString():'не сохранена'}
+ async function refresh(){try{const s=actions.currentStory();if(!s||!scope){status.textContent='Открой RP-чат';return}const k=key(s);const v=await checkpointDB(k);if(actions.currentStory()?.id!==s.id)return;record=v?.saved??null;previous=v?.previous??null;status.textContent='Контрольная точка: '+stamp(record)+(previous?' · до восстановления: '+stamp(previous):'')}catch(e){status.textContent='Хранилище недоступно: '+e.message}finally{sync()}}
+ async function run(op){
+  if(busy)return;busy=true;sync();let applying=false;
+  try{
+   await actions.flushIdentityEdits();const s=storyNow(),k=key(s),stored=await checkpointDB(k);
+   if(op==='save'){
+    status.textContent='Сохраняю конфигурацию…';
+    const value=await captureCheckpoint(s,scope,actions.currentStory);
+    await checkpointDB(k,{saved:value,previous:stored?.previous??null});record=value;previous=stored?.previous??null;
+    status.textContent='✧ Сохранено: '+stamp(value)+' · '+(value.browser.profile?.name??'ручной режим');return;
+   }
+   const target=op==='previous'?stored?.previous:stored?.saved;if(!target)throw Error('Контрольная точка не найдена');
+   if(!confirm('Восстановить настройки от '+stamp(target)+'? Общие настройки могут затронуть другие чаты. Сообщения не откатываются. После восстановления страница перезагрузится.'))return;
+   status.textContent='Сохраняю настройки до восстановления…';const before=await captureCheckpoint(s,scope,actions.currentStory);
+   await checkpointDB(k,{saved:stored.saved,previous:before});previous=before;
+   applying=true;await applyCheckpoint(target,before,actions,scope,step=>{status.textContent='Восстановление · '+step});
+   status.textContent='✧ Настройки восстановлены. Перезагрузка…';location.reload();
+  }catch(e){status.textContent=(applying?'Восстановление не завершено; часть настроек могла измениться. Снимок «До восстановления» сохранён. ':'')+e.message}
+  finally{busy=false;sync()}
+ }
+ sync();void refresh();
+}
