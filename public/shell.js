@@ -1,6 +1,6 @@
 import {mountSoundscape} from './soundscape.js';
 import {mountQuickReplies,mountQuickReplyToggle} from './quick-replies.js';
-import {recentMessageLimit,setRecentMessageLimit} from './reader.js';
+import {recentMessageLimit,setRecentMessageLimit,refreshHeaderWeather} from './reader.js';
 import {mountVariables} from './variables.js';
 import {mountBackups,mountSettingsCheckpoint} from './backup.js';
 import {flushIdentityEdits} from './identity-autosave.js';
@@ -177,7 +177,7 @@ document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.d
 document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=$('panel-orbit-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{if(panel.open)return;delete content.dataset.panelPending;content.removeAttribute('aria-busy');content.replaceChildren();finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelEpoch++;panelMotion?.cancel();panelMotion=null;if(lastTrigger?.isConnected)lastTrigger.focus({preventScroll:true})});
 function showHome(initial=false){
  if(document.body.dataset.reader==='open')return;selectedCharacter=null;$('character-defs').hidden=true;$('cancel').hidden=true;
- const loading=initial?beginLoading('Initializing…'):null,canvas=$('canvas');canvas.style.height='auto';canvas.replaceChildren($('demo').content.cloneNode(true));
+ const loading=initial?beginLoading('Initializing…'):null,canvas=$('canvas');canvas.style.height='auto';canvas.replaceChildren($('demo').content.cloneNode(true));refreshHeaderWeather();
  $('story-title').textContent='Silver Grimoire';$('story-subtitle').textContent='Зимний сад';$('story-state').textContent='ГЛАВНАЯ';
  for(const b of canvas.querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);
  const recent=canvas.querySelector('.home-recent');if(!recent){loading?.end();return}
@@ -200,7 +200,7 @@ function showHome(initial=false){
   }catch{if(recent.isConnected){tell('Не удалось загрузить недавние истории.');const retry=button('Повторить',()=>void load());list.append(retry);list.hidden=false}}
  }
  // Both independent home widgets settle before revealing the lower content.
- Promise.allSettled([dictionaries,load()]).then(()=>{if(demo?.isConnected)demo.classList.remove('home-pending');loading?.end()});
+ Promise.allSettled([dictionaries,load()]).then(()=>{if(demo?.isConnected){demo.classList.remove('home-pending');refreshHeaderWeather()}loading?.end()});
 }
 document.addEventListener('starlight:opening',e=>{selectedCharacter=null;$('character-defs').hidden=true;switchStory(e.detail?.id);$('story-title').textContent='Локальная история';$('story-state').textContent='ЗАГРУЗКА';$('story-subtitle').textContent='First Light · только чтение'});
 document.addEventListener('starlight:opened',e=>{const character=currentStory()?.identity?.character;selectedCharacter=character?{id:character}:null;$('character-defs').hidden=!character&&!currentStory()?.assistant;$('story-title').textContent=e.detail.name;$('story-state').textContent=e.detail.working?'ИСТОРИЯ':'ЧТЕНИЕ';$('story-subtitle').textContent=e.detail.working?'История':'Исходный JSONL · без изменений'});
@@ -211,7 +211,7 @@ const orbit=$('orbit-menu'),orbitToggle=$('orbit-toggle');function closeOrbit(){
  document.addEventListener('starlight:swipe-state',syncChatShortcut);document.addEventListener('starlight:opened',syncChatShortcut);document.addEventListener('starlight:opening',()=>{chatShortcut.hidden=newChatShortcut.hidden=true});document.addEventListener('starlight:closed',()=>{chatShortcut.hidden=newChatShortcut.hidden=true});
  chatShortcut.onclick=()=>{const story=currentStory(),id=story?.assistant?ASSISTANT_SCOPE:story?.identity?.character;if(id){closeOrbit();show('characterChats',true,{characterId:id})}};
  $('character-defs').onclick=()=>{const story=currentStory(),id=story?.assistant?ASSISTANT_SCOPE:story?.identity?.character??selectedCharacter?.id;if(id){closeOrbit();show('character',true,{characterId:id})}};
- function emptyCharacter(character,story=null){selectedCharacter=character;$('character-defs').title='Дефы персонажа';$('character-defs').setAttribute('aria-label','Дефы персонажа');$('character-defs').hidden=false;$('cancel').hidden=!story;$('cancel').disabled=!story;const canvas=$('canvas');canvas.style.height='auto';const stage=el('div','character-empty-state'),stars=el('span','epigraph-stars','✧ · ✦ · ✧'),quote=el('span','epigraph-quote','Omnis fabula sub stella incipit'),actions=el('div','character-empty-actions');stage.append(stars,quote,actions);canvas.replaceChildren(stage);if(!story){$('story-title').textContent=character.name;$('story-state').textContent='НОВАЯ ИСТОРИЯ';$('story-subtitle').textContent='Ещё не начата'}
+ function emptyCharacter(character,story=null){selectedCharacter=character;$('character-defs').title='Дефы персонажа';$('character-defs').setAttribute('aria-label','Дефы персонажа');$('character-defs').hidden=false;$('cancel').hidden=!story;$('cancel').disabled=!story;const canvas=$('canvas');canvas.style.height='auto';const stage=el('div','character-empty-state'),stars=el('span','epigraph-stars','✧ · ✦ · ✧'),quote=el('span','epigraph-quote','Omnis fabula sub stella incipit'),actions=el('div','character-empty-actions');stage.append(stars,quote,actions);canvas.replaceChildren(stage);refreshHeaderWeather();if(!story){$('story-title').textContent=character.name;$('story-state').textContent='НОВАЯ ИСТОРИЯ';$('story-subtitle').textContent='Ещё не начата'}
  const choose=kind=>show('character',true,{characterId:character.id,action:kind});
  if(story){const star=button('✧',()=>{if(!selectedConnection(story.id)){show('providers');return}generateOpening()});star.className='opening-star';star.title='Сгенерировать первое сообщение';star.setAttribute('aria-label',star.title);actions.append(star)}
  const newChat=button('Начать новый чат',async()=>{newChat.disabled=true;try{if(story){await choose('new');return}await createCharacterStory(character,character.name+' · история','',()=>stage.isConnected)}catch(e){if(stage.isConnected)newChat.title=e.message;$('status').textContent=e.message}finally{newChat.disabled=false}});actions.append(newChat,button('Дефы персонажа',()=>choose(null)));
