@@ -274,6 +274,12 @@ export function mountIdentity(parent,mode,options={}){
    const save=button('Сохранить запись',guard(async()=>{save.disabled=true;try{await persist(snapshot());await refresh();tell('Запись сохранена')}finally{save.disabled=false}}));body.append(save);
   }
   if(item.id||auto)body.append(button('Экспорт JSON',guard(async()=>{await auto?.flush();if(item.id)download(item.name,item.kind==='persona'?item:item.payload)})));
+  if(item.kind==='character')body.append(button('Экспорт PNG · SillyTavern',guard(async()=>{
+   await auto?.flush();if(!item.id)throw Error('Сначала сохрани карточку');
+   const response=await fetch('/api/identity/'+item.id+'/card.png');
+   if(!response.ok){let msg='Ошибка '+response.status;try{msg=(await response.json()).error||msg}catch{}throw Error(msg)}
+   const url=URL.createObjectURL(await response.blob());const link=el('a');link.href=url;link.download=(item.name||'Character').replace(/[\\/:*?"<>|]/g,'_')+'.png';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  })));
   if(item.id&&item.kind==='character'&&!galleryOnly){
    const note=el('p','panel-note','Проверяется сохранённая карточка. Проверка не изменяет её данные.');
    const check=button('Проверить формат SillyTavern',guard(async()=>{
