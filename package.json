@@ -20,9 +20,6 @@
     "tokenizer:install": "node scripts/install-tokenizers.mjs"
   },
   "dependencies": {
-    "express": "^4.21.0",
-    "crc": "^4.3.2",
-    "png-chunk-text": "^1.0.0",
-    "png-chunks-extract": "^1.0.0"
+    "express": "^4.21.0"
   }
 }
