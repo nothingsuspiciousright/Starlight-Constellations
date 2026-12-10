@@ -199,3 +199,24 @@ test('Evidence Chain repairs support without dropping permission proof',async()=
  assert.deepEqual(repaired.facts[0].permissionProof,f.permissionProof);
  await assert.rejects(memoryAction(s,{type:'evidence-support-edit',id:f.id,reviewed:true,support:[]},refs,read),/permission proof/i);
 });
+
+
+test('Evidence Rescue consolidates only exact already reviewed public duplicates',async()=>{
+ const {planExactRescue,evidenceAction}=await import('../lib/evidence-core.js');
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A blue lantern was found.','A blue lantern was found.')]},refs,read);
+ const c=s.candidates[0];
+ s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Verified',privacy:'public'}]},refs,read);
+ assert.equal(s.facts.length,1);
+ const q={...c,id:'duplicate',audit:{status:'quarantine'}};
+ s.evidenceQuarantine=[q,{...q,id:'rejected',audit:{status:'reject'}},{...q,id:'private',hidden:true},{...q,id:'different',text:'A different lantern was found.'}];
+ assert.deepEqual(planExactRescue(s),[{candidate:'duplicate',existing:c.id}]);
+ const stale=structuredClone(s);
+ await evidenceAction(stale,{type:'evidence-rescue-exact'},[{...refs[0],hash:'changed'},refs[1]],read);
+ assert.equal(stale.evidenceQuarantine.length,4);
+ await evidenceAction(s,{type:'evidence-rescue-exact'},refs,read);
+ assert.equal(s.facts.length,1);
+ assert.deepEqual(s.evidenceQuarantine.map(x=>x.id),['rejected','private','different']);
+ assert.equal(s.evidenceReport.results[0].duplicateOf,c.id);
+ assert.equal(planExactRescue(s).length,0);
+});
