@@ -22,7 +22,7 @@ test('original SSE parser yields a real first delta before upstream finishes', a
   producer.close();
   assert.equal(JSON.parse((await iterator.next()).value).choices[0].delta.content,' второй');
   assert.equal((await iterator.next()).done,true);
- }finally{clearTimeout(timer);await iterator.return()}
+ }finally{clearTimeout(timer);try{producer.close()}catch{}await iterator.return()}
 });
 
 test('original browser SSE stream preserves metadata and text across arbitrary boundaries',async()=>{
