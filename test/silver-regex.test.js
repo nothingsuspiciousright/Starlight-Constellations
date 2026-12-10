@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runScripts} from '../public/regex-core.js';
+import {runScripts,activeRegexScripts,characterScripts,characterScriptsAllowed,setCharacterScripts} from '../public/regex-core.js';
 import {RegexProvider,regexFromString} from '../public/silly-regex-engine.js';
 
 const base={scriptName:'fixture',findRegex:'/(a)(?<tail>b)/g',replaceString:'$<tail>:$1:{{match}}',placement:[2],trimStrings:[],substituteRegex:0};
@@ -37,4 +37,21 @@ test('invalid patterns do not stop a chain; cache resets global lastIndex',()=>{
 test('worker-level compatibility guard and replacement growth limits are retained',()=>{
  assert.equal(run('ab',{...base,markdownOnly:true,replaceString:'<script>alert(1)</script>'},{mode:'display'}).text,'ab');
  assert.throws(()=>run('a'.repeat(20),{...base,findRegex:'/a/g',replaceString:'x'.repeat(60000)}),/limit/i);
+});
+
+test('scope priority matches SillyTavern and character permission is explicit',()=>{
+ const g={...base,id:'global',findRegex:'/x/g',replaceString:'y'};
+ const p={...base,id:'preset',findRegex:'/y/g',replaceString:'z'};
+ const s={...base,id:'character',findRegex:'/z/g',replaceString:'end'};
+ const global={enabled:true,rules:[g]},preset={extensions:{regex_scripts:[p]}},character={payload:{data:{name:'Alice',extensions:{regex_scripts:[s]}}}};
+ assert.equal(characterScriptsAllowed(character),false);
+ assert.deepEqual(characterScripts(character).map(r=>r.id),['character']);
+ assert.equal(runScripts('x',activeRegexScripts(global,preset,character),{mode:'ordinary'}).text,'z');
+ assert.equal(runScripts('x',activeRegexScripts(global,preset,{...character,regexAllowed:true}),{mode:'ordinary'}).text,'end');
+ assert.deepEqual(activeRegexScripts({...global,enabled:false},preset,{...character,regexAllowed:true}).map(r=>r.id),['preset','character']);
+ assert.deepEqual(activeRegexScripts(global,{extensions:{...preset.extensions,starlight_regex_enabled:false}},{...character,regexAllowed:true}).map(r=>r.id),['global','character']);
+ const modified=setCharacterScripts(character.payload,[g]);
+ assert.equal(modified.data.name,'Alice');
+ assert.equal(modified.data.extensions.regex_scripts[0].id,'global');
+ assert.equal(character.payload.data.extensions.regex_scripts[0].id,'character');
 });
