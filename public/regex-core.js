@@ -1,3 +1,4 @@
+import {createRegexExecutor} from './silly-regex-engine.js';
 // ST-style storage, display and prompt phases. Execute untrusted patterns only inside bounded workers.
 // Preset exporters may carry both canonical and legacy arrays. Preserve order and
 // suppress duplicate IDs (canonical wins); do not silently hide a distinct legacy list.
@@ -35,21 +36,25 @@ export function runScripts(input,rules,{placement=2,depth,mode='prompt',edit=fal
   if(reason){if(trace)steps.push({...record,reason});continue}
   onRuleStart?.(r);
   try{
-   const sub=Number(r.substituteRegex??0);
-   let regex;
-   try{const [p,f]=parsePattern(sub===1||sub===2?substitute(r.findRegex,env,sub===2):r.findRegex);regex=new RegExp(p,f)}
-   catch(e){
-    // An invalid imported pattern must not discard all other valid transformations.
-    if(trace)steps.push({...record,status:'invalid',reason:e.message});
-    continue;
-   }
-   let replacementSize=0;const before=text,trim=Array.isArray(r.trimStrings)?r.trimStrings.filter(x=>typeof x==='string'):[];const captures=[];
-   text=text.replace(regex,(...args)=>{
-    const groups=typeof args.at(-1)==='object'?args.at(-1):null,offset=args[args.length-(groups?3:2)],parts=args.slice(0,args.length-(groups?3:2));record.count++;
-    if(trace&&captures.length<20)captures.push({match:parts[0]?.slice(0,2000),groups:parts.slice(1,21).map(v=>v?.slice(0,2000)),named:groups?Object.fromEntries(Object.entries(groups).slice(0,20).map(([k,v])=>[k,v?.slice(0,2000)])):null,offset});
-    const result=r.replaceString.replace(/\{\{match\}\}/gi,'$0').replace(/\$(\d+)|\$<([^>]+)>/g,(_,n,k)=>{let v=n!==undefined?parts[Number(n)]:groups?.[k];if(!v)return '';for(const x of trim)v=v.replaceAll(substitute(x,env),'');return v});
-    const value=substitute(result,env);replacementSize+=value.length;if(replacementSize>1000000)throw Error('Replacement output limit');return value;
+   let replacementSize=0,invalid=false;
+   const before=text,captures=[];
+   // Macro expansion is supplied by Starlight's current worker-local environment.
+   // The original executor controls ordering, capture replacement, trim and escaping.
+   const substituteParams=(value,options={})=>substitute(value,options.name2Override?{...env,char:options.name2Override}:env);
+   const substituteParamsExtended=(value,_options={},transform=null)=>value.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(m,k)=>{
+    k=k.toLowerCase();if(!Object.hasOwn(env,k))return m;
+    const v=String(env[k]);return transform?transform(v):v;
    });
+   const executor=createRegexExecutor({substituteParams,substituteParamsExtended,
+    onInvalid:()=>{invalid=true},
+    onMatch:args=>{
+     const groups=typeof args.at(-1)==='object'?args.at(-1):null,offset=args[args.length-(groups?3:2)],parts=args.slice(0,args.length-(groups?3:2));record.count++;
+     if(trace&&captures.length<20)captures.push({match:parts[0]?.slice(0,2000),groups:parts.slice(1,21).map(v=>v?.slice(0,2000)),named:groups?Object.fromEntries(Object.entries(groups).slice(0,20).map(([k,v])=>[k,v?.slice(0,2000)])):null,offset});
+    },
+    onReplacement:value=>{replacementSize+=value.length;if(replacementSize>1000000)throw Error('Replacement output limit')}
+   });
+   text=executor({...r,substituteRegex:r.substituteRegex??0,trimStrings:Array.isArray(r.trimStrings)?r.trimStrings.filter(x=>typeof x==='string'):[]},text);
+   if(invalid){if(trace)steps.push({...record,status:'invalid',reason:'Invalid regex pattern or flags'});continue}
    if(text.length>1000000)throw Error('Output limit');
    if(protectMarkup&&addsForeignMarkup(before,text)){text=before;guarded.push(name);if(r._displayDiagnostic)guardedRefs.push({...r._displayDiagnostic,name});if(trace)steps.push({...record,reason:'native HTML compatibility guard',captures});continue}
    if(trace)steps.push({...record,status:'applied',captures,changed:before!==text});
