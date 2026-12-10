@@ -37,7 +37,7 @@ test('compact audit retains exact quote and timeline without uploading irrelevan
  const data=JSON.parse(p.messages[1].content);
  assert.equal(p.candidates.length,1);assert.equal(data.evidence[0].excerpts[0].text.includes(c.quote),true);
  assert(data.records.some(r=>r.text==='The lantern was given away.'));
- assert(p.budget.estimated<5000);assert(!p.messages[1].content.includes('OTHER_PROSE'));
+ assert(p.messages[1].content.length<2000);assert(!p.messages[1].content.includes('OTHER_PROSE'));
  assert.deepEqual(p.omitted,[]);
 });
 
@@ -73,7 +73,7 @@ test('Anima same-slot source attribution can be narrowed without changing state 
  let s={...emptyMemory(),mode:'chronicle'};
  s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A blue lantern was found.','The lantern is blue.',{kind:'anima',category:'condition',slot:'condition:lantern'})]},refs,read);
  const c=s.candidates[0];
- s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Same supported condition, attributed.',replacement:'The lantern was described as blue.'}]},refs,read);
+ s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Same supported condition, attributed.',replacement:'The lantern was described as blue.',stateProof:{message:1,quote:'A blue lantern was found.'}}]},refs,read);
  assert.equal(s.facts[0].text,'The lantern was described as blue.');
  assert.equal(s.facts[0].slot,'condition:lantern');
 });
@@ -123,5 +123,36 @@ test('later Anima state proof must be primary prose and reanchors the evidence b
  const next=await advanceAnimaSource(c,approved,{replacement:approved.text,stateProof:{message:2,quote:'Ring in drawer.'}},refs,read);
  assert.equal(next.message,2);assert.equal(next.source.id,'b');assert.equal(next.support[0].source.id,'a');
  assert.equal(await advanceAnimaSource(c,approved,{replacement:approved.text,stateProof:{message:2,quote:'Ring sold.'}},refs,read),null);
- assert.equal(await advanceAnimaSource(c,approved,{replacement:approved.text,stateProof:{message:1,quote:c.quote}},refs,read),null);
+ assert.equal((await advanceAnimaSource(c,approved,{replacement:approved.text,stateProof:{message:1,quote:c.quote}},refs,read)).source.id,'a');
+});
+
+test('Veil restricts a candidate without granting new names and revalidates original proof',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A secret was whispered.','A secret was whispered.',{knows:['A','B']})]},refs,read);
+ const c=s.candidates[0],d={id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Restricted',privacy:'restricted',confirmedKnows:['A'],permissionProof:[{name:'A',message:1,quote:'A secret was whispered.'}]};
+ let q=await memoryAction(s,{type:'evidence-audit',items:[{...d,confirmedKnows:['C'],permissionProof:[{name:'C',message:1,quote:c.quote}]}]},refs,read);
+ assert.equal(q.facts.length,0);
+ q=await memoryAction(s,{type:'evidence-audit',items:[d]},refs,read);
+ assert.equal(q.facts[0].hidden,true);assert.deepEqual(q.facts[0].knows,['A']);assert.deepEqual(q.facts[0].unconfirmedKnows,['B']);
+ const {evidenceRowMap,verifyEvidenceBundle}=await import('../lib/evidence-sources.js');
+ const map=evidenceRowMap([{mes:(await read(refs[0])).mes,_memoryRef:refs[0]}]);
+ assert(verifyEvidenceBundle(q.facts[0],map));
+ assert.equal(verifyEvidenceBundle({...q.facts[0],permissionProof:[{...q.facts[0].permissionProof[0],quote:'not present'}]},map),null);
+});
+test('private Anima closure keeps separate audiences and suppresses older same-audience and public states',async()=>{
+ const {evidenceProjection}=await import('../lib/evidence-core.js');
+ const older={id:'p',kind:'anima',scope:'current',slot:'obligation:ring',source:refs[0],text:'Return ring.',hidden:true,knows:['A']};
+ const closed={...older,id:'closed',source:refs[1],text:'Returned ring.',historyOnly:true,lifecycle:'fulfilled'};
+ const publicOld={...older,id:'public',hidden:false,knows:[]},other={...older,id:'other',knows:['B']};
+ const map=new Map([['one',{index:0}],['two',{index:1}]]);
+ const p=evidenceProjection([older,closed,publicOld,other],map);
+ assert.deepEqual(p.active.map(f=>f.id),['other']);assert(p.historical.some(f=>f.id==='closed'));
+ assert.equal(evidenceProjection([older,closed],map,{staleSlots:new Set(['obligation:ring'])}).active.length,0);
+});
+test('private closure directly grounded in primary message needs no invented later event',async()=>{
+ const localRead=async r=>({mes:r.id==='one'?'A promised to return the ring.':'A returned the ring to B in private.'});
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:2,to:2,items:[candidate(2,'A returned the ring to B in private.','A returned the ring to B.',{kind:'anima',category:'obligation',slot:'obligation:ring',hidden:true,knows:['A','B']})]},refs,localRead);
+ const c=s.candidates[0];s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Closure',replacement:'A returned the ring to B.',historyOnly:true,lifecycle:'fulfilled',stateProof:{message:2,quote:c.quote},confirmedKnows:['A','B'],permissionProof:[{name:'A',message:2,quote:c.quote},{name:'B',message:2,quote:c.quote}]}]},refs,localRead);
+ assert.equal(s.facts.length,1);assert.equal(s.facts[0].lifecycle,'fulfilled');assert.equal(s.facts[0].hidden,true);
 });

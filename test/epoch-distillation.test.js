@@ -94,3 +94,13 @@ test('living archive moves only older applied epochs to cold storage and restore
  assert.equal(s.volumes.length,4);assert(s.epochs.every(e=>e.distillation?.text));
  s.stableConfig.living=false;assert.equal(projectMemory(s,rs,'','quartz caliper').tokens,base.tokens);
 });
+
+test('living archive keeps a bounded exact warm chronology',async()=>{
+ const s=state();s.recent=1;s.volumes=[v(0,long),v(1,long),v(2,long),v(3,long)];s.epochs=[{id:'e',title:'Early',volumes:['v0','v1']},{id:'e2',title:'Late',volumes:['v2','v3']}];
+ const rs=[row(0,long),row(1,long),row(2,long),row(3,long),row(4,'quartz folding caliper')],refs=rs.map(r=>r._memoryRef);
+ for(const e of s.epochs){const p=epochSnapshot(s,e.id),text='- [m'+p.from+'] Quartz folding caliper found.\n'+('A verified historical detail. '.repeat(30));await stableAction(s,{type:'stable-epoch-draft',epoch:e.id,signature:p.signature,text},refs,async()=>null);await stableAction(s,{type:'stable-epoch-approve',epoch:e.id,signature:p.signature,text,reviewed:true},refs,async()=>null)}
+ s.stableConfig={enabled:false,living:true,recallBudget:4000,maxRecall:3};
+ const q=projectMemory(s,rs,'','quartz folding caliper');
+ assert(q.blocks.some(b=>b.content.includes('[WARM CHRONOLOGY')&&b.content.includes('- [m1] Quartz folding caliper found.')));
+ assert(q.stable.living.warmTokens>0&&q.stable.living.warmTokens<=1600);assert.equal(q.covered.length,4);
+});
