@@ -262,3 +262,7 @@ Updated 2026-12-07. Read this first, then [TODO](TODO.md) and [release packages]
 
 ## Spectrum STscript · 2026-12-10
 Approved scope/status: [STscript roadmap](docs/stscript-roadmap.md). Current increment: Oracle worker dialog stream, one-use tickets, Workshop cancellation/trace, closure serialization. Static module registration checked; no full Node/browser integration test in this environment. Mixed local/global writes, durable event automation, full command parity, true stepping, Cognitive Tools and Celestial Library remain open.
+
+
+## Celestial Library / Mirror Script increment (2026-12-10)
+Story-bound TXT/Markdown documents, disabled on import, lexical retrieval, optional spare-budget context, backup and static route coverage. CI installation and strict native test entry added. Cognitive Tools and cross-store Continuum remain pending; full Node/browser validation not performed in this session.
