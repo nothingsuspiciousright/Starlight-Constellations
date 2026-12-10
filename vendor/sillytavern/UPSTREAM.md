@@ -19,3 +19,7 @@ The source file is retained verbatim under its original license. Its upstream im
 ## Original card validator test suite
 
 - `tests/tavern-card-validator.test.js.upstream`: exact upstream `tests/tavern-card-validator.test.js`, Git blob `6eadae6d2f5f5f7870be20aea499281ed613c6c3`. The archive suffix prevents the existing Node test runner from discovering a Jest-only file. The original suite uses `@jest/globals` and extensionless imports. 47/47 cases evaluated in an isolated synchronous assertion harness; Jest itself and runtime integration were not run.
+
+## Advisory runtime integration
+
+The exact upstream `TavernCardValidator.js` is now imported by `lib/card-compatibility.js`. `GET /api/identity/:id/compatibility` checks the saved character card; the character editor provides a manual check. The adapter and UI are Starlight-specific and not upstream copies. Existing save/import validation and generation remain unchanged. The validator is advisory, not an import gate. Four adapter cases passed an isolated JavaScript execution; the full Node and browser test suites have not been run.
