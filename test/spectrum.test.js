@@ -142,6 +142,27 @@ test('Macros 2 syntax: nested names, scoped arguments, shorthand and lazy fallba
  assert.equal(run('{{$setting = day}}'),'{{$setting = day}}');assert.equal(persistent.global.get('setting'),'night');assert.ok([...warnings].some(w=>w.includes('transaction')));
 });
 
+test('deleting absent local macro variables does not consume the variable budget',()=>{
+ const vars=new Map(),warnings=new Set(),persistent={chat:new Map([['saved','blue']]),global:new Map(),allowWrite:false};
+ const run=s=>macro(s,{},warnings,'fixture',vars,0,persistent);
+ assert.equal(run(Array.from({length:300},(_,i)=>'{{deletevar::unused_'+i+'}}').join('')),'');
+ assert.equal(vars.size,0);
+ assert.equal(run('{{setvar::color::blue}}{{deletevar::color}}{{hasvar::color}}|{{deletevar::saved}}{{hasvar::saved}}|{{setvar::label::book}}{{getvar::label}}'),'false|false|book');
+ assert.equal(vars.size,2);assert.equal(persistent.chat.get('saved'),'blue');assert.equal(warnings.size,0);
+ for(let i=0;i<254;i++)vars.set('slot_'+i,'x');
+ assert.equal(vars.size,256);
+ run('{{deletevar::slot_0}}{{setvar::replacement::green}}');assert.equal(vars.get('replacement'),'green');assert.equal(vars.size,256);
+ assert.equal(warnings.size,0);
+});
+test('scoped comments cannot terminate surrounding neutral macro blocks',()=>{
+ const warnings=new Set(),run=s=>macro(s,{},warnings,'fixture');
+ assert.equal(run('{{if true}}A{{ // }}{{else}}{{/if}}{{unknown}}{{ /// }}B{{/if}}'),'AB');
+ assert.equal(run('{{setvar::label}}A{{ // }}{{/setvar}}{{unknown}}{{ /// }}B{{/setvar}}{{getvar::label}}'),'AB');
+ assert.equal(run('{{upper}}a{{ // }}{{/upper}}{{unknown}}{{ /// }}b{{/upper}}'),'AB');
+ assert.equal(run('{{if false}}{{ // }}{{/if}}{{unknown}}{{ /// }}bad{{else}}good{{/if}}'),'good');
+ assert.equal(warnings.size,0);
+});
+
 test('prompt regex gets context macros before history and draft projection',()=>{
  const preset=defaultPreset();
  preset.extensions.regex_scripts=[
