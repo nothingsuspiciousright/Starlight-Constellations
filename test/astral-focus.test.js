@@ -23,3 +23,51 @@ test('focus stays compact and ignores unsupported facts and private knowledge',(
  const memory={facts:[fact('p','x','silver key','A silver key was promised to Raven.',{category:'obligation',knows:['Raven']}),fact('bad','x','missing quote','A silver key concealed a sapphire.')],entities:[]};
  const f=buildAstralFocus(rows,'The silver key?',memory);assert.equal(f.diagnostics.factHints,0);assert(f.query.length<=3000);
 });
+
+
+test('Constellation recall follows one verified public edge without recursively expanding it',()=>{
+ const rows=[
+  row('a','<mobile_header location="Old workshop"/><ru>The amber lantern was entrusted to the sailor.</ru>'),
+  row('b','<mobile_header location="Old workshop"/><ru>A brass compass was exchanged for passage.</ru>'),
+  row('c','<mobile_header location="Old workshop"/><ru>A paper crane was folded.</ru>'),
+  row('w','<mobile_header location="Old workshop"/><ru>The exchange was documented.</ru>'),
+  row('now','<mobile_header location="Library"/><ru>She examined the amber lantern.</ru>')
+ ];
+ const facts=[fact('lantern','a','amber lantern','The amber lantern was entrusted to the sailor.'),fact('compass','b','brass compass','A brass compass was exchanged for passage.'),fact('crane','c','paper crane','A paper crane was folded.'),fact('witness','w','exchange was documented','The exchange was documented.',{category:'event'})];
+ const link={kind:'related',from:'lantern',to:'compass',evidence:'witness'};
+ const next={kind:'related',from:'compass',to:'crane',evidence:'witness'};
+ const focus=buildAstralFocus(rows,'Examine the amber lantern.',{facts,entities:[],memoryLinks:[link,next]});
+ assert.match(focus.query,/brass compass/);assert.doesNotMatch(focus.query,/paper crane/);
+ assert.equal(focus.diagnostics.associatedHints,1);
+ assert.deepEqual(focus.diagnostics.associationKinds,['verified-link']);
+ assert(focus.diagnostics.factHints<=3);assert(focus.query.length<=3000);
+ for(const changed of [
+  facts.map(f=>f.id==='witness'?{...f,hidden:true}:f),
+  facts.map(f=>f.id==='witness'?{...f,source:{...f.source,hash:'invalid'}}:f),
+  facts.map(f=>f.id==='compass'?{...f,scope:'alternate'}:f),
+  facts.map(f=>f.id==='compass'?{...f,hidden:true}:f),
+  facts.map(f=>f.id==='compass'?{...f,historyOnly:true}:f)
+ ]){
+  const result=buildAstralFocus(rows,'Examine the amber lantern.',{facts:changed,entities:[],memoryLinks:[link]});
+  assert.doesNotMatch(result.query,/brass compass/);assert.equal(result.diagnostics.associatedHints,0);
+ }
+ for(const kind of ['reveals','contradicts']){
+  const result=buildAstralFocus(rows,'Examine the amber lantern.',{facts,entities:[],memoryLinks:[{...link,kind}]});
+  assert.doesNotMatch(result.query,/brass compass/);
+ }
+});
+
+test('two unique participants recall a relationship without guessing from one name',()=>{
+ const rows=[
+  row('a','<mobile_header location="Old workshop"/><ru>Raven and Morgan became rivals.</ru>'),
+  row('now','<mobile_header location="Library"/><ru>Raven approached Morgan.</ru>')
+ ];
+ const entities=[{id:'r',en:'Raven',ru:'Рейвен',source:{id:'a',hash:'a-hash'},quote:'Raven'},{id:'m',en:'Morgan',ru:'Морган',source:{id:'a',hash:'a-hash'},quote:'Morgan'}];
+ const facts=[fact('rivalry','a','Raven and Morgan became rivals.','Raven and Morgan became rivals.',{category:'relationship'})];
+ const focus=buildAstralFocus(rows,'Raven and Morgan.',{facts,entities});
+ assert.match(focus.query,/became rivals/);
+ const alone=buildAstralFocus([rows[0],row('now','<mobile_header location="Library"/><ru>Raven waited.</ru>')],'Raven.',{facts,entities});
+ assert.equal(alone.diagnostics.factHints,0);
+ const ambiguous=buildAstralFocus(rows,'Raven and Morgan.',{facts,entities:[...entities,{...entities[0],id:'r2',ru:'Другой'}]});
+ assert.equal(ambiguous.diagnostics.factHints,0);
+});
