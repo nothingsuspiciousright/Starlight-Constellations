@@ -71,3 +71,7 @@ Run `npm start` with Node.js 22+ and open `http://127.0.0.1:8787`. Development i
 ## In-app updates
 
 Use **Settings → Starlight Updater** after installing the first updater-enabled release and starting with the revised BAT or `npm start`. See [Updater safety and troubleshooting](docs/UPDATER.md). Updates stay on your current Git tracking branch.
+
+## License and authorship
+
+Created by [nothingsuspiciousright](https://github.com/nothingsuspiciousright). Original project code is licensed under [GNU AGPLv3](LICENSE) (AGPL-3.0-only). See [copyright](COPYRIGHT.md) and [third-party notices](THIRD_PARTY_NOTICES.md). SillyTavern components may be integrated subject to their upstream license and attribution requirements. Commercial use and redistribution are permitted under AGPLv3; applicable source-disclosure and notice obligations remain in force.

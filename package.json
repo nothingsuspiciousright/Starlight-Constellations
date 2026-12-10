@@ -19,5 +19,7 @@
     "migration:stress": "node scripts/stress-migration.mjs",
     "tokenizer:install": "node scripts/install-tokenizers.mjs",
     "macro-parser:install": "node scripts/install-macro-parser.mjs"
-  }
+  },
+  "license": "AGPL-3.0-only",
+  "author": "nothingsuspiciousright"
 }
