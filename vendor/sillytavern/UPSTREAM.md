@@ -6,3 +6,12 @@ Source: https://github.com/SillyTavern/SillyTavern/tree/staging
 - `LICENSE`: upstream Git blob `0ad25db4bd1d86c452db3f9602ccdbe172438f52`.
 
 The source file is retained verbatim under its original license. Its upstream imports (`power-user.js`, `utils.js`) have not been vendored. This snapshot is not wired into Starlight's runtime or exposed as a browser asset. No compatibility or execution claim is made. Any future integration must preserve upstream attribution and comply with applicable AGPL terms.
+
+## Character card data compatibility (independent of generation)
+
+- `public/scripts/char-data.js`: upstream Git blob `ad074ceb75c97d65147a7b20ec634cb75abf15ae`.
+- `src/character-card-parser.js`: upstream Git blob `dd63b00d804e80104d5efb6c5ae268b4e99ed0a5`.
+- `src/png/encode.js`: upstream Git blob `d4cac7540b8121277eb356bf1bdfb9066ba7a581`.
+- `src/validator/TavernCardValidator.js`: upstream Git blob `82593d0aabda8b17363f892cc7119a005eefae77`.
+
+`char-data.js` and `TavernCardValidator.js` have no imports. The PNG parser requires `png-chunks-extract` and `png-chunk-text` (upstream package ranges ^1.0.0 for both), plus the vendored `src/png/encode.js`, which requires `crc` (^4.3.2). Dependencies are not installed by this snapshot. No runtime integration or behavioral equivalence is claimed. Starlight's existing validation and storage are unchanged.
