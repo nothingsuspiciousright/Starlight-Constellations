@@ -3,3 +3,6 @@ RP Prompt Inspector downloads an opt-in metadata-only local preview. No provider
 
 ## Version 2
 Adds fixed recap recognition reason codes (no recognizable envelope, unpaired or multiple tags, wrong order, empty body, ambiguous inner markup, recognized envelope/fold), eligibility reasons, and token counts before and after existing recap/regex processing. Budget details report context, output and counting reserves, actual history allocation policy and first rejected candidate, separate optional recall cost, layer accounting and post-processing estimate. These are diagnostic only: parser acceptance and allocation policy are unchanged. Counts remain local estimates, not provider-reported billing.
+
+## Version 3
+For eligible recap envelopes, reports a bounded lexical markup shape before and after the existing fold recognition. Only fixed tag categories, counts, first/last category sequences, balance counters and booleans are exported. Unknown tags become `other`; no attributes, tag source or prose are exported. Bodies over 131072 UTF-16 units are skipped by the diagnostic only. This is not an HTML validator. No change to recap acceptance, history allocation, transport or provider requests. Adds neutral structural, local token-counter and fragmented SSE parser regression tests. Macro tracing and live transport tracing remain separate future work.
