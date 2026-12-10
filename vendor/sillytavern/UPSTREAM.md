@@ -15,3 +15,7 @@ The source file is retained verbatim under its original license. Its upstream im
 - `src/validator/TavernCardValidator.js`: upstream Git blob `82593d0aabda8b17363f892cc7119a005eefae77`.
 
 `char-data.js` and `TavernCardValidator.js` have no imports. The PNG parser requires `png-chunks-extract` and `png-chunk-text` (upstream package ranges ^1.0.0 for both), plus the vendored `src/png/encode.js`, which requires `crc` (^4.3.2). Dependencies are not installed by this snapshot. No runtime integration or behavioral equivalence is claimed. Starlight's existing validation and storage are unchanged.
+
+## Original card validator test suite
+
+- `tests/tavern-card-validator.test.js.upstream`: exact upstream `tests/tavern-card-validator.test.js`, Git blob `6eadae6d2f5f5f7870be20aea499281ed613c6c3`. The archive suffix prevents the existing Node test runner from discovering a Jest-only file. The original suite uses `@jest/globals` and extensionless imports. 47/47 cases evaluated in an isolated synchronous assertion harness; Jest itself and runtime integration were not run.
