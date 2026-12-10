@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {compile,macro} from '../lib/spectrum-core.js';
+import {originalMacroEnabled,expandOriginalMacros} from '../lib/macro-engine-runtime.js';
 const reference=JSON.parse(readFileSync(new URL('./macro-registry-reference.json',import.meta.url),'utf8'));
 const now=Date.UTC(2026,0,2,12),local=new Date(now),pad=v=>String(v).padStart(2,'0');
 const env={macroNow:now,user:'User',char:'Character',group:'Character',groupnotmuted:'Character',charifnotgroup:'Character',notchar:'User',charprompt:'Prompt',charinstruction:'Instruction',description:'Description',personality:'Personality',scenario:'Scenario',persona:'Persona',mesexamplesraw:'Raw',mesexamples:'Examples',chardepthprompt:'Depth',charcreatornotes:'Notes',charfirstmessage:'Greeting',macroGreetings:['Alternate'],charversion:'2',model:'fixture',original:'Original',ismobile:'true',lastmessage:'Message',lastmessageid:'4',lastusermessage:'Question',lastcharmessage:'Answer',firstincludedmessageid:'1',firstdisplayedmessageid:'2',lastswipeid:'3',currentswipeid:'2',allchatrange:'0-4',lastgenerationtype:'normal',input:'Input',maxprompt:'92000',maxprompttokens:'92000',maxcontext:'100000',maxcontexttokens:'100000',maxresponse:'8000',maxresponsetokens:'8000',systemprompt:'System',defaultsystemprompt:'Default',instructsystem:'Default',instructsystemprompt:'Default',exampleseparator:'---',chatseparator:'---',chatstart:'Start'};
@@ -24,14 +25,14 @@ export function registryInvocation(name){
 }
 export function runRegistryFixture(name){
  const {input,expected}=registryInvocation(name),warnings=new Set(),vars=new Map(),initial=[['sample','7'],['obj','{"gate":"Blue"}']],persistent={chat:new Map(initial),global:new Map(initial),allowWrite:true,allowGlobalWrite:true,resolveOutlet:key=>key==='garden'?'Flowers':''};
- const actual=macro(input,env,warnings,'fixture',vars,0,persistent);
+ const actual=originalMacroEnabled()?expandOriginalMacros(input,env,warnings,'fixture',vars,persistent,{systemEnabled:true,preferCharacterPrompt:false}):macro(input,env,warnings,'fixture',vars,0,persistent);
  return {actual,expected,warnings:[...warnings]};
 }
 const entries=Object.entries(reference.groups).flatMap(([group,x])=>[...x.names,...x.aliases].map(name=>({group,name})));
 test('reference inventory contains 93 official macros and 31 aliases without duplicates',()=>{
  assert.equal(entries.length,124);assert.equal(new Set(entries.map(x=>x.name.toLowerCase())).size,124);
 });
-for(const {group,name} of entries)test('registry · '+group+' · '+name,()=>{
+for(const {group,name} of entries)test((originalMacroEnabled()?'Original registry':'Portable registry')+' · '+group+' · '+name,()=>{
  const result=runRegistryFixture(name);
  assert.equal(result.actual,result.expected);
  assert.deepEqual(result.warnings,[]);

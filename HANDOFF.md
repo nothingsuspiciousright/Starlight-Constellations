@@ -286,3 +286,7 @@ Ready, unedited checkpoints can auto-apply on opening Chronicle without provider
 
 ## Memory acceptance CI 48588766818
 Core 658 pass / 2 fail / 33 skipped; strict native macros/STscript 47 pass / 0 fail; migration-scale green. Corrected CI tokenizer installation and stale memory matrix assertion for deliberate no implicit reserve policy (13ed124). Re-run requested; browser and Windows results not yet established. No runtime features added.
+
+
+## Macros completion gate (2026-12-10)
+Previous strict native suite 47/47 green. Expanded original registry invocation tests to all 124 names and aliases; added normal no-flag auto startup process test. Existing portable fixtures retained. No new runtime module or changes to generation behavior. Expanded CI requested; results not yet known. Scope is chat-completion preset macros, not arbitrary ST extensions or browser regex evaluator.
