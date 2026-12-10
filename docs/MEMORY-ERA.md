@@ -98,3 +98,6 @@ New bundled appendices prioritize durable constraints/secret permissions (Genesi
 
 ## Memory completion freeze — autonomous audit drain
 A successful partial volume extraction or audit can offer the next distinct pending volume-owned candidate set automatically, within the existing consent settings. Automatic audit excludes manual, restored and orphan candidates, honors disabled extraction and manual auditor mode, and limits extra batches to four per panel opening. Same-set attempts are not repeated in the same session; no-progress and failed requests stop the automatic chain. Pending/quarantined records never enter the prompt without approval and do not prevent normal play. Full server/browser validation is still required.
+
+## Completed checkpoint recovery
+On reopening the Chronicle panel, a complete unchanged checkpoint is offered for local automatic application when auto-apply is enabled. No further API request is sent. Interrupted or truncated coverage-required results remain recoverable but cannot be committed as generated archives until complete; edited outputs require explicit review. Protected epochs and stale source snapshots never auto-apply. Original messages stay intact.

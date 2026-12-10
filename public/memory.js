@@ -1,6 +1,6 @@
 import {panelPaint} from './loading.js';
 import {epochProtection} from './epoch-protection.js';
-import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer} from './memory-live.js';
+import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery} from './memory-live.js';
 import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {observePreview} from './observatory.js';
@@ -18,7 +18,8 @@ function download(data){const u=URL.createObjectURL(new Blob([JSON.stringify(dat
 let sharedSettingsQueue=Promise.resolve();
 const offeredEvidence=new Set();
 const offeredMemoryJobs=new Set();
-const completeJob=j=>j?.status==='ready'&&!!j.text?.trim()&&['stop','STOP','end_turn','stop_sequence','done'].includes(j.finish);
+const offeredRecoveryJobs=new Set();
+const completeJob=j=>j?.edited!==true&&j?.status==='ready'&&!!j.text?.trim()&&['stop','STOP','end_turn','stop_sequence','done'].includes(j.finish);
 export function mountMemory(parent,mode){
  const root=el('div','memory-view'+(mode==='memory'?' chronicle-native':'')),status=el('p','library-status'),body=el('div','memory-body');root.append(status,body);parent.append(root);
  let story=currentStory(),busy=false,seq=0,streamController=null,disposed=false,flushChronicleSettings=null,closeChronicleSettings=null,chronicleFields=[],nextAutomatic=null,autoTimer=null,liveRun=false;
@@ -138,17 +139,18 @@ export function mountMemory(parent,mode){
   });
   const start=button(aux,kind==='epoch'?'Сжать эпоху через API':'Сжать том через API',generate('start')),resume=button(aux,'Continue from cutoff',generate('resume')),stop=button(aux,'Stop & keep draft',()=>streamController?.abort());stop.hidden=true;
   const edit=button(aux,'Сохранить правки результата',run(async()=>{show((await jobAction('edit',{text:result.value})).job);status.textContent='✧ Checkpoint сохранён'}));
-  const commit=button(aux,'Сохранить результат в черновик тома',run(async()=>{
+  const commit=button(aux,'Сохранить результат в черновик тома',run(async automated=>{
    if(!local())throw Error('Сначала сохрани правки локального черновика');
+   if(automated&&(!local()||result.value!==job?.text||!readyCheckpointRecovery(job,{enabled:!!automation?.apply(kind),protectedEpoch:!!draft?.protectedEpoch,busy:!!jobState?.busy})))return;
    if(result.value!==job?.text){show((await jobAction('edit',{text:result.value})).job)}
    const autoApply=!!automation?.apply(kind)&&completeJob(job)&&!draft?.protectedEpoch;
-   if(!confirm(autoApply?'Применить завершённый сжатый '+(kind==='epoch'?'архив эпохи':'том')+'? Оригиналы останутся.':'Заменить текст локального черновика? Активный архив не изменится.'))return;
+   if(!automated&&!confirm(autoApply?'Применить завершённый сжатый '+(kind==='epoch'?'архив эпохи':'том')+'? Оригиналы останутся.':'Заменить текст локального черновика? Активный архив не изменится.'))return;
    const expected={...story},r=await jobAction('commit',{autoApply});story=await adoptMemoryRevision(expected,r.revision);if(same()){await load();status.textContent=autoApply?'✧ Сжатая память применена':'✧ Сохранено в черновик · осталось проверить и применить'}
   }));
   const exportBtn=button(aux,'Экспорт результата',()=>download({story:story.id,job:{...job,text:result.value}}));
   const discard=button(aux,'Закрыть сохранённую генерацию',run(async()=>{if(!confirm('Удалить этот checkpoint? Существующий черновик тома и архив останутся.'))return;await jobAction('discard');await load()}));
   start.disabled=!!job||!draft||!!jobState?.busy;resume.disabled=!job||job.orphan||!draft||!!jobState?.busy;edit.disabled=!job||!!jobState?.busy;commit.disabled=!job||job.orphan||!!jobState?.busy;discard.disabled=!job||!!jobState?.busy;exportBtn.disabled=!job;
-  if(jobState?.busy)button(aux,'Обновить статус',run(load));show(job);return {start,resume,commit,aux};
+  if(jobState?.busy)button(aux,'Обновить статус',run(load));show(job);return {start,resume,commit,aux,recover:readyCheckpointRecovery(job,{enabled:!!automation?.apply(kind),protectedEpoch:!!draft?.protectedEpoch,busy:!!jobState?.busy})};
  }
  function renderSummary(data,s){
   const settings=section(body,'✧ Summary · отдельная память истории');
@@ -171,7 +173,7 @@ export function mountMemory(parent,mode){
  function paint(data,jobState){
   const s=data.memory;nextAutomatic=null;body.replaceChildren();note(body,(story.title.replace(/(?:\s+·\s+(?:история|ветка))+$/u,'').trim()||story.title)+' · '+data.messages+' сообщений');if(mode==='summary'){renderSummary(data,s);return}
   if(data.migrationMemory){const m=data.migrationMemory,d=details(body,'✧ Migration · '+(m.state==='review'?'память восстановлена':'память отложена'));note(d,'Тома: '+(m.imported??0)+' · пропущено: '+(m.skipped??0)+' · кандидаты Evidence: '+(m.evidenceCandidates??0));note(d,'Эпохи: '+(m.epochsImported??0)+' · пропущено: '+(m.epochsSkipped??0));note(d,m.reason);for(const v of m.volumeIssues??[])note(d,'Том #'+(v.from??'?')+'–'+(v.to??'?')+' · '+v.reason);for(const e of m.epochIssues??[])note(d,'Эпоха #'+e.index+' · '+e.reason);if(m.evidenceDeferred)note(d,'Не преобразовано: '+Object.entries(m.evidenceDeferred).map(([k,v])=>k+' '+v).join(' · '));note(d,'Исходный экспорт сохранён. Проверь память перед включением.');}
-  const isBook=mode==='palimpest';let shared=null,settings,automation=null,volumeControls=null,quickVolume=null,epochOffer=null,evidenceOffer=null,evidenceAutomation=()=>false,auditorSetting=()=> 'manual',dashboard=null,dashboardActions=null,prepareButton=null,extractButton=null,reviewButton=null;
+  const isBook=mode==='palimpest';let shared=null,settings,automation=null,volumeControls=null,quickVolume=null,epochOffer=null,evidenceOffer=null,recoveryOffer=null,evidenceAutomation=()=>false,auditorSetting=()=> 'manual',dashboard=null,dashboardActions=null,prepareButton=null,extractButton=null,reviewButton=null;
   if(isBook){
    settings=section(body,'✧ Источник памяти');const source=select(settings,'Режим',[['off','Выключена'],['chronicle','Chronicle'],['palimpest','Palimpest']],s.mode),recent=field(settings,'Защищённые последние сообщения',s.recent,'number'),budget=field(settings,'Бюджет памяти (оценка)',s.budget,'number');
    button(settings,'Сохранить настройки',()=>action({type:'settings',mode:source.value,recent:Number(recent.value),budget:Number(budget.value)})());
@@ -349,6 +351,7 @@ export function mountMemory(parent,mode){
      const state=activeJob&&!ownJob?{...jobState,job:null,busy:true}:jobState;
      const controls=chronicleGenerator(group,{id:e.id,text:e.distillationDraft?.text??'',title:e.title,protectedEpoch:protectedCount>0},null,state,shared,'epoch',automation);
      if(!epochOffer&&!e.distillation&&!e.distillationDraft&&!activeJob&&eligible)epochOffer={id:e.id,controls};
+     if(ownJob&&controls?.recover)recoveryOffer={id:activeJob.id,button:controls.commit};
     }
    }if(s.volumes.length){const title=field(epochs,'Название эпохи'),choices=s.volumes.map(v=>[v.id,field(epochs,v.title,false,'checkbox')]);button(epochs,'Создать эпоху',()=>action({type:'epoch',title:title.value,volumes:choices.filter(([,i])=>i.checked).map(([id])=>id)})())}
    const live=details(body,'✧ Live State · текущая сцена');note(live,'Локальное чтение последнего активного хедера; не архивируется и не требует API.');if(data.liveState){note(live,'Сообщение #'+data.liveState.message);for(const [k,v] of Object.entries(data.liveState.fields))note(live,k+' · '+v)}else note(live,'В последнем ответе нет распознанного mobile_header.');
@@ -488,6 +491,12 @@ export function mountMemory(parent,mode){
     else if(!s.volumes.length&&s.chronicleStatus?.state!=='waiting'&&!s.draft)proxy('Подготовить первый том',prepareButton);
    }
    stopButton(dashboardActions,'Остановить запрос');
+  }
+  // Recover completed local checkpoints before offering a new paid request.
+  if(!isBook&&s.mode==='chronicle'&&!jobState?.busy&&!jobState?.evidence?.busy&&!jobState?.error){
+   const j=jobState?.job;
+   if(j&&volumeControls?.recover&&j.kind!=='epoch'&&s.chronicleStatus?.state!=='stale-draft')recoveryOffer={id:j.id,button:volumeControls.commit};
+   if(recoveryOffer&&!offeredRecoveryJobs.has(story.id+':'+recoveryOffer.id)){nextAutomatic={key:story.id+':'+recoveryOffer.id,button:recoveryOffer.button,seen:offeredRecoveryJobs};scheduleAutomatic();return}
   }
   // Once per frozen draft, after the panel has rendered and the prior action has released its lock.
   if(!isBook&&s.mode==='chronicle'&&!jobState?.job&&!jobState?.busy&&!jobState?.evidence?.busy&&!jobState?.error){

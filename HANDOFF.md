@@ -278,3 +278,7 @@ Normal startup attempts missing pinned npm dependency installation, with no life
 
 ## Memory completion freeze (owner priority, 2026-12-10)
 Only Chronicle/Genesis/Anima stabilization is in scope. [Release gate](docs/memory-release-gate.md). Fixed stranded partial automatic audit batches, bounded continuation to volume-owned candidates and four extra batches per panel. Full validation pending; no new memory systems planned.
+
+
+## Chronicle stabilization: ready checkpoint recovery
+Ready, unedited checkpoints can auto-apply on opening Chronicle without provider traffic; stale, interrupted, protected and edited results do not auto-apply. Incomplete new generation checkpoints cannot be committed as a generated archive. Test fixtures added; explicit beta CI requested for release verification. No new public modules.

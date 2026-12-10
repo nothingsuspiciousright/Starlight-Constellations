@@ -78,3 +78,9 @@ export function automaticAuditOffer(memory,{continuation=false,attempts=0,maxAtt
  const ids=[...new Set(pending.map(c=>c.id))].sort();
  return {ids,key:'volume-audit:'+JSON.stringify(ids)};
 }
+
+// Only a complete provider result may be recovered automatically, never an
+// interrupted run, an edited result, a protected epoch, or a stale snapshot.
+export function readyCheckpointRecovery(job,{busy=false,enabled=false,protectedEpoch=false,stale=false}={}){
+ return !!job&&!busy&&enabled&&!protectedEpoch&&!stale&&!job.orphan&&job.edited!==true&&job.status==='ready'&&typeof job.text==='string'&&!!job.text.trim()&&['stop','STOP','end_turn','stop_sequence','done'].includes(job.finish);
+}

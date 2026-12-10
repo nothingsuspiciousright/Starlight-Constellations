@@ -47,6 +47,7 @@ test('only complete provider output is eligible for automatic Chronicle applicat
  for(const finish of ['length','MAX_TOKENS','cancelled','interrupted',null,'unknown'])assert.equal(completedChronicleJob({status:'ready',finish,text:'Partial'}),false);
  assert.equal(completedChronicleJob({status:'interrupted',finish:'stop',text:'Partial'}),false);
  assert.equal(completedChronicleJob({status:'ready',finish:'stop',text:'  '}),false);
+ assert.equal(completedChronicleJob({status:'ready',finish:'stop',text:'Edited',edited:true}),false);
 });
 
 test('combined Chronicle generation splits appendix and commits source-bound candidates without extraction request',async t=>{
@@ -111,3 +112,19 @@ test('original source preserves user text and refuses recap-only rows',async()=>
 });
 
 test('coverage guard rejects early stop, even with a completion marker but no final citation',async()=>{const {checkVolumeCoverage}=await import('../lib/chronicle-evidence.js');assert.equal(checkVolumeCoverage('Events [41–54]',41,80).complete,false);assert.equal(checkVolumeCoverage('Events [41–54]\n<<<CHRONICLE_COMPLETE_41_80>>>',41,80).complete,false);assert.deepEqual(checkVolumeCoverage('Events [m80]\n<<<CHRONICLE_COMPLETE_41_80>>>',41,80),{text:'Events [m80]',complete:true})});
+
+test('restart preserves completed checkpoint and applies without another provider request',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-ready-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root));let v=await n.create({title:'Recovered',text:'Blue lantern.'});const id=v.id;
+ v=await n.mutate(id,{revision:v.revision,op:'append',text:'Tail'});
+ v=await n.mutate(id,{revision:v.revision,op:'memory',action:{type:'settings',mode:'chronicle',recent:1,budget:16000}});
+ v=await n.mutate(id,{revision:v.revision,op:'memory',action:{type:'volume-draft',from:1,to:1}});
+ const d=(await n.memory(id)).memory.draft;let calls=0;
+ const mock=async()=>{calls++;return Response.json({choices:[{message:{content:'Blue lantern [m1]\n<<<CHRONICLE_COMPLETE_1_1>>>'},finish_reason:'stop'}]})};
+ const c=createChronicleService(root,n,null,mock);
+ const j=await c.generate({op:'start',story:id,revision:v.revision,draftId:d.id,context:24000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'fixture',stream:false}},new AbortController().signal,()=>{});
+ const restarted=createChronicleService(root,n,null,async()=>{throw Error('Unexpected provider request')});
+ const state=await restarted.status(id);assert.equal(state.job.id,j.id);assert.equal(completedChronicleJob(state.job),true);
+ const saved=await restarted.mutate({op:'commit',story:id,revision:v.revision,jobId:j.id,autoApply:true});
+ assert.equal(calls,1);assert.equal((await n.memory(id,saved.revision)).memory.volumes.length,1);assert.equal((await restarted.status(id)).job,null);
+});

@@ -14,3 +14,6 @@ Acceptance requires actual passing tests, not just implementation:
 - [ ] Long-history performance with a synthetic multi-thousand-message chat; Android/device and selected-provider acceptance remain separately recorded, without sending private stories to developer tooling.
 
 Current increment: targeted partial-audit continuation and scope guards. Unit fixtures authored; pure helper checked in isolation. Full Node/browser run not yet executed. No claim of a finished release until the applicable gates pass.
+
+### Completed checkpoint recovery
+Implemented local recovery of completed unedited checkpoints using the existing auto-apply setting, without any new provider request. Interrupted/truncated output remains in the checkpoint and requires continuation; protected epochs remain review-only. Existing source/revision checks remain mandatory. Pure recovery selection fixture passed; a service restart regression was added for CI. The full release gate is not yet certified.
