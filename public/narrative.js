@@ -5,7 +5,7 @@ import {runInteractiveScript} from './stscript-dialog.js';
 import {cognitiveEnabled} from './cognitive-tools.js';
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait,macroDisplayedIndex} from './reader.js';
 import {getEventSourceStream,power_user,Stopwatch} from './silly-streaming.js';
-import {createGenerationLifecycle,eventSource,event_types,nexus_events} from './nexus.js';
+import {createGenerationLifecycle,eventSource,event_types,nexus_events,revisionEvents} from './nexus.js';
 import {bindExtensionContext,registerExtension,initializeExtensions,runGenerationInterceptors} from './constellations.js';
 import {armChime,playChime} from './atmosphere.js';
 import {switchMagic,prepareMagic,finishMagic} from './narrative-magic.js';
@@ -16,7 +16,7 @@ import {observeStory,openPromptView} from './observatory.js';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
-async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}return r}
+async function api(path,body){const r=await fetch('/api/stories'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},body:JSON.stringify(body)});if(!r.ok){let msg='Ошибка '+r.status;try{msg=(await r.json()).error||msg}catch{}throw Error(msg)}if(path===''&&body!==undefined){try{const created=await r.clone().json();void revisionEvents.committed(null,created,{op:'create'})}catch{}}return r}
  // Use the session-pinned fetch rather than a browser download navigation.
  // The complete response must arrive successfully before a file is offered.
  export async function downloadLocalFile(path,name){
@@ -34,6 +34,13 @@ async function api(path,body){const r=await fetch('/api/stories'+path,body===und
  }
 
 let active=null,serial=0,busy=false,opening=false,generation=null,activePersona=null,failedVault=null;
+let lastNexusView=null,lastNexusRevision=null,lastNexusIdle=null;
+function publishStoryState(){
+ const story=currentStory(),id=story?.id??null,rev=story?.revision??null,idle=!!story&&!busy&&!opening&&!generation;
+ if(id!==lastNexusView){lastNexusView=id;lastNexusRevision=rev;void revisionEvents.view(story)}
+ else if(rev!==lastNexusRevision){const previous=lastNexusRevision;lastNexusRevision=rev;void revisionEvents.adopted(story,previous)}
+ const idleKey=idle?id+':'+rev:null;if(idleKey!==lastNexusIdle){lastNexusIdle=idleKey;if(idleKey)void revisionEvents.idle(story)}
+}
 let vaultEpoch=0;
 async function vaultApi(query='',body){const r=await fetch('/api/recovery'+query,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},...(body===undefined?{}:{body:JSON.stringify(body)})});const v=await r.json();if(!r.ok)throw Error(v.error||'Recovery Vault HTTP '+r.status);return v}
 async function refreshVaultNotice(){const t=++vaultEpoch,a=active,notice=$('recovery-vault-notice');if(!notice)return;if(!a){notice.hidden=true;return}try{const v=await vaultApi('?story='+encodeURIComponent(a.id));if(t!==vaultEpoch||active?.id!==a.id)return;const n=v.entries.filter(x=>x.status!=='streaming').length;notice.hidden=!n;notice.textContent='✧ Recovery Vault · '+n+' фрагм.'}catch{if(t===vaultEpoch)notice.hidden=true}}
@@ -42,7 +49,7 @@ const stop=$('generation-stop');
 export const readyChronicle=()=>!busy&&!opening&&!generation&&active?.chronicleNotice==='draft-ready'&&active.chronicleDraftId?{id:active.id,draft:active.chronicleDraftId}:null;
 export const macroRuntime=()=>({isMobile:/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&matchMedia('(pointer: coarse)').matches,firstDisplayed:macroDisplayedIndex()});
 export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,assistant:active.assistant===true,messages:active.messages,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
-export async function adoptMemoryRevision(expected,revision){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась; обнови её');const a=active,ticket=serial;busy=true;sync();try{const adopted=await adoptRevision(a,revision,ticket);if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('История изменилась')}else if(!adopted)throw Error('История изменилась');return currentStory()}finally{busy=false;sync()}}
+export async function adoptMemoryRevision(expected,revision){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась; обнови её');const a=active,ticket=serial;busy=true;sync();try{void revisionEvents.committed(a,{id:a.id,revision,messages:a.messages},{op:'memory'});const adopted=await adoptRevision(a,revision,ticket);if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('История изменилась')}else if(!adopted)throw Error('История изменилась');return currentStory()}finally{busy=false;sync()}}
 export async function saveMemory(expected,action){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась');if(!await operation({op:'memory',action},Math.max(0,Number($('number').value)-1)))throw Error($('status').textContent||'Не удалось сохранить память');return currentStory()}
 export async function saveVariables(expected,values){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась');if(!await operation({op:'variables',values},Math.max(0,Number($('number').value)-1)))throw Error($('status').textContent||'Не удалось сохранить переменные');return currentStory()}
 export async function saveSpectrum(expected,settings){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');if(!await operation({op:'spectrum',settings},Math.max(0,Number($('number').value)-1)))throw Error('Could not save settings');return currentStory()}
@@ -50,7 +57,7 @@ export async function reapplyRecentRegex(expected){
  if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('Story changed');
  const a=active,ticket=serial;busy=true;sync();
  try{const result=await (await api('/'+a.id,{revision:a.revision,op:'regex-reapply-recent'})).json();
-  if(result.revision!==a.revision){const adopted=await adoptRevision(a,result.revision,ticket);if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('Story changed')}else if(!adopted)throw Error('Story changed')}
+  if(result.revision!==a.revision){void revisionEvents.committed(a,result,{op:'regex-reapply-recent'});const adopted=await adoptRevision(a,result.revision,ticket);if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('Story changed')}else if(!adopted)throw Error('Story changed')}
   return result.regexReapply;
  }finally{busy=false;sync()}
 }
@@ -226,7 +233,7 @@ function sync(){
  $('narrative-undo').disabled=busy||!active?.undo;$('narrative-redo').disabled=busy||!active?.redo;
  for(const id of ['narrative-clone','narrative-rename','narrative-refresh','narrative-role'])$(id).disabled=busy||!enabled;
  const exportLink=$('narrative-export');exportLink.setAttribute('aria-disabled',String(!enabled||busy));if(enabled){exportLink.href='#';exportLink.removeAttribute('download')}else exportLink.removeAttribute('href');
- switchMagic(active);paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));observeStory(currentStory());
+ switchMagic(active);paintPersonaButton();document.dispatchEvent(new Event('starlight:swipe-state'));publishStoryState();
 }
 let exportingChat=false;
 $('narrative-export').addEventListener('click',async e=>{
@@ -273,6 +280,7 @@ async function operation(payload,anchor){
  if(!active||busy)return false;if(payload.op!=='recover-partial')discardLive(false);
  const a=active,ticket=serial;busy=true;sync();
  try{const v=await(await api('/'+a.id,{revision:a.revision,...payload})).json();
+  void revisionEvents.committed(a,v,payload);
   if(ticket!==serial||active?.id!==a.id)return false;
   if(v.id===a.id){const adopted=await adoptRevision(a,v.revision,ticket,payload.op==='identity'||payload.op==='undo'||payload.op==='redo');if(adopted!==null)return adopted}return await openStory(v.id,anchor,()=>active?.id===a.id)
  }catch(e){if(active?.id===a.id){$('status').classList.remove('quiet-status');$('status').textContent=e.message;}return false}finally{busy=false;sync()}
@@ -379,7 +387,7 @@ async function generate(mode,clearCommand=false,swipe=false){
   const event=async line=>{
    const e=JSON.parse(line);
    if(e.type==='error'){const err=Error(e.message);err.recoverable=e.recoverable===true;throw err}
-   if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;await lifecycle.commit(saved);return}
+   if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;void revisionEvents.committed(a,{id:a.id,revision:e.revision,messages:a.messages+(mode==='send'?2:['opening','reply'].includes(mode)?1:0)},{op:'generated',mode});await lifecycle.commit(saved);return}
    if(!valid())return;
    if(e.type==='vault'&&typeof e.id==='string')vaultId=e.id;
    if(e.type==='vault-warning')commandStatus('Recovery Vault: не удалось записать контрольную точку. Скопируй текст перед закрытием.');
@@ -409,12 +417,17 @@ async function generate(mode,clearCommand=false,swipe=false){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    if(!await recoverSaved())warnSaved();
   }else {if(vaultId)failedVault={id:vaultId,story:a.id,revision:a.revision,mode,draft:mode==='send'?value:''};updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}}
- finally{generation=null;busy=false;sync();observeStory(currentStory(),true);void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200);
+ finally{generation=null;busy=false;sync();void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200);
   await lifecycle.finish({stopped:controller.signal.aborted,adopted:runAfterAnswer,savedRevision:saved?.revision??null,messageCount:active?.id===a.id?active.messages:null});
  }
 }
 // Quick Replies now subscribes to the successful, adopted generation lifecycle.
 // The existing story/revision and preference guards remain mandatory.
+// Core observers are always active; optional extension preferences cannot disable them.
+function refreshObserved(detail){const story=currentStory();if(detail===null&&!story||detail&&story?.id===detail.story&&story.revision===detail.revision)void observeStory(story)}
+eventSource.on(nexus_events.STORY_VIEW_CHANGED,refreshObserved);
+eventSource.on(nexus_events.REVISION_ADOPTED,refreshObserved);
+eventSource.on(nexus_events.GENERATION_SETTLED,detail=>{const story=currentStory();if(story?.id===detail.story)void observeStory(story,true)});
 bindExtensionContext({currentStory,isBusy:()=>busy});
 registerExtension({id:'quick-replies',display_name:'Quick Replies · Automation',version:'1',loading_order:100,defaultEnabled:true,description:'Автоматические Quick Replies после подтверждённого сохранения ответа. Основной переключатель Quick Replies остаётся в силе.'},api=>{
  api.on(nexus_events.GENERATION_SETTLED,detail=>{
@@ -440,6 +453,7 @@ async function restoreVaultHere(entry,text,anchor){
  const a=active,ticket=serial;busy=true;sync();
  try{
   const v=await vaultApi('',{op:'restore',id:entry.id,revision:entry.revision,...(text===undefined?{}:{text})});
+  void revisionEvents.committed(a,v,{op:'recover-partial',mode:entry.mode});
   if(ticket!==serial||active?.id!==a.id)return false;
   const adopted=document.body.dataset.reader==='open'?await adoptRevision(a,v.revision,ticket):null;
   const ok=adopted===null?await openStory(v.id,anchor,()=>active?.id===a.id):adopted;
@@ -498,6 +512,7 @@ async function runStoryScript(source,{clear=false,automation=null}={}){
   else result=await runInteractiveScript('/api/stscript/run',body);
   if(ticket!==serial||active?.id!==a.id)return false;
   if(result.revision!==a.revision){
+   void revisionEvents.committed(a,{id:a.id,revision:result.revision},{op:'script'});
    const adopted=await adoptRevision(a,result.revision,ticket);
    if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('История изменилась')}
    else if(!adopted)return false;
@@ -633,6 +648,7 @@ export function mountCharacterChats(parent,characterId,close){
   const a=active?.id===s.id?active:null,ticket=serial;
   if(a&&a.revision!==v.revision)throw Error('Чат изменился. Обновите его перед действием.');
   const result=await(await api('/'+s.id,{revision:v.revision,...payload})).json();
+  void revisionEvents.committed(v,result,payload);
   if(a&&active?.id===a.id&&ticket===serial){if(payload.op==='story-trash')closeHistory();else{const adopted=await adoptRevision(a,result.revision,ticket);if(adopted===null)await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id)}}
   return result;
  }
