@@ -21,7 +21,7 @@ test('reviewed stable backbone preserves pins and marked-secret full volume; rec
  assert.equal(p.stable.stable,1);assert.equal(p.stable.protectedFull,1);assert.equal(p.covered.length,2);
  assert(p.blocks.some(b=>b.content.includes('PROTECTED EXACT EXCERPTS')));
  assert(p.blocks.some(b=>b.content.includes('Private details.')));
- assert(p.blocks.some(b=>b.content.includes('HIDDEN · KNOWS: NOBODY · Protected evidence')));
+ assert(p.blocks.some(b=>b.content.includes('HIDDEN · KNOWS: NONE CONFIRMED · Protected evidence')));
  assert.equal(p.optional.length,1);assert.equal(p.optional[0].source,'memory:recall:v1');
  const q=projectMemory({...base,capsules:[{...base.capsules[0],signature:'stale'}]},rows,'','caliper');assert.equal(q.stable.stable,0);assert.equal(q.optional.length,0);
 });
