@@ -207,3 +207,28 @@ test('unclosed paper recovers at next transition, closed paper keeps literal mar
  const closed=splitMessage('[LETTER]\nA note.\n[TIMESKIP - Quoted]\n[LETTER - END]\nAfter.').parts;
  assert.equal(closed[0].kind,'paper');assert.match(closed[0].text,/\[TIMESKIP - Quoted\]/);assert.equal(closed[1].text,'After.');
 });
+
+
+test('twilight headers need explicit sunlight, not weather emoji or candle glow',async()=>{
+ const {headerEffects}=await import('../public/manuscript-core.js');
+ const hogwarts=[['location','Хогвартс · Большой зал'],['time','18:14 · Вечер'],['weather','🌤️ Вечерняя прохлада, лёгкий ветер'],['atmosphere','Густой аромат жаркого и розмарина · гул сотен голосов · мягкое сияние парящих свечей']];
+ assert.deepEqual(headerEffects(hogwarts),['vesper']);
+ const cases=[
+  ['Вечер','⛅ Переменная облачность','Золотой свет свечей',false],
+  ['Evening','☀️ Cool breeze','Golden rays of candlelight',false],
+  ['Рассвет','🌤️ Прохлада','Тихое утро',false],
+  ['Dawn','⛅','Sunlight through the window',true],
+  ['Вечер','Закатное солнце','',true],
+  ['Сумерки','Солнечные лучи','Солнце уже село',false],
+  ['23:30','☀️','Солнечные лучи',false],
+  ['Ночью','☀️','Sunlight',false],
+  ['18:14','⛅ Ветер','',false],
+  ['12:30','⛅','',true],
+  ['День','☀️','',true],
+  ['Утро','🌨 Снег','Солнечные лучи',true],
+  ['После заката','☀️','Солнечные лучи',false]
+ ];
+ for(const [time,weather,atmosphere,want] of cases)assert.equal(headerEffects([['time',time],['weather',weather],['atmosphere',atmosphere]]).includes('sun'),want,time+' / '+weather);
+ assert.deepEqual(headerEffects([['time','Вечер'],['weather','🌨 Снег'],['atmosphere','Свечи']]),['snow','vesper']);
+ assert.equal(headerEffects([['time','18:14'],['time_of_day','День'],['weather','☀️']]).includes('sun'),true);
+});
