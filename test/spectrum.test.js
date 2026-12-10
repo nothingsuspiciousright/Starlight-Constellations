@@ -238,3 +238,23 @@ test('roll macro supports space, colon, double-colon, numeric shorthand, modifie
  assert.equal(run('{{roll::bad}}|{{roll::1001d6}}|{{roll::1d0}}'),'||');
  assert.equal(warnings.size,0);
 });
+
+test('portable Macros 2.0 aliases, inline if, scoped trim and indexed local variables',()=>{
+ const warnings=new Set(),vars=new Map(),env={description:'A gardener',charfirstmessage:'Hello',macroGreetings:['Welcome'],macroNow:Date.UTC(2026,0,2,12)};
+ const run=s=>macro(s,env,warnings,'portable',vars);
+ assert.equal(run('{{charDescription}}|{{greeting::1}}|{{comment::ignore}}'),'A gardener|Welcome|');
+ assert.equal(run('{{if::true::Yes{{else}}No}}|{{if::false::Bad{{else}}Good}}'),'Yes|Good');
+ assert.equal(run('{{if true}}A{{if::false::B}}C{{/if}}'),'AC');
+ assert.equal(run('{{trim}}  Flowers  {{/trim}}'),'Flowers');
+ assert.equal(run('{{setvarindex::flowers::0::Rose}}{{setvarkey::flowers::1::Lily}}{{getvarindex::flowers::0}}|{{getvarkey::flowers::1}}'),'Rose|Lily');
+ assert.equal(run('{{setvarkey::map::gate::Blue}}{{getvarkey::map::gate}}|{{varexists::map}}{{flushvar::map}}|{{hasvar::map}}'),'Blue|true|false');
+ assert.equal(run('{{hasExtension::fictional-extension}}|{{instructUserPrefix}}'),'false|');
+ assert.equal(run('{{time::UTC+2}}'),'2:00 PM');
+ assert.equal(warnings.size,0);
+});
+test('indexed access cannot modify prototypes or write globals from preset expansion',()=>{
+ const warnings=new Set(),vars=new Map(),persistent={chat:new Map(),global:new Map([['map','{"gate":"Blue"}']]),allowWrite:false};
+ assert.equal(macro('{{getglobalvarindex::map::gate}}',{},warnings,'fixture',vars,0,persistent),'Blue');
+ macro('{{setvarkey::x::__proto__::bad}}{{setglobalvarkey::map::gate::Red}}',{},warnings,'fixture',vars,0,persistent);
+ assert.equal(persistent.global.get('map'),'{"gate":"Blue"}');assert.equal(vars.has('x'),false);assert(warnings.size>=2);
+});
