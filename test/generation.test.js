@@ -353,6 +353,15 @@ test('SillyTavern preset formats the request at fetch and keeps the editable his
   assert.equal(inherited.messages.filter(m=>m.role==='system').length,1);
   assert.equal(inherited.messages.at(-1).role,'user');
   assert.ok(inherited.messages.at(-1).content.endsWith('End. '));
+  const independent=await capture({...profile,promptPostProcessing:'merge',inheritPresetSettings:true,temperature:0.6});
+  assert.equal(independent.max_tokens,8000);
+  assert.equal(independent.temperature,0.6);
+  assert.equal(independent.top_p,1);
+  assert.equal(independent.presence_penalty,0);
+  assert.equal(independent.frequency_penalty,0);
+  const independentOff=await capture({...profile,inheritPresetSettings:false});
+  assert.equal(independentOff.max_tokens,8500);
+  assert.equal(independentOff.temperature,undefined);
   const manual = await capture({...profile,promptPostProcessing:'none'});
  assert.equal(manual.max_tokens,8500);
  assert.equal(manual.temperature,undefined);

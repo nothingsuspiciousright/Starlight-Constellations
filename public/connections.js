@@ -18,7 +18,7 @@ function catalogScope(value,mode){try{const u=new URL(value);let p=u.pathname.re
 function persist(next=state){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{throw Error('Не удалось записать профиль в хранилище браузера. Настройки не сохранены.')}state=next;applyReasoningDisplay();document.dispatchEvent(new Event('starlight:connections'))}
 export function auxiliaryProfiles(){return state.profiles.map(({id,name,model})=>({id,name,model}))}
 export function auxiliaryConnection(id){const p=state.profiles.find(x=>x.id===id);return p?{...p,geminiSafety:geminiSafetyPolicy(state.geminiSafety),profileId:p.id,key:'',media:false,webSearch:false,requestReasoning:false,saveReasoning:false,verbosity:''}:null}
-export function selectedConnection(story){const id=state.selected;const p=state.profiles.find(x=>x.id===id);return p?{...p,promptPostProcessing:profilePromptMode(p.promptPostProcessing),geminiSafety:geminiSafetyPolicy(state.geminiSafety),profileId:p.id,key:''}:null}
+export function selectedConnection(story){const id=state.selected;const p=state.profiles.find(x=>x.id===id);return p?{...p,promptPostProcessing:profilePromptMode(p.promptPostProcessing),inheritPresetSettings:p.inheritPresetSettings??(profilePromptMode(p.promptPostProcessing)==='preset'),geminiSafety:geminiSafetyPolicy(state.geminiSafety),profileId:p.id,key:''}:null}
 // Resolve on every auxiliary request, never copy or freeze the current RP profile.
 export const CURRENT_AUX_PROFILE='@current';
 export function chronicleConnection(choice,story){if(choice!==CURRENT_AUX_PROFILE)return auxiliaryConnection(choice);const p=selectedConnection(story);return p?{...p,key:'',media:false,webSearch:false,requestReasoning:false,saveReasoning:false,verbosity:''}:null}
@@ -30,7 +30,7 @@ export function mountConnections(parent,story){
  const root=el('section','spectrum-view'),status=el('p','library-status'),body=el('div','connection-body');root.append(status,body);parent.append(root);
  const say=t=>status.textContent=t;
  root.starlightDirty=hasPendingIdentityEdits;root.starlightFlush=flushIdentityEdits;
- const blank=()=>({id:null,name:'Новый профиль',endpoint:'',model:'',stream:true,media:false,usage:false,keyless:false,reasoning:'',discoveryMode:'auto',adaptSystem:false,promptPostProcessing:'preset',temperature:'',top_p:'',frequency_penalty:'',presence_penalty:''});
+ const blank=()=>({id:null,name:'Новый профиль',endpoint:'',model:'',stream:true,media:false,usage:false,keyless:false,reasoning:'',discoveryMode:'auto',adaptSystem:false,promptPostProcessing:'preset',inheritPresetSettings:true,temperature:'',top_p:'',frequency_penalty:'',presence_penalty:''});
  function render(id){
   const finish=panelPaint(body,{reveal:true});body.replaceChildren();const help=el('details','connection-help'),helpTitle=el('summary','','✧ О подключениях');help.append(helpTitle,el('p','panel-note','Профили сохраняются локально. Ключ хранится на сервере устройства и не возвращается в браузер или экспорт. Sync обновляет каталог и статусы, не отправляя историю и не вызывая генерацию. Первый профиль активируется автоматически.'));body.append(help);
   const selected=selectedConnection(story?.id);
@@ -61,7 +61,9 @@ export function mountConnections(parent,story){
   const adapt=field(card,'Разрешить преобразование внутренних system-блоков для native API',profile.adaptSystem===true,'checkbox');
  card.append(el('p','panel-note','Gemini и Anthropic не поддерживают произвольные system-роли внутри истории. Без разрешения несовместимый запрос остановится до отправки; с разрешением такие блоки станут явно помеченным user-текстом. При None OpenAI-compatible маршрут сохраняет роли.'));
  const post=select(card,'Prompt Post-Processing',[['preset','Как в пресете SillyTavern'],['none','None · исходные роли'],['merge','Merge consecutive roles'],['semi','Semi-strict · alternating roles'],['strict','Strict · user first, alternating roles'],['single','Single user message']],profilePromptMode(profile.promptPostProcessing));
- card.append(el('p','panel-note','«Как в пресете SillyTavern» берёт из RP-пресета формат сообщений, размер контекста и лимит ответа. На OpenAI-совместимом маршруте пустые поля сэмплирования также берутся из пресета. Модель задаёт профиль подключения.'));
+ card.append(el('p','panel-note','Режим задаёт формат сообщений. Модель задаёт профиль подключения.'));
+ const inherit=field(card,'Наследовать параметры и лимиты RP-пресета',profile.inheritPresetSettings??(profilePromptMode(profile.promptPostProcessing)==='preset'),'checkbox');
+ card.append(el('p','panel-note','Отдельная настройка: контекст и лимит ответа из активного пресета; на OpenAI-совместимом маршруте также незаполненные поля сэмплирования. Явные значения профиля имеют приоритет.'));
  const stream=field(card,'Потоковая генерация',profile.stream!==false,'checkbox'),usage=field(card,'Запрашивать usage в SSE',profile.usage===true,'checkbox'),media=field(card,'Разрешить inline media',profile.media===true,'checkbox');
   const probabilities=field(card,'Запрашивать logprobs · топ-5 токенов (OpenAI API)',profile.requestTokenProbabilities===true,'checkbox');
   probabilities.title='Как в SillyTavern при включённых вероятностях токенов. Требует поддержки logprobs и top_logprobs у провайдера.';
@@ -92,8 +94,8 @@ export function mountConnections(parent,story){
    optionNote.textContent='Дополнительные поля только для поддерживаемых маршрутов. Gemini Thought Summary запрашивает резюме мышления; отображение Oracle’s Reverie отдельно. '+(caps.webSearch?'Поиск Claude по необходимости (до 3 раз на ответ); может стоить дополнительно и передавать поисковые фразы вовне. Промпт не гарантирует конфиденциальность.':'Auto Search пока только native Claude; Google и OpenAI Responses требуют отдельной реализации.');
   }
   const numbers={};for(const [k,l] of [['temperature','Temperature'],['top_p','Top P'],['frequency_penalty','Frequency penalty'],['presence_penalty','Presence penalty']]){numbers[k]=field(card,l,profile[k]??'','number');numbers[k].step='0.05'}
-  const samplerHints=()=>{for(const field of Object.values(numbers))field.placeholder=post.value==='preset'?'Из пресета на OpenAI-совместимом маршруте':'По умолчанию провайдера'};
-  post.onchange=samplerHints;samplerHints();
+  const samplerHints=()=>{for(const field of Object.values(numbers))field.placeholder=inherit.checked?'Из пресета на OpenAI-совместимом маршруте':'По умолчанию провайдера'};
+  inherit.onchange=samplerHints;samplerHints();
   function updateReasoning(){
    const protocol=selection?.protocol??'openai',g=gemini4(model.value),off=reasoningOffMode(model.value,protocol,selection?.base??endpoint.value),levels=[...(off?['off']:[]),...reasoningLevels(model.value,protocol)],old=reasoning.value,official=officialGemini4(model.value,selection?.base??endpoint.value);
    reasoning.replaceChildren();for(const [v,t] of [['','Auto · Provider Default'+(g?' (Google: '+g.defaultLevel+')':'')],...levels.map(x=>[x,x==='off'?'Off · Disable thinking':x==='xhigh'?'XHigh · Extended Thinking':x[0].toUpperCase()+x.slice(1)])]){const o=el('option','',t);o.value=v;reasoning.append(o)}
@@ -108,7 +110,7 @@ export function mountConnections(parent,story){
   function snapshotProfile(){
     const u=new URL(endpoint.value.trim());if(u.username||u.password||u.search||u.hash||!(u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))throw Error('Нужен HTTPS или локальный HTTP');
     if(!name.value.trim()||!model.value.trim())throw Error('Укажи название и ID модели');if(!profile.id&&state.profiles.length>=30)throw Error('До 30 профилей');
-    const v={id:draftId,name:name.value.trim().slice(0,160),endpoint:u.toString(),model:model.value.trim().slice(0,200),stream:stream.checked,consoleTrace:consoleTrace.checked,usage:usage.checked,requestTokenProbabilities:probabilities.checked,keyless:keyless.checked,media:media.checked,reasoning:reasoning.value,imageQuality:imageQuality.value,requestReasoning:requestReasoning.checked,saveReasoning:saveReasoning.checked,verbosity:verbosity.value,webSearch:webSearch.checked,discoveryMode:discovery.value,adaptSystem:adapt.checked,promptPostProcessing:post.value};
+    const v={id:draftId,name:name.value.trim().slice(0,160),endpoint:u.toString(),model:model.value.trim().slice(0,200),stream:stream.checked,consoleTrace:consoleTrace.checked,usage:usage.checked,requestTokenProbabilities:probabilities.checked,keyless:keyless.checked,media:media.checked,reasoning:reasoning.value,imageQuality:imageQuality.value,requestReasoning:requestReasoning.checked,saveReasoning:saveReasoning.checked,verbosity:verbosity.value,webSearch:webSearch.checked,discoveryMode:discovery.value,adaptSystem:adapt.checked,promptPostProcessing:post.value,inheritPresetSettings:inherit.checked};
     if(selection&&selection.id===v.model)v.selection={id:selection.id,name:selection.name,route:selection.route,label:selection.label,protocol:selection.protocol,base:selection.base,key:selection.key};
     if(selection?.protocol==='gemini'){for(const [k,i,min] of [['top_k',topK,1],['seed',seed,0]]){if(i.disabled||i.value==='')continue;const n=Number(i.value);if(!Number.isSafeInteger(n)||n<min||n>2147483647)throw Error('Некорректное значение '+k);v[k]=n}const seq=stops.value.split(/\r?\n/).filter(s=>s.length);if(seq.length>5||seq.some(s=>s.length>256))throw Error('До 5 Stop Sequences по 256 символов');if(seq.length)v.stopSequences=seq;}
     for(const [k,i] of Object.entries(numbers)){if(i.value==='')continue;const n=Number(i.value),bounds=k==='temperature'?[0,2]:k==='top_p'?[0,1]:[-2,2];if(!Number.isFinite(n)||n<bounds[0]||n>bounds[1])throw Error('Некорректное значение '+k);v[k]=n}
@@ -193,7 +195,7 @@ export function mountConnections(parent,story){
   }
   showSelection();paint();if(profile.keyless)void refreshHealth();
   for(const input of [name,endpoint,model,topK,seed,stops,...Object.values(numbers)])input.addEventListener('input',()=>changed());
-  for(const input of [discovery,keyless,adapt,post,stream,usage,probabilities,media,consoleTrace,reasoning,imageQuality,requestReasoning,saveReasoning,verbosity,webSearch])input.addEventListener('change',()=>changed(true));
+  for(const input of [discovery,keyless,adapt,post,inherit,stream,usage,probabilities,media,consoleTrace,reasoning,imageQuality,requestReasoning,saveReasoning,verbosity,webSearch])input.addEventListener('change',()=>changed(true));
   key.addEventListener('change',()=>{keyRevision++;changed(true)});
   model.addEventListener('change',()=>changed(true));
   if(profile.id){const remove=button('Удалить профиль',async()=>{if(saving||autosave.dirty||!confirm('Удалить профиль «'+profile.name+'» вместе с его сохранённым API-ключом?'))return;saving=true;remove.disabled=true;try{await credential('clear',profile.id);const stories={...state.stories};for(const k of Object.keys(stories))if(stories[k]===profile.id)stories[k]=null;persist({...state,profiles:state.profiles.filter(p=>p.id!==profile.id),selected:state.selected===profile.id?null:state.selected,lastEdited:state.lastEdited===profile.id?null:state.lastEdited,stories});render('');say('Профиль удалён')}catch(e){say(e.message)}finally{saving=false;remove.disabled=false}});const danger=el('div','connection-delete-actions');danger.append(remove);card.append(danger)}
