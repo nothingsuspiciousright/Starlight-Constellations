@@ -27,7 +27,7 @@ test('native Gemini role adaptation is explicit; usage and thought parts separat
  const model='gemini-test',selection={id:model,base:base+'/proxy/google-ai/v1beta',protocol:'gemini'};
  const c=connection({endpoint:base,model,selection,discoveryMode:'proxy',key:'fixture',stream:false});
  const messages=[{role:'system',content:'Leading'},{role:'user',content:'Hello'},{role:'system',content:'Late'}],signal=new AbortController().signal;
- let calls=0;const mock=async(url,o)=>{calls++;assert.equal(o.headers['x-goog-api-key'],'fixture');const b=JSON.parse(o.body);assert.equal(b.systemInstruction.parts[0].text,'Leading');assert.match(b.contents[0].parts[1].text,/System instruction/);return Response.json({candidates:[{content:{parts:[{text:'thought',thought:true},{text:'Answer'}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:11,candidatesTokenCount:4,cachedContentTokenCount:3}})};
+ let calls=0;const mock=async(url,o)=>{calls++;assert.equal(o.headers['x-goog-api-key'],'fixture');const b=JSON.parse(o.body);assert.equal(b.systemInstruction.parts[0].text,'Leading');assert.equal(b.contents[0].parts[0].text,'Hello\n\n[System instruction]\nLate\n[/System instruction]');return Response.json({candidates:[{content:{parts:[{text:'thought',thought:true},{text:'Answer'}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:11,candidatesTokenCount:4,cachedContentTokenCount:3}})};
  await assert.rejects(requestCompletion(c,messages,50,signal,()=>{},mock),/system roles/);assert.equal(calls,0);
  const v=await requestCompletion({...c,adaptSystem:true},messages,50,signal,()=>{},mock);assert.equal(v.text,'Answer');assert.equal(v.reasoning,'thought');assert.equal(v.usage.cached_tokens,3);
 });
