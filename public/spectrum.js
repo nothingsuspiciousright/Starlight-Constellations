@@ -105,6 +105,21 @@ export function mountSpectrum(parent){
   let lastGlobal,lastLocal,settingsSave,presetSave=null,activeChoice=choose.value;
   if(story){
    inspect.append(button('Собрать запрос',safe(async()=>{await flushIdentityEdits();const before=currentStory();if(!before||before.id!==story.id)throw Error('История изменилась');story=before;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',webSearch:selectedConnection(before.id)?.webSearch===true,localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
+   if(!story.assistant){
+    const mirror=el('details','panel-card');mirror.append(el('summary','','✧ Mirror · Context Assembly Trace'));
+    mirror.append(el('p','panel-note','Локальный предпросмотр без обращения к модели. Отчёт: только индексы, роли, длины, причины исключения и номера регексов. Индексы не совпадают с HTTP-массивом после транспортной обработки.'));
+    const mode=choice(mirror,'Режим сборки',[['preview','Текущий ввод'],['reply','Ответ на последний пост'],['regenerate','Перегенерация'],['swipe','Свайп'],['continue','Продолжение']], 'preview');
+    const status=el('p','panel-note');
+    mirror.append(button('Скачать трассировку JSON',safe(async()=>{
+     await flushIdentityEdits();const before=currentStory();if(!before||before.id!==story.id)throw Error('История изменилась');
+     const connection=selectedConnection(before.id),selectedMode=mode.value;status.textContent='Локальная компиляция…';
+     const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:selectedMode==='preview'?document.getElementById('narrative-draft')?.value??'':'',generationMode:selectedMode==='preview'?undefined:selectedMode==='swipe'?'regenerate':selectedMode,swipe:selectedMode==='swipe',protocol:connection?.protocol,tokenizerModel:connection?.model??null,promptPostProcessing:connection?.promptPostProcessing??'none',webSearch:connection?.webSearch===true,contextTrace:true});
+     if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;
+     if(!v.contextTrace)throw Error('Трассировка недоступна');
+     download('starlight-mirror-context',v.contextTrace);
+     status.textContent='Готово · '+v.contextTrace.rows.length+' строк · '+v.contextTrace.rows.filter(r=>r.status==='excluded').length+' исключено · '+v.contextTrace.rows.filter(r=>r.recap==='applied'||r.regexChanges.length).length+' изменено.';
+    })),status);inspect.append(mirror);
+   }
   }else settings.append(el('p','panel-note','Открой историю для привязки и предпросмотра.'));
   inspect.append(result);
   let editorEpoch=0;

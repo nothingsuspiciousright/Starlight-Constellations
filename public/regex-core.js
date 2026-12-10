@@ -27,9 +27,11 @@ export function nativeSettings(value){return Object.fromEntries(nativeFeatures.m
 const nativeTags=new Set(['ru','en','mobile_header','statblock','sola_easel','letter','diary','note','reasoning','think']);
 function foreignTags(s){const counts=new Map();for(const m of s.matchAll(/<!--[^]*?-->|<\/?([a-z][\w:-]*)(?=[\s/>])(?:"[^"]*"|'[^']*'|[^'">])*?>/gi)){if(m[1]&&nativeTags.has(m[1].toLowerCase()))continue;counts.set(m[0],(counts.get(m[0])??0)+1)}return counts}
 export function addsForeignMarkup(before,after){if(before===after||!after.includes('<'))return false;const prior=foreignTags(before);for(const [tag,n] of foreignTags(after))if(n>(prior.get(tag)??0))return true;return false}
-export function runScripts(input,rules,{placement=2,depth,mode='prompt',edit=false,env={},trace=false,protectMarkup=mode==='display',onRuleStart=null}={}){
+export function runScripts(input,rules,{placement=2,depth,mode='prompt',edit=false,env={},trace=false,protectMarkup=mode==='display',onRuleStart=null,onRuleChange=null}={}){
  let text=input;if(typeof text!=='string'||text.length>512000)throw Error('Regex input exceeds limit');const steps=[],guarded=[],guardedRefs=[];
+ let ruleIndex=-1;
  for(const r of rules){
+  ruleIndex++;
   const name=String(r.scriptName??'Unnamed script'),record={name,id:r.id??null,status:'skipped',count:0};
   let reason=r.disabled?'disabled':!r.findRegex?'empty pattern':!r.placement?.includes(placement)?'placement':edit&&!r.runOnEdit?'runOnEdit':typeof depth==='number'&&(r.minDepth!=null&&Number(r.minDepth)>=-1&&depth<Number(r.minDepth)||r.maxDepth!=null&&Number(r.maxDepth)>=0&&depth>Number(r.maxDepth))?'depth':!(mode==='ordinary'&&!r.markdownOnly&&!r.promptOnly||mode==='display'&&r.markdownOnly||mode==='prompt'&&r.promptOnly)?'mode':null;
   if(reason){if(trace)steps.push({...record,reason});continue}
@@ -52,6 +54,7 @@ export function runScripts(input,rules,{placement=2,depth,mode='prompt',edit=fal
    });
    if(text.length>1000000)throw Error('Output limit');
    if(protectMarkup&&addsForeignMarkup(before,text)){text=before;guarded.push(name);if(r._displayDiagnostic)guardedRefs.push({...r._displayDiagnostic,name});if(trace)steps.push({...record,reason:'native HTML compatibility guard',captures});continue}
+   if(onRuleChange&&before!==text)onRuleChange({index:ruleIndex,before:before.length,after:text.length,count:record.count});
    if(trace)steps.push({...record,status:'applied',captures,changed:before!==text});
   }catch(e){throw Error(name+': '+e.message)}
  }
