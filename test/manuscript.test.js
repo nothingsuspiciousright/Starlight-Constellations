@@ -188,3 +188,22 @@ test('sunlight recognizes visible sun but never a completed sunset or obscured s
  }
  for(const [fields,want] of [[[["weather","☀️"],["atmosphere","Солнце село"]],false],[[["weather","Солнце село"],["atmosphere","солнечные лучи"]],false],[[["location","Храм Солнца"],["weather","Облачно"]],false],[[["weather","Облачно"],["atmosphere","Луч солнца сквозь окно"]],true],[[["time","Полночь"],["weather","☀️"]],false],[[["weather","Снег"],["atmosphere","Солнечные лучи"]],true],[[["weather","Солнце"],["atmosphere","Свечи"]],true],[[["weather","Солнце село, туман"]],false]])assert.equal(headerEffects(fields).includes('sun'),want,JSON.stringify(fields));
 });
+
+test('pipe-delimited letter does not swallow later consecutive scene transitions',()=>{
+ const raw='<ru>До письма.\n[LOCATION CHANGE - БОЛЬШОЙ ЗАЛ]\n[LETTER]\n{letter|5⠀сентября⠀1890⠀года|Милая⠀наша⠀Энн,⠀сова⠀принесла⠀письмо.|Адар,⠀графство⠀Лимерик|Дедушка⠀Аэрель⠀и⠀мама}\nЭнн⠀сложила⠀письмо.\n[TIMESKIP - ОДИН ЧАС СПУСТЯ]\n[LOCATION CHANGE - ХОГВАРТС · ТЕПЛИЦА №2]\nВ⠀теплице.</ru>';
+ const parts=splitMessage(raw).parts;
+ assert.deepEqual(parts.map(p=>p.kind),['prose','transition','paper','prose','transition','transition','prose']);
+ assert.equal(parts[2].label,'LETTER');
+ assert.equal(parts[2].text,'5 сентября 1890 года|Милая наша Энн, сова принесла письмо.|Адар, графство Лимерик|Дедушка Аэрель и мама');
+ assert.equal(parts[4].text,'TIMESKIP · ОДИН ЧАС СПУСТЯ');
+ assert.equal(parts[5].text,'LOCATION CHANGE · ХОГВАРТС · ТЕПЛИЦА №2');
+ assert.equal(parts[6].text,'В теплице.');
+ for(const type of ['letter','note','diary','display'])assert.deepEqual(splitMessage('{'+type+'|Text}').parts,[{kind:'paper',text:'Text',label:type.toUpperCase()}]);
+});
+test('unclosed paper recovers at next transition, closed paper keeps literal markers',()=>{
+ const raw='[LETTER]\nUnfinished text.\n[TIMESKIP - Later]\n[LOCATION⠀CHANGE - Pier]\nAfter.';
+ assert.deepEqual(splitMessage(raw).parts.map(p=>p.kind),['prose','transition','transition','prose']);
+ assert.deepEqual(splitMessage(raw,0,true).parts.map(p=>p.kind),['prose','transition','transition','prose']);
+ const closed=splitMessage('[LETTER]\nA note.\n[TIMESKIP - Quoted]\n[LETTER - END]\nAfter.').parts;
+ assert.equal(closed[0].kind,'paper');assert.match(closed[0].text,/\[TIMESKIP - Quoted\]/);assert.equal(closed[1].text,'After.');
+});

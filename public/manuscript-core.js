@@ -49,7 +49,7 @@ export function recapText(s){
 }
 // Known line-level document wrappers may close with a balanced brace.
 function bracePaper(lines,start,expected,partial){
- const first=/^\s*\{(note|letter|diary|display)(?=\s|\})\s*/i.exec(lines[start]??'');
+ const first=/^\s*\{(note|letter|diary|display)(?=\s|\||\})\s*\|?\s*/i.exec(lines[start]??'');
  if(!first||expected&&first[1].toUpperCase()!==expected)return null;
  let balance=1;const pieces=[];
  for(let j=start;j<lines.length;j++){
@@ -79,7 +79,14 @@ export function splitMessage(source,depth=0,partial=false,rich=false){
   const flush=()=>{push('prose',buf.join('\n'));buf=[]};
   for(let index=0;index<lines.length;index++){
    const line=lines[index],m=/^\s*\[([A-Z][A-Z ]{1,40})(?:\s*[-–—:]\s*([^\]]{0,500}))?\]\s*$/.exec(line);
-   if(paper){if(m&&m[1].trim()===paper.name&&/^END$/i.test(m[2]||'')){push('paper',paper.lines.join('\n'),{label:paper.label});paper=null}else paper.lines.push(line);continue}
+   if(paper){
+    if(m&&m[1].trim()===paper.name&&/^END$/i.test(m[2]||'')){push('paper',paper.lines.join('\n'),{label:paper.label});paper=null;continue}
+    // A malformed/unclosed paper must not swallow subsequent scene transitions.
+    // Explicitly closed papers may legitimately contain transition-like text.
+    if(!paper.closed&&m&&transitions.has(m[1].trim())&&!['DIARY','LETTER','NOTE','DISPLAY'].includes(m[1].trim())){
+     buf.push(paper.original,...paper.lines);paper=null;
+    }else{paper.lines.push(line);continue}
+   }
    const name=m?.[1].trim(),documentTag=['DIARY','LETTER','NOTE','DISPLAY'].includes(name)&&!/^END$/i.test(m?.[2]||'');
    let start=index;
    if(documentTag){start++;while(start<lines.length&&!lines[start].trim())start++}
@@ -88,7 +95,7 @@ export function splitMessage(source,depth=0,partial=false,rich=false){
     const endMarker=/^\s*\[(NOTE|LETTER|DIARY|DISPLAY)\s*[-–—:]\s*END\]\s*$/i.exec(lines[index+1]??'');if(endMarker?.[1].toUpperCase()===doc.name)index++;continue}
    if(m&&transitions.has(m[1].trim())){
     flush();const name=m[1].trim(),label=name+(m[2]?' · '+m[2]:'');
-    if(['DIARY','LETTER','NOTE','DISPLAY'].includes(name)&&!/^END$/i.test(m[2]||'')){paper={name,label,lines:[],original:line};continue}
+    if(['DIARY','LETTER','NOTE','DISPLAY'].includes(name)&&!/^END$/i.test(m[2]||'')){paper={name,label,lines:[],original:line,closed:lines.slice(index+1).some(l=>{const end=/^\s*\[(NOTE|LETTER|DIARY|DISPLAY)\s*[-–—:]\s*END\]\s*$/i.exec(l);return end?.[1].toUpperCase()===name})};continue}
     push('transition',label);continue
    }
    buf.push(line);
