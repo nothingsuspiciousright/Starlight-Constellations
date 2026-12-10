@@ -208,7 +208,7 @@ export function mountIdentity(parent,mode,options={}){
   const hero=el('div','identity-hero');if(item.kind==='character'||item.kind==='persona')body.append(hero);
   const wardrobe=el('section','persona-wardrobe');if(item.kind==='persona')body.append(wardrobe);
   if(item.id&&item.kind==='persona'&&!galleryOnly){const binding=el('div','persona-binding-host');body.append(binding);renderBinding(binding,item)}
-  let collect;
+  let collect,readGreetings;
   if(item.kind==='character'){
    const payload=draft.payload,d=payload.data||payload;
    if(!galleryOnly){
@@ -216,6 +216,7 @@ export function mountIdentity(parent,mode,options={}){
     const greetings=el('div','identity-options');body.append(el('h3','panel-section','Альтернативные приветствия'),greetings);const gi=[];
     function greet(v=''){gi.push(field(greetings,'Приветствие '+(gi.length+1),v,true))}
     for(const g of d.alternate_greetings||[])greet(g);body.append(button('＋ Приветствие',()=>greet()));
+    readGreetings=()=>[inputs.first_mes.value,...gi.map(i=>i.value)];
     const world=el('details','panel-card');world.append(el('summary','','✧ Character World Info'));body.append(world);
     world.append(el('p','panel-note','Эти лорбуки действуют во всех историях персонажа. Встроенный character_book сохранён отдельно.'));
     const links=catalog.filter(x=>x.kind==='lorebook').map(x=>[x.id,checkbox(world,x.name,draft.worldInfoBooks?.includes(x.id))]);
@@ -274,10 +275,25 @@ export function mountIdentity(parent,mode,options={}){
   }
   if(item.id||auto)body.append(button('Экспорт JSON',guard(async()=>{await auto?.flush();if(item.id)download(item.name,item.kind==='persona'?item:item.payload)})));
   if(item.id&&item.kind==='character'&&!galleryOnly){
-   const data=item.payload.data||item.payload,greets=[data.first_mes||'',...(data.alternate_greetings||[])].filter(x=>x.trim());
+
    const start=el('section','panel-card');start.id='character-new-story';start.append(el('h3','','Новая история с персонажем'),el('p','panel-note','Правки карточки сохраняются перед открытием истории. Выбранное вступление можно отредактировать ниже.'));
-   const title=field(start,'Название новой истории',item.name+' · история'),choose=select(start,'Выбор вступления',[['','Пустой чат'],['manual','Ввести вручную'],...greets.map((g,i)=>[String(i),'Приветствие '+(i+1)])],'');
-   const intro=field(start,'Вступление истории','',true);intro.parentElement.hidden=true;choose.onchange=()=>{intro.parentElement.hidden=choose.value==='';intro.value=choose.value===''||choose.value==='manual'?'':greets[Number(choose.value)]};
+   let greets=readGreetings();
+   const choices=()=>[['','Пустой чат'],['manual','Ввести вручную'],...greets.flatMap((g,i)=>g.trim()?[[String(i),'Приветствие '+(i+1)]]:[])];
+   const title=field(start,'Название новой истории',item.name+' · история'),choose=select(start,'Выбор вступления',choices(),'');
+   const intro=field(start,'Вступление истории','',true);intro.parentElement.hidden=true;
+   function refreshGreetings(){
+    const selected=choose.value,previous=greets[Number(selected)],next=readGreetings();
+    if(next.length===greets.length&&next.every((g,i)=>g===greets[i]))return;
+    greets=next;choose.replaceChildren();
+    for(const [v,label] of choices()){const o=el('option','',label);o.value=v;choose.append(o)}
+    const isGreeting=selected!==''&&selected!=='manual';
+    choose.value=isGreeting&&!greets[Number(selected)]?.trim()?'manual':selected;
+    if(isGreeting&&choose.value!=='manual'&&intro.value===previous)intro.value=greets[Number(selected)];
+    intro.parentElement.hidden=choose.value==='';
+   }
+   choose.addEventListener('focus',refreshGreetings);
+   body.addEventListener('input',e=>{if(!e.target.closest('#character-new-story'))refreshGreetings()});
+   choose.onchange=()=>{intro.parentElement.hidden=choose.value==='';intro.value=choose.value===''||choose.value==='manual'?'':greets[Number(choose.value)]};
    const make=button('Начать историю',guard(async()=>{make.disabled=true;try{await auto?.flush();const v=await createCharacterStory(item,title.value,choose.value===''?'':intro.value,()=>root.isConnected&&parent.closest('dialog')?.open);if(v)parent.closest('dialog')?.close()}finally{make.disabled=false}}));make.className='arcana-primary';start.append(make);body.append(start);
    const old=el('details','panel-card character-old-stories');old.id='character-old-stories';old.hidden=true;old.append(el('summary','','✧ Выбрать старый чат'));body.insertBefore(old,start);
    async function oldPage(offset=0){try{const data=await characterStoriesPage(item.id,offset);if(!old.isConnected||!data.total)return;old.hidden=false;while(old.children.length>1)old.lastElementChild.remove();if(requested==='old'&&!offset){old.open=true;old.scrollIntoView({block:'start'})}for(const s of data.stories){const b=button(s.title,guard(async()=>{await auto?.flush();if(await openStory(s.id,null,()=>old.isConnected&&parent.closest('dialog')?.open))parent.closest('dialog')?.close()}));b.className='character-story-link';old.append(b)}if(offset>0)old.append(button('‹ Назад',()=>oldPage(Math.max(0,offset-24))));if(data.next!==null)old.append(button('Дальше ›',()=>oldPage(data.next)))}catch(e){if(old.isConnected)tell(e.message)}}oldPage();
