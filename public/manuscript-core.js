@@ -273,8 +273,18 @@ export function headerEffects(fields){
  const values=fields.filter(([k])=>relevant.has(k.toLowerCase())).flatMap(([,v])=>displaySpaces(v).slice(0,1000).split(/[·;,\n]/u)).map(v=>v.trim()).filter(v=>! /^(?:без|нет|no|without|not)\s+/iu.test(v));
  const weather=headerWeather(fields.find(([k])=>k.toLowerCase()==='weather')?.[1]);
  const solarFields=fields.filter(([k])=>relevant.has(k.toLowerCase())&&k.toLowerCase()!=='location').map(([k,v])=>solarState(v,{weather:k.toLowerCase()==='weather'}));
- const night=fields.some(([k,v])=>['time','time_of_day'].includes(k.toLowerCase())&&/(?:^|[^\p{L}])(?:ночь|полночь|night|midnight)(?![\p{L}])/iu.test(displaySpaces(v)));
- const solar=!night&&!solarFields.includes(-1)&&solarFields.includes(1);
+ // At twilight, a weather pictogram (or generic golden light) is not proof
+ // of direct sunshine. Explicit narrative time takes precedence over the clock.
+ const times=fields.filter(([k])=>['time','time_of_day'].includes(k.toLowerCase())).map(([,v])=>displaySpaces(v).normalize('NFC'));
+ const night=times.some(v=>/(?:^|[^\p{L}])(?:ночь|ночью|ночн[а-яё]*|полночь|полуноч[а-яё]*|night(?:time)?|midnight)(?![\p{L}])/iu.test(v));
+ const twilight=times.some(v=>/(?:^|[^\p{L}])(?:вечер[а-яё]*|сумер[а-яё]*|рассвет[а-яё]*|закат[а-яё]*|заря|заре|восход[а-яё]*|evening|twilight|dusk|dawn|sunrise|sunset)(?![\p{L}])/iu.test(v));
+ const daytime=times.some(v=>/(?:^|[^\p{L}])(?:утро|утром|утренн[а-яё]*|день|днём|днем|дневн[а-яё]*|полдень|morning|daytime|day|noon|afternoon)(?![\p{L}])/iu.test(v));
+ const clock=times.map(v=>v.match(/(?:^|[^\d])([01]?\d|2[0-3]):[0-5]\d(?!\d)/u)).find(Boolean);
+ const hour=clock?Number(clock[1]):null;
+ const clockNight=!daytime&&!twilight&&hour!==null&&(hour<5||hour>=22);
+ const clockTwilight=!daytime&&hour!==null&&(hour<7||hour>=18);
+ const explicitSun=fields.some(([k,v])=>relevant.has(k.toLowerCase())&&k.toLowerCase()!=='location'&&/(?:^|[^\p{L}])(?:солнечно|солнечн[а-яё]*\s+(?:луч[а-яё]*|свет[а-яё]*|сияни[а-яё]*|блик[а-яё]*|день|погода|утро)|луч[а-яё]*\s+солнца|(?:закатн[а-яё]*|рассветн[а-яё]*|вечерн[а-яё]*|утренн[а-яё]*)\s+солнце|солнце\s+(?:светит|сияет|пригревает|взошло|восходит|пробивается|выглянуло|выглядывает|садится)|sunny|sunlight|sunbeams?|sunrays?|sun rays?|(?:morning|evening|setting|rising) sun|sun\s+(?:shines|shining|rises|rose|breaks through|is setting|sets))(?![\p{L}])/iu.test(displaySpaces(v)));
+ const solar=!night&&!clockNight&&!times.some(v=>solarAbsent.some(re=>re.test(v)))&&!solarFields.includes(-1)&&((twilight||clockTwilight)?explicitSun:solarFields.includes(1));
  const matches=k=>values.some(v=>atmospherePatterns[k]?.test(v));
  const old=k=>values.some(v=>originalWeatherRegex[k]?.test(v));
  const out=[];const add=k=>{if(k&&!out.includes(k)&&out.length<2)out.push(k)};
