@@ -67,3 +67,14 @@ export function memoryProgressText(stage,state,characters=0){
  const label=stage==='audit'?'Аудит':stage==='candidates'?'Извлечение кандидатов':stage==='epoch'?'Эпоха':'Сжатие тома';
  return label+' · '+({preparing:'подготовка источников',waiting:'ожидание первого символа',receiving:characters>0?'получено '+characters.toLocaleString('ru-RU')+' символов':'ожидание первого символа',saving:'проверка и сохранение результата'}[state]??state);
 }
+
+// Automatic audit is restricted to volume-owned model candidates. A smaller
+// pending set after a successful batch is a new offer, not a retry.
+export function automaticAuditOffer(memory,{continuation=false,attempts=0,maxAttempts=4}={}){
+ if(attempts>=maxAttempts)return null;
+ const volumes=new Set((memory.volumes??[]).map(v=>v.id));
+ const pending=(memory.candidates??[]).filter(c=>c.origin==='model'&&!c.auditRestored&&volumes.has(c.volumeId));
+ if(!pending.length||!continuation&&!pending.some(c=>c.bundled))return null;
+ const ids=[...new Set(pending.map(c=>c.id))].sort();
+ return {ids,key:'volume-audit:'+JSON.stringify(ids)};
+}

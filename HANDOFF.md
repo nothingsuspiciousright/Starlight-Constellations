@@ -274,3 +274,7 @@ Initial per-story opt-in OpenAI non-streaming function calling, single read-only
 
 ## Stabilization freeze
 Normal startup attempts missing pinned npm dependency installation, with no lifecycle scripts, and retains fallback on failure. Candidate update smoke links existing node_modules and removes link before cleanup. Parser EOF guard. No new feature work until real integration tests pass. Local execution environment cannot resolve GitHub or npm; the changes are source-reviewed, not full Node/browser validated.
+
+
+## Memory completion freeze (owner priority, 2026-12-10)
+Only Chronicle/Genesis/Anima stabilization is in scope. [Release gate](docs/memory-release-gate.md). Fixed stranded partial automatic audit batches, bounded continuation to volume-owned candidates and four extra batches per panel. Full validation pending; no new memory systems planned.
