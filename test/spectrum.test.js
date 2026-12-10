@@ -154,6 +154,24 @@ test('deleting absent local macro variables does not consume the variable budget
  run('{{deletevar::slot_0}}{{setvar::replacement::green}}');assert.equal(vars.get('replacement'),'green');assert.equal(vars.size,256);
  assert.equal(warnings.size,0);
 });
+test('nested macro evaluation cannot exceed local variable capacity',()=>{
+ const vars=new Map(Array.from({length:255},(_,i)=>['slot_'+i,'x'])),warnings=new Set();
+ const input='{{setvar::outer::{{setvar::inner::blue}}green}}';
+ assert.equal(macro(input,{},warnings,'fixture',vars),input);
+ assert.equal(vars.size,256);assert.equal(vars.get('inner'),'blue');assert.equal(vars.has('outer'),false);
+ assert.deepEqual([...warnings],['Invalid variable name or limit: outer']);
+});
+test('neutral macro evaluation is repeatable and local overrides do not mutate chat variables',()=>{
+ const run=()=>{
+  const warnings=new Set(),vars=new Map(),persistent={chat:new Map([['color','blue']]),global:new Map(),allowWrite:false};
+  const result=macro('{{getvar::color}}|{{setvar::color::green}}{{getvar::color}}|{{random::red::yellow}}|{{if false}}{{setvar::color::pink}}{{/if}}{{getvar::color}}',{},warnings,'fixture',vars,0,persistent);
+  assert.equal(persistent.chat.get('color'),'blue');assert.equal(warnings.size,0);
+  assert.match(result,/^blue\|green\|(red|yellow)\|green$/);
+  return result;
+ };
+ assert.equal(run(),run());
+});
+
 test('scoped comments cannot terminate surrounding neutral macro blocks',()=>{
  const warnings=new Set(),run=s=>macro(s,{},warnings,'fixture');
  assert.equal(run('{{if true}}A{{ // }}{{else}}{{/if}}{{unknown}}{{ /// }}B{{/if}}'),'AB');
