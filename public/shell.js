@@ -1,4 +1,4 @@
-import {eventSource,event_types} from './nexus.js';
+import {eventSource,event_types,nexus_events} from './nexus.js';
 import {initializeExtensions,mountConstellations} from './constellations.js';
 import {mountSoundscape} from './soundscape.js';
 import {mountQuickReplies,mountQuickReplyToggle} from './quick-replies.js';
@@ -177,7 +177,7 @@ const nav=$('desktop-nav');function paintDesktopNav(){nav.replaceChildren();for(
 // Offer a newly prepared volume once, only when the reader is idle and no other panel is open.
 const offeredChronicles=new Set();let chronicleOfferTimer=null;
 function offerChronicle(){clearTimeout(chronicleOfferTimer);const ready=readyChronicle();if(!ready)return;const key=ready.id+':'+ready.draft;if(offeredChronicles.has(key))return;if(panel.open){if(panel.dataset.section==='memory')offeredChronicles.add(key);return}chronicleOfferTimer=setTimeout(async()=>{try{const r=await fetch('/api/chronicle/settings',{headers:{'X-Starlight-Import':'1'}});if(!r.ok)return;const v=await r.json(),now=readyChronicle();if(v.settings?.autoGenerate===false||panel.open||now?.id!==ready.id||now.draft!==ready.draft||offeredChronicles.has(key))return;offeredChronicles.add(key);show('memory')}catch{}},300)}
-document.addEventListener('starlight:swipe-state',offerChronicle);document.addEventListener('starlight:opened',offerChronicle);
+eventSource.on(nexus_events.STORY_IDLE,detail=>{const ready=readyChronicle();if(ready?.id===detail?.story)offerChronicle()});document.addEventListener('starlight:opened',offerChronicle);
 document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));
 document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.detail?.refs??[]));
 document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=$('panel-orbit-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{if(panel.open)return;delete content.dataset.panelPending;content.removeAttribute('aria-busy');content.replaceChildren();finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelEpoch++;panelMotion?.cancel();panelMotion=null;if(lastTrigger?.isConnected)lastTrigger.focus({preventScroll:true})});
