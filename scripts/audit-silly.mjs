@@ -11,7 +11,7 @@ import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {projectSillyCustom} from '../public/silly-custom.js';
-import {runStar, cases} from './silly-fixtures.mjs';
+import {runStar, cases, legacyCases} from './silly-fixtures.mjs';
 
 const st = resolve(process.argv[2] || '../SillyTavern');
 const temp = await mkdtemp(join(tmpdir(),'st-compat-'));
@@ -67,7 +67,7 @@ try {
  console.log('SillyTavern',version.pkgVersion,version.gitRevision);
  assert.equal(version.gitRevision?.slice(0,7),'c96a1d0','Use the reference checkout documented in docs/silly-compatibility.md');
  let failed=0;
- for(const fixture of cases){
+ for(const fixture of (process.argv.includes('--legacy')?legacyCases:cases)){
   const {label}=fixture;
   received.length=exports.length=0;
   textOnly=label==='text-stream';

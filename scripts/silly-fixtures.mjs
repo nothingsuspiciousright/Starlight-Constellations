@@ -71,3 +71,14 @@ export async function runStar(temp,f,endpoint,fetcher=fetch){
  for await(const row of n.contextRows(story.id,current.revision))last=row;
  return {...audit.payload(story.id),reply:last?.mes,record:(await audit.list(story.id)).latest};
 }
+
+ // Synthetic legacy cases, opt-in for a live reference checkout; never include real chat data.
+export const legacyCases=[
+ fixture('legacy-hidden',{rows:[initial,{name:'Robin',is_system:true,is_user:false,mes:'Garden notification.'},question,old]}),
+ fixture('legacy-names',{names:1,rows:[initial,{name:'Mira',is_user:true,mes:'Where is the garden?'},{name:'Previous Guide',is_user:false,mes:'At the river.'}]}),
+ fixture('legacy-containers',{rows:[{...initial,mes:'<ru>A key.</ru><en><details><summary>Recap</summary>Key.</details></en>'},question,{...old,mes:'<ru>A map.</ru><en>Map.</details></en>'}]}),
+ fixture('legacy-spacing',{rows:[{...initial,mes:'Garden.\r\n\u2800Gate.\u200b'},question,old]}),
+ fixture('legacy-swipe-metadata',{rows:[{...initial,swipes:['An older map.',initial.mes],swipe_id:1,swipe_info:[null,{extra:{token_count:99}}],extra:{token_count:12}},question,old]}),
+ fixture('legacy-role-runs',{rows:[initial,{...initial,mes:'Another map.'},question,{...question,mes:'And the gate?'},old]}),
+ fixture('legacy-literal-macro',{rows:[{...initial,mes:'A card reads {{char}}.'},question,old]}),
+];
