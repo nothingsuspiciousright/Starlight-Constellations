@@ -1,3 +1,4 @@
+import {projectSillyCustom} from './silly-custom.js';
 // Compare parsed JSON values. Only fixed labels, allowlisted values and counts leave this module.
 const roles = new Set(['system', 'developer', 'user', 'assistant', 'model', 'tool', 'function']);
 const knownModels = new Set(['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-neon-szn', 'gemini-4-argon', 'gemini-4-argon-szn', 'gemini-4-hydrogen']);
@@ -27,11 +28,11 @@ function equal(a, b) {
 }
 
 function readPayload(source, label) {
-    let value;
+    let value, capture;
     try {
         value = JSON.parse(source.trim());
         if (record(value) && typeof value.body === 'string' && !('messages' in value || 'contents' in value))
-            value = JSON.parse(value.body);
+            { capture = value; value = JSON.parse(value.body); }
     } catch {
         throw Error(label + ' · нужен полный JSON. Скопируй объект запроса или массив сообщений целиком.');
     }
@@ -41,9 +42,13 @@ function readPayload(source, label) {
     if (!Array.isArray(turns) || turns.some(m => !record(m) || typeof m.role !== 'string' || !('content' in m || 'parts' in m || 'tool_calls' in m || 'function_call' in m))) {
         throw Error(label + ' · ожидается массив сообщений или тело запроса с messages / contents.');
     }
-    if (!partial && 'chat_completion_source' in value)
-        throw Error(label + ' · это запрос интерфейса SillyTavern к её серверу. Возьми исходящее тело к провайдеру или только массив messages.');
-    return {value, partial, turns, native};
+    if (!partial && 'chat_completion_source' in value) {
+        if (label !== 'Силли') throw Error(label + ' · ожидается запрос Звёздочки.');
+        const {body,mode} = projectSillyCustom(value);
+        return {value:body, partial:false, turns:body.messages, native:false, compiled:turns, mode};
+    }
+    return {value, partial, turns, native, capture};
+
 }
 
 function contentOf(message) {
@@ -93,8 +98,11 @@ function compareTurns(a, b) {
         let detail = '';
         if (x && y) {
             const cx = contentOf(x), cy = contentOf(y);
-            if (typeof cx === 'string' && typeof cy === 'string' && cx !== cy)
+            if (typeof cx === 'string' && typeof cy === 'string' && cx !== cy) {
                 detail = ' · первое различие в тексте на позиции ' + firstDifference(cx, cy);
+                if (cx.trimEnd() === cy.trimEnd()) detail += ' · только завершающие пробельные символы';
+                else if (cx.replace(/\r\n/g,'\n') === cy.replace(/\r\n/g,'\n')) detail += ' · только формат переноса строк';
+            }
             else if (equal(cx, cy)) detail = ' · содержимое совпало, различаются другие поля сообщения';
             else detail = ' · различается содержимое';
         }
@@ -144,9 +152,72 @@ function otherFieldsDiffer(left, right, prefix = '') {
     return false;
 }
 
+// An older entry retains counts and selected transport fields across restarts.
+function compareJournal(a, row) {
+    if(a.partial)throw Error('Для сверки с журналом нужен полный JSON Силли.');
+    const lines=['Сверка с сохранённой записью Звёздочки · только метаданные'];
+    const match=(left,right)=>equal(left,right)?'совпадает':'различается';
+    if(a.compiled){
+        const size=new TextEncoder().encode(JSON.stringify(a.value)).length;
+        if(Number.isSafeInteger(row.payloadBytes))lines.push('Байты · расчёт Силли / отправка Звёздочки · '+size+' / '+row.payloadBytes+' · '+match(size,row.payloadBytes));
+    }
+    for(const [field,allowed] of Object.entries({protocol:['openai','gemini','anthropic'],status:['saved','error','stopped','attempted'],
+        finish:['stop','length','done','STOP','MAX_TOKENS','end_turn','max_tokens'],providerOutcome:['structured_refusal','provider_block','empty_response'],
+        post:['semi','strict','single','none','merge'],route:['/v1/chat/completions','/chat/completions','custom-prefix','generateContent','streamGenerateContent','messages'],
+        reportedModel:['same','different','missing']})){
+        if(allowed.includes(row[field]))lines.push(field+' · '+row[field]);
+    }
+    if(Number.isInteger(row.httpStatus)&&row.httpStatus>=100&&row.httpStatus<=599)lines.push('HTTP '+row.httpStatus);
+    if(typeof row.swipe==='boolean')lines.push('swipe · '+row.swipe);
+    if(a.mode&&typeof row.post==='string')lines.push('Режим обработки · '+match(a.mode,row.post));
+    if(typeof row.model==='string'&&a.value.model)lines.push('Модель запроса · '+match(a.value.model,row.model));
+    for(const role of ['system','user','assistant','model','other']){
+        const count=a.turns.filter(m=>m.role===role).length,other=row.roles?.[role];
+        if(Number.isSafeInteger(other)&&(count||other))lines.push(role+' · '+count+' / '+other+' · '+match(count,other));
+    }
+    if(record(row.params))for(const [key,rule] of Object.entries(parameters)){
+        const x=field(a.value,key),y=row.params[key];
+        if(!Object.hasOwn(row.params,key)||x===missing)continue;
+        lines.push(key+' · '+safeValue(x,rule)+' / '+safeValue(y,rule)+' · '+match(x,y));
+    }
+    lines.push('Журнал позволяет обнаружить расхождение. Для посимвольной сверки нужны оба текста.');
+    return lines.join('\n');
+}
+
 export function comparePayloads(sillySource, starlightSource) {
-    const a = readPayload(sillySource, 'Силли'), b = readPayload(starlightSource, 'Звёздочка');
-    const lines = ['Сверка запросов · Силли / Звёздочка', ...compareTurns(a.turns, b.turns)];
+    const a = readPayload(sillySource, 'Силли');
+    let retained;
+    try{retained=JSON.parse(starlightSource)}catch{/* readPayload supplies a localized error */}
+    if(retained?.schema==='starlight-journal-compare-v1')return compareJournal(a,retained);
+    const b = readPayload(starlightSource, 'Звёздочка');
+    const lines = ['Сверка запросов · Силли / Звёздочка'];
+    const context=b.capture;
+    if(a.compiled)lines.push('Силли · экспорт браузера. Ожидаемое тело рассчитано по обработчику Custom c96a1d0. Режим '+a.mode+'.');
+    if(context?.providerSent===false)lines.push('Звёздочка · локальный расчёт следующего свайпа с текущими настройками. Отправок провайдеру · 0.');
+    if(context?.random===true)lines.push('Включены случайные вставки. Сборка пропускает случайный выбор карт.');
+    if(context){
+        const info=[];
+        for(const [k,allowed] of Object.entries({
+            protocol:['openai','gemini','anthropic'],route:['/v1/chat/completions','/chat/completions','custom-prefix','generateContent','streamGenerateContent','messages'],
+            post:['none','semi','strict','merge','single'],status:['saved','error','stopped','attempted'],
+            finish:['stop','length','done','STOP','MAX_TOKENS','end_turn','max_tokens','stop_sequence','content_filter','SAFETY'],
+            providerOutcome:['structured_refusal','provider_block','empty_response'],reportedModel:['same','different','missing']
+        }))if(allowed.includes(context[k]))info.push(k+'='+context[k]);
+        if(Number.isInteger(context.httpStatus)&&context.httpStatus>=100&&context.httpStatus<=599)info.push('HTTP '+context.httpStatus);
+        if(typeof context.swipe==='boolean')info.push('swipe='+context.swipe);
+        if(info.length)lines.push('Звёздочка · '+info.join(' · '));
+        if(Array.isArray(context.injections))lines.push('Вставки Arcana, Diverse Origin, Corvus, Author’s Note, openingSwipe · '+
+            (['magic:origin','magic:fate','magic:corvus','authors-note','utility:openingSwipe'].filter(x=>context.injections.includes(x)).join(', ')||'нет'));
+    }
+    if((a.compiled||a.partial)&&Array.isArray(context?.compiled)&&context.compiled.every(m=>record(m)&&typeof m.role==='string'&&typeof m.content==='string')){
+        lines.push('До серверной обработки',...compareTurns(a.compiled??a.turns,context.compiled));
+        if(a.partial){
+            lines.push('В выгрузке Силли только сообщения. Для сравнения всего тела открой полный JSON.');
+            return lines.join('\n');
+        }
+    }
+    if(a.compiled)lines.push('После серверной обработки');
+    lines.push(...compareTurns(a.turns,b.turns));
     if (a.partial || b.partial) {
         const sides = [a.partial && 'Силли', b.partial && 'Звёздочка'].filter(Boolean).join(' и ');
         lines.push('Только массив сообщений (' + sides + '). Сравнение параметров и всего тела недоступно.');
@@ -171,7 +242,7 @@ export function comparePayloads(sillySource, starlightSource) {
     return lines.join('\n');
 }
 
-export function mountPayloadComparison(host, loadLatest) {
+export function mountPayloadComparison(host, loadLatest, previewSwipe, history=[]) {
     function element(tag, text, cls) {
         const node = document.createElement(tag);
         if (text) node.textContent = text;
@@ -201,7 +272,7 @@ export function mountPayloadComparison(host, loadLatest) {
         status.textContent = '';
     }
 
-    function input(label, loader) {
+    function input(label, loader, preview) {
         const group = element('div', '', 'payload-input');
         const field = element('label', label, 'library-field');
         const area = element('textarea');
@@ -242,10 +313,30 @@ export function mountPayloadComparison(host, loadLatest) {
             file.value = '';
             load(loader, 'Последний payload этой истории уже недоступен. Можно вставить сохранённую копию.');
         }));
+        if (preview) group.append(button('Собрать следующий свайп без отправки', () => {
+            file.value='';
+            load(preview, 'Не удалось собрать свайп. Открой чат с последним ответом персонажа и активным профилем.');
+        }));
+        if(label==='Звёздочка'&&history.length){
+            const pick=element('select');
+            pick.setAttribute('aria-label','Запись RP-запроса');
+            for(const [i,row] of history.entries()){
+                const opt=element('option',new Date(row.startedAt).toLocaleString()+' · '+row.mode+' · '+row.status);
+                opt.value=String(i);pick.append(opt);
+            }
+            group.append(pick,button('Взять запись журнала',()=>{
+                const row=history[Number(pick.value)];
+                file.value='';
+                load(async()=>JSON.stringify({schema:'starlight-journal-compare-v1',model:row.model,protocol:row.protocol,
+                    post:row.promptPostProcessing,status:row.status,finish:row.finish,providerOutcome:row.providerOutcome,
+                    httpStatus:row.httpStatus,swipe:row.swipe,route:row.route,reportedModel:row.reportedModel,
+                    payloadBytes:row.payloadBytes,roles:row.shape?.roles,params:row.shape?.parameters}),'Запись недоступна.');
+            }));
+        }
         return area;
     }
 
-    const silly = input('Силли'), starlight = input('Звёздочка', loadLatest);
+    const silly = input('Силли'), starlight = input('Звёздочка', loadLatest, previewSwipe);
     const compare = button('Сравнить запросы', () => {
         invalidate();
         try {

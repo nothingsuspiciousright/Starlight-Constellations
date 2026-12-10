@@ -1,3 +1,4 @@
+import {previewSwipeMagic} from './narrative-magic.js';
 import {mountPayloadComparison} from './payload-comparison.js';
 import {panelPaint} from './loading.js';
 import {reasoningBudgetNote} from './reasoning-capabilities.js';
@@ -156,12 +157,30 @@ export function mountObservatory(parent,story){
  if(latest){const card=el('section','panel-card');card.append(el('h3','','✧ Cache · '+latest.cache));line(card,'Модель',latest.model);line(card,'Кешированные токены',fmt(latest.usage?.cached_tokens));line(card,latest.protocol==='anthropic'?'Некешированный вход от провайдера':'Вход от провайдера',fmt(latest.usage?.prompt_tokens));line(card,'Всего от провайдера',fmt(latest.usage?.total_tokens));card.append(el('p','panel-note','Отсутствующее usage не означает ноль. Нет автоматического прогрева, повторов или платного explicit cache.'));body.append(card)}
  const totals=el('section','panel-card');totals.append(el('h3','','Token Audit · сохранённый журнал'));
  for(const [schema,t] of Object.entries(data.totals)){totals.append(el('h4','',schema+' · '+t.requests+' запросов'));line(totals,'Сохранено / вспом. / ошибки / прочие',t.saved+' / '+(t.completed??0)+' / '+t.errors+' / '+t.unfinished);for(const [k,v] of Object.entries(fields)){const a=t.fields[k];line(totals,v,a.known?fmt(a.sum)+' ('+a.known+'/'+t.requests+')':'—')}}body.append(totals);
- const loadLatest=story&&!all&&data.payloadAvailable?async()=>{
+ const rpRows=story&&!all?data.rows.filter(r=>['send','reply','regenerate','continue','opening'].includes(r.mode)):[];
+ const retainedRow=rpRows.find(row=>row.id===data.payloadId);
+ const loadLatest=retainedRow&&data.payloadAvailable?async()=>{
   const payload=await get('/payload',story.id);
   if(payload.id!==data.payloadId)throw Error('Payload changed');
-  return payload.body;
+  const row=retainedRow;
+  return JSON.stringify({...payload,status:row?.status,finish:row?.finish,httpStatus:row?.httpStatus,
+   providerOutcome:row?.providerOutcome,reportedModel:row?.reportedModel});
  }:null;
- mountPayloadComparison(body,loadLatest);
+ const previewSwipe=story&&!all&&selectedConnection(story.id)?async()=>{
+  const {currentStory}=await import('./narrative.js');
+  const active=currentStory();
+  if(!active||active.id!==story.id)throw Error('Swipe unavailable');
+  const connection=selectedConnection(story.id),{magic,random}=previewSwipeMagic(active);
+  const response=await fetch('/api/observatory/preview-swipe',{method:'POST',
+   headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},
+   body:JSON.stringify({story:active.id,revision:active.revision,connection,magic})});
+  if(!response.ok)throw Error('Swipe preview unavailable');
+  const preview=await response.json();
+  const now=currentStory();
+  if(now?.id!==active.id||now.revision!==active.revision)throw Error('Chat changed');
+  return JSON.stringify({...preview,random});
+ }:null;
+ mountPayloadComparison(body,loadLatest,previewSwipe,rpRows);
  if(story&&!all&&data.payloadAvailable){body.append(button('Показать последний payload',async()=>{try{const p=await get('/payload',story.id);if(!root.isConnected)return;const d=el('details','panel-card'),area=el('textarea','');d.open=true;d.append(el('summary','','Фактическое тело запроса · локально'),el('p','panel-note','Содержит историю и может содержать изображения. Не публикуй без проверки. Ключ в тело не записан.'));area.readOnly=true;area.rows=12;area.value=p.body;d.append(area);body.append(d)}catch(e){status.textContent=e.message}}))}
  body.append(button('Экспорт числового журнала',()=>download(data)));const comparison=mountComparison(body,story);body.append(el('h3','','История запросов'));for(const row of data.rows)rowCard(row,body);await comparison;if(!root.isConnected||n!==seq)return;finish();
  }catch(e){if(n===seq)status.textContent=e.message}};

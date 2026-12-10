@@ -1,10 +1,21 @@
 import {MAJOR_ARCANA,drawCards,normalizeCards,drawOpening,newDeckState,adjustSanity} from './narrative-magic-core.js';
+import {selectedConnection} from './connections.js';
 const key='starlight-magic-v1:'+(document.querySelector('meta[name="starlight-draft-scope"]')?.content||'local');
 const defaults={arcana:true,auto:false,chance:25,m1:true,m2:false,m3:false,all:false,origin:true,corvus:false,hud:true,paranoiaLink:true,redactedEnabled:true,visualEffects:true,audioWhispers:true,hudOpacity:100};
+// A persisted preference is authoritative. On a fresh Custom preset profile
+// never draw a random opening on the user's behalf.
+function defaultOrigin(){
+ const config=selectedConnection();
+ return !(config?.promptPostProcessing==='preset'&&(config.selection?.protocol??'openai')==='openai');
+}
+let savedOrigin=false;
 let prefs={...defaults},states={},story=null,cards=[],spread=1,flips=new Set(),timer=0,timers=[],audio=null,loop=0,pos=null;
-try{const v=JSON.parse(localStorage.getItem(key)||'{}');for(const k of Object.keys(defaults))if(typeof v.prefs?.[k]===typeof defaults[k])prefs[k]=v.prefs[k];states=v.states??{};pos=v.pos??null}catch{}
+try{const v=JSON.parse(localStorage.getItem(key)||'{}');for(const k of Object.keys(defaults))if(typeof v.prefs?.[k]===typeof defaults[k])prefs[k]=v.prefs[k];savedOrigin=typeof v.prefs?.origin==='boolean';states=v.states??{};pos=v.pos??null}catch{}
+function refreshOrigin(){if(!savedOrigin)prefs.origin=defaultOrigin()}
+refreshOrigin();
+document.addEventListener('starlight:connections',refreshOrigin);
 const state=()=>story&&!story.assistant?(states[story.id]??={sanity:100,deck:newDeckState(),queued:[],status:'Waiting for an opening'}):null;
-function save(){try{localStorage.setItem(key,JSON.stringify({prefs,states,pos}));return true}catch{return false}}
+function save(){try{localStorage.setItem(key,JSON.stringify({prefs:savedOrigin?prefs:{...prefs,origin:undefined},states,pos}));return true}catch{return false}}
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const btn=(t,fn,cls='st-tarot-btn')=>{const b=el('button',cls,t);b.type='button';b.onclick=fn;return b};
 const motion=()=>document.body.dataset.motion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -21,6 +32,13 @@ function face(item,open=false,click=null){const c=MAJOR_ARCANA[item.index],slot=
 function reading(host,items){host.replaceChildren();if(!items.length){host.textContent='Нажми на карту, чтобы узнать волю Старших Арканов…';return}for(const item of items){const c=MAJOR_ARCANA[item.index],line=el('div');line.append(el('b','',c.num+' — '+c.nameRu+' ('+(item.reversed?'↻':'↑')+'): '),document.createTextNode(item.reversed?c.revRu:c.upRu));host.append(line)}}
 function cinematic(items){dismiss();stage.replaceChildren();const slots=items.map(x=>face(x,!motion()));stage.append(...slots);reading(read,items);popup.classList.add('show');popup.style.pointerEvents='auto';if(motion())slots.forEach((s,i)=>timers.push(setTimeout(()=>s.classList.add('flipped'),260+i*240)));timer=setTimeout(dismiss,6200)}
 export function switchMagic(next){if(story?.id===next?.id){story=next;return}story=next;cards=[];flips.clear();dismiss();paint();syncLoop()}
+// Read the queue without consuming cards, advancing the opening deck, or firing UI effects.
+export function previewSwipeMagic(s){
+ if(!s||s.assistant)return {magic:null,random:false};
+ const v=states[s.id],fate=prefs.arcana?normalizeCards(v?.queued??[]):[];
+ return {magic:{fate,corvus:{enabled:prefs.corvus,sanity:v?.sanity??100,paranoiaLink:prefs.paranoiaLink,redactedEnabled:prefs.redactedEnabled}},
+  random:!!((prefs.arcana&&prefs.auto&&prefs.chance&&!fate.length)||(prefs.origin&&s.messages===1))};
+}
 export function prepareMagic(s,mode){if(!s||s.assistant)return null;switchMagic(s);const v=state();arm();let fate=[];if(prefs.arcana&&['send','reply','opening','regenerate'].includes(mode)){fate=normalizeCards(v.queued);if(!fate.length&&prefs.auto&&Math.random()*100<prefs.chance){const pool=prefs.all?[1,2,3]:[1,2,3].filter(n=>prefs['m'+n]);fate=drawCards(pool[Math.floor(Math.random()*pool.length)]??1);cinematic(fate)}}let origin=null;if(prefs.origin&&(mode==='opening'||mode==='regenerate'&&s.messages===1||mode==='send'&&s.messages<=1)){origin=drawOpening(v.deck);v.status=origin.family+' · '+origin.turn;save()}return {fate,origin:origin?{familyIndex:origin.familyIndex,lensIndex:origin.lensIndex,backdropIndex:origin.backdropIndex}:null,corvus:{enabled:prefs.corvus,sanity:v.sanity,paranoiaLink:prefs.paranoiaLink,redactedEnabled:prefs.redactedEnabled}}}
 export function finishMagic(s,mode,draft,result,request){if(!s||s.assistant||!request)return;const v=states[s.id];if(!v)return;if(request.fate?.length)v.queued=[];if(request.corvus.enabled){if(mode==='send')v.sanity=adjustSanity(v.sanity,draft);v.sanity=adjustSanity(v.sanity,result)}save();if(story?.id===s.id){paint();if(v.sanity<=40)spike()}}
 export function mountMagic(parent,current,close){switchMagic(current);const root=el('div','st-tarot-window native-arcana'),status=el('p','panel-note'),bar=el('div','st-tarot-spread-bar'),table=el('div','st-tarot-cards-stage'),interpret=el('div','st-tarot-reading-box'),actions=el('div','st-tarot-actions'),controls=el('div','st-tarot-footer-controls');root.append(el('div','st-tarot-title','✧ ARCANA FATE DECK ✧'),bar,table,interpret,actions,controls,status);parent.append(root);
@@ -33,7 +51,7 @@ export function mountMagic(parent,current,close){switchMagic(current);const root
   const v=state(),n=v?.sanity??100;hudPreview.hidden=!prefs.corvus||!prefs.hud;previewFill.style.width=n+'%';previewText.textContent=n+'% · '+(n>70?'Рассудок чист':n>35?'Тревожность…':'ПАРАНОЙЯ');hudPreview.style.opacity=String(prefs.hudOpacity/100);feedback.textContent=message||(!v?'Открой рабочую RP-историю для применения настроек.':prefs.corvus?(prefs.hud?'Corvus активен · HUD виден в чате':'Corvus активен · HUD скрыт'):'Corvus выключен');}
  function normalizeModes(k){if(k==='all'){prefs.m1=true;prefs.m2=prefs.m3=prefs.all}else if(['m1','m2','m3'].includes(k)){if(!prefs.m1&&!prefs.m2&&!prefs.m3)prefs.m1=true;prefs.all=prefs.m1&&prefs.m2&&prefs.m3}}
  function changed(k,message){const ok=save();paint();syncLoop();if(k==='arcana'||k==='auto'){refresh();if(!prefs.arcana||!prefs.auto)dismiss()}if(prefs.corvus&&prefs.audioWhispers&&(k==='audioWhispers'||k==='corvus'))arm();reflect(ok?message:'Настройка изменена, но браузер не разрешил сохранить её.')}
- function toggle(host,text,k){const l=el('label','st-tarot-ControlRow magic-toggle'),i=el('input');i.type='checkbox';i.checked=!!prefs[k];i.setAttribute('aria-label',text);i.onchange=()=>{prefs[k]=i.checked;normalizeModes(k);changed(k,text+' · '+(prefs[k]?'включено':'выключено'))};l.append(el('span','magic-label',text),i);host.append(l);inputs.set(k,i);return i}
+ function toggle(host,text,k){const l=el('label','st-tarot-ControlRow magic-toggle'),i=el('input');i.type='checkbox';i.checked=!!prefs[k];i.setAttribute('aria-label',text);i.onchange=()=>{if(k==='origin')savedOrigin=true;prefs[k]=i.checked;normalizeModes(k);changed(k,text+' · '+(prefs[k]?'включено':'выключено'))};l.append(el('span','magic-label',text),i);host.append(l);inputs.set(k,i);return i}
  function range(host,text,min,max,value,change){const l=el('label','st-tarot-ControlRow magic-range'),i=el('input'),out=el('b','',value+'%');i.type='range';i.min=min;i.max=max;i.value=value;i.setAttribute('aria-label',text);i.oninput=()=>{out.textContent=i.value+'%';change(Number(i.value));const ok=save();paint();reflect(ok?text+' · '+i.value+'%':'Не удалось сохранить настройку')};l.append(el('span','magic-label',text),i,out);host.append(l);return i}
  toggle(controls,'Колода Арканов включена','arcana');toggle(controls,'Авто-Судьба','auto');range(controls,'Шанс на ход / новый свайп',5,100,prefs.chance,v=>prefs.chance=v).step=5;const modes=el('div','st-tarot-auto-modes-grid');for(const [k,t] of [['m1','Авто: 1 карта'],['m2','Авто: Комбо (2)'],['m3','Авто: Триплет (3)'],['all','Авто: Все режимы']])toggle(modes,t,k);controls.append(modes);
  const origin=el('section','panel-card');origin.append(el('h3','','Diverse Origin · 96 Opening Lenses'));toggle(origin,'Diverse Origin включён','origin');const originStatus=el('p','panel-note',state()?.status??'Нет истории');const resetDeck=btn('Сбросить колоду этого чата',()=>{const v=state();if(!v)return;v.deck=newDeckState();v.status='Waiting for an opening';save();originStatus.textContent=v.status});resetDeck.disabled=!state();origin.append(originStatus,resetDeck);parent.append(origin);

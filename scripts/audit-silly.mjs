@@ -10,6 +10,7 @@ import {join, resolve} from 'node:path';
 import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
+import {projectSillyCustom} from '../public/silly-custom.js';
 import {runStar, cases} from './silly-fixtures.mjs';
 
 const st = resolve(process.argv[2] || '../SillyTavern');
@@ -52,7 +53,10 @@ try {
  }
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
  const page=await browser.newPage();
- const browserErrors=[];
+ const browserErrors=[],exports=[];
+ page.on('request',request=>{
+  if(new URL(request.url()).pathname==='/api/backends/chat-completions/generate'&&request.method()==='POST')exports.push(request.postDataJSON());
+ });
  page.on('pageerror',err=>browserErrors.push(err.message));
  await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  await page.goto(base);
@@ -65,7 +69,7 @@ try {
  let failed=0;
  for(const fixture of cases){
   const {label}=fixture;
-  received.length=0;
+  received.length=exports.length=0;
   textOnly=label==='text-stream';
   const before=await page.evaluate(async({fixture:f,endpoint})=>{
    const s=await import('/script.js'),o=await import('/scripts/openai.js');
@@ -100,6 +104,9 @@ try {
   assert.equal(reference.accept,'*/*');
   assert.equal(reference.contentType,'application/json');
   try{
+   assert.equal(exports.length,1);
+   const envelope=exports[0];
+   assert.equal(JSON.stringify(projectSillyCustom(envelope).body),reference.body);
    let sent;
    const actual=await runStar(temp,fixture,endpoint,(url,opts)=>{
     assert.equal(url.href,endpoint+'/chat/completions');
@@ -110,6 +117,7 @@ try {
    assert.equal(received[1].body,sent);
    assert.equal(sent,actual.body);
    assert.deepEqual(received[1],reference);
+   assert.deepEqual(actual.compiled,envelope.messages);
    assert.equal(before.answer,'The map is ready.');
    assert.equal(actual.reply,before.answer);
    assert.equal(actual.reply,before.saved);

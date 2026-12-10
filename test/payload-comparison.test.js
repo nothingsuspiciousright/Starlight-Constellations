@@ -74,3 +74,27 @@ test('rejects malformed, unrelated and client-side inputs without quoting the so
         assert.throws(() => comparePayloads(source, '[]'), e => e.message.startsWith('Силли ·') && !e.message.includes('PRIVATE_MARKER'));
     }
 });
+
+test('a retained RP record can refute equality after restart without exposing arbitrary values',()=>{
+ const secret='PRIVATE_MARKER';
+ const silly={chat_completion_source:'custom',model:'gemini-fixture',messages:[user(secret)],stream:true,custom_prompt_post_processing:'semi'};
+ const journal={schema:'starlight-journal-compare-v1',model:secret,status:'saved',finish:'stop',protocol:'openai',post:'none',
+  roles:{system:0,user:2,assistant:0},params:{stream:true},payloadBytes:400};
+ const report=compare(silly,journal);
+ assert.match(report,/Байты · расчёт Силли \/ отправка Звёздочки · \d+ \/ 400 · различается/);
+ assert.match(report,/user · 1 \/ 2 · различается/);
+ assert.match(report,/Режим обработки · различается/);
+ assert.match(report,/finish · stop/);
+ assert.doesNotMatch(report,/PRIVATE_MARKER/);
+});
+
+test('browser export projection labels both stages and hides private messages in the report',()=>{
+ const first={role:'system',content:'A'},second=user('PRIVATE_MARKER '),third={role:'system',content:'B'};
+ const silly={model:'gemini-fixture',chat_completion_source:'custom',custom_prompt_post_processing:'semi',logprobs:5,messages:[first,second,third]};
+ const body={messages:[first,user('PRIVATE_MARKER\n\nB')],model:silly.model,logprobs:true,top_logprobs:5};
+ const r=compare(silly,{body:JSON.stringify(body),compiled:[first,user('PRIVATE_MARKER'),third],providerSent:false,route:'PRIVATE_ROUTE',injections:['PRIVATE']});
+ assert.match(r,/До серверной обработки[\s\S]*только завершающие пробельные символы/);
+ assert.match(r,/После серверной обработки[\s\S]*поля и значения JSON\) · различается/);
+ assert.doesNotMatch(r,/PRIVATE/);
+ assert.throws(()=>compare({...silly,custom_include_body:'private: value'},body),/нужен фактический JSON/);
+});
