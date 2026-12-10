@@ -9,5 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test && node --check public/reader.js && node --check public/reader-worker.js && node --check server.js"
-  }
+  },
+  "license": "AGPL-3.0-only",
+  "author": "nothingsuspiciousright"
 }

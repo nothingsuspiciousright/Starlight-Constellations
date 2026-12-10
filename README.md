@@ -66,3 +66,7 @@ See [reader instructions and limitations](docs/FIRST-LIGHT.md). Run `npm start` 
 - [Core requirements](docs/CORE-REQUIREMENTS.md) — mandatory baseline RP-client functionality, compatibility contracts and acceptance gates.
 - [Master TODO](TODO.md) — ordered implementation queue, stable task IDs, dependencies, release gates and all 15 native mechanics.
 - [Mobile-first test policy](docs/MOBILE-FIRST.md) — mobile-first product design, PC-first routine testing, targeted Android/Termux release checkpoints.
+
+## License and authorship
+
+Created by [nothingsuspiciousright](https://github.com/nothingsuspiciousright). Original project code is licensed under [GNU AGPLv3](LICENSE) (AGPL-3.0-only). See [copyright](COPYRIGHT.md) and [third-party notices](THIRD_PARTY_NOTICES.md). SillyTavern components may be integrated subject to their upstream license and attribution requirements. Commercial use and redistribution are permitted under AGPLv3; applicable source-disclosure and notice obligations remain in force.
