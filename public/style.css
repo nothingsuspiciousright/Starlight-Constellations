@@ -1673,3 +1673,11 @@ body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{
 
 /* Live memory preview: bounded, plain text and mobile-friendly. */
 #panel .memory-live{min-width:0;margin:7px 0}#panel .memory-live[hidden],#panel .memory-live [hidden],#panel [data-memory-stop][hidden]{display:none!important}#panel .memory-live-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}#panel .memory-live-tabs button{flex:1 1 auto;min-height:30px;font-size:11px;opacity:.66}#panel .memory-live-tabs button[aria-pressed=true]{opacity:1;color:var(--accent)}#panel .memory-live-output{box-sizing:border-box;width:100%;max-height:34vh;min-height:70px;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:12px/1.55 var(--ui-font);color:var(--ink);padding:9px;border:1px solid var(--line);border-radius:var(--round);margin:5px 0;background:color-mix(in srgb,var(--ink) 3%,transparent)}#panel .memory-live-status{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+/* Silver document markers: keep the paper body in the user's reading palette. */
+:is(.message,.demo-message) .manuscript-paper .paper-title{color:#dedee3;text-shadow:0 0 8px #ffffff24;overflow-wrap:anywhere;}
+:is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title{display:flex;align-items:center;justify-content:center;gap:7px;}
+:is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title::before,:is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title::after{content:"";flex:1 1 18px;min-width:6px;height:1px;background:linear-gradient(to right,transparent,#d4d4de70);}
+:is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title::after{transform:scaleX(-1);}
+body[data-theme=light] :is(.message,.demo-message) .manuscript-paper .paper-title{color:#626571;text-shadow:none;}
+body[data-theme=light] :is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title::before,body[data-theme=light] :is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title::after{background:linear-gradient(to right,transparent,#62657166);}
