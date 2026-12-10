@@ -28,7 +28,7 @@ import {createIdentity,pngCard} from './lib/identity-store.js';
 import {createNarrative} from './lib/narrative-store.js';
 import {createSceneFinder} from './lib/scene-finder.js';
 import {Readable} from 'node:stream';
-import {createServer} from 'node:http';
+import {createExpressHttpServer} from './lib/express-server.js';
 import {spawn} from 'node:child_process';
 import {browserLaunch} from './lib/browser-launch.js';
 import {readFile} from 'node:fs/promises';
@@ -66,7 +66,7 @@ const supervisorPid=Number(process.env.STARLIGHT_SUPERVISOR_PID),supervisorSessi
 const supervised=!!supervisorSession&&supervisorPid===process.ppid;
 let activeRequests=0,updating=false,checking=false,restarting=false;
 function restartUpdatedServer(){if(restarting)return;restarting=true;server.close(()=>process.exit(75));setTimeout(()=>process.exit(75),8000).unref()}
-const server=createServer(async(req,res)=>{
+const server=createExpressHttpServer(async(req,res)=>{
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
     // Browser documents pin their server instance at HTML load. A stale tab
