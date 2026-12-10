@@ -554,3 +554,35 @@ test('legacy profile inherits preset; explicit None and empty same-role turns re
  assert.deepEqual(postProcessMessages(raw,'semi'),[{role:'system',content:'Heading\n\n'},{role:'user',content:'Read\n\n\n\nMap'}]);
  assert.equal(postProcessMessages(raw,'none'),raw);
 });
+
+test('ST prompt order and preset settings are independent of message formatting mode',async t=>{
+ const {id,n,s}=await setup(t);
+ const card=await id.save({kind:'character',payload:{name:'Guide',description:'A traveler'}});
+ const block=(identifier,content,extra={})=>({identifier,name:identifier,role:'system',content,enabled:true,...extra});
+ const prompts=[block('tail','Keep the map on the desk.'),block('chatHistory','',{marker:true}),block('style','Use past tense.'),block('main','A library.')];
+ const preset={prompts,prompt_order:[{character_id:100001,order:['main','style','chatHistory','tail'].map(identifier=>({identifier,enabled:true}))}],custom_prompt_post_processing:'semi',temperature:0.8,top_p:0.9,frequency_penalty:0,presence_penalty:0,openai_max_context:10000,openai_max_tokens:512};
+ const record=await s.save({name:'Library order fixture',preset});
+ await s.saveShared({settings:{preset:record.id,context:12000,output:1024}});
+ let baseline=null,semiWire=null;
+ for(const mode of ['preset','semi','strict','merge','none']){
+  const story=await n.create({title:'Library fixture',text:'Opening',binding:{character:card.id}});
+  const preview=await s.preview({story:story.id,revision:story.revision,draft:'Read the map.',generationMode:'send',protocol:'openai',promptPostProcessing:mode,inheritPresetSettings:true});
+  assert.equal(preview.stPreset,true);
+  assert.equal(preview.blocked,false,preview.warnings.join('; '));
+  assert.equal(preview.settings.output,512);
+  assert.deepEqual(preview.messages.slice(0,2).map(m=>m.content),['A library.','Use past tense.']);
+  assert.ok(preview.messages.some(m=>m.content==='A traveler'),'missing dynamic character marker');
+  if(baseline)assert.deepEqual(preview.messages,baseline);else baseline=preview.messages;
+  let payload;
+  const generate=createGeneration(n,s,id,async(_url,o)=>{assert.equal(o.headers.Accept,'*/*');payload=JSON.parse(o.body);return success()});
+  await generate({story:story.id,revision:story.revision,draft:'Read the map.',connection:{...config,promptPostProcessing:mode,inheritPresetSettings:true}},signal(),()=>{});
+  for(const [k,v] of Object.entries({temperature:0.8,top_p:0.9,frequency_penalty:0,presence_penalty:0,max_tokens:512}))assert.equal(payload[k],v);
+  if(mode==='preset')semiWire=payload;
+  if(mode==='semi'){
+   assert.deepEqual(payload,semiWire);
+   assert.equal(payload.messages.filter(m=>m.role==='system').length,1);
+   assert.equal(payload.messages.filter((m,i)=>i>0&&m.role===payload.messages[i-1].role).length,0);
+  }
+  if(mode==='none')assert.deepEqual(payload.messages,baseline);
+ }
+});
