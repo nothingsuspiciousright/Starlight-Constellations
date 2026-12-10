@@ -93,3 +93,7 @@ All 15 selected source mechanics are required built-in capabilities for the full
 ## Implementation queue
 
 [Master TODO](TODO.md) consolidates the approved roadmap and requirements into ordered tasks with stable IDs, dependencies and release gates. Start with First Light reader hardening; all later functionality remains in scope.
+
+## Spectrum · STscript — approved 2026-12-10
+
+See [the owner-approved 17-package programme](docs/stscript-roadmap.md) for scope, delivery evidence and exclusions.
