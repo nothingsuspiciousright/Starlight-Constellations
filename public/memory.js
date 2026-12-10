@@ -1,4 +1,5 @@
 import {panelPaint} from './loading.js';
+import {epochProtection} from './epoch-protection.js';
 import {createMemoryLive,memoryOperationStatus,memoryProgressText} from './memory-live.js';
 import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
@@ -126,7 +127,7 @@ export function mountMemory(parent,mode){
     if(error)throw Error(error);
     if(!saved)throw Error('Поток закрыт без подтверждения сохранения');
     if(saved&&automation&&completeJob(job)){
-     const autoApply=automation.apply(kind);
+     const autoApply=automation.apply(kind)&&!draft?.protectedEpoch;
      try{
       operationText('сохранение и применение '+(kind==='epoch'?'эпохи':'тома'));const committed=await jobAction('commit',{autoApply});
       story=await adoptMemoryRevision(expected,committed.revision);
@@ -140,7 +141,7 @@ export function mountMemory(parent,mode){
   const commit=button(aux,'Сохранить результат в черновик тома',run(async()=>{
    if(!local())throw Error('Сначала сохрани правки локального черновика');
    if(result.value!==job?.text){show((await jobAction('edit',{text:result.value})).job)}
-   const autoApply=!!automation?.apply(kind)&&completeJob(job);
+   const autoApply=!!automation?.apply(kind)&&completeJob(job)&&!draft?.protectedEpoch;
    if(!confirm(autoApply?'Применить завершённый сжатый '+(kind==='epoch'?'архив эпохи':'том')+'? Оригиналы останутся.':'Заменить текст локального черновика? Активный архив не изменится.'))return;
    const expected={...story},r=await jobAction('commit',{autoApply});story=await adoptMemoryRevision(expected,r.revision);if(same()){await load();status.textContent=autoApply?'✧ Сжатая память применена':'✧ Сохранено в черновик · осталось проверить и применить'}
   }));
@@ -329,6 +330,9 @@ export function mountMemory(parent,mode){
     const group=details(epochs,e.title+' · '+e.volumes.length+' томов'+(e.distillation?' · reviewed synthesis':''));
     if(e.id===pending[0]?.id||e.distillationDraft||activeJob?.kind==='epoch'&&activeJob.draftId===e.id)group.open=true;
     const members=e.volumes.map(id=>s.volumes.find(v=>v.id===id)).filter(Boolean);
+    const partitions=members.map(v=>epochProtection(v.text)),eligible=members.length===e.volumes.length&&members.length>=2&&partitions.every(Boolean),protectedCount=eligible?partitions.reduce((n,p)=>n+p.pins.length,0):0;
+    if(protectedCount){const protectedPanel=details(group,'✧ Защищённые оригиналы · '+protectedCount);note(protectedPanel,'Эти фрагменты сохраняются дословно с ограничениями знания и включаются в расчёт экономии. Сжатие остального текста требует одного утверждения эпохи.');for(let i=0;i<members.length;i++)for(const pin of partitions[i].pins){const part=details(protectedPanel,members[i].title+' · '+pin.kind);lazyNote(part,pin.text)}}
+    if(!eligible)note(group,'Эпоху нельзя безопасно сжать: отсутствуют тома или разметка секретов неоднозначна. Полные тома сохранены.');
     const original=details(group,'✧ Original volumes · Deep Archive');for(const v of members){const part=details(original,v.title+' · #'+v.from+'–'+v.to);lazyNote(part,v.text)}
     if(e.distillation){const review=details(group,'Approved epoch synthesis');note(review,e.distillation.text);button(review,'Restore full volumes',()=>{if(confirm('Restore the original full volumes in the prompt? Original story messages stay intact.'))action({type:'stable-epoch-restore',epoch:e.id})()})}
     if(e.distillationDraft){
@@ -339,10 +343,10 @@ export function mountMemory(parent,mode){
      button(draft,'Discard synthesis draft',()=>{if(confirm('Discard this draft? The approved archive will not change.'))action({type:'stable-epoch-discard',epoch:e.id})()});
     }
     const ownJob=activeJob?.kind==='epoch'&&activeJob.draftId===e.id;
-    if(ownJob||s.epochConfig?.enabled===true){
+    if(ownJob||s.epochConfig?.enabled===true&&eligible){
      const state=activeJob&&!ownJob?{...jobState,job:null,busy:true}:jobState;
-     const controls=chronicleGenerator(group,{id:e.id,text:e.distillationDraft?.text??'',title:e.title},null,state,shared,'epoch',automation);
-     if(!epochOffer&&!e.distillation&&!e.distillationDraft&&!activeJob&&members.length>=2&&!members.some(v=>/\bHIDDEN\b|\bSECRET\b|СКРЫТО|СЕКРЕТ/iu.test(v.text)))epochOffer={id:e.id,controls};
+     const controls=chronicleGenerator(group,{id:e.id,text:e.distillationDraft?.text??'',title:e.title,protectedEpoch:protectedCount>0},null,state,shared,'epoch',automation);
+     if(!epochOffer&&!e.distillation&&!e.distillationDraft&&!activeJob&&eligible)epochOffer={id:e.id,controls};
     }
    }if(s.volumes.length){const title=field(epochs,'Название эпохи'),choices=s.volumes.map(v=>[v.id,field(epochs,v.title,false,'checkbox')]);button(epochs,'Создать эпоху',()=>action({type:'epoch',title:title.value,volumes:choices.filter(([,i])=>i.checked).map(([id])=>id)})())}
    const live=details(body,'✧ Live State · текущая сцена');note(live,'Локальное чтение последнего активного хедера; не архивируется и не требует API.');if(data.liveState){note(live,'Сообщение #'+data.liveState.message);for(const [k,v] of Object.entries(data.liveState.fields))note(live,k+' · '+v)}else note(live,'В последнем ответе нет распознанного mobile_header.');

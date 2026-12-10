@@ -47,11 +47,37 @@ test('epoch API uses approved volumes, saves review draft, and never applies aut
  for(let i=1;i<=2;i++){const m=await act({type:'volume-draft',from:i,to:i});await act({type:'volume-apply',id:m.draft.id})}
  let m=await act({type:'chronicle-config',autoPrepare:false,recapsPerVolume:20,autoEpoch:true,volumesPerEpoch:2,reservePercent:0});
  m=await act({type:'stable-epoch-config',enabled:true,target:40});const epoch=m.epochs[0];
- let calls=0;const service=createChronicleService(root,n,null,async(url,o)=>{calls++;const p=JSON.parse(o.body);assert.match(p.messages[0].content,/40 percent/);assert.match(p.messages[1].content,/quartz folding caliper/);return Response.json({model:'fixture',choices:[{message:{content:'The instrument was found.'},finish_reason:'stop'}]})});
+ let calls=0;const service=createChronicleService(root,n,null,async(url,o)=>{calls++;const p=JSON.parse(o.body);assert.match(p.messages[0].content,/40 percent/);assert.match(p.messages[1].content,/quartz folding caliper/);return Response.json({model:'fixture',choices:[{message:{content:'The instrument was found. [m1] [m2]\n<<<CHRONICLE_COMPLETE_1_2>>>'},finish_reason:'stop'}]})});
  await service.generate({story:id,revision:a.revision,draftId:epoch.id,kind:'epoch',op:'start',context:20000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'fixture',stream:false}},new AbortController().signal,()=>{});
  const job=(await service.status(id)).job;assert.equal(job.kind,'epoch');assert.equal(calls,1);
  const committed=await service.mutate({story:id,revision:a.revision,op:'commit',jobId:job.id});a=await n.snapshot(id);assert.equal(committed.revision,a.revision);
- m=(await n.memory(id)).memory;assert.equal(m.epochs[0].distillation,undefined);assert.equal(m.epochs[0].distillationDraft.text,'The instrument was found.');
+ m=(await n.memory(id)).memory;assert.equal(m.epochs[0].distillation,undefined);assert.equal(m.epochs[0].distillationDraft.text,'The instrument was found. [m1] [m2]');
  const d=m.epochs[0].distillationDraft;m=await act({type:'stable-epoch-approve',epoch:epoch.id,signature:d.signature,text:d.text,reviewed:true});
  assert.equal(m.volumes.length,2);assert.equal(m.epochs[0].distillation.text,d.text);
+});
+
+test('protected epoch preserves exact original private sections and marked passages, with costs and stale sources checked',async()=>{
+ const s=state(),pin='## Hidden Knowledge\n\n- The ring is concealed. **Knows**: Noah only.\n\n### Private reaction\nHe fears the ring.\n\n';
+ const marked='The letter was returned (see Hidden Knowledge).';
+ s.volumes[0].text='## Narrative Chronicle\n\n'+long+'\n\n'+marked+'\n\n'+pin+'## Unresolved Threads\n\nThe caliper awaits repair.';
+ const p=epochSnapshot(s,'e'),refs=rows.map(r=>r._memoryRef);
+ assert.equal(p.protectedCount,2);assert(!p.partitions[0].compressible.includes('Noah only'));assert(p.partitions[0].pins.some(x=>x.text===pin));
+ await stableAction(s,{type:'stable-epoch-draft',epoch:'e',signature:p.signature,text:'Instrument found; letter returned.'},refs,async()=>null);
+ await stableAction(s,{type:'stable-epoch-approve',epoch:'e',signature:p.signature,text:s.epochs[0].distillationDraft.text,reviewed:true},refs,async()=>null);
+ const result=projectMemory(s,rows,'','Noah ring');
+ const block=result.blocks.find(b=>b.source==='memory:epoch:e');
+ assert(block.content.includes(pin));assert(block.content.includes(marked));assert.equal(result.stable.epochProtectedPassages,2);assert(result.stable.epochSavings>0);
+ assert(!result.optional.some(x=>x.content.includes('Noah only')));
+ assert.equal(s.epochs[0].distillation.protectionVersion,1);
+ s.volumes[0].text+=' changed';assert.equal(projectMemory(s,rows).stable.epochs,0);
+});
+test('protected partition handles Braille headings without rewriting source bytes and refuses ambiguous inline declarations',async()=>{
+ const {epochProtection,intersectsProtected}=await import('../public/epoch-protection.js');
+ const raw='## Narrative Chronicle\n\nPublic words.\n\n## Hidden⠀Knowledge\n\nA⠀secret. Knows: A.\n\n## Unresolved Threads\n\nLater.';
+ const p=epochProtection(raw);assert.equal(p.pins.length,1);
+ assert.equal(raw.slice(p.pins[0].start,p.pins[0].end),p.pins[0].text);
+ assert(p.pins[0].text.includes('A⠀secret.'));assert(p.compressible.includes('Later.'));
+ assert(intersectsProtected([p.pins[0].start,p.pins[0].start+1],p.pins));assert(!intersectsProtected([0,5],p.pins));
+ assert.equal(epochProtection('HIDDEN: only Noah knows'),null);
+ assert.equal(epochProtection('HIDDEN: ambiguous\n\n'+raw),null);
 });
