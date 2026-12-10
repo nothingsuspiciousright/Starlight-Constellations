@@ -228,3 +228,13 @@ test('ST author notes and historical speaker names survive JSONL import and loca
  const dest=join(root,'backup'),restored=join(root,'restored');await makeBackup(data,dest);await restoreBackup(dest,restored);const i2=createIdentity(restored),s2=createSpectrum(restored,createNarrative(restored,createLibrary(restored),i2),i2);assert.deepEqual((await s2.list({trash:true})).items.map(x=>x.id),[b.id,c.id]);
  await s2.bulk({op:'restore',ids:[b.id,c.id]});assert.equal((await s2.list()).items.length,3);assert.equal((await s2.list({trash:true})).items.length,0);assert.equal((await s2.get(b.id)).revision,b.revision);
  });
+
+test('roll macro supports space, colon, double-colon, numeric shorthand, modifiers and nested arguments',()=>{
+ const warnings=new Set(),run=s=>macro(s,{},warnings,'dice-fixture');
+ assert.equal(run('{{roll 1d1}}|{{roll: 1d1}}|{{roll::1d1}}|{{roll::1}}|{{roll::3d1+4}}|{{roll::2d1-4}}'),'1|1|1|1|7|-2');
+ const n=Number(run('{{roll::{{roll::1d1}}}}'));
+ assert.equal(n,1);
+ const result=run('{{roll::3d6+4}}');assert(Number(result)>=7&&Number(result)<=22);assert.equal(run('{{roll::3d6+4}}'),result);
+ assert.equal(run('{{roll::bad}}|{{roll::1001d6}}|{{roll::1d0}}'),'||');
+ assert.equal(warnings.size,0);
+});
