@@ -139,11 +139,11 @@ test('Celestial Stillframes preserves only one live scene, with bounded visible 
  await expect(first.locator('.weather-stillframe')).toHaveCount(1);
  await expect(page.locator('#canvas [data-weather-active]')).toHaveCount(0);
  const snapshot=await first.locator('canvas.weather-stillframe').evaluate(c=>c.toDataURL());
- await page.locator('#last').click();
+ await page.locator('#orbit-toggle').click();await page.locator('#last').click();
  await expect(page.locator('.message[data-id="7"] .manuscript-header')).toHaveAttribute('data-weather-active','true');
  await expect(page.locator('#canvas .original-weather-layer')).toHaveCount(1);
  await expect(first.locator('.weather-stillframe')).toHaveCount(0);
- await page.locator('#first').click();await expect(first.locator('.weather-stillframe')).toHaveCount(1);
+ await page.locator('#orbit-toggle').click();await page.locator('#first').click();await expect(first.locator('.weather-stillframe')).toHaveCount(1);
  expect(await first.locator('canvas.weather-stillframe').evaluate(c=>c.toDataURL())).toBe(snapshot);
  await page.evaluate(()=>document.body.dataset.weatherMode='visible');
  await expect(first).toHaveAttribute('data-weather-active','true');

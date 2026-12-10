@@ -55,7 +55,7 @@ test('working story create, append, edit, swipe, undo, branch and draft',async({
  test('reading ribbon toggles without retired reactions',async({page})=>{
  const name='Reading '+randomUUID();await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();await page.locator('#narrative-name').fill(name);await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();
  const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Opening');await row.getByRole('button',{name:'Действия сообщения'}).click();await row.getByRole('button',{name:'Оставить ленту чтения'}).click();await expect(row.locator('.reading-ribbon')).toBeVisible();
- await expect(row.getByRole('button',{name:'Поставить реакцию'})).toHaveCount(0);await row.locator('.reading-ribbon').click();await expect(row.locator('.reading-ribbon')).toHaveCount(0);await expect(row.getByRole('button',{name:'Оставить ленту чтения'})).toBeVisible();
+ await expect(row.getByRole('button',{name:'Поставить реакцию'})).toHaveCount(0);await row.locator('.reading-ribbon').click();await expect(row.locator('.reading-ribbon')).toHaveCount(0);const actions=row.getByRole('button',{name:'Действия сообщения'});if(await actions.getAttribute('aria-expanded')!=='true')await actions.click();await expect(row.getByRole('button',{name:'Оставить ленту чтения'})).toBeVisible();
  });
 
 test('selection marginalia underlines exact text and permits edit/remove',async({page})=>{

@@ -13,6 +13,6 @@ export async function seedFixtures(page){
  return result;
 }
 export async function closePanels(page){
- for(let i=0;i<16&&await page.locator('#panel').isVisible();i++)await page.getByRole('button',{name:'Закрыть меню'}).click();
+ for(let i=0;i<16&&await page.locator('#panel').isVisible();i++)await page.getByRole('button',{name:'Закрыть меню',exact:true}).click();
  await expect(page.locator('#panel')).toBeHidden();
 }
