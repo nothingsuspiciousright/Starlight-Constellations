@@ -16,3 +16,7 @@ test-results/
 .starlight-data.backups/
 
 /tokenizer-local/
+
+/.macro-parser-local/
+/.macro-parser-local.stage-*/
+/.macro-parser-local.previous-*/
