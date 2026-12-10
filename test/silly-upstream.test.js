@@ -48,3 +48,25 @@ test('original router reaches a mock provider, returns streaming and JSON, prese
  const hash=execFileSync('git',['-C','vendor/sillytavern','hash-object','src/endpoints/backends/chat-completions.js'],{encoding:'utf8'}).trim();
  assert.equal(hash,'22b0f92ecdfc8a72efc04f5cec5c87b78ee70e99');
 });
+
+test('original Custom router preserves final Semi-strict text roles in both response modes',{skip:!installed,timeout:180000},async t=>{
+ const seen=[];
+ const provider=createServer(async(req,res)=>{
+  let raw='';for await(const chunk of req)raw+=chunk;
+  const body=JSON.parse(raw);seen.push(body);
+  const data={choices:[{[body.stream?'delta':'message']:{content:'Map found'},finish_reason:'stop'}]};
+  res.writeHead(200,{'Content-Type':body.stream?'text/event-stream':'application/json'});
+  res.end(body.stream?'data: '+JSON.stringify(data)+'\n\ndata: [DONE]\n\n':JSON.stringify(data));
+ });
+ await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>provider.close(resolve)));
+ const leading=Array.from({length:5},(_,i)=>({role:'system',content:'Heading '+i}));
+ const tail=Array.from({length:16},(_,i)=>({role:'system',content:'Appendix '+i}));
+ const messages=[...leading,{role:'user',content:'Read'},{role:'user',content:'the map'},{role:'assistant',content:'Found it'},{role:'user',content:'Continue'},...tail];
+ for(const stream of [true,false]){
+  const c=connection({endpoint:'http://127.0.0.1:'+provider.address().port+'/v1',model:'mock',key:'fixture-secret',stream,promptPostProcessing:'semi'});
+  await requestCompletion(c,messages,80,new AbortController().signal,()=>{},(url,options)=>sillyUpstreamFetch(url,options));
+ }
+ for(const body of seen)assert.deepEqual(body.messages,[{role:'system',content:leading.map(m=>m.content).join('\n\n')},{role:'user',content:'Read\n\nthe map'},{role:'assistant',content:'Found it'},{role:'user',content:['Continue',...tail.map(m=>m.content)].join('\n\n')}]);
+ assert.equal(seen.length,2);
+});

@@ -13,6 +13,12 @@ export function normalizePromptMode(value, presetValue, Failure=Error) {
  return value;
 }
 
+// Legacy profiles without this preference inherit the active preset.
+// An explicit None remains authoritative.
+export function profilePromptMode(value, Failure=Error) {
+ return value == null || value === '' || value === 'preset' ? 'preset' : normalizePromptMode(value,undefined,Failure);
+}
+
 const placeholder = '[Start a new chat]';
 
 function prefixName(parts, name) {
@@ -23,11 +29,11 @@ function prefixName(parts, name) {
  } else parts.unshift(prefix);
 }
 
-function mergeRuns(messages) {
+function mergeRuns(messages, mergeEmpty = false) {
  const merged = [];
  for (const message of messages) {
   const previous = merged.at(-1);
-  if (previous?.role === message.role && (message.parts.length > 1 || message.parts[0])) {
+  if (previous?.role === message.role && (mergeEmpty || message.parts.length > 1 || message.parts[0])) {
    for (const part of message.parts) previous.parts.push(part);
   } else merged.push(message);
  }
@@ -85,13 +91,14 @@ export function postProcessMessages(messages, value, names = {}, squashBoundarie
   if (mode === 'single' && role !== 'system') prefixName(parts, role === 'user' ? names.user : names.char);
   return {role:mode === 'single' ? 'user' : role, parts};
  });
- let merged = mergeRuns(formatted);
+ const alternating = mode === 'semi' || mode === 'strict';
+ let merged = mergeRuns(formatted, alternating);
  if (!merged.length) merged.push({role:'user', parts:[placeholder]});
  if (mode === 'semi' || mode === 'strict') {
   for (let i = 1; i < merged.length; i++) if (merged[i].role === 'system') merged[i].role = 'user';
   const firstTurn = merged[0].role === 'system' ? 1 : 0;
   if (mode === 'strict' && merged[firstTurn]?.role !== 'user') merged.splice(firstTurn, 0, {role:'user', parts:[placeholder]});
-  merged = mergeRuns(merged);
+  merged = mergeRuns(merged, true);
  }
  return merged.map(({role, parts}) => ({role, content:renderContent(parts)}));
 }

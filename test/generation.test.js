@@ -348,7 +348,12 @@ test('SillyTavern preset formats the request at fetch and keeps the editable his
  assert.deepEqual(stored.map(m=>m.mes),[draft,'Привет мир']);
  const override = await capture({...profile,temperature:0.5});
  assert.equal(override.temperature,0.5);
- const manual = await capture({...profile,promptPostProcessing:'none'});
+ const {promptPostProcessing:ignoredMode,...legacyProfile}=profile;
+  const inherited=await capture({...legacyProfile,profileId:'legacy-fixture'});
+  assert.equal(inherited.messages.filter(m=>m.role==='system').length,1);
+  assert.equal(inherited.messages.at(-1).role,'user');
+  assert.ok(inherited.messages.at(-1).content.endsWith('End. '));
+  const manual = await capture({...profile,promptPostProcessing:'none'});
  assert.equal(manual.max_tokens,8500);
  assert.equal(manual.temperature,undefined);
  assert.equal(manual.messages.at(-1).content,'End. ');
@@ -499,4 +504,44 @@ test('global macro transaction is preview-pure, fails without writes and commits
  const good=createGeneration(n,s,id,async()=>success(),null,()=>{});
  await good({story:story.id,revision:story.revision,connection:config,draft:'Hello'},signal(),()=>{});
  assert.equal((await s.variableStore.get()).values.counter,'5');
+});
+
+test('Semi-strict final wire merges five leading systems, adjacent users and sixteen late systems',async t=>{
+ const {id,n,story}=await setup(t);
+ const leading=Array.from({length:5},(_,i)=>({role:'system',content:'Heading '+i}));
+ const tail=Array.from({length:16},(_,i)=>({role:'system',content:'Appendix '+i}));
+ const raw=[...leading,{role:'user',content:'Read'},{role:'user',content:'the map'},{role:'assistant',content:'Found it'},{role:'user',content:'Continue'},...tail];
+ const expected=[{role:'system',content:leading.map(m=>m.content).join('\n\n')},{role:'user',content:'Read\n\nthe map'},{role:'assistant',content:'Found it'},{role:'user',content:['Continue',...tail.map(m=>m.content)].join('\n\n')}];
+ const original=structuredClone(raw);
+ let current=story;
+ for(const stream of [true,false])for(const profileMode of ['semi','preset']){
+  const spectrum={preview:async input=>{
+   assert.equal(input.promptPostProcessing,profileMode);
+   return {messages:raw,transport:{mode:profileMode==='preset'?'semi':'none'},budget:{estimated:100,available:4000},settings:{output:256},versions:{preset:{id:'fixture',revision:0}}};
+  }};
+  let sent;
+  const generate=createGeneration(n,spectrum,id,async(_url,o)=>{
+   sent=JSON.parse(o.body);
+   return stream?success():Response.json({choices:[{message:{content:'Map found'},finish_reason:'stop'}]});
+  });
+  current=await generate({story:current.id,revision:current.revision,connection:{...config,stream,promptPostProcessing:profileMode},draft:'Read the map'},signal(),()=>{});
+  assert.deepEqual(sent.messages,expected);
+  assert.equal(sent.stream,stream);
+  assert.equal(sent.messages.filter(m=>m.role==='system').length,1);
+  assert.equal(sent.messages.filter((m,i)=>i>0&&m.role===sent.messages[i-1].role).length,0);
+  assert.deepEqual(raw,original);
+ }
+});
+
+test('legacy profile inherits preset; explicit None and empty same-role turns remain distinct cases',async()=>{
+ const {profilePromptMode,postProcessMessages}=await import('../public/prompt-transport.js');
+ assert.equal(profilePromptMode(undefined),'preset');
+ assert.equal(profilePromptMode(''),'preset');
+ assert.equal(profilePromptMode('none'),'none');
+ assert.equal(profilePromptMode('semi_tools'),'semi');
+ assert.equal(connection({...config,profileId:'legacy-fixture'}).promptPostProcessing,'preset');
+ assert.equal(connection({...config,profileId:'legacy-fixture',promptPostProcessing:'none'}).promptPostProcessing,'none');
+ const raw=[{role:'system',content:'Heading'},{role:'system',content:''},{role:'user',content:'Read'},{role:'system',content:''},{role:'user',content:'Map'}];
+ assert.deepEqual(postProcessMessages(raw,'semi'),[{role:'system',content:'Heading\n\n'},{role:'user',content:'Read\n\n\n\nMap'}]);
+ assert.equal(postProcessMessages(raw,'none'),raw);
 });
