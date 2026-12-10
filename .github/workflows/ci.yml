@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm run tokenizer:install
       - run: npm test
       - if: ${{ !cancelled() }}
         run: npm run test:native-macros
@@ -30,6 +31,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm run tokenizer:install
       - run: npm test
         id: windows-core
       - if: ${{ !cancelled() && (steps.windows-core.outcome == 'success' || steps.windows-core.outcome == 'failure') }}

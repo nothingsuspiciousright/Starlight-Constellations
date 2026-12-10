@@ -282,3 +282,7 @@ Only Chronicle/Genesis/Anima stabilization is in scope. [Release gate](docs/memo
 
 ## Chronicle stabilization: ready checkpoint recovery
 Ready, unedited checkpoints can auto-apply on opening Chronicle without provider traffic; stale, interrupted, protected and edited results do not auto-apply. Incomplete new generation checkpoints cannot be committed as a generated archive. Test fixtures added; explicit beta CI requested for release verification. No new public modules.
+
+
+## Memory acceptance CI 48588766818
+Core 658 pass / 2 fail / 33 skipped; strict native macros/STscript 47 pass / 0 fail; migration-scale green. Corrected CI tokenizer installation and stale memory matrix assertion for deliberate no implicit reserve policy (13ed124). Re-run requested; browser and Windows results not yet established. No runtime features added.

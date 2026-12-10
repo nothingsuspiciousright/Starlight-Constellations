@@ -17,3 +17,6 @@ Current increment: targeted partial-audit continuation and scope guards. Unit fi
 
 ### Completed checkpoint recovery
 Implemented local recovery of completed unedited checkpoints using the existing auto-apply setting, without any new provider request. Interrupted/truncated output remains in the checkpoint and requires continuation; protected epochs remain review-only. Existing source/revision checks remain mandatory. Pure recovery selection fixture passed; a service restart regression was added for CI. The full release gate is not yet certified.
+
+### Acceptance run 48588766818
+Linux core: 658 passed, 2 failed, 33 skipped. Strict native macro/STscript suite: 47 passed, 0 failed. Migration-scale passed. The two core failures were the missing optional tokenizer pack in CI and a stale injected-counter fixture expecting the 5% implicit reserve removed deliberately in commit `13ed124`. CI now installs the pinned tokenizer pack before core tests on Linux and Windows; the fixture asserts the existing context-minus-output policy, without changing compiler allocation. A fresh full run is requested; no release certification until its results are known.
