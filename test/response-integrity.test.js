@@ -22,3 +22,12 @@ test('nonstream incomplete structure remains unmodified and is observable',async
 test('explicit refusal is not converted to completion',async()=>{
  await assert.rejects(complete({...config,stream:false},{},signal,()=>{},async()=>new Response(JSON.stringify({choices:[{message:{refusal:'declined'},finish_reason:'stop'}]}))),e=>e.providerOutcome==='structured_refusal');
 });
+
+test('metadata distinguishes silent reasoning and alternate text events without changing completion',async()=>{
+ const sse=value=>'data: '+JSON.stringify(value)+'\n\n';
+ const body=frame('Garden.')+sse({choices:[{delta:{reasoning:'private reasoning'}}]})+sse({choices:[{delta:{text:'alternate text'}}]})+frame('', 'stop')+'data: [DONE]\n\n';
+ const r=await complete(config,{},signal,()=>{},async()=>new Response(body,{headers:{'content-type':'text/event-stream'}}));
+ assert.equal(r.text,'Garden.');assert.equal(r.transportMetrics.reasoningEvents,1);assert.equal(r.transportMetrics.reasoningChars,17);
+ assert.equal(r.transportMetrics.alternateTextEvents,1);assert.equal(r.transportMetrics.alternateTextChars,14);
+ assert(r.transportMetrics.lastReasoningMs>=r.transportMetrics.lastTextMs);assert(r.transportMetrics.lastEventMs>=r.transportMetrics.finishMs);assert(!JSON.stringify(r.transportMetrics).includes('private reasoning'));
+});
