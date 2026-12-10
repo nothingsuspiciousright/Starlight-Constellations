@@ -17,7 +17,7 @@ export function validateManifest(m){
 export function createExtensionRegistry({storage=null,bus,context=()=>({}),onError=()=>{}}={}){
  const modules=new Map(),active=new Map(),failures=new Map();let preferences={};let pending=Promise.resolve();
  try{const v=JSON.parse(storage?.getItem(key)??'{}');if(v&&typeof v==='object'&&!Array.isArray(v))preferences=v}catch{}
- const save=()=>{try{storage?.setItem(key,JSON.stringify(preferences));return true}catch{return false}};
+ const save=()=>{try{if(!storage)return false;storage.setItem(key,JSON.stringify(preferences));return true}catch{return false}};
  const enabled=m=>typeof preferences[m.id]?.enabled==='boolean'?preferences[m.id].enabled:m.defaultEnabled;
  const ordered=()=>[...modules.values()].sort((a,b)=>sortManifestsByOrder(a.manifest,b.manifest));
  function register(manifest,activate){
@@ -58,11 +58,12 @@ export function createExtensionRegistry({storage=null,bus,context=()=>({}),onErr
  // mutable SillyTavern chat. Cancellation only; no credentials or prompt rewriting.
  async function runInterceptors(snapshot,contextSize,type,signal){
   let aborted=false,exitImmediately=false;
-  const abort=immediately=>{aborted=true;exitImmediately=immediately===true};
+  
   for(const {manifest:m} of ordered()){
    signal?.throwIfAborted();const fn=active.get(m.id)?.interceptor;if(!fn)continue;
-   let timer;try{await Promise.race([Promise.resolve().then(()=>fn(Object.freeze(clone(snapshot)),contextSize,abort,type)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Interceptor timeout')),1500)})])}
-   catch{onError(m.id,'interceptor')}finally{clearTimeout(timer)}
+   let timer,open=true;const abort=immediately=>{if(open){aborted=true;exitImmediately=exitImmediately||immediately===true}};
+   try{await Promise.race([Promise.resolve().then(()=>fn(Object.freeze(clone(snapshot)),contextSize,abort,type)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Interceptor timeout')),1500)})])}
+   catch{onError(m.id,'interceptor')}finally{open=false;clearTimeout(timer)}
    if(exitImmediately)break;
   }
   signal?.throwIfAborted();return aborted;
