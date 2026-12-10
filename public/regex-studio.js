@@ -65,7 +65,7 @@ export function mountScriptList(parent,{title,rules,enabled=true,onChange=()=>{}
   rows.scrollTop=scrollTop;if(focusIndex!==null&&focusIndex!==undefined&&focusLabel){const box=rows.querySelector('[data-index="'+CSS.escape(focusIndex)+'"]');const target=[...(box?.querySelectorAll('.regex-row [aria-label]')??[])].find(n=>n.getAttribute('aria-label')===focusLabel);target?.focus({preventScroll:true})}
  }
  const input=field(tools,'Import scripts','','file');input.multiple=true;input.accept='.json,application/json';input.onchange=safe(async()=>{let incoming=[];for(const f of input.files){if(f.size>8*1024*1024)throw Error('File exceeds 8 MiB');incoming.push(...importedRules(JSON.parse(await f.text())))}if(!incoming.length)return;const replace=confirm('Replace existing scripts? Cancel = merge, preserving existing order.');const next=replace?incoming:[...list,...incoming];validateRules(next);if(!confirm('Import '+incoming.length+' scripts ('+(replace?'replace':'merge')+')?'))return;list=clone(next);expanded=menu=-1;notify();paint();input.value=''});
- tools.append(button('＋ Script',()=>{if(list.length>=200)return;list.push(sampleRule());expanded=list.length-1;search.value='';notify();paint()}),exportIcon('Export all JSON',()=>download(title,list)));
+ tools.append(button('＋ Script',()=>{list.push(sampleRule());expanded=list.length-1;search.value='';notify();paint()}),exportIcon('Export all JSON',()=>download(title,list)));
  paint();return {get:()=>clone(list),enabled:()=>on};
 }
 export function mountRegexStudio(parent,diagnostic=[]){
