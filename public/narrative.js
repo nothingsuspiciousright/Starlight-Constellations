@@ -1,6 +1,7 @@
 import {hasPendingIdentityEdits,flushIdentityEdits} from './identity-autosave.js';
 import {parseCommand,findReply} from './command-core.js';
 import {replyRequest,bindQuickReplies,quickRepliesEnabled} from './quick-replies.js';
+import {runInteractiveScript} from './stscript-dialog.js';
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait,macroDisplayedIndex} from './reader.js';
 import {streamCut} from './reader-core.js';
 import {armChime,playChime} from './atmosphere.js';
@@ -447,8 +448,10 @@ async function runStoryScript(source,{clear=false,automation=null}={}){
  if(!active||busy||active.assistant)return false;
  const a=active,ticket=serial,original=draft.value;busy=true;sync();
  try{
-  const r=await fetch('/api/stscript/run',{method:'POST',headers:{'X-Starlight-Import':'1','Content-Type':'application/json'},body:JSON.stringify({story:a.id,revision:a.revision,source,...(automation?{automation}:{}),isMobile:macroRuntime().isMobile})});
-  const result=await r.json();if(!r.ok)throw Error(result.error||'STscript unavailable');
+  const body={story:a.id,revision:a.revision,source,...(automation?{automation}:{}),isMobile:macroRuntime().isMobile};
+  let result;
+  if(automation){const r=await fetch('/api/stscript/run',{method:'POST',headers:{'X-Starlight-Import':'1','Content-Type':'application/json'},body:JSON.stringify(body)});result=await r.json();if(!r.ok)throw Error(result.error||'STscript unavailable')}
+  else result=await runInteractiveScript('/api/stscript/run',body);
   if(ticket!==serial||active?.id!==a.id)return false;
   if(result.revision!==a.revision){
    const adopted=await adoptRevision(a,result.revision,ticket);

@@ -6,15 +6,15 @@
 | Command Atlas | Initial source inventory and interactive comparison |
 | Quick Replies | v2 import plus explicitly typed script buttons connected to active story |
 | Automata | Explicit after-answer trigger for script replies; no imported auto-execution; more events pending |
-| Celestial Workshop | Sandbox editor, command catalogue, token highlight preview and completion suggestions |
+| Celestial Workshop | Sandbox editor, command catalogue, token highlight, completion, cancellation and command trace; stepping pending |
 | Alchemist | Initial arithmetic, JSON/list sorting, length and literal text commands |
 | Continuum | Revision-checked durable single-store commit; cross-store transaction pending |
-| Oracle | Post-execution popup; interactive input and buttons pending |
-| Scriptorium | Scoped closures and named script replies callable; library import pending |
+| Oracle | Post-execution popup plus blocking single-choice buttons and input; advanced options pending |
+| Scriptorium | Scoped closures, named script replies and closure serialization/deserialization; library import pending |
 | World Weaver | Read active books and revision-checked selected field writes; create and fuzzy search pending |
 | Narrative Director | Bounded queries and namespaced append/edit/swipe operations; remaining commands pending |
 | Conductor | Namespaced local preset read/select; shared settings and model controls pending |
-| Sentinel | Isolated worker, bounds, snapshot conflict and abort checks; full permissions pending |
+| Sentinel | Isolated worker, bounds, snapshot conflict, cancellation and one-use dialog tickets; full permissions pending |
 | Script Migration | v2 QR import with explicit limitations; lossless roundtrip pending |
 | Mirror Script | Neutral tests authored; upstream live comparison pending |
 | Cognitive Tools | Planned |

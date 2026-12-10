@@ -7,6 +7,7 @@ test('every relative static JavaScript import in served modules has an explicit 
  const routes=new Map([...server.matchAll(/\['(\/[^']+)',\['([^']+\.js)','text\/javascript'\]\]/g)].map(m=>[m[1],m[2]]));
  assert(routes.has('/shell.js'));
  assert.equal(routes.get('/stscript-editor.js'),'stscript-editor.js','STscript editor must be reachable by browser imports');
+ assert.equal(routes.get('/stscript-dialog.js'),'stscript-dialog.js','Oracle module must be reachable by browser imports');
  assert.equal(routes.get('/memory-live.js'),'memory-live.js','Memory stream module must be reachable by browser imports');
  assert.equal(routes.get('/gemini-safety.js'),'gemini-safety.js','Gemini settings module must be reachable by browser imports');
  const files=new Set(await readdir(new URL('../public/',import.meta.url)));

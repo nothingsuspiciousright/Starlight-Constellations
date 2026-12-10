@@ -1,5 +1,6 @@
 import {settleContent} from './loading.js';
 import {bindScriptEditor} from './stscript-editor.js';
+import {runInteractiveScript} from './stscript-dialog.js';
 import {commandHelp,availableReplies,validateReplies,importSillyReplies} from './command-core.js';
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
 const button=(t,fn)=>{const b=el('button','',t);b.type='button';b.onclick=fn;return b};
@@ -16,9 +17,11 @@ export function mountScriptWorkshop(parent){
  const area=el('textarea');area.rows=5;area.maxLength=32768;area.placeholder='/pass Hello | /upper | /echo';area.setAttribute('aria-label','STscript');
  const result=el('pre','panel-note');result.style.whiteSpace='pre-wrap';
  const call=async body=>{const r=await fetch('/api/stscript/preview',{method:'POST',headers,body:JSON.stringify(body)}),v=await r.json();if(!r.ok)throw Error(v.error||'STscript unavailable');return v};
- const run=button('Выполнить в песочнице',async()=>{run.disabled=atlas.disabled=true;result.textContent='Выполнение…';try{const v=await call({source:area.value});result.textContent=JSON.stringify(v,null,2)}catch(e){result.textContent=e.message}finally{run.disabled=atlas.disabled=false}});
+ let controller=null;
+ const stop=button('Остановить',()=>controller?.abort());stop.disabled=true;
+ const run=button('Выполнить в песочнице',async()=>{controller=new AbortController();run.disabled=atlas.disabled=true;stop.disabled=false;result.textContent='Выполнение…';try{const v=await runInteractiveScript('/api/stscript/preview',{source:area.value,trace:true},{signal:controller.signal});result.textContent=JSON.stringify(v,null,2)}catch(e){result.textContent=controller.signal.aborted?'Сценарий остановлен':e.message}finally{controller=null;run.disabled=atlas.disabled=false;stop.disabled=true}});
  const atlas=button('Каталог команд',async()=>{run.disabled=atlas.disabled=true;try{const v=await call({catalog:true}),all=[...new Set(Object.values(v.reference.files).flat())],available=new Set(v.commands);result.textContent='Подключено: '+all.filter(x=>available.has(x)).length+' / '+all.length+' основных команд из двух исходных файлов ST.\n\n'+v.commands.map(x=>'/'+x).join(' ')+'\n\nЕщё не подключены:\n'+all.filter(x=>!available.has(x)).map(x=>'/'+x).join(' ')}catch(e){result.textContent=e.message}finally{run.disabled=atlas.disabled=false}});
- const editor=el('div','script-editor-aids');bindScriptEditor(area,editor,()=>call({catalog:true}));root.append(el('p','panel-note','Изолированное выполнение. Чаты, API и постоянные переменные не меняются.'),area,editor,run,atlas,result);parent.append(root);
+ const editor=el('div','script-editor-aids');bindScriptEditor(area,editor,()=>call({catalog:true}));root.append(el('p','panel-note','Изолированное выполнение. Чаты, API и постоянные переменные не меняются.'),area,editor,run,stop,atlas,result);parent.append(root);
 }
 export function mountQuickReplies(parent,currentStory){const root=el('details','panel-card quick-reply-studio');root.append(el('summary','','✧ Quick Replies & Commands'));parent.append(root);mountScriptWorkshop(parent);const host=el('div','quick-reply-editor'),reference=el('details','variable-reference');reference.append(el('summary','','Slash-команды'));commandReference(reference);root.append(reference,host);let initialized=false;
  root.ontoggle=()=>{if(root.open&&!initialized){initialized=true;void load()}};
