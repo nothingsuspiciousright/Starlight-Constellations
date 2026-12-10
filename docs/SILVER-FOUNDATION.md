@@ -8,7 +8,7 @@ Experimental integration branch: `experiment/silly-streaming`. Base: `dev/first-
 | --- | --- | --- |
 | Silver Nexus | Upstream event bus and generation lifecycle | First browser integration implemented; full integration tests pending |
 | Anima · World Pulse | Restore original live journal and dynamic chapter candidates | First native integration; runtime acceptance pending |
-| Silver Regex | Original regex evaluator with existing worker isolation | Planned |
+| Silver Regex | Original regex evaluator with existing worker isolation | First evaluator integration; runtime acceptance pending |
 | Silver Lore | Original World Info activation engine | Planned |
 | Silver Spectrum | Prompt collections and token-budget architecture | Planned |
 | Silver Gateway | Provider-specific transport adapters | Planned |
@@ -51,3 +51,13 @@ World Pulse activates with Chronicle and Anima, subject to a shared auto-saved W
 Limitations of the first integration: original strict recap envelope/placement rules apply, including one completed comment before the recap. The original checkpoint UI and migration of standalone legacy checkpoint exports are not wired yet. Native Evidence candidates are adapted from exact volume-owned records, not the old ledger itself; legacy candidate IDs are not guaranteed to match. Existing destructive storage regexes that rewrite or delete technical blocks may still affect the saved journal. Semantic confirmation of every operation is not guaranteed, and no automatic promotion into audited Evidence is implemented. The initial implementation recomputes from revision rows in the compiler process; long-chat performance remains to be measured. Native prompt inspection includes `memory.worldPulse` diagnostics.
 
 Tests: `node --test test/world-pulse.test.js`. Isolated JS smoke checks covered the original journal replay, dynamic candidate creation, ACK, rollback and stale source exclusion (JSON-only clone shim for the isolate). The actual Node/browser suite and live provider response remain unverified.
+
+## Silver Regex · first integration
+
+`public/silly-regex-engine.js` vendors the upstream compiled pattern LRU (1,000 entries), regexFromString, sanitizeRegexMacro, replacement evaluator and trim filter. Provenance is pinned to Git blob IDs. The evaluator is wrapped in a worker-local dependency factory with optional trace, invalid-pattern and replacement-size hooks. The original storage and phase selection adapter remains in `public/regex-core.js`; existing ordinary, prompt and display callers use the new evaluator. Existing workers, timeouts, size bounds and display guards remain in place.
+
+This is not yet full extension parity: the upstream UI/storage/character allowlist is not imported; Starlight's existing macro environment, scope selection and native display policy remain in use. Unknown regex flags follow the upstream parser's fallback rather than inventing new behavior. Existing raw patterns and imported rules are not rewritten.
+
+Test command: `node --test test/silver-regex.test.js`. Sixteen isolated assertions on published source passed (imports/exports adapted to the JS isolate); the complete Node and browser suites remain pending. Do not infer full parity from this test.
+
+Memory integration roadmap: [Eternal Memory · Infinity](ETERNAL-MEMORY-INFINITY.md).
