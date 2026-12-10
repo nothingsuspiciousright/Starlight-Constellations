@@ -21,3 +21,6 @@
 | Celestial Library | Initial story-scoped TXT/Markdown attachments, lexical retrieval, spare-budget inclusion and backup; richer formats and semantic retrieval pending |
 
 Excluded: TTS, Babel, Living Portraits, group chats. Extension SDK deferred. Normal roleplay is unchanged; no extra startup commands required for these UI additions. Imported scripts are inert until explicitly run. UI preview is not a real chat execution endpoint. No claim of full STscript compatibility.
+
+## Stabilization freeze
+No additional packages or new features are planned for this release. Normal launcher checks pinned runtime dependencies and attempts installation only when missing/mismatched, with lifecycle scripts disabled; failed installation preserves portable fallback. Candidate update smoke checks reuse installed dependencies where present. Existing updater refusal of changed dependency requirements remains intentional; an older checkout crossing that boundary still needs the ordinary manual fast-forward once. Parser named-argument EOF guard added. Full Node and browser validation remains outstanding; no stability certification yet.

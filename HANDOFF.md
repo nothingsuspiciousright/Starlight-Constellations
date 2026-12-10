@@ -270,3 +270,7 @@ Story-bound TXT/Markdown documents, disabled on import, lexical retrieval, optio
 
 ## Cognitive Tools increment (2026-12-10)
 Initial per-story opt-in OpenAI non-streaming function calling, single read-only round. Ordinary payload unchanged when disabled. Native Gemini/Anthropic and streaming not yet supported. Continuum mixed store writes still refused; full native tests pending.
+
+
+## Stabilization freeze
+Normal startup attempts missing pinned npm dependency installation, with no lifecycle scripts, and retains fallback on failure. Candidate update smoke links existing node_modules and removes link before cleanup. Parser EOF guard. No new feature work until real integration tests pass. Local execution environment cannot resolve GitHub or npm; the changes are source-reviewed, not full Node/browser validated.
