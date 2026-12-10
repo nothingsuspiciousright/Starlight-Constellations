@@ -12,7 +12,7 @@ Experimental integration branch: `experiment/silly-streaming`. Base: `dev/first-
 | Silver Lore | Original World Info scanning, timed effects, groups and native scope integration | Implemented; runtime acceptance pending |
 | Silver Spectrum | Original prompt/message collections and token-budget architecture | Integrated; runtime acceptance pending |
 | Silver Gateway | Provider-specific adapters and pinned original Custom router | Custom integration; native upstream handler parity pending |
-| Silver Constellations | Extension API and ordered generation interceptors | Planned |
+| Silver Constellations | Native extension registry, context API and ordered cancellation hooks | Integrated for trusted registered modules; runtime acceptance pending |
 
 ## Silver Nexus · first integration
 
@@ -102,3 +102,25 @@ The pinned source, worker and adapter from a-la-silly are reused in this branch.
 
 ### Observatory · actual Custom wire
 `lib/upstream-wire-capture.js` instruments Node HTTP/HTTPS request write/end in the private Worker before upstream modules load. Only the exact configured POST destination is observed. The finished request body is sent over the Worker message channel; request headers and URLs are not included. The original body and socket operation are unchanged. An 8 MiB limit and configured-key check (including JSON-escaped strings) cause unavailable capture rather than truncated or redacted bytes labeled as exact. The parent waits for audit publication before returning the local response. Failed or cancelled generations finish any already captured audit. Only metadata is persisted; the latest exact payload remains process-local under the existing Observatory rules. The local preview remains pre-router and is explicitly not a wire capture. Actual original-router integration test compares the captured bytes with those received by a mock provider for both JSON and SSE. Local Node 22.16 HTTP checks of the capture implementation passed for single write, split bytes, configured key suppression, and oversized body suppression. Full pinned-router integration remains unexecuted in this environment.
+
+## Silver Constellations
+
+The native extension registry in `public/constellations-core.js` uses the upstream manifest ordering comparator and ordered generation-interceptor loop from SillyTavern `public/scripts/extensions.js` (blob `f4a5131a0db1982e1865df5aa980984ed4b95f1d`), adapted to Starlight's revisioned architecture. It validates manifests, sorts loading order, resolves dependency order, rejects cycles and missing/disabled dependencies, isolates settings by module ID, activates/disposes modules, unregisters tracked event listeners, and exposes failure status.
+
+`public/constellations.js` exposes `registerExtension(manifest, activate)`, `getContext()`, `initializeExtensions()` and the generation-interceptor runner. Context includes current story/revision, character ID, message count, generation busy state, upstream event bus and explicit revision-checked asynchronous JSONL snapshot reads (16 MiB bound). There is no writable global chat array, credential exposure or hidden rewriting of provider requests. Interceptors receive a copy of native generation metadata, context setting, cancellation callback and generation type; they execute in manifest order before the generation POST. Immediate cancellation stops the loop; asynchronous hook waits are limited to 1.5 seconds, but this cannot preempt synchronous JavaScript or forcibly stop extension work. Only explicitly registered trusted code executes.
+
+Example of a trusted bundled module:
+```js
+import {registerExtension} from './constellations.js';
+registerExtension({
+ id:'example', display_name:'Example', version:'1',
+ loading_order:150, dependencies:[], defaultEnabled:false
+}, api=>{
+ api.on(api.getContext().eventTypes.CHAT_CHANGED, id=>console.debug('Chat changed'));
+ return ()=>{/* dispose resources */};
+});
+```
+
+Quick Replies after-answer automation now registers through this lifecycle; its existing user preference and revision/adoption guards are preserved. The shell initializes the registry before APP_INITIALIZED / APP_READY. Settings contains a Silver Constellations management card with persistent browser-local enable switches. The API is native, not a drop-in replacement for SillyTavern's entire extension loader, DOM, mutable chat, extension prompt API or third-party extension ecosystem. Arbitrary external manifest/JS discovery and loading are not implemented. No automatic remote script execution. Compatibility must be adapted and tested per extension.
+
+Tests: `node --test test/silver-constellations.test.js`. Four published registry test bodies, 19 assertions, passed in an isolated JavaScript runner with timer and abort stubs; browser/real timeout and end-to-end application tests have not been executed.
