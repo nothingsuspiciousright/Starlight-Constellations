@@ -62,11 +62,11 @@ test('Summary can coexist without double coverage; archive ordering survives a s
  let p=await s.preview({story:id,revision:v.revision});
  assert.equal(p.blocked,false);assert.equal(p.memory.covered,2);
  assert.equal(p.messages.filter(x=>x.content.includes('OVERALL SUMMARY')).length,1);
- let a=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 1]')),b=p.messages.findIndex(x=>x.content==='MIDDLE'),c=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 3]'));
+ let a=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 1 · historical archive;')),b=p.messages.findIndex(x=>x.content==='MIDDLE'),c=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 3 · historical archive;'));
  assert(a>=0&&a<b&&b<c);
  const first=(await n.snapshot(id)).rowIds[0];v=await n.mutate(id,{revision:v.revision,op:'edit',message:first,text:'REVISED FIRST'});
  p=await s.preview({story:id,revision:v.revision});assert.equal(p.memory.covered,1);
- a=p.messages.findIndex(x=>x.content==='REVISED FIRST');b=p.messages.findIndex(x=>x.content==='MIDDLE');c=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 3]'));assert(a>=0&&a<b&&b<c);
+ a=p.messages.findIndex(x=>x.content==='REVISED FIRST');b=p.messages.findIndex(x=>x.content==='MIDDLE');c=p.messages.findIndex(x=>x.content.includes('[CHRONICLE · Volume 3 · historical archive;'));assert(a>=0&&a<b&&b<c);
  await act({type:'settings',mode:'off',recent:1,budget:16000});
  p=await s.preview({story:id,revision:v.revision});assert.equal(p.memory.covered,0);assert(p.messages.some(x=>x.content.includes('OVERALL SUMMARY')));
  const middle=(await n.snapshot(id)).rowIds[1];v=await n.mutate(id,{revision:v.revision,op:'edit',message:middle,text:'REVISED MIDDLE'});
