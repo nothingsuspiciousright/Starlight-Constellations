@@ -12,6 +12,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {projectSillyCustom} from '../public/silly-custom.js';
 import {runStar, cases, legacyCases} from './silly-fixtures.mjs';
+import {createLocalTokenizer} from '../lib/local-tokenizer.js';
 
 const st = resolve(process.argv[2] || '../SillyTavern');
 const temp = await mkdtemp(join(tmpdir(),'st-compat-'));
@@ -113,6 +114,21 @@ try {
     sent=opts.body;
     return fetch(url,opts);
    });
+   if(process.argv.includes('--legacy')){
+    const referenceCounts=await page.evaluate(async messages=>{
+     const t=await import('/scripts/tokenizers.js');
+     const costs=[];
+     for(const m of messages)costs.push(await t.countTokensOpenAIAsync({role:m.role,content:m.content,...(m.name?{name:m.name}:{})}));
+     return {model:t.getTokenizerModel(),costs,total:costs.reduce((a,b)=>a+b,3)};
+    },envelope.messages);
+    const tokenizer=createLocalTokenizer();
+    let local=null;
+    try{
+     const engine=await tokenizer.prepare(fixture.model);
+     if(engine&&Array.isArray(actual.compiled))local=actual.compiled.map(m=>engine.count(m.name?m.name+': '+m.content:m.content)+6);
+    }catch{}finally{tokenizer.close()}
+    console.log('TOKEN-AUDIT',JSON.stringify({fixture:label,reference:referenceCounts,starlight:{estimatedCosts:local,actualBudget:actual.record.budget,tokenizerAvailable:local!==null},scope:'pre-transport message recount; not provider usage or full reference allocation trace'}));
+   }
    assert.equal(received.length,2);
    assert.equal(received[1].body,sent);
    assert.equal(sent,actual.body);

@@ -13,3 +13,5 @@ Differential engine: reuse the existing 20 recorded neutral SillyTavern HTTP fix
     node scripts/audit-silly.mjs /path/to/reference/SillyTavern --legacy
 
 This requires the pinned reference checkout, its dependencies and Playwright/Chromium. No production chat or API credentials are used. A failed comparison establishes a fixture mismatch, not its cause. New scenarios have no recorded reference results yet. The separate test/final-compatibility.test.js compares the local Gemma message-count formulas and exercises budget and recap boundaries; no assertion of equal counts is made. The CLI is not yet connected to Migration Studio's visual UI.
+
+In the live legacy run, TOKEN-AUDIT reports the actual SillyTavern tokenizer endpoint's per-message counts on its assembled messages, a Starlight local recount when the local pack is available, and Starlight's recorded compiler budget. These are not a trace of every SillyTavern allocation decision, and differing assembled arrays must not be compared as if they were aligned.
