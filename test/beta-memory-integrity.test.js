@@ -37,3 +37,24 @@ for(const count of [300,1000,3000])test('memory compiler scale '+count+' rows: a
  const changed=rows.slice();changed[40]={...changed[40],mes:'EDITED_SOURCE_40',_memoryRef:{id:ref(40).id,hash:'edited'}};
  const stale=compile({...input,rows:changed});assert.equal(stale.blocked,false,stale.warnings.join('; '));assert.equal(stale.memory.covered,coveredEnd-40);assert.equal(stale.memory.integrity.fallbackRequired,40);assert.equal(stale.memory.integrity.fallbackMissing,0);assert(stale.messages.some(x=>x.content==='EDITED_SOURCE_40'));assert(stale.messages.some(x=>x.content===rows[41].mes));
 });
+
+test('regeneration at #94 with two volumes and fourteen protected slots preserves both archives',()=>{
+ const rows=Array.from({length:94},(_,i)=>({...row(i,'Scene '+i+' '+('ordinary text '.repeat(20))),is_user:i%2===0}));
+ const memory={...emptyMemory(),mode:'chronicle',recent:14,budget:16000,volumes:[volume('v1',0,40),volume('v2',40,80)]};
+ const input={rows,memory,preset:defaultPreset(),settings:{context:100000,output:8000}};
+ const normal=compile(input);assert.equal(normal.memory.covered,80);
+ for(const generationType of ['regenerate','swipe']){
+  const p=compile({...input,rows:rows.slice(0,-1),replacementPending:true,generationType});
+  assert.equal(p.memory.covered,80);assert.equal(p.memory.skipped,0);assert.equal(p.memory.integrity.fallbackRequired,0);assert.equal(p.blocked,false,p.warnings.join('; '));
+  assert(!p.trace.some(m=>m.source==='history:93'));assert(p.trace.some(m=>m.source==='history:92'));
+ }
+ const deleted=compile({...input,rows:rows.slice(0,-1)});
+ assert.equal(deleted.memory.covered,40);assert.equal(deleted.memory.integrity.archiveIssues[0].reason,'protected-tail');
+ const changed=rows.slice(0,-1);changed[50]={...changed[50],_memoryRef:{...ref(50),hash:'changed'}};
+ const stale=compile({...input,rows:changed,replacementPending:true,generationType:'swipe'});
+ assert.equal(stale.memory.covered,40);assert.equal(stale.memory.integrity.archiveIssues[0].reason,'changed-source');
+ const missing=projectMemory({...memory,volumes:[volume('invalid',0,94)],recent:1},rows.slice(0,-1),'','',null,undefined,null,{replacementPending:true});
+ assert.equal(missing.covered.length,0);
+ const factFromRemoved=compile({...input,rows:rows.slice(0,-1),replacementPending:true,generationType:'regenerate',memory:{...memory,facts:[fact(93,'removed-response')]}});
+ assert(factFromRemoved.blocked);assert(!factFromRemoved.messages.some(m=>m.content.includes('FACT-removed-response')));
+});

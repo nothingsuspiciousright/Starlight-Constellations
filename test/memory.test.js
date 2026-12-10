@@ -140,3 +140,19 @@ test('full clone retains reviewed Summary and Genesis with Stable Memory disable
  const stale=await n.mutate(id,{revision:v.revision,op:'clone'});assert.equal((await n.memory(stale.id)).memory.facts.length,1);assert((await s.preview({story:stale.id,revision:stale.revision})).blocked);
  v=await n.mutate(id,{revision:v.revision,op:'spectrum',settings:{summary:'UNVERIFIED_FUTURE_SENTINEL'}});const branch=await n.mutate(id,{revision:v.revision,op:'branch',message:first});assert.equal((await n.snapshot(branch.id)).spectrum.summary,'');assert.equal((await n.snapshot(id)).spectrum.summary,'UNVERIFIED_FUTURE_SENTINEL');
 });
+
+test('Spectrum preview gives regeneration a temporary tail slot, but not ordinary previews',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-regenerate-memory-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const identity=createIdentity(root),n=createNarrative(root,createLibrary(root),identity),s=createSpectrum(root,n,identity);
+ let v=await n.create({title:'Regenerate boundary',text:'<ru>Original archived prose</ru><en>Archive recap</en>'});const id=v.id;
+ for(const text of ['Archived second','Protected user','Final assistant'])v=await n.mutate(id,{revision:v.revision,op:'append',text});
+ const act=async action=>{v=await n.mutate(id,{revision:v.revision,op:'memory',action});return (await n.memory(id)).memory};
+ await act({type:'settings',mode:'chronicle',recent:2,budget:16000});
+ const m=await act({type:'volume-draft',from:1,to:2});await act({type:'volume-apply',id:m.draft.id});
+ for(const swipe of [false,true]){
+  const p=await s.preview({story:id,revision:v.revision,generationMode:'regenerate',swipe});
+  assert.equal(p.memory.covered,2);assert.equal(p.memory.integrity.fallbackRequired,0);assert.equal(p.blocked,false,p.warnings.join('; '));
+  assert(!p.messages.some(x=>x.content.includes('Final assistant')));
+ }
+ const p=await s.preview({story:id,revision:v.revision});assert.equal(p.memory.covered,2);assert(p.messages.some(x=>x.content.includes('Final assistant')));
+});
