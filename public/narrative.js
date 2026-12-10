@@ -6,6 +6,7 @@ import {cognitiveEnabled} from './cognitive-tools.js';
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait,macroDisplayedIndex} from './reader.js';
 import {getEventSourceStream,power_user,Stopwatch} from './silly-streaming.js';
 import {createGenerationLifecycle,eventSource,event_types,nexus_events} from './nexus.js';
+import {bindExtensionContext,registerExtension,initializeExtensions,runGenerationInterceptors} from './constellations.js';
 import {armChime,playChime} from './atmosphere.js';
 import {switchMagic,prepareMagic,finishMagic} from './narrative-magic.js';
 import {luminanceRequest,mountLuminance} from './luminance.js';
@@ -356,7 +357,10 @@ async function generate(mode,clearCommand=false,swipe=false){
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
+  await initializeExtensions();
   await lifecycle.start();
+  controller.signal.throwIfAborted();
+  if(await runGenerationInterceptors({story:a.id,revision:a.revision,mode,messageCount:a.messages,swipe:swipe===true},a.spectrum?.context??null,mode,controller.signal)){controller.abort();throw Error('Генерация остановлена локальным расширением')}
   controller.signal.throwIfAborted();
   const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1','Accept':'text/event-stream'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,cognitiveTools:!a.assistant&&cognitiveEnabled(a.id),magic,macroRuntime:macroRuntime(),allowMedia:config.media&&count>0})});
   if(!response.ok||!response.body){let detail='';try{const v=await response.json();if(typeof v.error==='string')detail=v.error.slice(0,600)}catch{}throw Error('Локальный HTTP '+response.status+(detail?' · '+detail:''))}
@@ -411,8 +415,11 @@ async function generate(mode,clearCommand=false,swipe=false){
 }
 // Quick Replies now subscribes to the successful, adopted generation lifecycle.
 // The existing story/revision and preference guards remain mandatory.
-eventSource.on(nexus_events.GENERATION_SETTLED,detail=>{
- if(detail.outcome==='committed'&&detail.adopted&&!busy&&active?.id===detail.story&&active.revision===detail.savedRevision&&quickRepliesEnabled())void runStoryScript('',{automation:'after-answer'});
+bindExtensionContext({currentStory,isBusy:()=>busy});
+registerExtension({id:'quick-replies',display_name:'Quick Replies · Automation',version:'1',loading_order:100,defaultEnabled:true,description:'Автоматические Quick Replies после подтверждённого сохранения ответа. Основной переключатель Quick Replies остаётся в силе.'},api=>{
+ api.on(nexus_events.GENERATION_SETTLED,detail=>{
+  if(detail.outcome==='committed'&&detail.adopted&&!busy&&active?.id===detail.story&&active.revision===detail.savedRevision&&quickRepliesEnabled())void runStoryScript('',{automation:'after-answer'});
+ });
 });
 async function waitReader(expected){
  if(active?.id!==expected)return false;
