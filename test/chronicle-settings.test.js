@@ -87,3 +87,13 @@ test('Braille volume output is an opt-in shared setting that survives restart',a
  const restarted=createNarrative(root,createLibrary(root));
  for(const v of [a,b])assert.equal((await restarted.memory(v.id)).memory.chronicleAux.brailleVolumes,true);
 });
+
+test('original volume source is independent of Braille format and shared across chats',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-original-settings-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root)),a=await n.create({title:'A',text:'Scene'}),b=await n.create({title:'B',text:'Scene'});
+ await n.chronicleSettings.save({revision:0,settings});
+ assert.equal((await n.chronicleSettings.get()).settings.originalVolumes,false);
+ await n.chronicleSettings.save({revision:1,settings:{...settings,originalVolumes:true,brailleVolumes:false}});
+ const restarted=createNarrative(root,createLibrary(root));
+ for(const v of [a,b]){const aux=(await restarted.memory(v.id)).memory.chronicleAux;assert.equal(aux.originalVolumes,true);assert.equal(aux.brailleVolumes,false)}
+});

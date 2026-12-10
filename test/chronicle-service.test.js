@@ -81,3 +81,28 @@ test('Braille Chronicle is requested natively and leaves exact bundled quotes in
  const saved=await c.mutate({story:id,revision:v.revision,jobId:job.id,op:'commit',autoApply:true});
  const m=(await n.memory(id,saved.revision)).memory;assert.equal(calls,1);assert.equal(m.volumes[0].text,volume);assert.equal(m.candidates[0].quote,'Blue lantern.');
 });
+
+test('original source mode supplies prose rather than recap and retains exact quote candidates',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-original-chronicle-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root));let v=await n.create({title:'Original',text:'<ru>A blue lantern was hidden.</ru><en>A lantern.</en>'});const id=v.id;
+ v=await n.mutate(id,{revision:v.revision,op:'append',text:'Tail'});
+ v=await n.mutate(id,{revision:v.revision,op:'memory',action:{type:'settings',mode:'chronicle',recent:1,budget:16000}});
+ await n.chronicleSettings.save({revision:0,settings:{recent:1,budget:16000,autoPrepare:false,recapsPerVolume:20,autoEpoch:false,volumesPerEpoch:5,reservePercent:0,profile:'',context:10000,maxOutput:1000,prompt:'',originalVolumes:true}});
+ v=await n.mutate(id,{revision:v.revision,op:'memory',action:{type:'volume-draft',from:1,to:1}});
+ const d=(await n.memory(id)).memory.draft;
+ let calls=0;
+ const c=createChronicleService(root,n,null,async(url,o)=>{
+  calls++;const p=JSON.parse(o.body);assert.match(p.messages[0].content,/original messages, not summaries/);assert.doesNotMatch(p.messages[0].content,/U\+2800 BRAILLE PATTERN BLANK/);
+  const records=JSON.parse(p.messages[1].content);assert.equal(records[0].text,'<ru>A blue lantern was hidden.</ru>');assert.equal(records[0].message,1);assert.equal(records[0].sourceKind,'original');
+  return Response.json({choices:[{message:{content:'A lantern was hidden.\n<<<STARLIGHT_EVIDENCE_JSON>>>\n'+JSON.stringify({items:[{kind:'genesis',message:1,quote:'A blue lantern was hidden.',text:'A blue lantern was hidden.',category:'object',scope:'current'}],questions:[]})+'\n<<<END_STARLIGHT_EVIDENCE_JSON>>>'},finish_reason:'stop'}]});
+ });
+ const job=await c.generate({op:'start',story:id,revision:v.revision,draftId:d.id,includeEvidence:true,context:10000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'fixture',stream:false}},new AbortController().signal,()=>{});
+ const saved=await c.mutate({story:id,revision:v.revision,jobId:job.id,op:'commit',autoApply:true});
+ const m=(await n.memory(id,saved.revision)).memory;assert.equal(calls,1);assert.equal(m.volumes[0].from,1);assert.equal(m.volumes[0].to,1);assert.equal(m.candidates[0].quote,'A blue lantern was hidden.');
+});
+test('original source preserves user text and refuses recap-only rows',async()=>{
+ const {volumeOriginalSource}=await import('../lib/memory-auxiliary.js');
+ assert.equal(volumeOriginalSource({is_user:true,mes:'<en>Literal user text</en>'},1).text,'<en>Literal user text</en>');
+ assert.equal(volumeOriginalSource({mes:'<ru>Привет⠀мир.</ru>\n<en>Recap.</en>'},2).text,'<ru>Привет⠀мир.</ru>\n');
+ assert.throws(()=>volumeOriginalSource({mes:'<en>Only recap.</en>'},3),/Original source unavailable/);
+});
