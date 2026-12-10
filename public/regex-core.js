@@ -5,6 +5,11 @@ import {createRegexExecutor} from './silly-regex-engine.js';
 function scriptSources(p){return [[p?.extensions,'regex_scripts'],[p,'regex_scripts'],[p?.extensions,'regex']].filter(([o,k])=>Array.isArray(o?.[k]))}
 export function scriptList(p){const out=[],ids=new Set(),anonymous=new Set();for(const [o,k] of scriptSources(p)){for(const r of o[k]){if(r?.id!=null){if(ids.has(r.id))continue;ids.add(r.id)}else{const key=JSON.stringify(r);if(anonymous.has(key))continue;anonymous.add(key)}out.push(r)}}return out}
 export function setScriptList(p,rules){const sources=scriptSources(p);if(sources.length===1){const [o,k]=sources[0];o[k]=rules;return p}p.extensions={...p.extensions,regex_scripts:rules};delete p.regex_scripts;if(Array.isArray(p.extensions.regex))delete p.extensions.regex;return p}
+// Same scope order as upstream SCRIPT_TYPES: global, preset, scoped character.
+export function characterScripts(character){const card=character?.payload?.data??character?.payload;return scriptList(card)}
+export function characterScriptsAllowed(character){return character?.regexAllowed===true}
+export function setCharacterScripts(payload,rules){const out=structuredClone(payload);const card=out.data&&typeof out.data==='object'?out.data:out;setScriptList(card,rules);return out}
+export function activeRegexScripts(global,preset,character){return [...(global?.enabled!==false?(global?.rules??[]):[]),...(preset?.extensions?.starlight_regex_enabled!==false?scriptList(preset):[]),...(characterScriptsAllowed(character)?characterScripts(character):[])]}
 export function effectivePresetId(story,shared){return story?.assistant?null:shared?shared.preset??null:story?.spectrum?.preset??null}
 let inspectedPreset=null;
 export function rememberInspectedPreset(id){inspectedPreset=id||null}
