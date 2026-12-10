@@ -30,7 +30,7 @@ test('isolated extraction retains evidence omitted from recap, rejects invented 
  await x.act({type:'evidence-config',genesis:true,anima:false});
  assert(!(await x.project()).blocks.some(b=>b.content.includes('The key is buried')));
  m=await x.act({type:'evidence-review',items:[{id:m.candidates[0].id,decision:'approve'}]});
- assert.equal(m.facts.length,1);assert((await x.project()).blocks.some(b=>b.content.includes('HIDDEN · KNOWS: NOBODY')));
+ assert.equal(m.facts.length,1);assert((await x.project()).blocks.some(b=>b.content.includes('HIDDEN · KNOWS: NONE CONFIRMED')));
  m=await x.act({type:'evidence-check-review',id:m.evidenceChecks[0].id});assert.equal(m.evidenceChecks[0].reviewed,true);
  await x.act({type:'summary-only'});assert(!(await x.project()).blocks.some(b=>b.content.includes('The key is buried')));
 });
@@ -51,9 +51,9 @@ test('Anima replay preserves historical scope and hidden facts, distinct bilingu
  assert.equal(m.entities.length,2);assert.notEqual(m.entities[0].id,m.entities[1].id);assert.equal(m.facts.length,4);
  await x.act({type:'evidence-config',genesis:false,anima:true});
  const p=await x.project(),text=p.blocks.map(b=>b.content).join('\n');
- assert.equal(p.blocked,false);assert.doesNotMatch(text,/LOCATION PIER/);assert.match(text,/LOCATION INN/);assert.match(text,/DREAM GARDEN/);assert.match(text,/HIDDEN · KNOWS: NOBODY.*PRIVATE LOCATION/);assert.equal(p.evidence.historical,1);
- m=await x.act({type:'evidence-batch',from:2,to:2,items:[loc(2,'At the inn','CONFLICTING LOCATION')]});
- await x.act({type:'evidence-review',items:[{id:m.candidates[0].id,decision:'approve'}]});assert.equal((await x.project()).blocked,true);
+ assert.equal(p.blocked,false);assert.doesNotMatch(text,/LOCATION PIER/);assert.doesNotMatch(text,/LOCATION INN/);assert.match(text,/DREAM GARDEN/);assert.match(text,/HIDDEN · KNOWS: NONE CONFIRMED.*PRIVATE LOCATION/);assert.equal(p.evidence.historical,2);
+ m=await x.act({type:'evidence-batch',from:2,to:2,items:[candidate(2,'At the inn','FIRST STATE',{kind:'anima',category:'condition',slot:'condition:injury'}),candidate(2,'At the inn','CONFLICTING STATE',{kind:'anima',category:'condition',slot:'condition:injury'})]});
+ await x.act({type:'evidence-review',items:m.candidates.map(c=>({id:c.id,decision:'approve'}))});assert.equal((await x.project()).blocked,true);
 });
 test('strict JSON response parsing does not silently repair malformed output',()=>{
  assert.throws(()=>parseEvidenceResponse('almost JSON'),e=>e.status===422);
@@ -111,5 +111,5 @@ test('Anima continuity supplies latest verified prior slot and never revives a r
  const fact=(i,slot,text,extra={})=>({kind:'anima',scope:'current',slot,text,source:refs[i],message:i+1,quote:'source '+ids[i],...extra});
  const a=fact(0,'obligation:letter','Letter promised'),b=fact(1,'obligation:letter','Letter sent',{historyOnly:true}),c=fact(2,'obligation:letter','Secret letter',{hidden:true});
  const hints=(facts,from)=>priorAnimaHints(priorAnimaCandidates({facts},from,ids),rows,ids,from);
- assert.deepEqual(hints([a,b],2),[{slot:b.slot,text:b.text,message:2,historyOnly:true}]);assert.deepEqual(hints([a,b,c],3),[]);assert.deepEqual(hints([a,{...b,quote:'absent'}],2),[]);assert.deepEqual(hints([a,b],1),[{slot:a.slot,text:a.text,message:1}]);
+ assert.deepEqual(hints([a,b],2),[{slot:b.slot,text:b.text,message:2,historyOnly:true}]);assert.deepEqual(hints([a,b,c],3),[{slot:c.slot,text:c.text,message:3,hidden:true,knows:[],permissions:'Narrator-only except explicitly confirmed names; never infer disclosure'}]);assert.deepEqual(hints([a,{...b,quote:'absent'}],2),[]);assert.deepEqual(hints([a,b],1),[{slot:a.slot,text:a.text,message:1}]);
 });
