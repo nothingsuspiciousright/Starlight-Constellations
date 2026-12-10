@@ -1,3 +1,4 @@
+import {createGenerationRouter} from './lib/generation-router.js';
 import {createLocalDataRouter} from './lib/local-data-router.js';
 import {createQuickReplyStore} from './lib/quick-reply-store.js';
 import {createBackupManager} from './lib/backup-manager.js';
@@ -16,7 +17,7 @@ import {discoverModels} from './lib/model-catalog.js';
 import {modelHealth} from './lib/model-health.js';
 import {createObservatory} from './lib/observatory.js';
 import {createGeneration} from './lib/generation.js';
-import {createRecoveryVault,recoverableInterruption} from './lib/recovery-vault.js';
+import {createRecoveryVault} from './lib/recovery-vault.js';
 import {createMemoryAuxiliary} from './lib/memory-auxiliary.js';
 import {createSummaryService} from './lib/summary-service.js';
 import {createChronicleService} from './lib/chronicle-service.js';
@@ -70,6 +71,7 @@ const trackLocal=handler=>(req,res,next)=>{
  (async()=>{try{await handler(req,res)}finally{activeRequests--}})().catch(next);
 };
 const localDataRouter=createLocalDataRouter({json,quickReplies,identity,luminance,library,narrative,tracked:trackLocal});
+const generationRouter=createGenerationRouter({json,generate,credentials,tracked:trackLocal});
 async function preflight(req,res,next){
     const host=req.headers.host;if(!['127.0.0.1:'+port,'localhost:'+port].includes(host)){json(res,403,{error:'Localhost only'});return}
     const url=new URL(req.url,'http://'+host);
@@ -325,23 +327,6 @@ const server=createExpressHttpServer(async(req,res)=>{
       json(res,200,body.op==='restore'?await recoveryVault.restore(body.id,body):await recoveryVault.discard(body.id));
      }catch(e){if(e instanceof LibraryError)json(res,e.status,{error:e.message});else{console.error('Recovery Vault failed',e.code||e.name);json(res,500,{error:'Recovery Vault: local storage error'})}}return;
     }
-    if(url.pathname==='/api/generate'||url.pathname==='/api/observatory/preview-swipe'){
-     const controller=new AbortController();
-     try{
-      if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
-      let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>2*1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
-      let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
-      if(!body||typeof body!=='object'||Array.isArray(body))throw new LibraryError('Invalid request');
-      if(url.pathname==='/api/observatory/preview-swipe'){
-       json(res,200,await generate.previewSwipe(body));return;
-      }
-      res.on('close',()=>controller.abort());
-      res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
-      const emit=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
-      await generate({...body,connection:await credentials.resolve(body.connection)},controller.signal,emit);res.end();
-     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped':'Generation failed';const recoverable=e?.vaultRecoverable===true||recoverableInterruption(e,controller.signal);if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message,recoverable})+'\n');res.end()}}
-     return;
-    }
     if(url.pathname==='/api/variables/global'){
      try{
       if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
@@ -451,5 +436,5 @@ const server=createExpressHttpServer(async(req,res)=>{
     try{let data=await readFile(new URL('./public/'+route[0],import.meta.url));if(pathname==='/')data=Buffer.from(data.toString('utf8').replace('content="STARLIGHT_INSTANCE_PLACEHOLDER"','content="'+instance+'"').replace('content="STARLIGHT_DRAFT_SCOPE_PLACEHOLDER"','content="'+draftScope+'"'));res.writeHead(200,{'Content-Type':route[1]+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; worker-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors "+(pathname==='/'?"'self'":"'none'")+"; frame-src 'self'; base-uri 'none'"});res.end(data)}
     catch{res.writeHead(500);res.end('Read error')}
     }finally{activeRequests--}
-},app=>{app.use((req,res,next)=>{preflight(req,res,next).catch(next)});app.use(localDataRouter)});
+},app=>{app.use((req,res,next)=>{preflight(req,res,next).catch(next)});app.use(localDataRouter);app.use(generationRouter)});
 server.listen(port,'127.0.0.1',()=>{const url='http://127.0.0.1:'+port;console.log('First Light: '+url);const opener=browserLaunch({platform:process.platform,env:process.env,args:process.argv.slice(2),url});if(opener){try{const child=spawn(opener.command,opener.args,{detached:true,stdio:'ignore'});child.on('error',()=>console.log('Open the URL manually: '+url));child.unref()}catch{console.log('Open the URL manually: '+url)}}});
