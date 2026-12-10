@@ -6,7 +6,7 @@ Experimental integration branch: `experiment/silly-streaming`. Base: `dev/first-
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| Silver Nexus | Upstream event bus and generation lifecycle | First browser integration implemented; full integration tests pending |
+| Silver Nexus | Upstream event bus, generation and revision lifecycle | Implemented; browser acceptance pending |
 | Anima · World Pulse | Restore original live journal and dynamic chapter candidates | First native integration; runtime acceptance pending |
 | Silver Regex | Original regex evaluator, global/preset/character scope with existing worker isolation | Implemented; runtime acceptance pending |
 | Silver Lore | Original World Info scanning, timed effects, groups and native scope integration | Implemented; runtime acceptance pending |
@@ -124,3 +124,11 @@ registerExtension({
 Quick Replies after-answer automation now registers through this lifecycle; its existing user preference and revision/adoption guards are preserved. The shell initializes the registry before APP_INITIALIZED / APP_READY. Settings contains a Silver Constellations management card with persistent browser-local enable switches. The API is native, not a drop-in replacement for SillyTavern's entire extension loader, DOM, mutable chat, extension prompt API or third-party extension ecosystem. Arbitrary external manifest/JS discovery and loading are not implemented. No automatic remote script execution. Compatibility must be adapted and tested per extension.
 
 Tests: `node --test test/silver-constellations.test.js`. Four published registry test bodies, 19 assertions, passed in an isolated JavaScript runner with timer and abort stubs; browser/real timeout and end-to-end application tests have not been executed.
+
+## Silver Nexus · revision lifecycle
+
+The original upstream EventEmitter remains the event bus; host hardening makes unavailable browser storage nonfatal and uses a prototype-free event dictionary. `public/nexus.js` now publishes compact immutable notifications of acknowledged mutations and separates committed revision from adopted browser view. Supported mutation families: generation, append, edit, swipe/alternate, deletion, branch/clone/create, undo/redo, memory changes, prompt/variable/identity changes, recent-regex reapply, script changes and recovered fragments. Known message indices are mapped to upstream message events; unknown indices and unsupported operations do not fabricate specific edits. Memory notifications indicate that memory may need re-evaluation rather than asserting that a fact or volume changed. Commit notifications deduplicate monotonically by story revision within a bounded browser-local cache. No story text or credentials are included in the new revision notifications.
+
+`narrative.js` connects these notifications to acknowledged mutations, generation saves and adopted revisions. Observatory refresh follows view/adoption and generation-settlement events. Chronicle offers subscribe to the idle-story lifecycle, retaining the reader-ready hook. Quick Replies remains a registered native extension. The native server's authoritative revision checks, generation persistence and memory processing are unchanged.
+
+The revision publisher is a browser notification queue, not a durable server event journal, cross-tab synchronization mechanism or delivery guarantee for disconnected clients. The existing generation event sequence is independent of the queued revision notifications. DOM-specific reader/layout events remain native. Arbitrary SillyTavern extension compatibility is outside the agreed scope. Tests: seven cases / 31 assertions executed against published source in an isolated JavaScript runner; full Node and browser acceptance not run.
