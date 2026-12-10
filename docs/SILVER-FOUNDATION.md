@@ -9,7 +9,7 @@ Experimental integration branch: `experiment/silly-streaming`. Base: `dev/first-
 | Silver Nexus | Upstream event bus and generation lifecycle | First browser integration implemented; full integration tests pending |
 | Anima · World Pulse | Restore original live journal and dynamic chapter candidates | First native integration; runtime acceptance pending |
 | Silver Regex | Original regex evaluator, global/preset/character scope with existing worker isolation | Implemented; runtime acceptance pending |
-| Silver Lore | Original World Info activation engine | Planned |
+| Silver Lore | Original World Info scanning, timed effects, groups and native scope integration | Implemented; runtime acceptance pending |
 | Silver Spectrum | Prompt collections and token-budget architecture | Planned |
 | Silver Gateway | Provider-specific transport adapters | Planned |
 | Silver Constellations | Extension API and ordered generation interceptors | Planned |
@@ -61,3 +61,15 @@ The native scope adapter now applies global, preset and explicitly enabled chara
 Test command: `node --test test/silver-regex.test.js`. Twenty-four isolated assertions on published source passed (imports/exports adapted to the JS isolate); the complete Node and browser suites remain pending. Do not infer full parity from this test.
 
 Memory integration roadmap: [Eternal Memory · Infinity](ETERNAL-MEMORY-INFINITY.md).
+
+## Silver Lore
+
+`lib/silver-lore-engine.js` ports the actual SillyTavern staging World Info source (blob `e83bf5d1253d7517192ba471258572cdd35c53af`): WorldInfoBuffer, WorldInfoTimedEffects, regex and decorator parsing, inclusion-group filters and the original checkWorldInfo activation loop. The former independent evaluator in Spectrum is replaced by a call to this engine. The native bridge in `lib/silver-lore.js` adapts entry dialects, sources, scopes, revisions, tokenizer, deterministic random selection and injection positions.
+
+Supported: primary and secondary keyword logic, regex keys, whole-word and case controls, scan fields, generation and character filters, constant entries, decorators, recursion and delayed levels, minimum activation depth expansion, weighted groups and priority overrides, group scoring, sticky/cooldown/delay, budget and ignoreBudget, all eight native injection positions, global/character/persona/chat and embedded card books. Prompt Inspector shows original engine identity, scan loop count and budget overflow. Persona scope is saved in identity revisions. Global scan controls are shared and automatically saved.
+
+The engine runs synchronously inside the existing bounded compiler worker. Preview evaluates an isolated copy of timed metadata; only successful generation commits effects. Entry identity remains source/signature bound; overlapping group removal, sticky-vs-cooldown and accepted-only recursion are guarded. Native duplicate-content suppression happens before token allocation. World Info regex follows the upstream prompt-only call and per-entry injection depth. Existing stored books are not rewritten; default insertion strategy remains evenly by order to avoid an unrequested preference change.
+
+Not whole-extension parity: DOM/editor/storage remain Starlight's, content macro substitution uses the native environment and final Spectrum expansion, deterministic probability replaces browser Math.random, revision changes keep existing Starlight invalidation rules, and extension mutation callbacks are not exposed inside the synchronous scan. Vector Storage and automationId-driven external extension workflows are separate from core World Info and remain unsupported, visibly marked. Source does not guarantee identical payloads for every imported ST configuration. No provider calls were needed for the local activation tests.
+
+Tests: `node --test test/silver-lore.test.js`. Seven published test bodies (31 assertions) passed in the isolated JavaScript runner using JSON-only structuredClone and hash-equality shims. Full Node/browser/Termux and actual provider integration were not run: the execution container cannot resolve GitHub. Do not call the branch production-verified before those tests.
