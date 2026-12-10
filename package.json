@@ -18,5 +18,8 @@
     "linguistic:verify-bundle": "node scripts/vendor-linguistic.mjs --verify --required",
     "migration:stress": "node scripts/stress-migration.mjs",
     "tokenizer:install": "node scripts/install-tokenizers.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
   }
 }
