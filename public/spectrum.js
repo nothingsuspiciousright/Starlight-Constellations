@@ -110,6 +110,7 @@ export function mountSpectrum(parent){
     mirror.append(el('p','panel-note','Локальный предпросмотр без обращения к модели. Отчёт: только индексы, роли, длины, причины исключения и номера регексов. Индексы не совпадают с HTTP-массивом после транспортной обработки.'));
     const mode=choice(mirror,'Режим сборки',[['preview','Текущий ввод'],['reply','Ответ на последний пост'],['regenerate','Перегенерация'],['swipe','Свайп'],['continue','Продолжение']], 'preview');
     const status=el('p','panel-note');
+    const budgetSummary=el('p','panel-note'),recapSummary=el('p','panel-note');
     mirror.append(button('Скачать трассировку JSON',safe(async()=>{
      await flushIdentityEdits();const before=currentStory();if(!before||before.id!==story.id)throw Error('История изменилась');
      const connection=selectedConnection(before.id),selectedMode=mode.value;status.textContent='Локальная компиляция…';
@@ -118,7 +119,10 @@ export function mountSpectrum(parent){
      if(!v.contextTrace)throw Error('Трассировка недоступна');
      download('starlight-mirror-context',v.contextTrace);
      status.textContent='Готово · '+v.contextTrace.rows.length+' строк · '+v.contextTrace.rows.filter(r=>r.status==='excluded').length+' исключено · '+v.contextTrace.rows.filter(r=>r.recap==='applied'||r.regexChanges.length).length+' изменено.';
-    })),status);inspect.append(mirror);
+         const b=v.contextTrace.budget,r=v.contextTrace.recapSummary;
+     budgetSummary.textContent='Бюджет · '+b.assembled+' / '+b.limit+' t · резерв ответа '+b.outputReserve+' · резерв подсчёта '+b.safetyReserve+' · свободно '+b.remaining+' · исключено '+b.historyDropped;
+     recapSummary.textContent='Recap · применено '+r.applied+' · не распознано '+r.missing+' · не применялось '+r.notApplied+'. Причины по каждому сообщению — в JSON.';
+    })),status,budgetSummary,recapSummary);inspect.append(mirror);
    }
   }else settings.append(el('p','panel-note','Открой историю для привязки и предпросмотра.'));
   inspect.append(result);

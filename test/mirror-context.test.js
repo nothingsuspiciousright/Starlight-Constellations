@@ -25,3 +25,21 @@ test('Mirror records budget exclusion and active swipe projection',()=>{
  assert.equal(r.contextTrace.rows[0].reason,'context-budget');assert.equal(r.contextTrace.rows[1].status,'included');
  assert.equal(compilerRow({mes:'test',swipe_id:3}).swipe_id,3);
 });
+
+test('Mirror v2 explains recap recognition without changing parser output',()=>{
+ const rows=[{mes:'Plain neutral text'},{mes:'<en>Unclosed'},{mes:'<en> </en>'},{mes:'<en>One</en><en>Two</en>'},{mes:'<ru>Scene</ru><en>Recap</en>'},{is_user:true,mes:'Next'}];
+ const input={rows,preset:defaultPreset(),settings:{recapOnly:true,recapDepth:1}};
+ const plain=compile(input),traced=compile({...input,contextTrace:true});
+ const {contextTrace,...rest}=traced;assert.deepEqual(rest,plain);
+ assert.deepEqual(contextTrace.rows.map(r=>r.recapReason),['no-recognized-envelope','unpaired-envelope','empty-body','multiple-envelope-tags','recognized-envelope','user-message']);
+ assert.equal(contextTrace.recapSummary.applied,1);assert.equal(contextTrace.recapSummary.missing,4);
+ assert(!JSON.stringify(contextTrace).includes('Plain neutral text'));
+});
+test('Mirror v2 reconciles budget, reserves and first rejected history item',()=>{
+ const r=compile({rows:[{mes:'x'.repeat(10000)},{is_user:true,mes:'newest'}],settings:{context:2048,output:512},contextTrace:true});
+ const b=r.contextTrace.budget;assert.equal(b.limit,b.context-b.outputReserve-b.safetyReserve);
+ assert.equal(b.remaining,b.limit-b.used);assert.equal(b.firstBudgetRejection.historyIndex,0);
+ assert(b.firstBudgetRejection.cost>b.firstBudgetRejection.remaining);
+ assert.equal(b.historyDropped,1);assert.equal(b.accountingMatches,true);
+ assert.equal(Object.values(b.layers).reduce((a,v)=>a+v,0),b.assembled);
+});
