@@ -358,6 +358,7 @@ export function patchHistory(delta,options={}){
  if(wasLive&&wasLive.kind==='send'&&count>=2){for(const id of [count-2,count-1])if(cache.has(id)&&nodes.has(id)&&nodes.get(id).dataset.temporary==='true')replaceRow(id,cache.get(id))}
  place(follow?tailTop():anchorTop(prefix,anchor));positionNodes();schedule();return true;
 }
+export function macroDisplayedIndex(){const ids=[...nodes.keys()].filter(i=>Number.isInteger(i)&&i>=0&&i<sourceCount);return ids.length?Math.min(...ids):null}
 export function liveAnchor(fallback){return live&&sourceCount>0&&!nearTail()?Math.min(sourceCount-1,rowAt(prefix,logicalTop())):fallback}
 export function discardLive(restorePosition=true){
  if(!live)return;cancelAnimationFrame(liveFrame);liveFrame=0;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===sourceCount-1&&!['send','reply'].includes(s.kind))remove(id);

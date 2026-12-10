@@ -1,7 +1,7 @@
 import {createIdentityAutosave,hasPendingIdentityEdits,flushIdentityEdits} from './identity-autosave.js';
 import {panelPaint,settleContent} from './loading.js';
 import {utilityDefaults,utilityPrompts,utilityKey} from './utility-prompts.js';
-import {currentStory,saveSpectrum} from './narrative.js';
+import {currentStory,saveSpectrum,macroRuntime} from './narrative.js';
 import {observePreview} from './observatory.js';
 import {selectedConnection} from './connections.js';
 import {mountScriptList,mountInlineRegexTester} from './regex-studio.js';
@@ -104,7 +104,7 @@ export function mountSpectrum(parent){
   const snapshotSettings=()=>{const v=collect();return {global:globalValue(v),local:localValue(v)}};
   let lastGlobal,lastLocal,settingsSave,presetSave=null,activeChoice=choose.value;
   if(story){
-   inspect.append(button('Собрать запрос',safe(async()=>{await flushIdentityEdits();const before=currentStory();if(!before||before.id!==story.id)throw Error('История изменилась');story=before;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',webSearch:selectedConnection(before.id)?.webSearch===true,localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
+   inspect.append(button('Собрать запрос',safe(async()=>{await flushIdentityEdits();const before=currentStory();if(!before||before.id!==story.id)throw Error('История изменилась');story=before;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',webSearch:selectedConnection(before.id)?.webSearch===true,macroRuntime:macroRuntime(),localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
   }else settings.append(el('p','panel-note','Открой историю для привязки и предпросмотра.'));
   inspect.append(result);
   let editorEpoch=0;

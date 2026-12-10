@@ -258,3 +258,14 @@ test('indexed access cannot modify prototypes or write globals from preset expan
  macro('{{setvarkey::x::__proto__::bad}}{{setglobalvarkey::map::gate::Red}}',{},warnings,'fixture',vars,0,persistent);
  assert.equal(persistent.global.get('map'),'{"gate":"Blue"}');assert.equal(vars.has('x'),false);assert(warnings.size>=2);
 });
+
+test('portable runtime macros and explicit context templates are resolved from snapshot values',()=>{
+ const preset={sysprompt:{enabled:true,content:'Map instructions.'},context:{example_separator:'---',chat_start:'Start.'},prompts:[{identifier:'x',role:'system',content:'{{isMobile}}|{{firstDisplayedMessageId}}|{{firstIncludedMessageId}}|{{systemPrompt}}|{{defaultSystemPrompt}}|{{exampleSeparator}}|{{chatStart}}'},{identifier:'chatHistory',role:'system',marker:true}]};
+ const r=compile({preset,rows:[{mes:'Garden.'}],macroRuntime:{isMobile:true,firstDisplayed:0,firstIncluded:0}});
+ assert.equal(r.blocked,false,r.warnings.join(';'));assert.equal(r.messages[0].content,'true|0|0|Map instructions.|Map instructions.|---|Start.');assert.equal(r.firstIncludedMessageId,0);
+});
+test('pick remains stable across request seeds and legacy comma escape is honored',()=>{
+ const input={rows:[{mes:'Map.'}],macroPickSeed:'chat-a',preset:{prompts:[{identifier:'x',role:'system',content:'{{pick::red::green::blue}}|{{random::one\\,two}}'},{identifier:'chatHistory',role:'system',marker:true}]}};
+ const r=compile({...input,seed:'1',macroRandomSeed:'r1'}),s=compile({...input,seed:'2',macroRandomSeed:'r2'});
+ assert.equal(r.blocked,false,r.warnings.join(';'));assert.equal(r.messages[0].content,s.messages[0].content);assert.match(r.messages[0].content,/^(red|green|blue)\|one,two$/);
+});

@@ -1,7 +1,7 @@
 import {hasPendingIdentityEdits,flushIdentityEdits} from './identity-autosave.js';
 import {parseCommand,findReply} from './command-core.js';
 import {replyRequest,bindQuickReplies,quickRepliesEnabled} from './quick-replies.js';
-import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait} from './reader.js';
+import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait,macroDisplayedIndex} from './reader.js';
 import {streamCut} from './reader-core.js';
 import {armChime,playChime} from './atmosphere.js';
 import {switchMagic,prepareMagic,finishMagic} from './narrative-magic.js';
@@ -36,6 +36,7 @@ async function refreshVaultNotice(){const t=++vaultEpoch,a=active,notice=$('reco
 const facetPortrait=(item,id)=>item?.facets?.find(f=>f.id===id)?.portrait??item?.portrait??null;
 const stop=$('generation-stop');
 export const readyChronicle=()=>!busy&&!opening&&!generation&&active?.chronicleNotice==='draft-ready'&&active.chronicleDraftId?{id:active.id,draft:active.chronicleDraftId}:null;
+export const macroRuntime=()=>({isMobile:/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&matchMedia('(pointer: coarse)').matches,firstDisplayed:macroDisplayedIndex()});
 export const currentStory=()=>active?{id:active.id,title:active.title,revision:active.revision,assistant:active.assistant===true,messages:active.messages,identity:structuredClone(active.identity),spectrum:structuredClone(active.spectrum)}:null;
 export async function adoptMemoryRevision(expected,revision){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась; обнови её');const a=active,ticket=serial;busy=true;sync();try{const adopted=await adoptRevision(a,revision,ticket);if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('История изменилась')}else if(!adopted)throw Error('История изменилась');return currentStory()}finally{busy=false;sync()}}
 export async function saveMemory(expected,action){if(!active||active.id!==expected.id||active.revision!==expected.revision||busy)throw Error('История изменилась');if(!await operation({op:'memory',action},Math.max(0,Number($('number').value)-1)))throw Error($('status').textContent||'Не удалось сохранить память');return currentStory()}
@@ -347,7 +348,7 @@ async function generate(mode,clearCommand=false,swipe=false){
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
-  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,magic,allowMedia:config.media&&count>0})});
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,magic,macroRuntime:macroRuntime(),allowMedia:config.media&&count>0})});
   if(!response.ok||!response.body){let detail='';try{const v=await response.json();if(typeof v.error==='string')detail=v.error.slice(0,600)}catch{}throw Error('Локальный HTTP '+response.status+(detail?' · '+detail:''))}
   const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
   const event=line=>{
@@ -366,7 +367,7 @@ async function generate(mode,clearCommand=false,swipe=false){
   if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&!reducedMotion()&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
   if(valid()){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
-   const restored=await recoverSaved();if(restored&&active?.id===a.id&&!controller.signal.aborted)playChime();else if(!restored)warnSaved();
+   const restored=await recoverSaved();if(restored&&active?.id===a.id&&!controller.signal.aborted)playChime();else if(!restored)warnSaved();if(saved.globalVariableWarning)commandStatus('Ответ сохранён, но глобальные переменные не записаны: конфликт ревизии или ошибка хранилища.');
   }
  }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;if(saved){
    // The server has committed this turn. Never present it as an unsaved retry.

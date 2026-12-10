@@ -167,13 +167,13 @@ export function mountObservatory(parent,story){
    providerOutcome:row?.providerOutcome,reportedModel:row?.reportedModel});
  }:null;
  const previewSwipe=story&&!all&&selectedConnection(story.id)?async()=>{
-  const {currentStory}=await import('./narrative.js');
+  const {currentStory,macroRuntime}=await import('./narrative.js');
   const active=currentStory();
   if(!active||active.id!==story.id)throw Error('Swipe unavailable');
   const connection=selectedConnection(story.id),{magic,random}=previewSwipeMagic(active);
   const response=await fetch('/api/observatory/preview-swipe',{method:'POST',
    headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},
-   body:JSON.stringify({story:active.id,revision:active.revision,connection,magic})});
+   body:JSON.stringify({story:active.id,revision:active.revision,connection,magic,macroRuntime:macroRuntime()})});
   if(!response.ok)throw Error('Swipe preview unavailable');
   const preview=await response.json();
   const now=currentStory();
