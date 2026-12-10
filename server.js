@@ -50,7 +50,7 @@ const library=createLibrary(root),identity=createIdentity(root),narrative=create
 const sceneFinder=createSceneFinder(narrative,root),luminance=createLuminance(root,narrative);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
-const runStoryScript=createStoryScriptService(narrative,identity,spectrum.variableStore,quickReplies);
+const runStoryScript=createStoryScriptService(narrative,identity,spectrum.variableStore,quickReplies,runScriptPreview,spectrum);
 const promptTokenizer=createIsolatedTokenizer();let promptCounting=false;
 const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
 const observatory=createObservatory(root);

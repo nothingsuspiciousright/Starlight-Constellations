@@ -337,7 +337,7 @@ async function generate(mode,clearCommand=false,swipe=false){
  if(!beginLive(mode,value,config.model)){commandStatus('История ещё не готова к генерации.');return}
  armChime();const magic=prepareMagic(a,mode);
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
- let saved=null,partial='',shown=0,model=config.model,pendingFrame=0,vaultId=null;failedVault=null;
+ let saved=null,partial='',shown=0,model=config.model,pendingFrame=0,vaultId=null,runAfterAnswer=false;failedVault=null;
  const reducedMotion=()=>document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
  const paint=()=>{pendingFrame=0;if(!valid())return;shown=streamCut(partial,shown,reducedMotion());updateLive(partial.slice(0,shown),model);if(shown<partial.length)pendingFrame=setTimeout(paint,42)};
  const valid=()=>active?.id===a.id&&serial===ticket;
@@ -367,14 +367,14 @@ async function generate(mode,clearCommand=false,swipe=false){
   if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&!reducedMotion()&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
   if(valid()){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
-   const restored=await recoverSaved();if(restored&&active?.id===a.id&&!controller.signal.aborted)playChime();else if(!restored)warnSaved();if(saved.globalVariableWarning)commandStatus('Ответ сохранён, но глобальные переменные не записаны: конфликт ревизии или ошибка хранилища.');
+   const restored=await recoverSaved();if(restored&&active?.id===a.id&&!controller.signal.aborted){playChime();runAfterAnswer=true;}else if(!restored)warnSaved();if(saved.globalVariableWarning)commandStatus('Ответ сохранён, но глобальные переменные не записаны: конфликт ревизии или ошибка хранилища.');
   }
  }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;if(saved){
    // The server has committed this turn. Never present it as an unsaved retry.
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    if(!await recoverSaved())warnSaved();
   }else {if(vaultId)failedVault={id:vaultId,story:a.id,revision:a.revision,mode,draft:mode==='send'?value:''};updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}}
- finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true);void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200)}
+ finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true);void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200);if(runAfterAnswer&&active?.id===a.id&&active.revision===saved?.revision&&quickRepliesEnabled())void runStoryScript('',{automation:'after-answer'})}
 }
 async function waitReader(expected){
  if(active?.id!==expected)return false;
@@ -443,11 +443,11 @@ export function mountRecoveryVault(parent,close){
  const refresh=button('Обновить',()=>void load());root.prepend(refresh);return load();
 }
 function commandStatus(text){$('status').classList.remove('quiet-status');$('status').textContent=text}
-async function runStoryScript(source,{clear=false}={}){
+async function runStoryScript(source,{clear=false,automation=null}={}){
  if(!active||busy||active.assistant)return false;
  const a=active,ticket=serial,original=draft.value;busy=true;sync();
  try{
-  const r=await fetch('/api/stscript/run',{method:'POST',headers:{'X-Starlight-Import':'1','Content-Type':'application/json'},body:JSON.stringify({story:a.id,revision:a.revision,source,isMobile:macroRuntime().isMobile})});
+  const r=await fetch('/api/stscript/run',{method:'POST',headers:{'X-Starlight-Import':'1','Content-Type':'application/json'},body:JSON.stringify({story:a.id,revision:a.revision,source,...(automation?{automation}:{}),isMobile:macroRuntime().isMobile})});
   const result=await r.json();if(!r.ok)throw Error(result.error||'STscript unavailable');
   if(ticket!==serial||active?.id!==a.id)return false;
   if(result.revision!==a.revision){
@@ -456,8 +456,10 @@ async function runStoryScript(source,{clear=false}={}){
    else if(!adopted)return false;
   }
   if(clear&&draft.value===original)draftText('');
+  if(result.skipped)return true;
+  if(!result.aborted)for(const e of result.events??[])if(e.type==='popup')window.alert(String(e.title??'STscript')+'\n\n'+String(e.text??''));
   const output=[...(result.events??[]).map(x=>x.text),result.pipe].filter(Boolean).filter((x,i,all)=>all.indexOf(x)===i).join(' · ');
-  commandStatus((result.aborted?'STscript остановлен':result.committed==='none'?'STscript выполнен':'STscript · переменные сохранены')+(output?' · '+output.slice(0,1000):''));return true;
+  commandStatus((result.aborted?'STscript остановлен':result.committed==='none'?'STscript выполнен':'STscript · изменения сохранены')+(output?' · '+output.slice(0,1000):''));return true;
  }catch(e){if(active?.id===a.id)commandStatus(e.message);return false}finally{busy=false;sync()}
 }
 async function dispatchSend(){

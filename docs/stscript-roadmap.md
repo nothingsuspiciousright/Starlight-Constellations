@@ -5,15 +5,15 @@
 | Foundations | Original parser/closure runtime integrated; real Node validation pending |
 | Command Atlas | Initial source inventory and interactive comparison |
 | Quick Replies | v2 import plus explicitly typed script buttons connected to active story |
-| Automata | Planned; no imported auto-execution |
+| Automata | Explicit after-answer trigger for script replies; no imported auto-execution; more events pending |
 | Celestial Workshop | Sandbox editor, command catalogue, token highlight preview and completion suggestions |
 | Alchemist | Initial arithmetic, JSON/list sorting, length and literal text commands |
 | Continuum | Revision-checked durable single-store commit; cross-store transaction pending |
-| Oracle | Planned |
+| Oracle | Post-execution popup; interactive input and buttons pending |
 | Scriptorium | Scoped closures and named script replies callable; library import pending |
-| World Weaver | Read active book names and bounded entry fields; mutation/create and fuzzy search pending |
-| Narrative Director | Bounded read-only message range, author and role commands; mutations pending |
-| Conductor | Planned |
+| World Weaver | Read active books and revision-checked selected field writes; create and fuzzy search pending |
+| Narrative Director | Bounded queries and namespaced append/edit/swipe operations; remaining commands pending |
+| Conductor | Namespaced local preset read/select; shared settings and model controls pending |
 | Sentinel | Isolated worker, bounds, snapshot conflict and abort checks; full permissions pending |
 | Script Migration | v2 QR import with explicit limitations; lossless roundtrip pending |
 | Mirror Script | Neutral tests authored; upstream live comparison pending |
