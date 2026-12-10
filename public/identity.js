@@ -240,7 +240,8 @@ export function mountIdentity(parent,mode,options={}){
      card.append(look);const name=field(card,'Название Facet',f.name),description=field(card,'Описание Facet',f.description,true);tokenCounter(description);editors.push({state,name,description});fs.append(card);auto?.changed()
     }
     for(const f of draft.facets||[])facet(f);body.append(button('＋ Facet',()=>facet()));
-    collect=()=>({name:n.value,shortTitle:shortTitle.value,description:desc.value,facets:editors.map(f=>({...f.state,name:f.name.value,description:f.description.value}))});
+    const world=el('details','panel-card');world.append(el('summary','','✧ Persona World Info'),el('p','panel-note','Лорбуки этой персоны действуют во всех её историях, включая Facets.'));body.append(world);const links=catalog.filter(x=>x.kind==='lorebook').map(x=>[x.id,checkbox(world,x.name,draft.worldInfoBooks?.includes(x.id))]);
+    collect=()=>({name:n.value,shortTitle:shortTitle.value,description:desc.value,facets:editors.map(f=>({...f.state,name:f.name.value,description:f.description.value})),worldInfoBooks:links.filter(x=>x[1].checked).map(x=>x[0])});
    }else collect=()=>({name:draft.name,description:draft.description,facets:draft.facets});
   }else{
    const n=field(body,'Название лорбука',draft.name),global=checkbox(body,'Global World Info · все RP-чаты',draft.global),editor=mountLoreEditor(body,draft.payload);
