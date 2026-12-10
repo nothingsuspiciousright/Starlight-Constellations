@@ -13,6 +13,8 @@ import {chromium} from 'playwright';
 import {projectSillyCustom} from '../public/silly-custom.js';
 import {runStar, cases, legacyCases} from './silly-fixtures.mjs';
 import {createLocalTokenizer} from '../lib/local-tokenizer.js';
+import {referenceMacroFixtures} from '../test/macro-reference-fixtures.js';
+import {macro} from '../lib/spectrum-core.js';
 
 const st = resolve(process.argv[2] || '../SillyTavern');
 const temp = await mkdtemp(join(tmpdir(),'st-compat-'));
@@ -68,7 +70,20 @@ try {
  console.log('SillyTavern',version.pkgVersion,version.gitRevision);
  assert.equal(version.gitRevision?.slice(0,7),'c96a1d0','Use the reference checkout documented in docs/silly-compatibility.md');
  let failed=0;
- for(const fixture of (process.argv.includes('--legacy')?legacyCases:cases)){
+ if(process.argv.includes('--macro-engine')){
+  for(const [label,input,expected] of referenceMacroFixtures){
+   const reference=await page.evaluate(async input=>{
+    const {MacroEngine}=await import('/scripts/macros/engine/MacroEngine.js');
+    const {MacroEnvBuilder}=await import('/scripts/macros/engine/MacroEnvBuilder.js');
+    return MacroEngine.evaluate(input,MacroEnvBuilder.buildFromRawEnv({content:input,name1Override:'User',name2Override:'Character'}));
+   },input);
+   const warnings=new Set(),actual=macro(input,{user:'User',char:'Character',group:'Character'},warnings,'fixture',new Map(),0,{chat:new Map(),global:new Map(),allowWrite:true,allowGlobalWrite:true});
+   const ok=reference===actual&&reference===expected&&warnings.size===0;
+   if(!ok)failed++;
+   console.log(ok?'PASS':'FAIL',label,JSON.stringify({referenceMatchesExpected:reference===expected,starlightMatchesReference:actual===reference,warnings:warnings.size}));
+  }
+  assert.equal(failed,0,'Macro differential failures');
+ }else for(const fixture of (process.argv.includes('--legacy')?legacyCases:cases)){
   const {label}=fixture;
   received.length=exports.length=0;
   textOnly=label==='text-stream';

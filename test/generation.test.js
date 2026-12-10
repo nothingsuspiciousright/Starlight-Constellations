@@ -484,3 +484,19 @@ test('imported swipe generation clears stale ST metadata and restores older vari
  for(const k of ['api','time_to_first_token','reasoning_duration','reasoning_signature'])assert(!Object.hasOwn(last.extra,k));
  assert.equal(last.gen_started,fresh.gen_started);assert.deepEqual(last.swipe_info,[oldInfo,fresh]);
 });
+
+test('global macro transaction is preview-pure, fails without writes and commits after a saved reply',async t=>{
+ const {id,n,s,story}=await setup(t);
+ const preset=await s.save({name:'Neutral global macro',preset:{prompts:[{identifier:'vars',name:'Vars',role:'system',content:'{{incglobalvar::counter}}'},{identifier:'chatHistory',name:'History',role:'system',marker:true}]}});
+ await s.saveShared({settings:{preset:preset.id}});
+ await s.variableStore.save({revision:0,values:{counter:'4'}});
+ const preview=await s.preview({story:story.id,revision:story.revision,draft:'Hello'});
+ assert.equal(preview.blocked,false,preview.warnings.join(';'));assert.equal(preview.globalVariableChanges.counter,'5');
+ assert.equal((await s.variableStore.get()).values.counter,'4');
+ const bad=createGeneration(n,s,id,async()=>new Response('unavailable',{status:503}),null,()=>{});
+ await assert.rejects(bad({story:story.id,revision:story.revision,connection:config,draft:'Hello'},signal(),()=>{}));
+ assert.equal((await s.variableStore.get()).values.counter,'4');
+ const good=createGeneration(n,s,id,async()=>success(),null,()=>{});
+ await good({story:story.id,revision:story.revision,connection:config,draft:'Hello'},signal(),()=>{});
+ assert.equal((await s.variableStore.get()).values.counter,'5');
+});
