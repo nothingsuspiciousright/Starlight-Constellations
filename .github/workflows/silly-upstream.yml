@@ -1,0 +1,20 @@
+name: SillyTavern upstream transport
+on:
+  push:
+    branches: [a-la-silly]
+  workflow_dispatch:
+jobs:
+  upstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - run: npm ci --prefix vendor/sillytavern --omit=dev --ignore-scripts --no-audit --no-fund
+      - run: node --check lib/silly-upstream.js && node --check lib/silly-upstream-worker.js
+      - run: node --test test/silly-upstream.test.js test/generation.test.js test/generation-router.test.js
