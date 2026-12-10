@@ -229,6 +229,7 @@ export function mountSpectrum(parent){
  }
  function showResult(v,host){
   host.replaceChildren();const b=v.budget;host.append(el('h3','',v.blocked?'⚠ Требуется проверка':'✧ Снимок собран'),el('p','panel-note','≈ '+b.estimated+' / '+b.available+' токенов · резерв '+b.output+' · история '+b.kept+' · исключено '+b.dropped),el('p','panel-note',(b.method??'Оценка')+' · Отправлено провайдеру: нет.'));
+  if(v.macroEngine)host.append(el('p','panel-note','Macro Engine · '+(v.macroEngine==='silly-original'?'SillyTavern original · Chevrotain + CST Walker':'Spectrum portable · '+(v.macroParser??'portable'))));
   for(const w of v.warnings)host.append(el('p','library-error',w));
   mountNativeInjections(v,host);
   const trace=el('details','panel-card');trace.append(el('summary','','Порядок и роли · '+v.trace.length));for(const t of v.trace)trace.append(el('p','panel-note',t.role+' · '+t.source+' · ≈'+t.estimatedTokens+(t.depth===null?'':' · depth '+t.depth)));host.append(trace);

@@ -20,3 +20,11 @@ test('unknown macros remain diagnosable',{skip:!enabled},()=>{
  assert.equal(expandOriginalMacros('{{unknown::{{char}}}}',env,w,'fixture',new Map(),p),'{{unknown::Character}}');
  assert(w.has('Unsupported macro: unknown'));
 });
+
+test('original registry contains all pinned official builtins and aliases',{skip:!enabled},async()=>{
+ const {registeredNames}=await import('../lib/vendor/silly-macros/index.js');
+ const {readFileSync}=await import('node:fs');
+ const reference=JSON.parse(readFileSync(new URL('./macro-registry-reference.json',import.meta.url),'utf8'));
+ const names=new Set(registeredNames().map(x=>x.toLowerCase()));
+ for(const group of Object.values(reference.groups))for(const name of [...group.names,...group.aliases])assert(names.has(name.toLowerCase()),name);
+});
