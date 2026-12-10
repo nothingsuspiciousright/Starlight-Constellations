@@ -15,9 +15,11 @@ export function getContext(){
    if(!story)return null;
    const res=await fetch('/api/stories/'+encodeURIComponent(story.id)+'/jsonl?revision='+encodeURIComponent(story.revision));
    if(!res.ok)throw Error('Chat snapshot unavailable');
-   const blob=await res.blob();if(blob.size>16*1024*1024)throw Error('Chat snapshot exceeds extension read limit');
+   const reader=res.body?.getReader();if(!reader)throw Error('Chat snapshot body unavailable');
+   const decoder=new TextDecoder(),chunks=[];let bytes=0;
+   try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>16*1024*1024)throw Error('Chat snapshot exceeds extension read limit');if(readStory()?.id!==story.id||readStory()?.revision!==story.revision)throw Error('Story changed');chunks.push(decoder.decode(value,{stream:true}))}chunks.push(decoder.decode())}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
    if(readStory()?.id!==story.id||readStory()?.revision!==story.revision)throw Error('Story changed');
-   return Object.freeze({story:story.id,revision:story.revision,jsonl:await blob.text()});
+   return Object.freeze({story:story.id,revision:story.revision,jsonl:chunks.join('')});
   }});
 }
 let storage=null;try{storage=globalThis.localStorage}catch{}
