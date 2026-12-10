@@ -515,6 +515,12 @@ const server=createServer(async(req,res)=>{
         json(res,200,{draft:await drafts.write(id,body)});return;
        }
        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='memory'){if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);json(res,200,await narrative.memory(id));return;}
+       if(req.method==='GET'&&valid&&p.length===5&&p[4]==='memory-page'){
+        if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
+        const rev=url.searchParams.get('revision'),collection=url.searchParams.get('collection'),offset=url.searchParams.get('offset')??'0',limit=url.searchParams.get('limit')??'64';
+        if(!/^\d{1,10}$/.test(rev??'')||!/^\d{1,12}$/.test(offset)||!/^\d{1,2}$/.test(limit))throw new LibraryError('Invalid memory page request');
+        json(res,200,await narrative.memoryPage(id,Number(rev),collection,{offset:Number(offset),limit:Number(limit)}));return;
+       }
        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='delta'){
         const rev=url.searchParams.get('revision'),arg=url.searchParams.get('base');
         if(!/^\d{1,10}$/.test(rev??'')||!/^\d{1,10}$/.test(arg??''))throw new LibraryError('Revision and base required');
