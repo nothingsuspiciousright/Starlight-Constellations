@@ -115,3 +115,30 @@ test('Memory Inertia keeps only a source-verified cue across an adjacent same-da
  assert.equal(buildAstralFocus([old,prior,current,...later],'Raven.',memory).diagnostics.inertiaHints,0);
  assert(focus.query.length<=3000);assert(focus.diagnostics.factHints<=3);
 });
+
+
+test('Celestial motif edges require distinct verified sources, literal objects and unique participants',()=>{
+ const rows=[
+  row('a','<mobile_header location="Workshop"/><ru>Raven received a brass compass after the shipwreck.</ru>'),
+  row('b','<mobile_header location="Garden"/><ru>Raven polished the brass compass before departure.</ru>'),
+  row('now','<mobile_header location="Library"/><ru>Raven remembered the shipwreck.</ru>')
+ ];
+ const entities=[{id:'r',en:'Raven',ru:'Рейвен',source:{id:'a',hash:'a-hash'},quote:'Raven'}];
+ const motif={en:'brass compass',ru:'латунный компас',role:'keepsake',participants:['Raven']};
+ const a=fact('gift','a','Raven received a brass compass after the shipwreck.','Raven received a brass compass after the shipwreck.',{message:1,resonance:{motifs:[{...motif,refs:[1]}]}});
+ const b=fact('ritual','b','Raven polished the brass compass before departure.','Raven polished the brass compass before departure.',{message:2,resonance:{motifs:[{...motif,refs:[2]}]}});
+ const result=buildAstralFocus(rows,'Raven remembered the shipwreck.',{facts:[a,b],entities});
+ assert.equal(result.diagnostics.motifNodes,2);
+ assert.match(result.query,/polished the brass compass/);
+ assert.deepEqual(result.diagnostics.associationKinds,['motif-constellation']);
+ for(const changed of [
+  {...b,hidden:true},{...b,scope:'dream'},{...b,source:{id:'b',hash:'bad'}},
+  {...b,resonance:{motifs:[{...motif,en:'imaginary pearl',refs:[2]}]}},
+  {...b,resonance:{motifs:[{...motif,participants:['Unknown'],refs:[2]}]}}
+ ]){
+  const x=buildAstralFocus(rows,'Raven remembered the shipwreck.',{facts:[a,changed],entities});
+  assert.equal(x.diagnostics.motifNodes,0);
+  assert(!x.diagnostics.associationKinds.includes('motif-constellation'));
+ }
+ assert.equal(buildAstralFocus(rows,'Raven remembered the shipwreck.',{facts:[a,b],entities:[...entities,{...entities[0],id:'r2'}]}).diagnostics.motifNodes,0);
+});
