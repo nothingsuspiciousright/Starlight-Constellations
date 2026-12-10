@@ -137,7 +137,7 @@ async function openPersonas(){
  }if(!grid.children.length)grid.append(el('p','persona-quick-status','Нет подходящих персон.'))}
  filter.oninput=render;const clear=button('Без персоны',()=>choose(null,null));clear.disabled=locked;clear.className='persona-clear';
  const outfits=el('div','persona-quick-outfits'),current=items.find(x=>x.id===binding.persona),currentFacet=current?.facets?.find(f=>f.id===binding.facet),wardrobe=currentFacet??current;
- if(current)status.textContent=(locked?'Закреплена · ':'Активная персона · ')+(currentFacet?.name??current.name)+(binding.facet&&!currentFacet?' · Facet недоступен':'');
+ if(current)status.textContent=(locked?'Персона закреплена · ':'Активная персона · ')+(currentFacet?.name??current.name)+(binding.facet&&!currentFacet?' · Facet недоступен':'');
  if(wardrobe&&(wardrobe.portraitVariants?.length||currentFacet?.portrait)){
   outfits.append(el('p','persona-quick-status','✧ Образы · '+wardrobe.name));const strip=el('div','persona-wardrobe-grid');
   for(const hash of [...(currentFacet?[null]:[]),...new Set([wardrobe.portrait,...(wardrobe.portraitVariants??[])].filter(Boolean))]){

@@ -177,6 +177,12 @@ test('direct character defs never mount the character grid and defer chat statis
  await page.getByRole('button',{name:'‹ Назад',exact:true}).click();try{await expect.poll(()=>statsPending).toBe(true);await expect(page.getByLabel('Имя персонажа',{exact:true})).toBeVisible();await expect(page.locator('#panel .identity-character-grid')).toHaveCount(0)}finally{releaseStats()}
  const tile=page.getByRole('button',{name:'Открыть '+name,exact:true});await expect(tile).toBeVisible();expect(stats).toBe(1);await tile.evaluate(n=>n.dataset.returnProbe='retained');
  await page.getByRole('button',{name:'Открыть дефы · '+name,exact:true}).click();await expect(page.getByLabel('Имя персонажа',{exact:true})).toHaveValue(name);await page.getByRole('button',{name:'‹ Назад',exact:true}).click();await expect(tile).toBeVisible();await expect(tile).toHaveAttribute('data-return-probe','retained');expect(stats).toBe(1);
+ // A real edit must invalidate retained nodes and refresh the catalog only after saving.
+ await page.getByRole('button',{name:'Открыть дефы · '+name,exact:true}).click();
+ const renamed=name+' edited';await page.getByLabel('Имя персонажа',{exact:true}).fill(renamed);
+ await page.getByRole('button',{name:'‹ Назад',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Открыть '+renamed,exact:true})).toBeVisible();
+ await expect(tile).toHaveCount(0);expect(stats).toBe(2);
 });
 
 test('identity autosave flushes a facet edit on immediate back and keeps the editor open during saving',async({page})=>{
@@ -207,9 +213,8 @@ test('identity autosave flushes a facet edit on immediate back and keeps the edi
 test('character chat import icon creates a separate bound working story from JSONL',async({page})=>{
  await page.goto('/');await library(page);await seedFixtures(page);await closePanels(page);
  const data=await (await page.request.get('/api/identity')).json();
- const character=(data.items??[]).find(x=>x.kind==='character'&&x.name==='Ной · астроном');
- // Resolve via the catalog if the fixture API returns separate categories.
- const id=character?.id??await page.evaluate(async()=>{const r=await fetch('/api/identity');const v=await r.json();return (v.items??v.characters??[]).find(x=>x.name==='Ной · астроном')?.id});
+ const character=data.items.find(x=>x.kind==='character'&&x.demoKey==='manuscript-v1:observatory:character');
+ const id=character?.id;
  expect(id).toMatch(/^[a-f0-9]{32}$/);
  await page.evaluate(async id=>{const {mountCharacterChats}=await import('/narrative.js');const host=document.createElement('div');host.id='test-character-import';document.body.append(host);mountCharacterChats(host,id,()=>host.remove())},id);
  const name='Imported-'+randomUUID(),raw=JSON.stringify({name:'Narrator',is_user:false,is_system:false,mes:'Imported opening ✧'})+'\n';

@@ -51,7 +51,7 @@ export function mountIdentity(parent,mode,options={}){
   return true;
  }
  function leaveEditor(){if(!inEditor)return false;if(returning)return true;returning=true;const ticket=++token;
-  void guard(async()=>{try{if(root.starlightFlush){await root.starlightFlush();root.starlightCleanup?.();root.starlightFlush=null;root.starlightDirty=null;await refresh(true)}else if(catalogReady)await revealCatalog(ticket,{back:true,reuse:mode==='character'});else await refresh(true)}finally{returning=false}})();return true
+  void guard(async()=>{try{if(root.starlightFlush){await root.starlightFlush();root.starlightCleanup?.();root.starlightFlush=null;root.starlightDirty=null;root.starlightCleanup=null}if(mode==='character'&&catalogReady&&savedCharacterNodes)await revealCatalog(ticket,{back:true,reuse:true});else await refresh(true)}finally{returning=false}})();return true
  }
  root.starlightBack=leaveEditor;
  function enterEditor(){if(!inEditor){listScroll=scroller()?.scrollTop??0;savedCharacterNodes=mode==='character'&&catalogReady?[...body.childNodes]:null}inEditor=true;if(scroller())scroller().scrollTop=0}
@@ -262,7 +262,7 @@ export function mountIdentity(parent,mode,options={}){
    const indicator=el('small','identity-autosave-status','✧ Автосохранение');indicator.setAttribute('role','status');bar.append(indicator);
    const heading=body.querySelector('.identity-editor-name'),events=new AbortController();
    auto=createIdentityAutosave({snapshot,initial:item.id?JSON.stringify(snapshot()):null,write:async fields=>{
-    const saved=await persist(fields);const previous=catalog.find(x=>x.id===saved.id);
+    const saved=await persist(fields);if(saved.kind==='character')savedCharacterNodes=null;const previous=catalog.find(x=>x.id===saved.id);
     const summary={...previous,...saved,facets:(saved.facets??[]).map(f=>({...f,estimatedTokens:estimateTokens(f.description)})),estimatedTokens:estimateTokens(saved.description)};
     catalog=previous?catalog.map(x=>x.id===saved.id?summary:x):[...catalog,summary];
     if(heading.isConnected)heading.textContent=saved.name;

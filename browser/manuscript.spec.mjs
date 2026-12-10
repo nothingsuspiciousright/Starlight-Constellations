@@ -130,7 +130,7 @@ test('visible sun activates rays, completed sunset does not',async({page})=>{
 
 test('Celestial Stillframes preserves only one live scene, with bounded visible snapshots and mode switching',async({page})=>{
  await page.goto('/');
- const rows=Array.from({length:8},(_,i)=>({mes:'<mobile_header location="Room '+i+'" weather="Снежная погода" /><ru>'+('Снег. '.repeat(i===7?2:90))+'</ru>',is_user:false}));
+ const rows=Array.from({length:8},(_,i)=>({mes:'<mobile_header location="Room '+i+'" weather="Снежная погода" /><ru>'+('Снег. '.repeat(i===7?2:600))+'</ru>',is_user:false}));
  await page.locator('#file').setInputFiles({name:'stillframes.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
  await expect(page.locator('#last')).toBeEnabled();
  await expect(page.locator('body')).toHaveAttribute('data-weather-mode','living');
@@ -147,6 +147,8 @@ test('Celestial Stillframes preserves only one live scene, with bounded visible 
  expect(await first.locator('canvas.weather-stillframe').evaluate(c=>c.toDataURL())).toBe(snapshot);
  await page.evaluate(()=>document.body.dataset.weatherMode='visible');
  await expect(first).toHaveAttribute('data-weather-active','true');
+ await expect(page.locator('#canvas [data-weather-active]')).toHaveCount(1);
+ await expect(first.locator('.weather-stillframe')).toHaveCount(0);
  await page.evaluate(()=>document.body.dataset.weatherMode='still');
  await expect(page.locator('#canvas .original-weather-layer')).toHaveCount(0);
  await expect(first.locator('.weather-stillframe')).toHaveCount(1);
