@@ -62,3 +62,22 @@ test('combined Chronicle generation splits appendix and commits source-bound can
  const saved=await c.mutate({story:id,revision:v.revision,jobId:job.id,op:'commit',autoApply:true});
  const data=await n.memory(id,saved.revision);assert.equal(calls,1);assert.equal(data.memory.volumes[0].text,'A lantern was found.');assert.equal(data.memory.candidates.length,1);assert.equal(data.memory.facts.length,0);assert.equal(data.evidenceAutoPlan,null);
 });
+
+test('Braille Chronicle is requested natively and leaves exact bundled quotes intact',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-braille-chronicle-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root));let v=await n.create({title:'Braille',text:'<ru>Blue lantern.</ru><en>Blue lantern.</en>'});const id=v.id;
+ v=await n.mutate(id,{revision:v.revision,op:'append',text:'Tail'});
+ v=await n.mutate(id,{revision:v.revision,op:'memory',action:{type:'settings',mode:'chronicle',recent:1,budget:16000}});
+ await n.chronicleSettings.save({revision:0,settings:{recent:1,budget:16000,autoPrepare:false,recapsPerVolume:20,autoEpoch:false,volumesPerEpoch:5,reservePercent:0,profile:'',context:10000,maxOutput:1000,prompt:'',brailleVolumes:true}});
+ v=await n.mutate(id,{revision:v.revision,op:'memory',action:{type:'volume-draft',from:1,to:1}});
+ const d=(await n.memory(id)).memory.draft;let calls=0;
+ const volume='## Narrative⠀Chronicle\n- A⠀lantern⠀was⠀found.';
+ const c=createChronicleService(root,n,null,async(url,o)=>{
+  calls++;const p=JSON.parse(o.body);assert.match(p.messages[0].content,/U\+2800 BRAILLE PATTERN BLANK/);assert.match(p.messages[0].content,/Anne⠀gave⠀Ominis/);assert.match(p.messages[1].content,/Blue lantern\./);
+  return Response.json({choices:[{message:{content:volume+'\n<<<STARLIGHT_EVIDENCE_JSON>>>\n'+JSON.stringify({items:[{kind:'genesis',message:1,quote:'Blue lantern.',text:'Blue lantern.',category:'object',scope:'current'}],questions:[]})+'\n<<<END_STARLIGHT_EVIDENCE_JSON>>>'},finish_reason:'stop'}]});
+ });
+ const job=await c.generate({op:'start',story:id,revision:v.revision,draftId:d.id,includeEvidence:true,context:10000,maxOutput:1000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'fixture',stream:false}},new AbortController().signal,()=>{});
+ assert.equal(job.text,volume);assert.equal(job.evidenceCount,1);
+ const saved=await c.mutate({story:id,revision:v.revision,jobId:job.id,op:'commit',autoApply:true});
+ const m=(await n.memory(id,saved.revision)).memory;assert.equal(calls,1);assert.equal(m.volumes[0].text,volume);assert.equal(m.candidates[0].quote,'Blue lantern.');
+});

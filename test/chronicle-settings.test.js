@@ -77,3 +77,13 @@ test('Genesis and Anima default on globally, survive restart and respect explici
  assert.deepEqual((await mem(a)).evidenceConfig,{genesis:false,anima:true});
  assert.equal((await mem(a)).candidates.length,0);
 });
+
+test('Braille volume output is an opt-in shared setting that survives restart',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-braille-settings-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const n=createNarrative(root,createLibrary(root)),a=await n.create({title:'A',text:'Scene'}),b=await n.create({title:'B',text:'Scene'});
+ await n.chronicleSettings.save({revision:0,settings});
+ assert.equal((await n.chronicleSettings.get()).settings.brailleVolumes,false);
+ await n.chronicleSettings.save({revision:1,settings:{...settings,brailleVolumes:true}});
+ const restarted=createNarrative(root,createLibrary(root));
+ for(const v of [a,b])assert.equal((await restarted.memory(v.id)).memory.chronicleAux.brailleVolumes,true);
+});
