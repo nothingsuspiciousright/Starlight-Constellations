@@ -27,3 +27,44 @@ jobs:
       - name: Full regression suite
         if: always()
         run: npm test
+      - name: Original Macro Engine (no portable fallback)
+        if: ${{ !cancelled() }}
+        run: npm run test:native-macros
+      - name: Install and require pinned original CST parser
+        if: ${{ !cancelled() }}
+        run: |
+          npm run macro-parser:install -- vendor/sillytavern
+          STARLIGHT_REQUIRE_CHEVROTAIN=1 STARLIGHT_MACRO_ENGINE=portable node --test test/macro-parser-adapter.test.js
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npm ci --prefix vendor/sillytavern --omit=dev --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Browser regression (desktop and mobile)
+        run: npm run test:browser -- --output=test-results/regression
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/regression
+          STARLIGHT_MACRO_ENGINE: original
+      - name: Ascension original Custom end-to-end
+        if: ${{ !cancelled() }}
+        run: npx playwright test ascension.spec.mjs --output=test-results/ascension
+        env:
+          STARLIGHT_GATEWAY: silly-custom
+          STARLIGHT_MACRO_ENGINE: original
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/ascension
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silver-ascension-browser-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
