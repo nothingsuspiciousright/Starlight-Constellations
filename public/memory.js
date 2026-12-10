@@ -54,6 +54,7 @@ export function mountMemory(parent,mode){
   function consume(line){if(!line.trim())return;const e=JSON.parse(line);if(e.type==='error')throw Error(e.message);if(e.type==='result')result=e.result;
    if(e.type==='progress'&&same()){const key=e.stage==='audit'?'audit':'candidates',stage=e.stage==='audit'?'✧ Astral Auditor':'✧ Genesis / Anima';live?.stage(key,e.state,e.characters??0);status.textContent=stage+' · '+({preparing:'подготовка источников',waiting:'ожидание ответа модели',receiving:'получено '+e.characters+' символов',saving:'проверка и сохранение'}[e.state]??e.state)}
    if(e.type==='text'&&same()&&typeof e.text==='string')live?.text(e.stage==='audit'?'audit':'candidates',e.text);
+   if(e.type==='range'&&same()&&e.to<e.requestedTo)status.textContent='✧ Извлечение #'+e.from+'–'+e.to+' · остальное следующим пакетом';
   }
   try{for(;;){const {value,done}=await reader.read();buffer+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){consume(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(done){consume(buffer);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!result)throw Error('Evidence connection ended before final result; reopen memory to check saved candidates');return result;
@@ -342,13 +343,13 @@ export function mountMemory(parent,mode){
    if(plan&&shared){
     const extractNext=run(async()=>{
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
-     if(automation.ask()&&!confirm('Извлечь Genesis и Anima из #'+plan.from+'–'+plan.to+'? Это отдельный API-запрос. '+(auditorSetting()==='manual'?'Факты требуют ручного утверждения.':'Astral Auditor выполнит дополнительный запрос и применит проверенные факты.')+''))return;
+     if(automation.ask()&&!confirm('Извлечь Genesis и Anima из #'+plan.from+'–'+plan.to+'? Если диапазон слишком большой, он будет разделён на части; каждая часть — отдельный API-запрос. '+(auditorSetting()==='manual'?'Факты требуют ручного утверждения.':'Astral Auditor выполнит дополнительный запрос и применит проверенные факты.')+''))return;
      const expected={...story};setStream(new AbortController());status.textContent='✧ Genesis / Anima · извлечение кандидатов…';
-     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,automatic:evidenceAutomation(),signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),prompt:'',mnemonic:true,connection});if(!same()||currentStory()?.revision!==expected.revision)return;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.auditStatus==='completed'?'✧ Astral Auditor · проверенные записи применены':v.auditStatus==='deferred'?'✧ Audit deferred · '+v.auditError:v.auditStatus==='partial'?'✧ Astral Auditor · осталось '+v.auditPending+' кандидатов':'✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{setStream(null)}
+     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,automatic:evidenceAutomation(),signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),prompt:'',mnemonic:true,connection});if(!same()||currentStory()?.revision!==expected.revision)return;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.remaining?'✧ Пакет #'+v.range.from+'–'+v.range.to+' сохранён · осталось #'+v.remaining.from+'–'+v.remaining.to+(v.auditStatus==='deferred'?' · аудит отложен: '+v.auditError:''):v.auditStatus==='completed'?'✧ Astral Auditor · проверенные записи применены':v.auditStatus==='deferred'?'✧ Audit deferred · '+v.auditError:v.auditStatus==='partial'?'✧ Astral Auditor · осталось '+v.auditPending+' кандидатов':'✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{setStream(null)}
     });
     const quick=extractButton=button(evidence,'✦ Извлечь факты из тома · #'+plan.from+'–'+plan.to,extractNext);
     stopButton(evidence,'Остановить Evidence / Auditor');
-    if(evidenceAutomation())evidenceOffer={id:plan.signature,button:quick};
+    if(evidenceAutomation())evidenceOffer={id:plan.kind+':'+plan.signature,button:quick};
    }
    const extract=details(evidence,'✦ Извлечь кандидатов · независимая модель');
    const key='starlight-evidence-profile:'+story.id;let pref={};try{pref=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}

@@ -5,7 +5,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createLibrary} from '../lib/library-store.js';
 import {createNarrative} from '../lib/narrative-store.js';
-import {createEvidenceService,parseEvidenceResponse} from '../lib/evidence-service.js';
+import {createEvidenceService,parseEvidenceResponse,fitEvidencePrefix} from '../lib/evidence-service.js';
+import {planEvidenceExtraction} from '../lib/evidence-core.js';
+import {createHash} from 'node:crypto';
 import {projectMemory} from '../lib/memory-core.js';
 
 async function setup(t,lines){
@@ -77,4 +79,28 @@ test('524 reports extraction stage and does not save or retry',async t=>{
  const service=createEvidenceService(x.n,null,async()=>{calls++;return new Response('<html>timeout</html>',{status:524})});
  await assert.rejects(service({story:x.id,revision:x.revision,from:1,to:1,context:10000,maxOutput:1000,progress:true,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'gpt-5'}},new AbortController().signal),/Evidence extraction.*Provider HTTP 524.*Proxy timed out/);
  assert.equal(calls,1);assert.equal((await x.n.memory(x.id)).memory.candidates.length,0);
+});
+
+test('budget fitting keeps a whole-message prefix without a provider call',async()=>{
+ const rows=[{message:1,text:'a'.repeat(100)},{message:2,text:'b'.repeat(100)},{message:3,text:'c'.repeat(100)}],make=records=>[{role:'user',content:JSON.stringify(records)}],measure=async m=>m[0].content.length;
+ const p=await fitEvidencePrefix(rows,make,measure,270,true);
+ assert.equal(p.count,2);assert.deepEqual(JSON.parse(p.messages[0].content),rows.slice(0,2));
+ await assert.rejects(fitEvidencePrefix(rows,make,measure,270,false),/smaller range/);
+ await assert.rejects(fitEvidencePrefix(rows,make,measure,20,true),/one complete source/);
+});
+test('automatic extraction resumes only uncovered source ranges, checks modes and hashes',()=>{
+ const refs=Array.from({length:40},(_,i)=>({id:'r'+i,hash:'h'+i}));
+ const sig=(from,to)=>createHash('sha256').update(JSON.stringify(refs.slice(from-1,to).map(r=>[r.id,r.hash]))).digest('hex');
+ const s={mode:'chronicle',volumes:[{id:'v',source:refs}],candidates:[],facts:[],evidenceConfig:{genesis:true,anima:true},evidenceChecks:[]};
+ assert.deepEqual([planEvidenceExtraction(s,refs).from,planEvidenceExtraction(s,refs).to],[1,40]);
+ s.evidenceChecks.push({volumeId:'v',from:1,to:12,kind:'both',signature:sig(1,12)});
+ assert.equal(planEvidenceExtraction(s,refs).from,13);
+ s.evidenceChecks.push({volumeId:'v',from:25,to:40,kind:'both',signature:sig(25,40)});
+ assert.equal(planEvidenceExtraction(s,refs).to,24);
+ s.evidenceChecks.push({volumeId:'v',from:13,to:24,kind:'genesis',signature:sig(13,24)});
+ assert.equal(planEvidenceExtraction(s,refs).from,13);
+ s.evidenceChecks.push({volumeId:'v',from:13,to:24,kind:'both',signature:'stale'});
+ assert.equal(planEvidenceExtraction(s,refs).from,13);
+ s.evidenceChecks.push({volumeId:'v',from:13,to:24,kind:'both',signature:sig(13,24)});
+ assert.equal(planEvidenceExtraction(s,refs),null);
 });
