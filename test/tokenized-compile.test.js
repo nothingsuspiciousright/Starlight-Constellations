@@ -14,7 +14,7 @@ test('selected tokenizer governs allocation and diagnostics; absent pack falls b
 
 test('context allocation uses the full configured input budget with a local counter',async()=>{
  const tokenizer=createLocalTokenizer({loader:async()=>({name:'fixture',approximate:true,count:s=>s.length})});
- const input={assistantOnly:true,rows:[{mes:'x'.repeat(1740),is_user:false}],settings:{context:2048,output:256},tokenizerModel:'gemini-4-carbon',localTokenizer:true};
+ const input={assistantOnly:true,rows:[{mes:'x'.repeat(1740),is_user:false}],draft:'',settings:{context:2048,output:256},tokenizerModel:'gemini-4-carbon',localTokenizer:true};
  const result=await tokenizedCompile(input,{tokenizer});
  assert.equal(result.budget.safety,0);
  assert.equal(result.budget.available,1792);
