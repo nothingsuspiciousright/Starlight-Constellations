@@ -1,7 +1,7 @@
 import {panelPaint} from './loading.js';
 import {createIdentityAutosave} from './identity-autosave.js';
 import {currentStory,reapplyRecentRegex} from './narrative.js';
-import {scriptList,setScriptList,importedRules,validateRules,nativeFeatures,nativeSettings,effectivePresetId,lastInspectedPreset} from './regex-core.js';
+import {scriptList,setScriptList,importedRules,validateRules,nativeFeatures,nativeSettings,effectivePresetId,lastInspectedPreset,characterScripts,characterScriptsAllowed,setCharacterScripts} from './regex-core.js';
 import {mountDisplayRules} from './display-regex.js';
 import {splitMessage,headerFields,recapText,speechParts,recapInlineTokens,headerWeather,headerStarfall,headerGlitch,headerEffect,headerDisplayField} from './manuscript-core.js';
 import {renderManuscript} from './manuscript.js';
@@ -80,6 +80,7 @@ export function mountRegexStudio(parent,diagnostic=[]){
   if(viewedPreset===undefined)viewedPreset=activeId??(items.some(x=>x.id===recent)?recent:null);
   const presetId=viewedPreset;let p=null,presetError=null;
   if(presetId)try{p=await api('/api/spectrum/'+presetId)}catch(e){presetError=e.message}
+  let character=null,characterError=null;const characterId=story?.assistant?null:story?.identity?.character;if(characterId)try{character=await api('/api/identity/'+characterId)}catch(e){characterError=e.message}
   if(!root.isConnected||ticket!==epoch)return;
   const finish=panelPaint(root);root.replaceChildren(status);
   const activeName=items.find(x=>x.id===activeId)?.name??(activeId?'Unknown saved preset':'Built-in preset');
@@ -89,7 +90,7 @@ export function mountRegexStudio(parent,diagnostic=[]){
   if(p&&presetId!==activeId)selector.append(el('p','panel-note','Viewing saved preset · not active in generation'));
   if(shared.settings?.regex===false||!shared.settings&&story?.spectrum?.regex===false)selector.append(el('p','panel-note','Prompt Regex is disabled in effective RP settings; rules remain visible.'));
 
-  let gs,ps,auto;const mark=()=>auto?.changed();const all=()=>[...(gs?.enabled()?gs.get():[]),...(ps?.enabled()?ps.get():[])];
+  let gs,ps,cs,auto;const mark=()=>auto?.changed();const all=()=>[...(gs?.enabled()?gs.get():[]),...(ps?.enabled()?ps.get():[]),...(cs?.enabled()?cs.get():[])];
   const testing=el('div'),testerView=tester(testing,all),test=r=>testerView.open(r);
   const saveGlobal=async(rules,enabled,native=nativeSettings(g.native))=>{g=await api('/api/regex/global',{revision:g.revision,rules,enabled,native});changed()};
   const savePreset=async(rules,enabled)=>{if(!p)throw Error('Select a saved preset in Prompt Engine first');const preset=setScriptList(clone(p.preset),rules);preset.extensions={...preset.extensions,starlight_regex_enabled:enabled};p=await api('/api/spectrum/'+p.id,{name:p.name,revision:p.revision,preset});changed()};
@@ -132,12 +133,14 @@ export function mountRegexStudio(parent,diagnostic=[]){
   gs=mountScriptList(root,{title:'Global Scripts',rules:g.rules,focusRefs:diagnostic.filter(x=>x.scope==='global'),enabled:g.enabled!==false,onChange:mark,test,transfer:p?{copyLabel:'Copy to current preset',moveLabel:'Move to current preset',run:(...args)=>doTransfer(true,...args)}:null});
 
   if(p){ps=mountScriptList(root,{title:'Preset Scripts · '+p.name,rules:scriptList(p.preset),focusRefs:diagnostic.filter(x=>x.scope==='preset'),enabled:p.preset.extensions?.starlight_regex_enabled!==false,onChange:mark,test,transfer:{copyLabel:'Copy to global',moveLabel:'Move to global',run:(...args)=>doTransfer(false,...args)}});}else{const empty=el('details','panel-card regex-list');empty.open=true;empty.append(el('summary','','Preset Scripts · '+(story?.assistant?'Assistant mode': 'Built-in preset')+' · 0 scripts'),el('p','panel-note','Select a saved preset in Prompt Engine and save the shared RP settings to show its rules here.'));root.append(empty)}
-  const snapshot=()=>({global:{rules:gs.get(),enabled:gs.enabled(),native:nativeValues()},preset:ps?{rules:ps.get(),enabled:ps.enabled()}:null});
+  if(character){root.append(el('p','panel-note','Character scripts apply only to this character, after global and preset rules. Imported cards require explicit permission.'));cs=mountScriptList(root,{title:'Character Scripts · '+character.name,rules:characterScripts(character),focusRefs:diagnostic.filter(x=>x.scope==='character'),enabled:characterScriptsAllowed(character),onChange:mark,test});}else if(characterError)root.append(el('p','panel-note','Character scripts unavailable: '+characterError));
+  const snapshot=()=>({global:{rules:gs.get(),enabled:gs.enabled(),native:nativeValues()},preset:ps?{rules:ps.get(),enabled:ps.enabled()}:null,character:cs?{rules:cs.get(),enabled:cs.enabled()}:null});
   const indicator=el('small','identity-autosave-status regex-autosave-status','✧ Автосохранение');indicator.setAttribute('role','status');selector.append(indicator);
   auto=createIdentityAutosave({snapshot,initial:JSON.stringify(snapshot()),delay:350,write:async value=>{
    const a=value.global,b=value.preset;
    if(!same(a.rules,g.rules)||a.enabled!==(g.enabled!==false)||!same(a.native,nativeSettings(g.native)))await saveGlobal(a.rules,a.enabled,a.native);
    if(b&&(!same(b.rules,scriptList(p.preset))||b.enabled!==(p.preset.extensions?.starlight_regex_enabled!==false)))await savePreset(b.rules,b.enabled);
+   const v=value.character;if(v&&character&&(!same(v.rules,characterScripts(character))||v.enabled!==characterScriptsAllowed(character))){validateRules(v.rules);character=await api('/api/identity/'+character.id,{revision:character.revision,payload:setCharacterScripts(character.payload,v.rules),regexAllowed:v.enabled});changed()}
   },onState:(state,error)=>{indicator.dataset.state=state;indicator.textContent=state==='pending'?'✧ Есть изменения':state==='saving'?'✧ Сохраняется…':state==='saved'?'✧ Сохранено':'Не сохранено · '+(error?.message??'Ошибка')}});
   root.starlightDirty=()=>auto.dirty;root.starlightFlush=()=>auto.flush();
   picker.onchange=safe(async()=>{const next=picker.value||null;root.inert=true;try{await auto.flush();viewedPreset=next;await paint()}catch(e){picker.value=presetId??'';throw e}finally{root.inert=false}});
