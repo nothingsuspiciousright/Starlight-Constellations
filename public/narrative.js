@@ -2,6 +2,7 @@ import {hasPendingIdentityEdits,flushIdentityEdits} from './identity-autosave.js
 import {parseCommand,findReply} from './command-core.js';
 import {replyRequest,bindQuickReplies,quickRepliesEnabled} from './quick-replies.js';
 import {runInteractiveScript} from './stscript-dialog.js';
+import {cognitiveEnabled} from './cognitive-tools.js';
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait,macroDisplayedIndex} from './reader.js';
 import {streamCut} from './reader-core.js';
 import {armChime,playChime} from './atmosphere.js';
@@ -349,7 +350,7 @@ async function generate(mode,clearCommand=false,swipe=false){
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
-  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,magic,macroRuntime:macroRuntime(),allowMedia:config.media&&count>0})});
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,cognitiveTools:!a.assistant&&cognitiveEnabled(a.id),magic,macroRuntime:macroRuntime(),allowMedia:config.media&&count>0})});
   if(!response.ok||!response.body){let detail='';try{const v=await response.json();if(typeof v.error==='string')detail=v.error.slice(0,600)}catch{}throw Error('Локальный HTTP '+response.status+(detail?' · '+detail:''))}
   const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
   const event=line=>{
@@ -360,6 +361,7 @@ async function generate(mode,clearCommand=false,swipe=false){
    if(e.type==='vault'&&typeof e.id==='string')vaultId=e.id;
    if(e.type==='vault-warning')commandStatus('Recovery Vault: не удалось записать контрольную точку. Скопируй текст перед закрытием.');
    if(e.type==='request'&&e.model)model=e.model;
+   if(e.type==='cognitive-tool')commandStatus('✧ Cognitive Tools · '+e.name);
    if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,42)}
   };
   try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}

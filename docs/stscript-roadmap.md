@@ -17,7 +17,7 @@
 | Sentinel | Isolated worker, bounds, snapshot conflict, cancellation and one-use dialog tickets; full permissions pending |
 | Script Migration | v2 QR import with explicit limitations; lossless roundtrip pending |
 | Mirror Script | Neutral tests authored; CI dependency installation and strict native test entry added; actual CI results and upstream live comparison pending |
-| Cognitive Tools | Planned |
+| Cognitive Tools | Initial opt-in non-streaming OpenAI function calling; read-only story metadata and document search, single tool round; native routes and richer tool registry pending |
 | Celestial Library | Initial story-scoped TXT/Markdown attachments, lexical retrieval, spare-budget inclusion and backup; richer formats and semantic retrieval pending |
 
 Excluded: TTS, Babel, Living Portraits, group chats. Extension SDK deferred. Normal roleplay is unchanged; no extra startup commands required for these UI additions. Imported scripts are inert until explicitly run. UI preview is not a real chat execution endpoint. No claim of full STscript compatibility.

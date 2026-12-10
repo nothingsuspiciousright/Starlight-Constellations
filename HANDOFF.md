@@ -266,3 +266,7 @@ Approved scope/status: [STscript roadmap](docs/stscript-roadmap.md). Current inc
 
 ## Celestial Library / Mirror Script increment (2026-12-10)
 Story-bound TXT/Markdown documents, disabled on import, lexical retrieval, optional spare-budget context, backup and static route coverage. CI installation and strict native test entry added. Cognitive Tools and cross-store Continuum remain pending; full Node/browser validation not performed in this session.
+
+
+## Cognitive Tools increment (2026-12-10)
+Initial per-story opt-in OpenAI non-streaming function calling, single read-only round. Ordinary payload unchanged when disabled. Native Gemini/Anthropic and streaming not yet supported. Continuum mixed store writes still refused; full native tests pending.
