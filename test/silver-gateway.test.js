@@ -88,3 +88,22 @@ test('pinned original native converters preserve explicit role and media boundar
  assert.equal(convertNative({protocol:'gemini',model:'gemini-3.8-flash'},rows).turns.at(-1).role,'model');
  assert(convertNative({protocol:'anthropic',model:'fixture'},[{role:'user',content:'hi'},{role:'assistant',content:[{type:'image_url',image_url:{url:'data:image/png;base64,AA=='}}]},{role:'assistant',content:'next'}]).turns.some(t=>t.role==='user'&&t.content.some(p=>p.type==='image')));
 });
+
+test('native Gemini conversion retains the order of text and images across merged turns',()=>{
+ const image={type:'image_url',image_url:{url:'data:image/png;base64,AA=='}};
+ const rows=[{role:'user',content:[{type:'text',text:'before'},image]},{role:'user',content:'after'}];
+ const v=convertNative({protocol:'gemini',model:'fixture'},rows);
+ assert.deepEqual(v.turns,[{role:'user',parts:[{text:'before'},{inlineData:{mimeType:'image/png',data:'AA=='}},{text:'after'}]}]);
+});
+for(const protocol of ['gemini','anthropic']){
+ test(protocol+' incomplete native SSE is not accepted',async()=>{
+  const c={...base,protocol,stream:true},m=mock(frames[protocol].slice(0,1),true);
+  await assert.rejects(requestCompletion(c,messages,128,new AbortController().signal,()=>{},m.fetcher),/Stream ended before completion/);
+  assert.equal(m.wire.length,1);
+ });
+ test(protocol+' malformed native JSON does not trigger retry',async()=>{
+  let calls=0;
+  await assert.rejects(requestCompletion({...base,protocol},messages,128,new AbortController().signal,()=>{},async()=>{calls++;return new Response('{invalid',{headers:{'Content-Type':'application/json'}})}),/Invalid provider JSON/);
+  assert.equal(calls,1);
+ });
+}

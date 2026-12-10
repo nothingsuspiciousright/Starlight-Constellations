@@ -15,6 +15,10 @@ try{
  while(!stopping){
   try{await ensureRuntimeDependencies(cwd,{signal:dependencyAbort.signal})}catch{console.warn('✧ Runtime dependency check failed; portable fallback remains available.')}
   if(stopping)break;
+  if(process.env.STARLIGHT_GATEWAY==='silly-custom'){
+   try{const {verifyUpstreamInstallation}=await import('../lib/upstream-installation.js');await verifyUpstreamInstallation(cwd)}
+   catch(e){console.error('✧ Original Custom Gateway unavailable: '+e.message+' · Run npm run gateway:install');process.exitCode=1;break}
+  }
   const args=first?process.argv.slice(2):[...process.argv.slice(2).filter(x=>x!=='--open'&&x!=='--mobile'&&x!=='--no-open'),'--no-open'];first=false;
   const env={...process.env,STARLIGHT_SUPERVISOR_PID:String(process.pid),STARLIGHT_SUPERVISOR_SESSION:session?.id??''};
   const result=await new Promise(resolve=>{
