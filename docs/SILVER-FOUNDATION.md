@@ -8,7 +8,7 @@ Experimental integration branch: `experiment/silly-streaming`. Base: `dev/first-
 | --- | --- | --- |
 | Silver Nexus | Upstream event bus and generation lifecycle | First browser integration implemented; full integration tests pending |
 | Anima · World Pulse | Restore original live journal and dynamic chapter candidates | First native integration; runtime acceptance pending |
-| Silver Regex | Original regex evaluator with existing worker isolation | First evaluator integration; runtime acceptance pending |
+| Silver Regex | Original regex evaluator, global/preset/character scope with existing worker isolation | Implemented; runtime acceptance pending |
 | Silver Lore | Original World Info activation engine | Planned |
 | Silver Spectrum | Prompt collections and token-budget architecture | Planned |
 | Silver Gateway | Provider-specific transport adapters | Planned |
@@ -52,12 +52,12 @@ Limitations of the first integration: original strict recap envelope/placement r
 
 Tests: `node --test test/world-pulse.test.js`. Isolated JS smoke checks covered the original journal replay, dynamic candidate creation, ACK, rollback and stale source exclusion (JSON-only clone shim for the isolate). The actual Node/browser suite and live provider response remain unverified.
 
-## Silver Regex · first integration
+## Silver Regex
 
 `public/silly-regex-engine.js` vendors the upstream compiled pattern LRU (1,000 entries), regexFromString, sanitizeRegexMacro, replacement evaluator and trim filter. Provenance is pinned to Git blob IDs. The evaluator is wrapped in a worker-local dependency factory with optional trace, invalid-pattern and replacement-size hooks. The original storage and phase selection adapter remains in `public/regex-core.js`; existing ordinary, prompt and display callers use the new evaluator. Existing workers, timeouts, size bounds and display guards remain in place.
 
-This is not yet full extension parity: the upstream UI/storage/character allowlist is not imported; Starlight's existing macro environment, scope selection and native display policy remain in use. Unknown regex flags follow the upstream parser's fallback rather than inventing new behavior. Existing raw patterns and imported rules are not rewritten.
+The native scope adapter now applies global, preset and explicitly enabled character scripts in upstream SCRIPT_TYPES order in compiler, ordinary storage and display workers. Regex Studio supports editing, importing/exporting, reordering and autosaving character scripts in card revisions, with an explicit per-character permission (off by default). The arbitrary 200-script UI ceiling is removed; existing storage byte limits and worker bounds remain. Starlight retains its own UI, storage, macro environment and native display policy; this is functional integration of the evaluator and scopes, not a claim of complete SillyTavern extension parity. Unknown regex flags follow the upstream parser's fallback rather than inventing new behavior. Existing raw patterns and imported rules are not rewritten.
 
-Test command: `node --test test/silver-regex.test.js`. Sixteen isolated assertions on published source passed (imports/exports adapted to the JS isolate); the complete Node and browser suites remain pending. Do not infer full parity from this test.
+Test command: `node --test test/silver-regex.test.js`. Twenty-four isolated assertions on published source passed (imports/exports adapted to the JS isolate); the complete Node and browser suites remain pending. Do not infer full parity from this test.
 
 Memory integration roadmap: [Eternal Memory · Infinity](ETERNAL-MEMORY-INFINITY.md).
