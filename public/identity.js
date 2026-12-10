@@ -275,6 +275,12 @@ export function mountIdentity(parent,mode,options={}){
   }
   if(item.id||auto)body.append(button('Экспорт JSON',guard(async()=>{await auto?.flush();if(item.id)download(item.name,item.kind==='persona'?item:item.payload)})));
   if(item.id&&item.kind==='character'&&!galleryOnly){
+   const note=el('p','panel-note','Проверяется сохранённая карточка. Проверка не изменяет её данные.');
+   const check=button('Проверить формат SillyTavern',guard(async()=>{
+    check.disabled=true;try{await auto?.flush();const result=await api('/'+item.id+'/compatibility');if(note.isConnected)note.textContent=result.compatible?'SillyTavern · формат V'+result.version+' · ревизия '+result.revision:'Формат не подтверждён · '+(result.field??'структура карточки')+' · ревизия '+result.revision}catch(e){if(note.isConnected)note.textContent='Не удалось проверить: '+e.message}finally{check.disabled=false}
+   }));body.append(check,note);
+  }
+  if(item.id&&item.kind==='character'&&!galleryOnly){
 
    const start=el('section','panel-card');start.id='character-new-story';start.append(el('h3','','Новая история с персонажем'),el('p','panel-note','Правки карточки сохраняются перед открытием истории. Выбранное вступление можно отредактировать ниже.'));
    let greets=readGreetings();
