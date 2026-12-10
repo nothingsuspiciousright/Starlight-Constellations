@@ -12,12 +12,18 @@ const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application
 const error=(res,status,message)=>json(res,status,{error:{message,type:'invalid_request_error'}});
 const content=m=>typeof m?.content==='string'?m.content.trim():null;
 // Allow preset example dialogue around the two neutral fixture turns.
-function fixtureHistory(messages){
- let greeting=false;
- for(const m of messages){const t=content(m);if(m?.role==='assistant'&&t?.split(/\r?\n/).some(l=>l.trim()===GREETING))greeting=true;
-  if(greeting&&m?.role==='user'&&t?.split(/\r?\n/).some(l=>l.trim()===QUESTION))return true;
- }return false;
+function fixtureDetails(messages){
+ let greetingCount=0,questionCount=0,wrongRoleCount=0,greetingAt=-1,questionAt=-1;
+ for(const [i,m] of messages.entries()){
+  for(const line of (content(m)??'').split(/\r\n|\n|\r/)){
+   const t=line.trim();
+   if(t===GREETING){if(m.role==='assistant'){greetingCount++;if(greetingAt<0)greetingAt=i}else wrongRoleCount++}
+   if(t===QUESTION){if(m.role==='user'){questionCount++;if(questionAt<0)questionAt=i}else wrongRoleCount++}
+  }
+ }
+ return {greetingCount,questionCount,wrongRoleCount,ordered:greetingAt>=0&&questionAt>greetingAt};
 }
+function fixtureHistory(messages){return fixtureDetails(messages).ordered}
 
 function createServer(quiet=false){return http.createServer(async(req,res)=>{
  const match=/^\/(silly|starlight)\/v1\/(models|chat\/completions)$/.exec((req.url||'').split('?')[0]);
@@ -33,7 +39,8 @@ function createServer(quiet=false){return http.createServer(async(req,res)=>{
   const messages=Array.isArray(body?.messages)?body.messages:[];
    const checks={jsonContentType:/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''),model:body?.model===MODEL,validMessages:Array.isArray(body?.messages)&&messages.every(m=>m&&['system','user','assistant','developer'].includes(m.role)&&typeof m.content==='string'),fixtureHistory:fixtureHistory(messages),streamFlag:typeof body?.stream==='boolean'};
   const pass=Object.values(checks).every(Boolean);
-  const report={pass,checks,responseMode:body?.stream===true?'SSE':body?.stream===false?'JSON':'invalid'};reports.set(client,report);
+  const fixture=fixtureDetails(messages);
+  const report={version:2,pass,checks,fixture,fixtureIntegrity:fixture.ordered&&fixture.greetingCount===1&&fixture.questionCount===1&&fixture.wrongRoleCount===0,responseMode:body?.stream===true?'SSE':body?.stream===false?'JSON':'invalid'};reports.set(client,report);
   if(!quiet)console.log(client.toUpperCase(),JSON.stringify(report));
   if(!pass)return error(res,422,'Neutral fixture turns missing or invalid request; inspect /report');
   const base={id:'parallax-local',created:0,model:MODEL};
@@ -53,9 +60,14 @@ async function selfTest(){
   const r=await (await fetch(base+'/report')).json();assert.equal(r.silly.pass,true);assert.equal(r.starlight.pass,true);
   const expanded=[{role:'system',content:'Neutral test instructions.'},{role:'user',content:'Example question'},{role:'assistant',content:'Example answer'},{role:'assistant',content:'Earlier line.\n'+GREETING},{role:'user',content:QUESTION},{role:'system',content:'Neutral closing instruction.'}];
   const c=await send('silly',{...body,stream:false,messages:expanded});assert.equal(c.status,200);assert.equal((await c.json()).choices[0].message.content,ANSWER);
+  assert.deepEqual(fixtureDetails(expanded),{greetingCount:1,questionCount:1,wrongRoleCount:0,ordered:true});
+  assert.deepEqual(fixtureDetails([{role:'assistant',content:GREETING+'\r'+GREETING},{role:'user',content:QUESTION}]),{greetingCount:2,questionCount:1,wrongRoleCount:0,ordered:true});
+  assert.equal(fixtureDetails([{role:'system',content:GREETING},{role:'user',content:QUESTION}]).wrongRoleCount,1);
+  assert.equal(fixtureDetails([{role:'assistant',content:GREETING.replace('синюю','красную')},{role:'user',content:QUESTION}]).ordered,false);
+  assert.equal(fixtureDetails([{role:'assistant',content:'  '+GREETING+'  '},{role:'user',content:'\r\n'+QUESTION+'\r\n'}]).ordered,true);
   const reversed=await send('starlight',{...body,stream:false,messages:[{role:'user',content:QUESTION},{role:'assistant',content:GREETING}]});assert.equal(reversed.status,422);
   const bad=await send('silly',{...body,stream:false,messages:[{role:'user',content:'Not the fixture'}]});assert.equal(bad.status,422);assert.equal((await (await fetch(base+'/report')).json()).silly.pass,false);
-  console.log('Parallax self-test: PASS (model discovery, JSON, SSE, report, additional preset turns, order and fixture rejection)');
+  console.log('Parallax self-test: PASS (model discovery, JSON, SSE, report, additional preset turns, neutral text integrity, duplicate and role detection, order and fixture rejection)');
  }finally{await new Promise(resolve=>server.close(resolve))}
 }
 
