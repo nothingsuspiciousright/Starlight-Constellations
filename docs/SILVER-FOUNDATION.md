@@ -11,7 +11,7 @@ Experimental integration branch: `experiment/silly-streaming`. Base: `dev/first-
 | Silver Regex | Original regex evaluator, global/preset/character scope with existing worker isolation | Implemented; runtime acceptance pending |
 | Silver Lore | Original World Info scanning, timed effects, groups and native scope integration | Implemented; runtime acceptance pending |
 | Silver Spectrum | Original prompt/message collections and token-budget architecture | Integrated; runtime acceptance pending |
-| Silver Gateway | Provider-specific transport adapters | Planned |
+| Silver Gateway | Provider-specific transport adapters for all existing protocol routes | Implemented; runtime acceptance pending |
 | Silver Constellations | Extension API and ordered generation interceptors | Planned |
 
 ## Silver Nexus · first integration
@@ -81,3 +81,18 @@ The actual upstream Prompt, PromptCollection, Message (text constructor and getT
 This is a transfer of the collection/budget architecture, not the whole SillyTavern browser PromptManager or populateChatCompletion algorithm. Native preset ordering and marker expansion, history projection, memory protection, macro expansion, media handling and provider formatting remain Starlight's. No automatic changes to prompt content or user presets. No new API calls. The original browser async tokenizer/media methods and squash implementation are excluded in favor of native services. Further exact host behavior differences should be addressed with payload fixtures, not by claiming universal byte parity.
 
 Tests: `node --test test/silver-spectrum.test.js`. Thirteen assertions on the published engine and adapter passed in an isolated JS runner. The native compiler integration test and the full Node/browser suite are not executed in that runner.
+
+## Silver Gateway
+
+The provider separation in upstream SillyTavern `src/endpoints/backends/chat-completions.js` (blob `22b0f92ecdfc8a72efc04f5cec5c87b78ee70e99`) is the architectural reference. The actual existing Starlight transport implementations are extracted into dedicated modules, rather than importing the Express router and its browser/session/account dependencies:
+
+- `lib/gateway/index.js`: explicit dispatcher, common prompt post-processing and payload preview.
+- `lib/gateway/openai.js`: OpenAI-compatible request/JSON/SSE handling, usage and existing Cognitive Tools contract.
+- `lib/gateway/gemini.js`: native Google request/JSON/SSE handling.
+- `lib/gateway/anthropic.js`: native Anthropic request/JSON/SSE handling.
+- `lib/gateway/native.js`: shared native conversation/media conversion.
+- `lib/gateway/transport.js`: existing bounded upstream SSE parser, error sanitization and provider outcome classification.
+
+The existing `generation.js` public exports are preserved. RP, auxiliary jobs and local swipe preview use one dispatcher. Generation orchestration, model catalog, credentials, Observatory, Recovery Vault and revision-safe commits remain native. No changes to provider options, safety settings, structured refusal or block handling, retries, output limits, or prompt content. Unknown protocol names fail explicitly instead of silently falling through. OpenAI-compatible providers continue to use the existing compatible adapter; unsupported provider-specific APIs are not added.
+
+This is architectural integration, not a verbatim port of all upstream specialized provider handlers. The existing request and response wire contract is deliberately preserved. Sixteen old/new comparisons passed in an isolated JS runner with mocked fetch, JSON reader, SSE frames and unchanged dependency helpers: three supported protocols, both streaming and JSON, and existing error/outcome handling. Added `node --test test/silver-gateway.test.js` for real Node Response/SSE fixtures, cancellation and dispatch. Full Node/browser/real-provider tests have not run; no external API request was made.
