@@ -1,4 +1,5 @@
 import {eventSource,event_types} from './nexus.js';
+import {initializeExtensions,mountConstellations} from './constellations.js';
 import {mountSoundscape} from './soundscape.js';
 import {mountQuickReplies,mountQuickReplyToggle} from './quick-replies.js';
 import {recentMessageLimit,setRecentMessageLimit,refreshHeaderWeather} from './reader.js';
@@ -157,7 +158,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='settings'){section('Все разделы');const grid=el('div','panel-grid');for(const [,items] of groups)for(const [key,glyph,label] of items)if(key!=='settings'){const b=button(key==='persona'?label:glyph+'  '+label,()=>show(key,false));if(key==='persona'){b.replaceChildren();const line=el('span','atlas-section-label');line.append(el('span','persona-star-glyph'),document.createTextNode(label));b.append(line)}b.dataset.sectionKey=key;grid.append(b)}content.append(grid);bindPanelReorder(grid,'atlas','button[data-section-key]')}
  if(id==='settings'){
  mountSettingsCheckpoint(content,{currentStory,saveSpectrum,saveMemory,flushIdentityEdits});
- mountWorkspace(content);mountQuickReplyToggle(content);
+ mountWorkspace(content);mountQuickReplyToggle(content);mountConstellations(content);
  const row=el('section','workspace-privacy-compact recent-message-preference'),label=el('label','workspace-incognito-label','Последние сообщения'),input=el('input');
  input.type='number';input.inputMode='numeric';input.min='0';input.step='1';input.value=String(recentMessageLimit());input.title='0 — все сообщения';input.setAttribute('aria-label','Количество последних сообщений, 0 — все');label.append(input);row.append(label);content.append(row);
  const hint=el('small','recent-limit-hint','0 — все сообщения');row.append(hint);
@@ -225,4 +226,4 @@ const orbit=$('orbit-menu'),orbitToggle=$('orbit-toggle');function closeOrbit(){
  document.addEventListener('starlight:empty-story',()=>{const story=currentStory();if(story&&!story.messages&&story.identity?.character)emptyCharacter({id:story.identity.character,name:story.title},story)});
  document.addEventListener('starlight:closed',e=>{switchStory(null);if(e.detail?.character)emptyCharacter(e.detail.character);else showHome()});apply(false);applyAtmosphere();showHome(true);
 // Shell initialization complete; late subscribers receive upstream sticky events.
-void (async()=>{await eventSource.emit(event_types.APP_INITIALIZED);await eventSource.emit(event_types.APP_READY)})();
+void (async()=>{await initializeExtensions();await eventSource.emit(event_types.APP_INITIALIZED);await eventSource.emit(event_types.APP_READY)})();
