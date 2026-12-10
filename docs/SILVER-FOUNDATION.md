@@ -10,7 +10,7 @@ Experimental integration branch: `experiment/silly-streaming`. Base: `dev/first-
 | Anima · World Pulse | Restore original live journal and dynamic chapter candidates | First native integration; runtime acceptance pending |
 | Silver Regex | Original regex evaluator, global/preset/character scope with existing worker isolation | Implemented; runtime acceptance pending |
 | Silver Lore | Original World Info scanning, timed effects, groups and native scope integration | Implemented; runtime acceptance pending |
-| Silver Spectrum | Prompt collections and token-budget architecture | Planned |
+| Silver Spectrum | Original prompt/message collections and token-budget architecture | Integrated; runtime acceptance pending |
 | Silver Gateway | Provider-specific transport adapters | Planned |
 | Silver Constellations | Extension API and ordered generation interceptors | Planned |
 
@@ -73,3 +73,11 @@ The engine runs synchronously inside the existing bounded compiler worker. Previ
 Not whole-extension parity: DOM/editor/storage remain Starlight's, content macro substitution uses the native environment and final Spectrum expansion, deterministic probability replaces browser Math.random, revision changes keep existing Starlight invalidation rules, and extension mutation callbacks are not exposed inside the synchronous scan. Vector Storage and automationId-driven external extension workflows are separate from core World Info and remain unsupported, visibly marked. Source does not guarantee identical payloads for every imported ST configuration. No provider calls were needed for the local activation tests.
 
 Tests: `node --test test/silver-lore.test.js`. Seven published test bodies (31 assertions) passed in the isolated JavaScript runner using JSON-only structuredClone and hash-equality shims. Full Node/browser/Termux and actual provider integration were not run: the execution container cannot resolve GitHub. Do not call the branch production-verified before those tests.
+
+## Silver Spectrum
+
+The actual upstream Prompt, PromptCollection, Message (text constructor and getTokens), MessageCollection, ChatCompletion and budget error classes are vendored in `lib/silver-spectrum-engine.js`, pinned to the source blob IDs of PromptManager.js and openai.js. The native adapter `lib/silver-spectrum.js` uses the original collection and budget operations in production compilation, not just in tests. RP and assistant compilation reserve mandatory costs, allocate a contiguous recent history suffix through the original budget manager, allocate optional recall afterwards and serialize assembled messages through the original collection. Native source metadata, empty text preservation, token measurement, protected Chronicle minimum, lore positions, depth assembly, context/output settings and transport post-processing are retained. Overflow previews remain inspectable and blocked by the existing compiler checks.
+
+This is a transfer of the collection/budget architecture, not the whole SillyTavern browser PromptManager or populateChatCompletion algorithm. Native preset ordering and marker expansion, history projection, memory protection, macro expansion, media handling and provider formatting remain Starlight's. No automatic changes to prompt content or user presets. No new API calls. The original browser async tokenizer/media methods and squash implementation are excluded in favor of native services. Further exact host behavior differences should be addressed with payload fixtures, not by claiming universal byte parity.
+
+Tests: `node --test test/silver-spectrum.test.js`. Thirteen assertions on the published engine and adapter passed in an isolated JS runner. The native compiler integration test and the full Node/browser suite are not executed in that runner.
