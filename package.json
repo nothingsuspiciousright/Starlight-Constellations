@@ -21,5 +21,10 @@
     "macro-parser:install": "node scripts/install-macro-parser.mjs"
   },
   "license": "AGPL-3.0-only",
-  "author": "nothingsuspiciousright"
+  "author": "nothingsuspiciousright",
+  "dependencies": {
+    "chevrotain": "11.2.0",
+    "moment": "2.30.1",
+    "droll": "0.2.1"
+  }
 }

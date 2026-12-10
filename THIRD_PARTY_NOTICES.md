@@ -10,3 +10,5 @@ Starlight Constellations' original project code is licensed under GNU AGPL versi
 - **Other reference projects** — retain credits in README and source-specific documentation; inspiration is not a grant of permission to copy code.
 
 This is a starting notice register, not a completed third-party rights audit. Verify the license and provenance of each imported component before distribution, and preserve required notices and corresponding source under the applicable licenses.
+
+The original macro engine is now included at [lib/vendor/silly-macros/](lib/vendor/silly-macros/). See its UPSTREAM.md and LICENSE for the pinned revision, adaptations and upstream authorship.
