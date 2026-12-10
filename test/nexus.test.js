@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from '../public/silly-eventemitter.js';
-import {createGenerationLifecycle,event_types,nexus_events} from '../public/nexus.js';
+import {createGenerationLifecycle,event_types,nexus_events,createRevisionPublisher,revisionNotice} from '../public/nexus.js';
 
 // Upstream emitter reads the browser's eventTracing setting.
 if(!globalThis.localStorage)Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
@@ -56,4 +56,39 @@ test('stopped, failed, nonstream and committed-but-not-adopted runs remain disti
  const c=createGenerationLifecycle(context,bus);await c.start();await c.commit({revision:5});await c.finish({stopped:true,savedRevision:5});
  assert.deepEqual(outcomes.map(v=>[v.story,v.outcome,v.adopted]),[['story-a','stopped',false],['story-b','failed',false],['story-a','committed',false]]);
  assert.equal(stops.length,1);assert.deepEqual(tokens,[]);
+});
+
+test('confirmed mutations are ordered, deduplicated, and distinct from UI adoption',async()=>{
+ const bus=new EventEmitter(),publisher=createRevisionPublisher(bus),calls=[];
+ for(const type of [nexus_events.REVISION_COMMITTED,event_types.MESSAGE_SENT,event_types.MESSAGE_RECEIVED,nexus_events.HISTORY_CHANGED,nexus_events.MEMORY_CHANGED,nexus_events.REVISION_ADOPTED,nexus_events.STORY_IDLE])bus.on(type,(...args)=>calls.push([type,...args]));
+ const a={id:'a',revision:4,messages:5,rowIds:['a','b','c','d','e']},b={id:'a',revision:5,messages:7};
+ assert.equal(await publisher.committed(a,b,{op:'generated',mode:'send',text:'private',key:'secret'}),true);
+ assert.equal(await publisher.committed(a,b,{op:'generated',mode:'send'}),false);
+ await publisher.adopted(b,4);await publisher.idle(b);
+ assert.deepEqual(calls.map(x=>x[0]),[nexus_events.REVISION_COMMITTED,event_types.MESSAGE_SENT,event_types.MESSAGE_RECEIVED,nexus_events.HISTORY_CHANGED,nexus_events.MEMORY_CHANGED,nexus_events.REVISION_ADOPTED,nexus_events.STORY_IDLE]);
+ assert.equal(calls[1][1],5);assert.equal(calls[2][1],6);
+ assert.equal(calls[0][1].revision,5);assert.equal(Object.isFrozen(calls[0][1]),true);
+ assert.equal(JSON.stringify(calls).includes('private'),false);assert.equal(JSON.stringify(calls).includes('secret'),false);
+});
+test('edit, swipe and deletion resolve original message index; unknown or stale commits are ignored',async()=>{
+ const bus=new EventEmitter(),publisher=createRevisionPublisher(bus),calls=[];
+ for(const type of [event_types.MESSAGE_EDITED,event_types.MESSAGE_UPDATED,event_types.MESSAGE_SWIPED,event_types.MESSAGE_DELETED])bus.on(type,i=>calls.push([type,i]));
+ const a={id:'a',revision:1,messages:3,rowIds:['a','b','c']};
+ assert.equal(await publisher.committed(a,{...a,revision:2},{op:'edit',message:'b'}),true);
+ assert.equal(await publisher.committed({...a,revision:2},{...a,revision:3},{op:'select',message:'c'}),true);
+ assert.equal(await publisher.committed({...a,revision:3},{...a,revision:4,messages:2},{op:'delete',message:'a'}),true);
+ assert.deepEqual(calls,[[event_types.MESSAGE_EDITED,1],[event_types.MESSAGE_UPDATED,1],[event_types.MESSAGE_SWIPED,2],[event_types.MESSAGE_DELETED,0]]);
+ assert.equal(revisionNotice(a,a,{op:'edit'}),null);
+ assert.equal(revisionNotice(a,{...a,revision:2},{op:'unknown'}),null);
+ assert.equal(revisionNotice(a,{...a,id:'b',revision:2},{op:'edit'}),null);
+ assert.equal(await publisher.committed(a,{...a,revision:2},{op:'edit'}),false);
+});
+test('branch and memory events do not imply fabricated message edits',async()=>{
+ const bus=new EventEmitter(),publisher=createRevisionPublisher(bus),calls=[];
+ for(const type of [event_types.CHAT_CREATED,event_types.MESSAGE_UPDATED,nexus_events.MEMORY_CHANGED,nexus_events.SETTINGS_CHANGED])bus.on(type,(...args)=>calls.push([type,...args]));
+ const a={id:'a',revision:7,messages:9};
+ await publisher.committed(a,{id:'b',revision:0,messages:3},{op:'branch'});
+ await publisher.committed(a,{...a,revision:8},{op:'memory'});
+ assert.deepEqual(calls.map(x=>x[0]),[event_types.CHAT_CREATED,nexus_events.MEMORY_CHANGED,nexus_events.MEMORY_CHANGED,nexus_events.SETTINGS_CHANGED]);
+ assert.equal(calls[0][2].parentStory,'a');assert.equal(calls[2][1].historyChanged,false);
 });
