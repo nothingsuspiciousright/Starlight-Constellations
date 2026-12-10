@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {providerAdapter,providerBody,requestCompletion} from '../lib/gateway/index.js';
 import {requestCompletion as legacyCompletion,sse} from '../lib/generation.js';
+import {convertNative} from '../lib/gateway/native.js';
 
 const messages=[{role:'system',content:'Scene context'},{role:'user',content:'Hello'}];
 const base={model:'fixture',key:'fixture-key',url:new URL('https://example.invalid/api'),params:{temperature:0.8,top_p:0.9},geminiOptions:{},promptPostProcessing:'none',saveReasoning:true,stream:false};
@@ -69,4 +70,21 @@ test('already aborted request never reaches the provider',async()=>{
  let calls=0;
  await assert.rejects(requestCompletion({...base,protocol:'openai'},messages,128,controller.signal,()=>{},async()=>{calls++;throw Error('Unexpected fetch')}));
  assert.equal(calls,0);
+});
+
+test('pinned original native converters preserve explicit role and media boundary',()=>{
+ const rows=[{role:'system',content:'context'},{role:'user',content:'first'},{role:'user',content:'second'},{role:'assistant',content:'answer'}],source=JSON.stringify(rows);
+ assert.deepEqual(convertNative({protocol:'gemini',model:'fixture'},rows),{gem:true,system:['context'],turns:[{role:'user',parts:[{text:'first\n\nsecond'}]},{role:'model',parts:[{text:'answer'}]}]});
+ assert.deepEqual(convertNative({protocol:'anthropic',model:'fixture'},rows),{gem:false,system:['context'],turns:[{role:'user',content:[{type:'text',text:'first'},{type:'text',text:'second'}]},{role:'assistant',content:[{type:'text',text:'answer'}]}]});
+ assert.equal(JSON.stringify(rows),source);
+ for(const protocol of ['gemini','anthropic']){
+  const c={protocol,model:'fixture'};
+  assert.throws(()=>convertNative(c,[{role:'user',content:'hello'},{role:'system',content:'later'}]),/interleaved system roles/);
+  assert(JSON.stringify(convertNative({...c,adaptSystem:true},[{role:'user',content:'hello'},{role:'system',content:'later'}])).includes('[System instruction]'));
+  assert.throws(()=>convertNative(c,[{role:'user',content:[{type:'image_url',image_url:{url:'https://example.invalid/a.png'}}]}]),/Unsupported inline media/);
+  assert(JSON.stringify(convertNative(c,[{role:'user',content:[{type:'image_url',image_url:{url:'data:image/png;base64,AA=='}}]}])).includes('AA=='));
+  assert.throws(()=>convertNative(c,[{role:'system',content:'only'}]),/requires a conversation/);
+ }
+ assert.equal(convertNative({protocol:'gemini',model:'gemini-3.8-flash'},rows).turns.at(-1).role,'model');
+ assert(convertNative({protocol:'anthropic',model:'fixture'},[{role:'user',content:'hi'},{role:'assistant',content:[{type:'image_url',image_url:{url:'data:image/png;base64,AA=='}}]},{role:'assistant',content:'next'}]).turns.some(t=>t.role==='user'&&t.content.some(p=>p.type==='image')));
 });
