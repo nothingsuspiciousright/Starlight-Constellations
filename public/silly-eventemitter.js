@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SillyTavern/SillyTavern, public/lib/eventemitter.js, Git blob 03dd3bd09bbcad054c2a977631b9ff6c377e78a0.
 // https://github.com/SillyTavern/SillyTavern
+// Starlight host hardening: restricted browser storage must not break events.
+function eventTracingEnabled(){try{return globalThis.localStorage?.getItem('eventTracing') === 'true'}catch{return false}}
 /* Polyfill indexOf. */
 var indexOf;
 
@@ -32,7 +34,7 @@ if (typeof Array.prototype.indexOf === 'function') {
  * @param {string[]} autoFireAfterEmit Auto-fire event names
  */
 var EventEmitter = function (autoFireAfterEmit = []) {
-    this.events = {};
+    this.events = Object.create(null);
     this.autoFireLastArgs = new Map();
     this.autoFireAfterEmit = new Set(autoFireAfterEmit);
 };
@@ -132,7 +134,7 @@ EventEmitter.prototype.removeListener = function (event, listener) {
  */
 EventEmitter.prototype.emit = async function (event) {
     let args = [].slice.call(arguments, 1);
-    if (localStorage.getItem('eventTracing') === 'true') {
+    if (eventTracingEnabled()) {
         console.trace('Event emitted: ' + event, args);
     } else {
         console.debug('Event emitted: ' + event);
@@ -162,7 +164,7 @@ EventEmitter.prototype.emit = async function (event) {
 
 EventEmitter.prototype.emitAndWait = function (event) {
     let args = [].slice.call(arguments, 1);
-    if (localStorage.getItem('eventTracing') === 'true') {
+    if (eventTracingEnabled()) {
         console.trace('Event emitted: ' + event, args);
     } else {
         console.debug('Event emitted: ' + event);
