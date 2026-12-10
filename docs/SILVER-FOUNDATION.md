@@ -7,6 +7,7 @@ Experimental integration branch: `experiment/silly-streaming`. Base: `dev/first-
 | Phase | Scope | Status |
 | --- | --- | --- |
 | Silver Nexus | Upstream event bus and generation lifecycle | First browser integration implemented; full integration tests pending |
+| Anima · World Pulse | Restore original live journal and dynamic chapter candidates | First native integration; runtime acceptance pending |
 | Silver Regex | Original regex evaluator with existing worker isolation | Planned |
 | Silver Lore | Original World Info activation engine | Planned |
 | Silver Spectrum | Prompt collections and token-budget architecture | Planned |
@@ -40,3 +41,13 @@ The original DOM events and existing storage, compiler, memory, provider selecti
 `node --test test/nexus.test.js test/silly-streaming.test.js`
 
 The Nexus tests cover upstream listener ordering and priority, startup replay, successful lifecycle ordering, repeated terminal calls, cancellation, failure, and nonstream behavior. The complete Node and browser suites must be run before treating the branch as stable. No claim of arbitrary SillyTavern extension compatibility is made.
+
+## Anima · World Pulse
+
+The original `Recap-Chronicle` modules `anima.mjs`, `aeterna.mjs`, and `core.mjs` are vendored unchanged apart from provenance comments under `lib/world-pulse/`. The adapter projects the selected revision and volume-owned native Evidence records to their original data contract. Source IDs/hashes and exact normalized recap quotations are checked. Hints are advisory and the original ACK mechanism records review, not approval. Reviewed Evidence is not overwritten by a journal annotation.
+
+World Pulse activates with Chronicle and Anima, subject to a shared auto-saved World Pulse switch (defaults on). The original prompt is budgeted with mandatory memory; optional hints are omitted first if the separate memory budget would be exceeded. Previous comments are removed from ordinary assistant history and rendered manuscript text; raw revisions still retain the journal. A regenerate uses the history with its last answer removed, so discarded variants do not contribute state. There is no additional provider request for journal replay or hints.
+
+Limitations of the first integration: original strict recap envelope/placement rules apply, including one completed comment before the recap. The original checkpoint UI and migration of standalone legacy checkpoint exports are not wired yet. Native Evidence candidates are adapted from exact volume-owned records, not the old ledger itself; legacy candidate IDs are not guaranteed to match. Existing destructive storage regexes that rewrite or delete technical blocks may still affect the saved journal. Semantic confirmation of every operation is not guaranteed, and no automatic promotion into audited Evidence is implemented. The initial implementation recomputes from revision rows in the compiler process; long-chat performance remains to be measured. Native prompt inspection includes `memory.worldPulse` diagnostics.
+
+Tests: `node --test test/world-pulse.test.js`. Isolated JS smoke checks covered the original journal replay, dynamic candidate creation, ACK, rollback and stale source exclusion (JSON-only clone shim for the isolate). The actual Node/browser suite and live provider response remain unverified.
