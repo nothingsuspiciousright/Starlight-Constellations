@@ -1,3 +1,4 @@
+import {eventSource,event_types} from './nexus.js';
 import {mountSoundscape} from './soundscape.js';
 import {mountQuickReplies,mountQuickReplyToggle} from './quick-replies.js';
 import {recentMessageLimit,setRecentMessageLimit,refreshHeaderWeather} from './reader.js';
@@ -223,3 +224,5 @@ const orbit=$('orbit-menu'),orbitToggle=$('orbit-toggle');function closeOrbit(){
  }
  document.addEventListener('starlight:empty-story',()=>{const story=currentStory();if(story&&!story.messages&&story.identity?.character)emptyCharacter({id:story.identity.character,name:story.title},story)});
  document.addEventListener('starlight:closed',e=>{switchStory(null);if(e.detail?.character)emptyCharacter(e.detail.character);else showHome()});apply(false);applyAtmosphere();showHome(true);
+// Shell initialization complete; late subscribers receive upstream sticky events.
+void (async()=>{await eventSource.emit(event_types.APP_INITIALIZED);await eventSource.emit(event_types.APP_READY)})();
