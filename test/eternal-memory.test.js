@@ -31,3 +31,47 @@ test('hierarchy does not duplicate overlapping epoch memberships or pretend gaps
 });
 
 test('editing unrelated candidate fields cannot silently rebind stale supporting source',async()=>{const state=emptyMemory();await evidenceAction(state,{type:'evidence-batch',from:1,to:2,items:[item]},refs,read);const c=state.candidates[0];const stale=[{...ref(0),hash:'changed'},...refs.slice(1)];const {support,...edit}=item;await assert.rejects(evidenceAction(state,{...edit,type:'evidence-edit',id:c.id},stale,read));assert.equal(state.candidates[0].support[0].source.hash,ref(0).hash)});
+
+
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {eternalCore,adaptiveRecall,ledgerSnapshot,persistLedgerIndex} from '../lib/eternal-memory.js';
+
+test('Eternal Core classifies protected verified records and unresolved states',()=>{
+ const active=[{id:'s',hidden:true,kind:'genesis',category:'event'},{id:'w',kind:'genesis',scope:'current',category:'world'},{id:'a',kind:'anima',scope:'current'},{id:'u',kind:'genesis',uncertainty:'unknown'},{id:'e',kind:'genesis',category:'event'}];
+ const core=eternalCore(active,[{id:'unknown'},{id:'a'}]);
+ assert.deepEqual([...core.ids],['s','w','a','u','unknown']);
+ assert.deepEqual(core.counts,{restricted:1,world:1,continuity:1,uncertain:1,unknown:1});
+});
+
+test('Adaptive Budget maximizes recall relevance within exact slack and count',()=>{
+ const c=[{cost:9,score:9},{cost:5,score:7},{cost:4,score:6},{cost:100,score:999}];
+ assert.deepEqual(adaptiveRecall(c,{budget:9,max:2}).indices,[1,2]);
+ assert.deepEqual(adaptiveRecall(c,{budget:9,max:1}).indices,[0]);
+ assert.deepEqual(adaptiveRecall(c,{budget:0,max:3}).indices,[]);
+ assert.deepEqual(adaptiveRecall(c,{budget:9,max:0}).indices,[]);
+ const r=adaptiveRecall(c,{budget:8,max:2});assert(r.cost<=8);assert.deepEqual(r.indices,[1]);
+ assert.deepEqual(adaptiveRecall([{cost:4,score:2},{cost:3,score:2}],{budget:4,max:1}).indices,[1]);
+});
+
+test('Astral Ledger index is local, source-bound, checksummed and contains no raw secret text',t=>{
+ const root=mkdtempSync(join(tmpdir(),'astral-ledger-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const storage={root,story:'a'.repeat(32)};
+ const f={id:'secret',kind:'genesis',scope:'current',hidden:true,text:'Private assertion here',quote:'Private original here',source:{id:'row',hash:'hash'},permissionProof:[{name:'Private name here',quote:'Private permission here',source:{id:'row',hash:'hash'}}]};
+ const state={facts:[f],candidates:[],evidenceQuarantine:[],evidenceAuditLog:[{id:f.id,status:'approved',reason:'Private reason here'}]};
+ const projection={active:[f],historical:[],conflicts:[]};
+ const snapshot=ledgerSnapshot(state,[f],projection);
+ assert.equal(snapshot.facts[0].status,'active');
+ assert.equal(persistLedgerIndex(snapshot,storage).state,'updated');
+ assert.equal(persistLedgerIndex(snapshot,storage).state,'current');
+ const path=join(root,'astral-index',storage.story,'ledger.json'),raw=readFileSync(path,'utf8');
+ assert.doesNotMatch(raw,/Private (assertion|original|name|permission|reason) here/);
+ assert.equal(JSON.parse(raw).snapshot.facts[0].source.source.id,'row');
+ writeFileSync(path,'{}');
+ assert.equal(persistLedgerIndex(snapshot,storage).state,'updated');
+ const next=ledgerSnapshot({...state,facts:[]},[],{active:[],historical:[],conflicts:[]});
+ assert.equal(persistLedgerIndex(next,storage).state,'updated');
+ assert.equal(JSON.parse(readFileSync(path,'utf8')).snapshot.facts.length,0);
+ assert.equal(persistLedgerIndex(snapshot,{root,story:'../bad'}).state,'not-configured');
+});
