@@ -4,7 +4,7 @@ import {replyRequest,bindQuickReplies,quickRepliesEnabled} from './quick-replies
 import {runInteractiveScript} from './stscript-dialog.js';
 import {cognitiveEnabled} from './cognitive-tools.js';
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait,macroDisplayedIndex} from './reader.js';
-import {streamCut} from './reader-core.js';
+import {getEventSourceStream,power_user,Stopwatch} from './silly-streaming.js';
 import {armChime,playChime} from './atmosphere.js';
 import {switchMagic,prepareMagic,finishMagic} from './narrative-magic.js';
 import {luminanceRequest,mountLuminance} from './luminance.js';
@@ -339,9 +339,13 @@ async function generate(mode,clearCommand=false,swipe=false){
  if(!beginLive(mode,value,config.model)){commandStatus('История ещё не готова к генерации.');return}
  armChime();const magic=prepareMagic(a,mode);
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
- let saved=null,partial='',shown=0,model=config.model,pendingFrame=0,vaultId=null,runAfterAnswer=false;failedVault=null;
+ let saved=null,partial='',model=config.model,vaultId=null,runAfterAnswer=false;failedVault=null;
  const reducedMotion=()=>document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
- const paint=()=>{pendingFrame=0;if(!valid())return;shown=streamCut(partial,shown,reducedMotion());updateLive(partial.slice(0,shown),model);if(shown<partial.length)pendingFrame=setTimeout(paint,42)};
+ power_user.smooth_streaming=config.stream!==false&&!reducedMotion()&&new URLSearchParams(location.search).get('silly-smooth')==='1';
+ // Original SillyTavern StreamingProcessor cadence (30 FPS by default).
+ const sw=new Stopwatch(1000/power_user.streaming_fps),started=performance.now();
+ let firstDelta=null,lastDelta=null,deltaCount=0;
+ const paint=()=>{if(valid())updateLive(partial,model)};
  const valid=()=>active?.id===a.id&&serial===ticket;
  let recoveryTicket=ticket;
  async function recoverSaved(){
@@ -350,10 +354,21 @@ async function generate(mode,clearCommand=false,swipe=false){
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
-  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,cognitiveTools:!a.assistant&&cognitiveEnabled(a.id),magic,macroRuntime:macroRuntime(),allowMedia:config.media&&count>0})});
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1','Accept':'text/event-stream'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,cognitiveTools:!a.assistant&&cognitiveEnabled(a.id),magic,macroRuntime:macroRuntime(),allowMedia:config.media&&count>0})});
   if(!response.ok||!response.body){let detail='';try{const v=await response.json();if(typeof v.error==='string')detail=v.error.slice(0,600)}catch{}throw Error('Локальный HTTP '+response.status+(detail?' · '+detail:''))}
-  const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
-  const event=line=>{
+  // Older local callers and browser fixtures may still return NDJSON.
+  // Production uses SSE directly, with the original upstream transform.
+  let wire=response.body;
+  if(!response.headers.get('content-type')?.includes('text/event-stream')){
+   const encoder=new TextEncoder();let buffer='';
+   wire=wire.pipeThrough(new TextDecoderStream()).pipeThrough(new TransformStream({
+    transform(chunk,c){buffer+=chunk;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);if(line.trim())c.enqueue(encoder.encode('data: '+line+'\n\n'))}},
+    flush(c){if(buffer.trim())c.enqueue(encoder.encode('data: '+buffer+'\n\n'))}
+   }));
+  }
+  const eventStream=getEventSourceStream();
+  const reader=wire.pipeThrough(eventStream).getReader();
+  const event=async line=>{
    const e=JSON.parse(line);
    if(e.type==='error'){const err=Error(e.message);err.recoverable=e.recoverable===true;throw err}
    if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;return}
@@ -362,22 +377,30 @@ async function generate(mode,clearCommand=false,swipe=false){
    if(e.type==='vault-warning')commandStatus('Recovery Vault: не удалось записать контрольную точку. Скопируй текст перед закрытием.');
    if(e.type==='request'&&e.model)model=e.model;
    if(e.type==='cognitive-tool')commandStatus('✧ Cognitive Tools · '+e.name);
-   if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,42)}
+   if(e.type==='delta'){
+    const text=e.choices?.[0]?.delta?.content??e.text;
+    if(typeof text!=='string'||!text)return;
+    partial+=text;lastDelta=performance.now();deltaCount++;
+    if(firstDelta===null){firstDelta=lastDelta;if(config.stream!==false)paint()}
+    else if(config.stream!==false)await sw.tick(paint);
+   }
   };
-  try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+  try{for(;;){const {done,value}=await reader.read();if(done)break;if(value.data==='[DONE]')break;await event(value.data)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved){const err=Error('Поток завершился без подтверждения сохранения.');err.recoverable=true;throw err}
   finishMagic(a,mode,value,partial,magic);
-  if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&!reducedMotion()&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
+  // No synthetic tail: show the actual accumulated text and adopt saved revision.
+  paint();
+  console.info('[Starlight · Silly stream]',{stream:config.stream!==false,smooth:power_user.smooth_streaming,deltaCount,firstDeltaMs:firstDelta===null?null:Math.round(firstDelta-started),deltaSpanMs:firstDelta===null?null:Math.round(lastDelta-firstDelta)});
   if(valid()){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    const restored=await recoverSaved();if(restored&&active?.id===a.id&&!controller.signal.aborted){playChime();runAfterAnswer=true;}else if(!restored)warnSaved();if(saved.globalVariableWarning)commandStatus('Ответ сохранён, но глобальные переменные не записаны: конфликт ревизии или ошибка хранилища.');
   }
- }catch(e){if(valid()){if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;if(saved){
+ }catch(e){if(valid()){if(saved){
    // The server has committed this turn. Never present it as an unsaved retry.
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    if(!await recoverSaved())warnSaved();
   }else {if(vaultId)failedVault={id:vaultId,story:a.id,revision:a.revision,mode,draft:mode==='send'?value:''};updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}}
- finally{if(pendingFrame)clearTimeout(pendingFrame);generation=null;busy=false;sync();observeStory(currentStory(),true);void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200);if(runAfterAnswer&&active?.id===a.id&&active.revision===saved?.revision&&quickRepliesEnabled())void runStoryScript('',{automation:'after-answer'})}
+ finally{generation=null;busy=false;sync();observeStory(currentStory(),true);void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200);if(runAfterAnswer&&active?.id===a.id&&active.revision===saved?.revision&&quickRepliesEnabled())void runStoryScript('',{automation:'after-answer'})}
 }
 async function waitReader(expected){
  if(active?.id!==expected)return false;
