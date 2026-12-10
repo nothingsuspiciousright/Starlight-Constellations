@@ -21,11 +21,11 @@ test('bridge maps standard request fields without arbitrary overrides',()=>{
  assert.throws(()=>upstreamRequest('https://example.invalid/v1/chat/completions',{headers:{},body:JSON.stringify({messages:[],model:'mock',custom_include_body:'unexpected'})}),/cannot preserve request field/);
 });
 test('original router reaches a mock provider, returns streaming and JSON, preserves refusals', {skip:!installed,timeout:180000},async t=>{
- const seen=[];
+ const seen=[],captures=[];
  let refusal=false;
  const provider=createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;
-  const payload=JSON.parse(raw);seen.push({path:req.url,authorization:req.headers.authorization,payload});
+  const payload=JSON.parse(raw);seen.push({path:req.url,authorization:req.headers.authorization,payload,raw});
   if(payload.stream){
    res.writeHead(200,{'Content-Type':'text/event-stream'});
    res.end('data: '+JSON.stringify({choices:[refusal?{delta:{refusal:'declined'},finish_reason:'content_filter'}:{delta:{content:'Hello from mock'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n');
@@ -34,7 +34,7 @@ test('original router reaches a mock provider, returns streaming and JSON, prese
  await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
  t.after(()=>new Promise(resolve=>provider.close(resolve)));
  const base={endpoint:'http://127.0.0.1:'+provider.address().port+'/v1',model:'mock',key:'fixture-secret',stream:true,usage:true};
- const run=stream=>requestCompletion(connection({...base,stream}),[{role:'user',content:'Hello'}],80,new AbortController().signal,()=>{},sillyUpstreamFetch);
+ const run=stream=>requestCompletion(connection({...base,stream}),[{role:'user',content:'Hello'}],80,new AbortController().signal,()=>{},(url,options)=>sillyUpstreamFetch(url,options,{onWire:body=>captures.push(body)}));
  assert.equal((await run(true)).text,'Hello from mock');
  assert.equal(seen[0].path,'/v1/chat/completions');
  assert.equal(seen[0].authorization,'Bearer fixture-secret');
@@ -43,6 +43,8 @@ test('original router reaches a mock provider, returns streaming and JSON, prese
  assert.equal((await run(false)).text,'Hello from mock');
  refusal=true;await assert.rejects(run(true),/structured refusal|content_filter/);
  assert.equal(seen.length,3);
+ assert.deepEqual(captures,seen.map(s=>s.raw));
+ assert(captures.every(s=>!s.includes('fixture-secret')));
  const hash=execFileSync('git',['-C','vendor/sillytavern','hash-object','src/endpoints/backends/chat-completions.js'],{encoding:'utf8'}).trim();
  assert.equal(hash,'22b0f92ecdfc8a72efc04f5cec5c87b78ee70e99');
 });
