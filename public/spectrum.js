@@ -231,6 +231,7 @@ export function mountSpectrum(parent){
  }
  function showResult(v,host){
   host.replaceChildren();const b=v.budget;host.append(el('h3','',v.blocked?'⚠ Требуется проверка':'✧ Снимок собран'),el('p','panel-note','≈ '+b.estimated+' / '+b.available+' токенов · резерв '+b.output+' · история '+b.kept+' · исключено '+b.dropped),el('p','panel-note',(b.method??'Оценка')+' · Отправлено провайдеру: нет.'));
+  if(b.engine==='silver-spectrum')host.append(el('p','panel-note','Silver Spectrum · Original ChatCompletion collections · остаток '+b.remaining+' токенов'));
   if(v.macroEngine)host.append(el('p','panel-note','Macro Engine · '+(v.macroEngine==='silly-original'?'SillyTavern original · Chevrotain + CST Walker':'Spectrum portable · '+(v.macroParser??'portable'))));
   if(v.macroEngineStatus==='portable-missing-dependencies'||v.macroEngineStatus==='portable-startup-check-failed')host.append(el('p','panel-note','Оригинальный движок не прошёл автоматическую проверку. Используется Spectrum: '+(v.macroEngineStatus==='portable-missing-dependencies'?'не установлены зависимости.':'ошибка инициализации.')));
   for(const w of v.warnings)host.append(el('p','library-error',w));
