@@ -1,4 +1,3 @@
-import {generationEvents} from './generation-stream.js';
 import {hasPendingIdentityEdits,flushIdentityEdits} from './identity-autosave.js';
 import {parseCommand,findReply} from './command-core.js';
 import {replyRequest,bindQuickReplies,quickRepliesEnabled} from './quick-replies.js';
@@ -348,9 +347,11 @@ async function generate(mode,clearCommand=false,swipe=false){
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
-  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','Accept':'text/event-stream','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,magic,allowMedia:config.media&&count>0})});
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,magic,allowMedia:config.media&&count>0})});
   if(!response.ok||!response.body){let detail='';try{const v=await response.json();if(typeof v.error==='string')detail=v.error.slice(0,600)}catch{}throw Error('Локальный HTTP '+response.status+(detail?' · '+detail:''))}
-  const event=e=>{
+  const reader=response.body.getReader(),decoder=new TextDecoder();let buf='';
+  const event=line=>{
+   const e=JSON.parse(line);
    if(e.type==='error'){const err=Error(e.message);err.recoverable=e.recoverable===true;throw err}
    if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;return}
    if(!valid())return;
@@ -359,7 +360,7 @@ async function generate(mode,clearCommand=false,swipe=false){
    if(e.type==='request'&&e.model)model=e.model;
    if(e.type==='delta'){partial+=e.text;if(!pendingFrame)pendingFrame=setTimeout(paint,42)}
   };
-  for await(const e of generationEvents(response.body,response.headers.get('content-type')??''))event(e);
+  try{for(;;){const {done,value}=await reader.read();buf+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(line)event(line)}if(done){if(buf.trim())event(buf);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved){const err=Error('Поток завершился без подтверждения сохранения.');err.recoverable=true;throw err}
   finishMagic(a,mode,value,partial,magic);
   if(pendingFrame)clearTimeout(pendingFrame);pendingFrame=0;const until=performance.now()+360;while(valid()&&!controller.signal.aborted&&!reducedMotion()&&shown<partial.length&&performance.now()<until){shown=streamCut(partial,shown);updateLive(partial.slice(0,shown),model);await new Promise(r=>setTimeout(r,42))}if(valid())updateLive(partial,model);
