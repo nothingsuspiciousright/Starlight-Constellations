@@ -1,3 +1,4 @@
+import {encodeGenerationEvent} from './public/generation-stream.js';
 import {createQuickReplyStore} from './lib/quick-reply-store.js';
 import {createBackupManager} from './lib/backup-manager.js';
 import {scanMigration} from './lib/migration-scan.js';
@@ -318,6 +319,7 @@ const server=createServer(async(req,res)=>{
     }
     if(url.pathname==='/api/generate'||url.pathname==='/api/observatory/preview-swipe'){
      const controller=new AbortController();
+     const localSse=req.headers.accept==='text/event-stream';
      try{
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['x-starlight-import']!=='1'||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>2*1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
@@ -327,10 +329,10 @@ const server=createServer(async(req,res)=>{
        json(res,200,await generate.previewSwipe(body));return;
       }
       res.on('close',()=>controller.abort());
-      res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
-      const emit=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')};
+      res.writeHead(200,{'Content-Type':localSse?'text/event-stream; charset=utf-8':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.flushHeaders();
+      const emit=event=>{if(!res.destroyed&&!res.writableEnded)res.write(encodeGenerationEvent(event,localSse))};
       await generate({...body,connection:await credentials.resolve(body.connection)},controller.signal,emit);res.end();
-     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped':'Generation failed';const recoverable=e?.vaultRecoverable===true||recoverableInterruption(e,controller.signal);if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message,recoverable})+'\n');res.end()}}
+     }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped':'Generation failed';const recoverable=e?.vaultRecoverable===true||recoverableInterruption(e,controller.signal);if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(encodeGenerationEvent({type:'error',message,recoverable},localSse));res.end()}}
      return;
     }
     if(url.pathname==='/api/quick-replies'){
