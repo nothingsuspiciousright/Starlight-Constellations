@@ -1,3 +1,4 @@
+import {cardCompatibility} from './lib/card-compatibility.js';
 import {createQuickReplyStore} from './lib/quick-reply-store.js';
 import {createBackupManager} from './lib/backup-manager.js';
 import {scanMigration} from './lib/migration-scan.js';
@@ -404,6 +405,7 @@ const server=createServer(async(req,res)=>{
         result.storyWarnings=data.warnings;
        }
        json(res,200,result);return}
+      if(req.method==='GET'&&valid&&p.length===5&&p[4]==='compatibility'){const record=await identity.get(id);if(record.kind!=='character')throw new LibraryError('Character card required',400);json(res,200,{revision:record.revision,...cardCompatibility(record.payload)});return}
       if(req.method==='GET'&&valid&&p.length===4){json(res,200,await identity.get(id));return}
       if(req.method==='GET'&&p.length===5&&id==='asset'){
        const a=await identity.asset(p[4]);res.writeHead(200,{'Content-Type':a.type,'Content-Length':a.bytes.length,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':'private, max-age=86400'});res.end(a.bytes);return
