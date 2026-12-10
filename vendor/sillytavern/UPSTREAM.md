@@ -23,3 +23,7 @@ The source file is retained verbatim under its original license. Its upstream im
 ## Advisory runtime integration
 
 The exact upstream `TavernCardValidator.js` is now imported by `lib/card-compatibility.js`. `GET /api/identity/:id/compatibility` checks the saved character card; the character editor provides a manual check. The adapter and UI are Starlight-specific and not upstream copies. Existing save/import validation and generation remain unchanged. The validator is advisory, not an import gate. Four adapter cases passed an isolated JavaScript execution; the full Node and browser test suites have not been run.
+
+## Express host integration
+
+Reference: SillyTavern `src/server-main.js` (blob `bcf5bed8d6248af1db5ed0d59796e2c284bde95b`) and `src/server-startup.js` (blob `4bfc843b86ef76102889a4d931204f8ed04e3b61`). Express uses the same upstream package range `^4.21.0`. `lib/express-server.js` is a Starlight-specific adapter, not a verbatim upstream module. The original Starlight request handler is mounted on the root Express application, and HTTP server creation now uses `http.createServer(app)`. No body parser, authentication replacement, or provider transport change was introduced. Existing same-origin checks and byte limits remain in the handler. This is host-layer integration, not full SillyTavern architecture parity. Installation and runtime testing require network access to install dependencies; the development environment could not resolve github.com and Express was unavailable. The new Node test suite is committed but has not been executed.
