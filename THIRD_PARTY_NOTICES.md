@@ -12,3 +12,5 @@ Starlight Constellations' original project code is licensed under GNU AGPL versi
 This is a starting notice register, not a completed third-party rights audit. Verify the license and provenance of each imported component before distribution, and preserve required notices and corresponding source under the applicable licenses.
 
 The original macro engine is now included at [lib/vendor/silly-macros/](lib/vendor/silly-macros/). See its UPSTREAM.md and LICENSE for the pinned revision, adaptations and upstream authorship.
+
+- **STscript**: original slash-command parser and execution classes, adapted from SillyTavern under AGPLv3. See [upstream and modification notices](lib/vendor/silly-stscript/UPSTREAM.md).
