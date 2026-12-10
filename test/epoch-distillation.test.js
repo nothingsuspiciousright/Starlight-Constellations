@@ -81,3 +81,16 @@ test('protected partition handles Braille headings without rewriting source byte
  assert.equal(epochProtection('HIDDEN: only Noah knows'),null);
  assert.equal(epochProtection('HIDDEN: ambiguous\n\n'+raw),null);
 });
+
+test('living archive moves only older applied epochs to cold storage and restores on disable',async()=>{
+ const s=state();s.recent=1;s.volumes=[v(0,long),v(1,long),v(2,long),v(3,long)];s.epochs=[{id:'e',title:'Early',volumes:['v0','v1']},{id:'e2',title:'Late',volumes:['v2','v3']}];
+ const rs=[row(0,long),row(1,long),row(2,long),row(3,long),row(4,'caliper')],refs=rs.map(r=>r._memoryRef);
+ for(const e of s.epochs){const p=epochSnapshot(s,e.id),text='The quartz caliper was found. '+('A verified historical detail. '.repeat(20));await stableAction(s,{type:'stable-epoch-draft',epoch:e.id,signature:p.signature,text},refs,async()=>null);await stableAction(s,{type:'stable-epoch-approve',epoch:e.id,signature:p.signature,text,reviewed:true},refs,async()=>null)}
+ const base=projectMemory(s,rs,'','quartz caliper');
+ s.stableConfig={enabled:false,living:true,recallBudget:4000,maxRecall:3};
+ const living=projectMemory(s,rs,'','quartz caliper');
+ assert.equal(living.stable.living.coldEpochs,1);assert.equal(living.stable.living.hotEpochs,1);assert(living.stable.living.saved>0);
+ assert.equal(living.covered.length,4);assert(living.blocks.some(b=>b.content.startsWith('[COLD EPOCH')));assert(living.tokens<base.tokens);
+ assert.equal(s.volumes.length,4);assert(s.epochs.every(e=>e.distillation?.text));
+ s.stableConfig.living=false;assert.equal(projectMemory(s,rs,'','quartz caliper').tokens,base.tokens);
+});

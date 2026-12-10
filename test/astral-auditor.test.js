@@ -115,3 +115,13 @@ test('restricted public verdict is quarantined; exact public substring can be re
  let q=await memoryAction(s,{type:'evidence-audit',items:[{...base,privacy:'restricted'}]},refs,read);assert.equal(q.facts.length,0);
  q=await memoryAction(s,{type:'evidence-audit',items:[{...base,privacy:'redacted',replacement:'A blue lantern was found'}]},refs,read);assert.equal(q.facts[0].text,'A blue lantern was found');
 });
+
+test('later Anima state proof must be primary prose and reanchors the evidence bundle',async()=>{
+ const {advanceAnimaSource}=await import('../lib/evidence-core.js');
+ const refs=[{id:'a',hash:'1'},{id:'b',hash:'2'}],rows=[{mes:'<ru>Ring in basket.</ru>'},{mes:'<ru>Ring in drawer.</ru><en>Ring sold.</en>'}],read=async r=>rows[refs.indexOf(r)];
+ const c={kind:'anima',scope:'current',hidden:false,slot:'object:ring',message:1,source:refs[0],quote:'Ring in basket.',text:'Ring in basket.'},approved={...c,text:'Ring in drawer.'};
+ const next=await advanceAnimaSource(c,approved,{replacement:approved.text,stateProof:{message:2,quote:'Ring in drawer.'}},refs,read);
+ assert.equal(next.message,2);assert.equal(next.source.id,'b');assert.equal(next.support[0].source.id,'a');
+ assert.equal(await advanceAnimaSource(c,approved,{replacement:approved.text,stateProof:{message:2,quote:'Ring sold.'}},refs,read),null);
+ assert.equal(await advanceAnimaSource(c,approved,{replacement:approved.text,stateProof:{message:1,quote:c.quote}},refs,read),null);
+});
