@@ -271,7 +271,7 @@ const server=createServer(async(req,res)=>{
      const controller=new AbortController();let timer;
      try{
       if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
-      if(req.method==='GET'){json(res,200,await service.status(url.searchParams.get('story')));return}
+      if(req.method==='GET'){const story=url.searchParams.get('story'),value=await service.status(story);json(res,200,isChronicle?{...value,evidence:extractEvidence.status(story)}:value);return}
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>1024*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}

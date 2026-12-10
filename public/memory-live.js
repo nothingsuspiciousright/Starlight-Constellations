@@ -30,11 +30,11 @@ export function createMemoryLive(){
  }
  function begin(key,initial='',reset=false){
   if(reset)streams={};
-  streams[key]=initial;selected=active=key;started=true;phase=labels[key]+' · '+(initial?'продолжение':'подготовка запроса');root.open=true;render(true);
+  foot.textContent='Текст поступает от модели. Кандидаты и решения до сохранения предварительные.';streams[key]=initial;selected=active=key;started=true;phase=labels[key]+' · '+(initial?'продолжение':'подготовка запроса');root.open=true;render(true);
  }
  function stage(key,state,characters=0){
   if(active!==key){begin(key)}
-  phase=labels[key]+' · '+({preparing:'подготовка источников',waiting:'ожидание первого символа',receiving:'получено '+characters.toLocaleString('ru-RU')+' символов',saving:'проверка и сохранение'}[state]??state);render();
+  phase=memoryProgressText(key,state,characters);render();
  }
  function text(key,value){
   if(!started)begin(key);
@@ -42,8 +42,8 @@ export function createMemoryLive(){
    const split=splitLiveVolume(value);streams.chronicle=split.chronicle;
    if(split.candidates!==null){streams.candidates=split.candidates;if(active!=='candidates'){active=selected='candidates';root.open=true}}
    const k=split.candidates===null?'chronicle':'candidates';
-   phase=labels[k]+' · получено '+streams[k].length.toLocaleString('ru-RU')+' символов';
-  }else{streams[key]=value;phase=labels[key]+' · получено '+value.length.toLocaleString('ru-RU')+' символов'}
+   phase=memoryProgressText(k,'receiving',streams[k].length);
+  }else{streams[key]=value;phase=memoryProgressText(key,'receiving',value.length)}
   render();
  }
  function restore(job){
@@ -52,6 +52,18 @@ export function createMemoryLive(){
   active=null;
   phase=(job.status==='interrupted'?'Прервано':'Сохранённый checkpoint')+' · '+(job.text?.length??0).toLocaleString('ru-RU')+' символов';render();
  }
- function finish(message){if(!started)return;active=null;phase=message;render()}
+ function finish(message){if(!started)return;active=null;phase=message;foot.textContent='Последний полученный текст. Итог сохранения указан в карточке памяти.';render()}
  return {root,begin,stage,text,restore,finish};
+}
+
+export function memoryOperationStatus({operation=null,busy=false,remote=null,stored='',outcome=null}={}){
+ if(operation&&busy)return {state:'running',text:operation.stopping?'Остановка запроса · проверяем сохранение…':'В процессе · '+operation.text};
+ if(remote?.busy)return {state:'running',text:'В процессе · '+(remote.text||'память обновляется на сервере')};
+ if(busy)return {state:'running',text:'В процессе · обновление состояния памяти…'};
+ if(outcome?.state==='error'||outcome?.state==='stopped')return {state:outcome.state,text:outcome.text+' · '+stored};
+ return {state:'idle',text:stored};
+}
+export function memoryProgressText(stage,state,characters=0){
+ const label=stage==='audit'?'Аудит':stage==='candidates'?'Извлечение кандидатов':stage==='epoch'?'Эпоха':'Сжатие тома';
+ return label+' · '+({preparing:'подготовка источников',waiting:'ожидание первого символа',receiving:characters>0?'получено '+characters.toLocaleString('ru-RU')+' символов':'ожидание первого символа',saving:'проверка и сохранение результата'}[state]??state);
 }
