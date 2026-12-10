@@ -6,3 +6,6 @@ Adds fixed recap recognition reason codes (no recognizable envelope, unpaired or
 
 ## Version 3
 For eligible recap envelopes, reports a bounded lexical markup shape before and after the existing fold recognition. Only fixed tag categories, counts, first/last category sequences, balance counters and booleans are exported. Unknown tags become `other`; no attributes, tag source or prose are exported. Bodies over 131072 UTF-16 units are skipped by the diagnostic only. This is not an HTML validator. No change to recap acceptance, history allocation, transport or provider requests. Adds neutral structural, local token-counter and fragmented SSE parser regression tests. Macro tracing and live transport tracing remain separate future work.
+
+## Source integrity audit
+Run `node scripts/audit-recap-source.mjs SILLY.jsonl STARLIGHT.jsonl` on local exports. Reports lexical markup categories and whether paired records have identical active text. Positional pairing is enabled only if recognized record counts and roles agree, and is not proof of alignment. The quote-aware scanner is a diagnostic heuristic, not a DOM parser; it distinguishes opening tags before the envelope, quoted angle brackets, and unparsed prefixes. No text, attributes, hashes, or paths are exported. No parser or generation behavior changes.
