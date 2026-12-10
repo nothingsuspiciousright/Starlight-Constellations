@@ -1,4 +1,4 @@
-name: SillyTavern upstream transport
+name: Silver Foundation integration
 on:
   push:
     branches: [experiment/silly-streaming]
@@ -6,7 +6,7 @@ on:
 jobs:
   upstream:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,4 +17,10 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
       - run: npm ci --prefix vendor/sillytavern --omit=dev --ignore-scripts --no-audit --no-fund
       - run: node --check lib/silly-upstream.js && node --check lib/silly-upstream-worker.js
-      - run: node --test test/silly-upstream.test.js test/generation.test.js test/silver-gateway.test.js
+      - name: Verify pinned original router is installed
+        run: test -f vendor/sillytavern/src/endpoints/backends/chat-completions.js && test -f vendor/sillytavern/node_modules/express/package.json
+      - name: Silver Foundation focused integration
+        run: node --test test/silly-upstream.test.js test/generation.test.js test/silver-gateway.test.js test/silver-lore.test.js test/silver-regex.test.js test/silver-spectrum.test.js test/silly-streaming.test.js test/nexus.test.js test/silver-constellations.test.js
+      - name: Full regression suite
+        if: always()
+        run: npm test

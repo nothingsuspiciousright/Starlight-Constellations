@@ -37,7 +37,10 @@ test('sticky, cooldown and delay are scoped to book and clock; preview is immuta
  const b=entry(1,'moon','lore A',{sticky:3,cooldown:3,group:'scene'});
  const first=run([book('a',[a])],['moon'],{loreClock:1});
  const saved=effects(first);const copy=JSON.stringify(saved);
+ assert.equal(saved.length,1);
  assert.equal(saved.some(x=>x.phase==='sticky'&&x.end===4),true);
+ const legacy=[...saved,{...saved[0],phase:'cooldown',end:4}];
+ assert.deepEqual(effects(run([book('a',[a])],['nothing'],{loreClock:2,loreEffects:legacy})).map(x=>x.phase),['sticky']);
  const sticky=run([book('a',[a]),book('b',[b])],['nothing'],{loreClock:2,loreEffects:saved});
  assert.deepEqual(ids(sticky),['lore:a:1']);
  assert.equal(JSON.stringify(saved),copy);
