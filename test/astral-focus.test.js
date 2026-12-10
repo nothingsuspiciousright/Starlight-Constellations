@@ -71,3 +71,47 @@ test('two unique participants recall a relationship without guessing from one na
  const ambiguous=buildAstralFocus(rows,'Raven and Morgan.',{facts,entities:[...entities,{...entities[0],id:'r2',ru:'Другой'}]});
  assert.equal(ambiguous.diagnostics.factHints,0);
 });
+
+
+test('Anticipatory Recall uses explicit narrative calendar and active public obligation only',()=>{
+ const rows=[
+  row('a','Raven promised to deliver the sapphire pendant on September 8.'),
+  row('now','<mobile_header location="Library" date="Сб, 6 | Сен 1890"/><ru>Raven waited quietly.</ru>')
+ ];
+ const entities=[{id:'r',en:'Raven',ru:'Рейвен',source:{id:'a',hash:'a-hash'},quote:'Raven'}];
+ const f=fact('promise','a','Raven promised to deliver','Raven promised to deliver the sapphire pendant.',{kind:'anima',category:'obligation',slot:'obligation:pendant',due:'1890-09-08'});
+ const focus=buildAstralFocus(rows,'Raven.',{facts:[f],entities});
+ assert.equal(focus.diagnostics.anticipatedHints,1);assert.match(focus.query,/sapphire pendant/);
+ for(const changed of [{due:'1890-09-09'},{due:'1890-09-05'},{due:'tomorrow'},{due:'1890-09-31'},{hidden:true},{historyOnly:true,lifecycle:'fulfilled'},{source:{id:'a',hash:'bad'}},{scope:'alternate'}]){
+  const result=buildAstralFocus(rows,'Raven.',{facts:[{...f,...changed}],entities});
+  assert.equal(result.diagnostics.anticipatedHints,0,JSON.stringify(changed));
+ }
+ const noDate=[rows[0],row('now','<mobile_header location="Library"/><ru>Raven waited quietly.</ru>')];
+ assert.equal(buildAstralFocus(noDate,'Raven.',{facts:[f],entities}).diagnostics.anticipatedHints,0);
+ const closed=fact('closed','now','Raven waited quietly.','Raven waited quietly.',{kind:'anima',category:'obligation',slot:f.slot,historyOnly:true,lifecycle:'fulfilled'});
+ assert.equal(buildAstralFocus(rows,'Raven.',{facts:[f,closed],entities}).diagnostics.anticipatedHints,0);
+});
+
+test('Memory Inertia keeps only a source-verified cue across an adjacent same-day scene',()=>{
+ const old=row('a','<mobile_header location="Workshop" date="1890-09-06"/><ru>Raven received a sapphire pendant.</ru>');
+ const prior=row('b','<mobile_header location="Garden" date="1890-09-06"/><ru>Raven examined the sapphire pendant.</ru>');
+ const current=row('now','<mobile_header location="Library" date="1890-09-06"/><ru>Raven waited quietly.</ru>');
+ const entities=[{id:'r',en:'Raven',ru:'Рейвен',source:{id:'a',hash:'a-hash'},quote:'Raven'}];
+ const f=fact('gift','a','Raven received a sapphire pendant.','Raven received a sapphire pendant.');
+ const memory={facts:[f],entities};
+ const focus=buildAstralFocus([old,prior,current],'Raven.',memory);
+ assert.equal(focus.diagnostics.inertiaHints,1);assert.match(focus.query,/received a sapphire pendant/);
+ for(const replacement of [
+  row('now','<mobile_header location="Library" date="1890-09-07"/><ru>Raven waited quietly.</ru>'),
+  row('now','<mobile_header location="Library" date="1890-09-06"/><ru>\n[FLASHBACK: Earlier]\nRaven waited quietly.</ru>'),
+  row('now','<mobile_header location="Library" date="1890-09-06"/><ru>Morgan waited quietly.</ru>'),
+  row('now','<mobile_header location="Library"/><ru>Raven waited quietly.</ru>')
+ ]){
+  assert.equal(buildAstralFocus([old,prior,replacement],'',{facts:[f],entities}).diagnostics.inertiaHints,0,replacement.mes);
+ }
+ assert.equal(buildAstralFocus([old,prior,current],'Raven.',{facts:[{...f,hidden:true}],entities}).diagnostics.inertiaHints,0);
+ assert.equal(buildAstralFocus([old,prior,current],'Raven.',{facts:[{...f,source:{id:'a',hash:'bad'}}],entities}).diagnostics.inertiaHints,0);
+ const later=Array.from({length:9},(_,i)=>row('later'+i,'<mobile_header location="Library" date="1890-09-06"/><ru>Raven waited quietly.</ru>'));
+ assert.equal(buildAstralFocus([old,prior,current,...later],'Raven.',memory).diagnostics.inertiaHints,0);
+ assert(focus.query.length<=3000);assert(focus.diagnostics.factHints<=3);
+});
