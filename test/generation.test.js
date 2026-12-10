@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {Readable} from 'node:stream';
 import {connection,auxiliaryConnection,requestCompletion,createGeneration} from '../lib/generation.js';
 import {createLibrary} from '../lib/library-store.js';
 import {createNarrative} from '../lib/narrative-store.js';
@@ -27,7 +28,7 @@ test('nonstream response, incomplete SSE, error and filter handling',async()=>{
  await assert.rejects(run(config,async()=>new Response('private response body',{status:503})),/HTTP 503/);
  await assert.rejects(run(config,async()=>streamResponse([event({choices:[{delta:{content:'partial'},finish_reason:'content_filter'}]}),'data: [DONE]\n\n'])),/content_filter/);
 });
-async function setup(t){const root=await mkdtemp(join(tmpdir(),'starlight-generation-'));t.after(()=>rm(root,{recursive:true,force:true}));const id=createIdentity(root),n=createNarrative(root,createLibrary(root),id),s=createSpectrum(root,n,id);const story=await n.create({title:'Mock',text:'Opening'});return {id,n,s,story}}
+async function setup(t){const root=await mkdtemp(join(tmpdir(),'starlight-generation-'));t.after(()=>rm(root,{recursive:true,force:true}));const id=createIdentity(root),lib=createLibrary(root),n=createNarrative(root,lib,id),s=createSpectrum(root,n,id);const story=await n.create({title:'Mock',text:'Opening'});return {id,n,s,story,lib}}
 async function history(n,story){let text='';for await(const line of n.exportRows(story.id,story.revision))text+=line;return text.trim().split('\n').map(JSON.parse)}
 test('atomic send, regenerate and continue preserve old swipes and revision',async t=>{
  const {id,n,s,story}=await setup(t);let outgoing;
@@ -452,4 +453,34 @@ test('swipe trigger leaves explicit opening overrides, manual regeneration and n
  const current=await preview({});
  assert.equal(current.utilityMode,'openingSwipe');
  assert.equal(current.messages.at(-1).content,'Use a different map.');
+});
+
+test('imported swipe generation clears stale ST metadata and restores older variant on selection',async t=>{
+ const {id,n,s,lib}=await setup(t);
+ const oldExtra={api:'legacy',model:'legacy-model',reasoning:'',reasoning_duration:null,reasoning_signature:null,time_to_first_token:123};
+ const oldInfo={send_date:'2026-01-01T00:00:03.000Z',gen_started:'2026-01-01T00:00:00.000Z',gen_finished:'2026-01-01T00:00:03.000Z',extra:oldExtra};
+ const original={name:'Guide',is_user:false,mes:'Old answer',swipes:['Old answer'],swipe_id:0,swipe_info:[oldInfo],...oldInfo,extra:{...oldExtra,tag:'keep'}};
+ const {entry}=await lib.importStream(Readable.from([JSON.stringify({chat_metadata:{}})+'\n'+JSON.stringify({name:'Reader',is_user:true,mes:'A garden'})+'\n'+JSON.stringify(original)+'\n']),'Fixture.jsonl');
+ let v=await n.create({source:entry.id});
+ const before=await history(n,v);
+ const generate=createGeneration(n,s,id,async()=>success());
+ v=await generate({story:v.id,revision:v.revision,connection:config,mode:'regenerate'},signal(),()=>{});
+ let rows=await history(n,v),last=rows.at(-1),fresh=last.swipe_info[1];
+ assert.deepEqual(rows.slice(0,-1),before.slice(0,-1));
+ assert.deepEqual(last.swipes,['Old answer','Привет мир']);
+ assert.deepEqual(last.swipe_info[0],oldInfo);
+ assert.equal(last.swipe_id,1);assert.equal(last.mes,last.swipes[1]);
+ for(const k of ['api','time_to_first_token','reasoning_duration','reasoning_signature'])assert(!Object.hasOwn(last.extra,k));
+ assert.equal(last.extra.tag,'keep');assert.equal(last.gen_started,fresh.gen_started);assert.equal(last.gen_finished,fresh.gen_finished);
+ assert(Number.isFinite(Date.parse(fresh.gen_started)));assert(Number.isFinite(Date.parse(fresh.gen_finished)));
+ assert(Date.parse(fresh.gen_finished)>=Date.parse(fresh.gen_started));
+ const message=(await n.snapshot(v.id)).rowIds.at(-1);
+ v=await n.mutate(v.id,{revision:v.revision,op:'select',message,variant:0});
+ last=(await history(n,v)).at(-1);
+ for(const k of Object.keys(oldExtra))assert.deepEqual(last.extra[k],oldExtra[k]);
+ assert.equal(last.gen_started,oldInfo.gen_started);
+ v=await n.mutate(v.id,{revision:v.revision,op:'select',message,variant:1});
+ last=(await history(n,v)).at(-1);
+ for(const k of ['api','time_to_first_token','reasoning_duration','reasoning_signature'])assert(!Object.hasOwn(last.extra,k));
+ assert.equal(last.gen_started,fresh.gen_started);assert.deepEqual(last.swipe_info,[oldInfo,fresh]);
 });

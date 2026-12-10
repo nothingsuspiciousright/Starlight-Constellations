@@ -17,3 +17,11 @@ test('manual variant clears generation metadata while retaining shared message a
 test('selected references are validated independently of earlier variant references',()=>{
  assert.deepEqual(swipeProvenance({references:[{url:'https://old.example/'}],tag:'keep'},{references:[{url:'https://new.example/',title:'New'},{url:'javascript:alert(1)'}]}),{tag:'keep',references:[{url:'https://new.example/',title:'New'}]});
 });
+
+test('imported SillyTavern variant fields are cleared and restored independently',()=>{
+ const legacy={api:'legacy',time_to_first_token:123,reasoning_duration:null,reasoning_signature:null,model:'old',tag:'keep'};
+ const next=swipeProvenance(legacy,{model:'new'});
+ assert.deepEqual(next,{model:'new',tag:'keep'});
+ assert.deepEqual(swipeProvenance(next,legacy),legacy);
+ assert.deepEqual(swipeProvenance(legacy,null),{tag:'keep'});
+});
