@@ -11,6 +11,13 @@ const reports=new Map();
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const error=(res,status,message)=>json(res,status,{error:{message,type:'invalid_request_error'}});
 const content=m=>typeof m?.content==='string'?m.content.trim():null;
+// Allow preset example dialogue around the two neutral fixture turns.
+function fixtureHistory(messages){
+ let greeting=false;
+ for(const m of messages){const t=content(m);if(m?.role==='assistant'&&t?.split(/\r?\n/).some(l=>l.trim()===GREETING))greeting=true;
+  if(greeting&&m?.role==='user'&&t?.split(/\r?\n/).some(l=>l.trim()===QUESTION))return true;
+ }return false;
+}
 
 function createServer(quiet=false){return http.createServer(async(req,res)=>{
  const match=/^\/(silly|starlight)\/v1\/(models|chat\/completions)$/.exec((req.url||'').split('?')[0]);
@@ -24,12 +31,11 @@ function createServer(quiet=false){return http.createServer(async(req,res)=>{
   for await(const chunk of req){size+=chunk.length;if(size>MAX){error(res,413,'Test body too large');return}chunks.push(chunk)}
   let body;try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)))}catch{return error(res,400,'Invalid UTF-8 or JSON')}
   const messages=Array.isArray(body?.messages)?body.messages:[];
-  const conversation=messages.filter(m=>m?.role==='assistant'||m?.role==='user');
-  const checks={jsonContentType:/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''),model:body?.model===MODEL,validMessages:Array.isArray(body?.messages)&&messages.every(m=>m&&['system','user','assistant','developer'].includes(m.role)&&typeof m.content==='string'),fixtureHistory:conversation.length===2&&conversation[0].role==='assistant'&&content(conversation[0])===GREETING&&conversation[1].role==='user'&&content(conversation[1])===QUESTION,streamFlag:typeof body?.stream==='boolean'};
+   const checks={jsonContentType:/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''),model:body?.model===MODEL,validMessages:Array.isArray(body?.messages)&&messages.every(m=>m&&['system','user','assistant','developer'].includes(m.role)&&typeof m.content==='string'),fixtureHistory:fixtureHistory(messages),streamFlag:typeof body?.stream==='boolean'};
   const pass=Object.values(checks).every(Boolean);
   const report={pass,checks,responseMode:body?.stream===true?'SSE':body?.stream===false?'JSON':'invalid'};reports.set(client,report);
   if(!quiet)console.log(client.toUpperCase(),JSON.stringify(report));
-  if(!pass)return error(res,422,'Use the exact neutral Parallax fixture and a clean test preset; inspect /report');
+  if(!pass)return error(res,422,'Neutral fixture turns missing or invalid request; inspect /report');
   const base={id:'parallax-local',created:0,model:MODEL};
   if(body.stream){res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store'});const send=choices=>res.write('data: '+JSON.stringify({...base,object:'chat.completion.chunk',choices})+'\n\n');send([{index:0,delta:{role:'assistant',content:'Тетрадь '},finish_reason:null}]);send([{index:0,delta:{content:'синяя.'},finish_reason:null}]);send([{index:0,delta:{},finish_reason:'stop'}]);if(body.stream_options?.include_usage)res.write('data: '+JSON.stringify({...base,object:'chat.completion.chunk',choices:[],usage:{prompt_tokens:20,completion_tokens:4,total_tokens:24}})+'\n\n');res.end('data: [DONE]\n\n');}
   else json(res,200,{...base,object:'chat.completion',choices:[{index:0,message:{role:'assistant',content:ANSWER},finish_reason:'stop'}],usage:{prompt_tokens:20,completion_tokens:4,total_tokens:24}});
@@ -45,8 +51,11 @@ async function selfTest(){
   const a=await send('silly',{...body,stream:false});assert.equal(a.status,200);assert.equal((await a.json()).choices[0].message.content,ANSWER);
   const b=await send('starlight',{...body,stream:true,stream_options:{include_usage:true}});assert.equal(b.status,200);const wire=await b.text();assert.match(wire,/data: \[DONE\]/);assert.match(wire,/Тетрадь /);assert.match(wire,/синяя\./);assert.match(wire,/total_tokens/);
   const r=await (await fetch(base+'/report')).json();assert.equal(r.silly.pass,true);assert.equal(r.starlight.pass,true);
+  const expanded=[{role:'system',content:'Neutral test instructions.'},{role:'user',content:'Example question'},{role:'assistant',content:'Example answer'},{role:'assistant',content:'Earlier line.\n'+GREETING},{role:'user',content:QUESTION},{role:'system',content:'Neutral closing instruction.'}];
+  const c=await send('silly',{...body,stream:false,messages:expanded});assert.equal(c.status,200);assert.equal((await c.json()).choices[0].message.content,ANSWER);
+  const reversed=await send('starlight',{...body,stream:false,messages:[{role:'user',content:QUESTION},{role:'assistant',content:GREETING}]});assert.equal(reversed.status,422);
   const bad=await send('silly',{...body,stream:false,messages:[{role:'user',content:'Not the fixture'}]});assert.equal(bad.status,422);assert.equal((await (await fetch(base+'/report')).json()).silly.pass,false);
-  console.log('Parallax self-test: PASS (model discovery, JSON, SSE, report, fixture rejection)');
+  console.log('Parallax self-test: PASS (model discovery, JSON, SSE, report, additional preset turns, order and fixture rejection)');
  }finally{await new Promise(resolve=>server.close(resolve))}
 }
 
