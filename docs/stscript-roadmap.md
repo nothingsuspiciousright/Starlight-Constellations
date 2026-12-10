@@ -4,17 +4,17 @@
 |---|---|
 | Foundations | Original parser/closure runtime integrated; real Node validation pending |
 | Command Atlas | Initial source inventory and interactive comparison |
-| Quick Replies | v2 set import preview; buttons still insert draft text |
+| Quick Replies | v2 import plus explicitly typed script buttons connected to active story |
 | Automata | Planned; no imported auto-execution |
 | Celestial Workshop | Initial explicit sandbox editor and command catalogue |
 | Alchemist | Initial arithmetic, JSON/list sorting, length and literal text commands |
-| Continuum | Temporary variable bridge; durable transactional script writes pending |
+| Continuum | Revision-checked durable single-store commit; cross-store transaction pending |
 | Oracle | Planned |
-| Scriptorium | Scoped closures and procedures; library import pending |
+| Scriptorium | Scoped closures and named script replies callable; library import pending |
 | World Weaver | Planned |
 | Narrative Director | Planned |
 | Conductor | Planned |
-| Sentinel | Initial isolated worker, memory/time bounds, explicit preview |
+| Sentinel | Isolated worker, bounds, snapshot conflict and abort checks; full permissions pending |
 | Script Migration | v2 QR import with explicit limitations; lossless roundtrip pending |
 | Mirror Script | Neutral tests authored; upstream live comparison pending |
 | Cognitive Tools | Planned |

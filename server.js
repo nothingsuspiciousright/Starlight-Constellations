@@ -1,5 +1,6 @@
 import {createQuickReplyStore} from './lib/quick-reply-store.js';
 import {runScriptPreview} from './lib/stscript-service.js';
+import {createStoryScriptService} from './lib/stscript-story-service.js';
 import {createBackupManager} from './lib/backup-manager.js';
 import {scanMigration} from './lib/migration-scan.js';
 import {migrationFolders} from './lib/migration-folders.js';
@@ -49,6 +50,7 @@ const library=createLibrary(root),identity=createIdentity(root),narrative=create
 const sceneFinder=createSceneFinder(narrative,root),luminance=createLuminance(root,narrative);
 const credentials=createCredentials(root);
 const spectrum=createSpectrum(root,narrative,identity);
+const runStoryScript=createStoryScriptService(narrative,identity,spectrum.variableStore,quickReplies);
 const promptTokenizer=createIsolatedTokenizer();let promptCounting=false;
 const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
 const observatory=createObservatory(root);
@@ -334,12 +336,12 @@ const server=createServer(async(req,res)=>{
      }catch(e){const message=e instanceof LibraryError?e.message:controller.signal.aborted?'Generation stopped':'Generation failed';const recoverable=e?.vaultRecoverable===true||recoverableInterruption(e,controller.signal);if(!res.headersSent)json(res,e instanceof LibraryError?e.status:500,{error:message});else if(!res.destroyed&&!res.writableEnded){res.write(JSON.stringify({type:'error',message,recoverable})+'\n');res.end()}}
      return;
     }
-    if(url.pathname==='/api/stscript/preview'){
+    if(['/api/stscript/preview','/api/stscript/run'].includes(url.pathname)){
      try{
       if(req.method!=='POST'||req.headers['x-starlight-import']!=='1'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw new LibraryError('Local same-origin request required',403);
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>160*1024)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
-      try{json(res,200,await runScriptPreview(body))}catch(e){throw new LibraryError(e.message,400)}
+      try{json(res,200,await (url.pathname==='/api/stscript/run'?runStoryScript(body):runScriptPreview(body)))}catch(e){if(e instanceof LibraryError)throw e;throw new LibraryError(e.message,400)}
      }catch(e){json(res,e instanceof LibraryError?e.status:500,{error:e instanceof LibraryError?e.message:'STscript unavailable'})}return;
     }
     if(url.pathname==='/api/quick-replies'){

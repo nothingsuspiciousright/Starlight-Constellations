@@ -7,3 +7,5 @@ test('ST set import is preview-only and does not activate hidden or automatic re
  const source={version:2,name:'Garden',qrList:[{label:'Start',message:'/pass Hello',executeOnStartup:true},{label:'Hidden',message:'/pass secret',isHidden:true},{label:'Empty',message:''}]};
  const result=importSillyReplies(source,existing);assert.equal(result.rows.length,2);assert.equal(result.rows[1].name,'Garden · Start 2');assert.equal(result.rows[1].text,'/pass Hello');assert.equal(result.report.disabledAutomations,1);assert.equal(result.report.hidden,1);assert.equal(result.report.skipped,1);assert.equal(existing.length,1);assert.equal(result.rows[1].executeOnStartup,undefined);
 });
+
+test('script reply kind is explicit and survives validation',()=>{assert.equal(validateReplies([{name:'Script',text:'/pass ok',kind:'script'}])[0].kind,'script');assert.equal(validateReplies([{name:'Text',text:'/pass ok'}])[0].kind,undefined);assert.throws(()=>validateReplies([{name:'A',text:'x',kind:'auto'}]))});

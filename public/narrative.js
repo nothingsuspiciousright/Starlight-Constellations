@@ -81,7 +81,7 @@ document.fonts?.ready.then(scheduleDraftEdges);
 const quickReplyButton=$('quick-replies-toggle');
 function draftText(text){draft.value=text;saveDraft(true)}
 function insertReply(text){if(!active||busy)return;const start=draft.selectionStart??draft.value.length,end=draft.selectionEnd??start;let value=draft.value.slice(0,start)+text+draft.value.slice(end);const escape=start===0&&value.startsWith('/');if(escape)value='/'+value;draftText(value);const cursor=start+text.length+(escape?1:0);draft.focus();draft.setSelectionRange(cursor,cursor)}
-const quickReplyMenu=bindQuickReplies({draft,trigger:quickReplyButton,popup:$('quick-replies-popover'),currentStory,canEdit:()=>!!active&&!busy,insert:insertReply,openSettings:()=>document.dispatchEvent(new Event('starlight:quick-reply-settings'))});
+const quickReplyMenu=bindQuickReplies({draft,trigger:quickReplyButton,popup:$('quick-replies-popover'),currentStory,canEdit:()=>!!active&&!busy,insert:insertReply,runScript:runStoryScript,openSettings:()=>document.dispatchEvent(new Event('starlight:quick-reply-settings'))});
 
 const personaButton=$('quick-persona'),personaPopup=$('persona-popover'),personaContent=$('persona-quick-content');
 let personaEpoch=0;
@@ -443,16 +443,34 @@ export function mountRecoveryVault(parent,close){
  const refresh=button('Обновить',()=>void load());root.prepend(refresh);return load();
 }
 function commandStatus(text){$('status').classList.remove('quiet-status');$('status').textContent=text}
+async function runStoryScript(source,{clear=false}={}){
+ if(!active||busy||active.assistant)return false;
+ const a=active,ticket=serial,original=draft.value;busy=true;sync();
+ try{
+  const r=await fetch('/api/stscript/run',{method:'POST',headers:{'X-Starlight-Import':'1','Content-Type':'application/json'},body:JSON.stringify({story:a.id,revision:a.revision,source,isMobile:macroRuntime().isMobile})});
+  const result=await r.json();if(!r.ok)throw Error(result.error||'STscript unavailable');
+  if(ticket!==serial||active?.id!==a.id)return false;
+  if(result.revision!==a.revision){
+   const adopted=await adoptRevision(a,result.revision,ticket);
+   if(adopted===null){if(!await openStory(a.id,Math.max(0,Number($('number').value)-1),()=>active?.id===a.id))throw Error('История изменилась')}
+   else if(!adopted)return false;
+  }
+  if(clear&&draft.value===original)draftText('');
+  const output=[...(result.events??[]).map(x=>x.text),result.pipe].filter(Boolean).filter((x,i,all)=>all.indexOf(x)===i).join(' · ');
+  commandStatus((result.aborted?'STscript остановлен':result.committed==='none'?'STscript выполнен':'STscript · переменные сохранены')+(output?' · '+output.slice(0,1000):''));return true;
+ }catch(e){if(active?.id===a.id)commandStatus(e.message);return false}finally{busy=false;sync()}
+}
 async function dispatchSend(){
  if(!active||busy)return;const original=draft.value,cmd=parseCommand(original),story=currentStory(),config=selectedConnection(story.id);const still=()=>active?.id===story.id&&active.revision===story.revision&&!busy&&draft.value===original;const normal=()=>{if(!config)return manualSend();if(draft.value.trim())return generate('send');if(active.lastRole==='user')return generate('reply');if(!active.messages&&!active.assistant&&active.identity?.character)return generate('opening');commandStatus('Напиши сообщение или выбери повтор/продолжение ответа.')};if(!cmd)return normal();
  const {name,arg}=cmd;const noArg=()=>{if(arg.trim())throw Error('Команда не принимает аргументы');};const clearIf=()=>{if(active?.id===story.id&&draft.value===original)draftText('')};
  try{
   if(name==='literal'){draftText(arg);return normal()}
   if(name==='help'){noArg();clearIf();quickReplyMenu.help();return}
+  if(name==='stscript'){if(!arg.trim())throw Error('Укажи сценарий');await runStoryScript(arg,{clear:true});return}
   if(name==='send'||name==='manual'){if(!arg.trim())throw Error('Укажи текст');if(name==='send'&&!config)throw Error('Выбери подключение');draftText(arg);return name==='manual'?manualSend():generate('send')}
   if(name==='continue'||name==='regenerate'){noArg();if(!config||!story.messages)throw Error('Нужна история и подключение');return generate(name,true)}
   if(name==='undo'||name==='redo'){noArg();if(!active[name])throw Error('Нет изменения для '+name);if(await operation({op:name},Math.max(0,Number($('number').value)-1)))clearIf();return}
-  if(name==='qr'){if(!quickRepliesEnabled())throw Error('Quick Replies выключены в настройках');if(!arg.trim())throw Error('Укажи название реплики');const v=await replyRequest();if(!still()||!quickRepliesEnabled())return;const r=findReply(v.replies,story.id,arg);if(!r)throw Error('Реплика не найдена');draftText(r.text.startsWith('/')?'/'+r.text:r.text);draft.focus();return}
+  if(name==='qr'){if(!quickRepliesEnabled())throw Error('Quick Replies выключены в настройках');if(!arg.trim())throw Error('Укажи название реплики');const v=await replyRequest();if(!still()||!quickRepliesEnabled())return;const r=findReply(v.replies,story.id,arg);if(!r)throw Error('Реплика не найдена');if(r.kind==='script'){await runStoryScript(r.text,{clear:true});return}draftText(r.text.startsWith('/')?'/'+r.text:r.text);draft.focus();return}
   if(['setvar','getvar','getglobalvar'].includes(name)){
    const m=/^([\w.-]{1,128})(?:[ \t]+([\s\S]*))?$/.exec(arg);if(!m||['__proto__','constructor','prototype'].includes(m[1]))throw Error('Некорректное имя переменной');const key=m[1];if(name==='setvar'&&m[2]===undefined)throw Error('Укажи значение');if(name!=='setvar'&&m[2]!==undefined)throw Error('Укажи только имя');if(story.assistant&&name!=='getglobalvar')throw Error('В Assistant нет RP-переменных');
    const response=await fetch(name==='getglobalvar'?'/api/variables/global':'/api/stories/'+story.id,{headers:{'X-Starlight-Import':'1'},cache:'no-store'});if(!response.ok)throw Error('Не удалось прочитать переменные');const v=await response.json();if(!still())return;const values=name==='getglobalvar'?v.values:v.macroVariables??{};if(name!=='getglobalvar'&&v.revision!==story.revision)throw Error('История изменилась');
