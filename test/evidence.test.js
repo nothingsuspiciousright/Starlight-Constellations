@@ -104,3 +104,12 @@ test('automatic extraction resumes only uncovered source ranges, checks modes an
  s.evidenceChecks.push({volumeId:'v',from:13,to:24,kind:'both',signature:sig(13,24)});
  assert.equal(planEvidenceExtraction(s,refs),null);
 });
+
+test('Anima continuity supplies latest verified prior slot and never revives a restricted or stale state',async()=>{
+ const {priorAnimaCandidates,priorAnimaHints}=await import('../lib/narrative-distillation.js');
+ const refs=[{id:'a',hash:'1'},{id:'b',hash:'2'},{id:'c',hash:'3'}],ids=refs.map(r=>r.id),rows=new Map(refs.map((r,index)=>[r.id,{index,hash:r.hash,row:{mes:'source '+r.id}}]));
+ const fact=(i,slot,text,extra={})=>({kind:'anima',scope:'current',slot,text,source:refs[i],message:i+1,quote:'source '+ids[i],...extra});
+ const a=fact(0,'obligation:letter','Letter promised'),b=fact(1,'obligation:letter','Letter sent',{historyOnly:true}),c=fact(2,'obligation:letter','Secret letter',{hidden:true});
+ const hints=(facts,from)=>priorAnimaHints(priorAnimaCandidates({facts},from,ids),rows,ids,from);
+ assert.deepEqual(hints([a,b],2),[{slot:b.slot,text:b.text,message:2,historyOnly:true}]);assert.deepEqual(hints([a,b,c],3),[]);assert.deepEqual(hints([a,{...b,quote:'absent'}],2),[]);assert.deepEqual(hints([a,b],1),[{slot:a.slot,text:a.text,message:1}]);
+});

@@ -355,6 +355,24 @@ export function mountMemory(parent,mode){
     stopButton(evidence,'Остановить Evidence / Auditor');
     if(evidenceAutomation())evidenceOffer={id:plan.kind+':'+plan.signature,button:quick};
    }
+   const latestVolume=s.volumes.at(-1);
+   if(shared&&s.mode==='chronicle'&&s.evidenceConfig?.anima!==false&&latestVolume&&latestVolume.source?.length<=200&&!plan){
+    const owned=[...s.facts,...s.candidates,...(s.evidenceQuarantine??[])].filter(c=>c.kind==='anima'&&c.volumeId===latestVolume.id);
+    if(!owned.length){
+     note(evidence,'Последний том не содержит записей Anima. Если в нём были значимые договорённости или изменения, их можно извлечь отдельно.');
+     button(evidence,'✦ Восстановить Anima последнего тома',run(async()=>{
+      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
+      if(!confirm('Извлечь только Anima из #'+latestVolume.from+'–'+latestVolume.to+' по рекапам, не пересжимая том? Это отдельный API-запрос'+(auditorSetting()==='manual'?'. Кандидаты требуют проверки.':' и последующий аудит.')+' Продолжить?'))return;
+      const expected={...story};setStream(new AbortController());status.textContent='✧ Anima · восстановление состояний…';
+      try{
+       const v=await evidenceRequest({story:expected.id,revision:expected.revision,kind:'anima',repairAnimaVolume:latestVolume.id,from:latestVolume.from,to:latestVolume.to,context:Number(shared.context.value),maxOutput:Math.min(8192,Number(shared.maxOutput.value)),connection});
+       if(!same()||currentStory()?.revision!==expected.revision)return;
+       story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.auditStatus==='deferred'?'✧ Anima сохранена кандидатами · '+v.auditError:v.auditStatus==='partial'?'✧ Anima · осталось проверить '+v.auditPending:v.auditStatus==='completed'?'✧ Anima · проверка завершена':'✧ Anima · извлечение завершено'}
+      }finally{setStream(null)}
+     }));
+     stopButton(evidence,'Остановить восстановление Anima');
+    }
+   }
    const extract=details(evidence,'✦ Извлечь кандидатов · независимая модель');
    const key='starlight-evidence-profile:'+story.id;let pref={};try{pref=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
    const xKind=select(extract,'Модуль извлечения',[['both','Genesis + Anima'],['genesis','Genesis'],['anima','Anima']],'both');
