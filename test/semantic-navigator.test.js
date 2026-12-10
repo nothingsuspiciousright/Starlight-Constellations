@@ -37,7 +37,7 @@ test('manual scope excludes unknown passages and preserves dream label and stale
 test('automatic navigator only changes optional volume ranking; original text and hidden mandatory facts remain',()=>{
  const text='The guard locked the oak door with a brass key. '+('Ordinary history. '.repeat(100)),v=vol(0,text),rows=[row(0,text),row(1,'Ключ от замка двери')];
  const state={...emptyMemory(),mode:'chronicle',recent:1,budget:16000,volumes:[v],capsules:[{volume:v.id,signature:volumeSignature(v),text:'An encounter.',pins:[]}],stableConfig:{enabled:true,recallBudget:4000,maxRecall:3},facts:[{id:'h',kind:'genesis',hidden:true,knows:[],text:'Narrator-only evidence',quote:'The guard',source:ref(0)}]};
- const before=JSON.stringify(state),p=projectMemory(state,rows,'','Ключ от замка двери');assert.equal(JSON.stringify(state),before);assert(p.blocks.some(x=>x.content.includes('HIDDEN · KNOWS: NOBODY')));assert(p.optional.some(x=>x.content.includes(text)));assert(!p.optional.some(x=>x.content.includes('cognition:')));assert.equal(p.stable.navigator.matches>=1,true);
+ const before=JSON.stringify(state),p=projectMemory(state,rows,'','Ключ от замка двери');assert.equal(JSON.stringify(state),before);assert(p.blocks.some(x=>x.content.includes('HIDDEN · KNOWS: NONE CONFIRMED')));assert(p.optional.some(x=>x.content.includes(text)));assert(!p.optional.some(x=>x.content.includes('cognition:')));assert.equal(p.stable.navigator.matches>=1,true);
 });
 
 test('automatic direction never reverses participants or falls back on ambiguous aliases',()=>{
