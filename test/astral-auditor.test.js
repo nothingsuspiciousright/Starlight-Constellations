@@ -156,3 +156,46 @@ test('private closure directly grounded in primary message needs no invented lat
  const c=s.candidates[0];s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Closure',replacement:'A returned the ring to B.',historyOnly:true,lifecycle:'fulfilled',stateProof:{message:2,quote:c.quote},confirmedKnows:['A','B'],permissionProof:[{name:'A',message:2,quote:c.quote},{name:'B',message:2,quote:c.quote}]}]},refs,localRead);
  assert.equal(s.facts.length,1);assert.equal(s.facts[0].lifecycle,'fulfilled');assert.equal(s.facts[0].hidden,true);
 });
+
+
+test('Veil gives restricted Anima precedence over public state from the same source',async()=>{
+ const {evidenceProjection}=await import('../lib/evidence-core.js');
+ const publicState={id:'public',kind:'anima',scope:'current',slot:'obligation:ring',source:refs[0],text:'Return ring.',hidden:false,knows:[]};
+ const privateState={...publicState,id:'restricted',hidden:true,knows:['A']};
+ const map=new Map([['one',{index:0}],['two',{index:1}]]);
+ for(const facts of [[publicState,privateState],[privateState,publicState]]){
+  const p=evidenceProjection(facts,map);
+  assert.deepEqual(p.active.map(x=>x.id),['restricted']);
+  assert(p.historical.some(x=>x.id==='public'));
+ }
+ assert.deepEqual(evidenceProjection([privateState,{...publicState,source:refs[1]}],map).active.map(x=>x.id),['restricted','public']);
+});
+
+test('Evidence Chain refuses ambiguous source identifiers on approval',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[candidate(1,'A blue lantern was found.','A blue lantern was found.')]},refs,read);
+ const c=s.candidates[0];
+ s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Verified'}]},[refs[0],refs[0]],read);
+ assert.equal(s.facts.length,0);assert.equal(s.candidates.length,1);
+});
+
+test('Veil preserves distinct audiences during candidate extraction',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ const item=candidate(1,'A secret was whispered.','A secret was whispered.',{hidden:true,knows:['A']});
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:1,items:[item,{...item,knows:['B']},item]},refs,read);
+ assert.equal(s.candidates.length,2);
+ assert.deepEqual(s.candidates.map(x=>x.knows),[['A'],['B']]);
+});
+
+test('Evidence Chain repairs support without dropping permission proof',async()=>{
+ let s={...emptyMemory(),mode:'chronicle'};
+ const item=candidate(2,'A blue lantern was found.','A blue lantern was found.',{hidden:true,knows:['A'],support:[{message:1,quote:'A secret was whispered.'}]});
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:2,items:[item]},refs,read);
+ const c=s.candidates[0];
+ s=await memoryAction(s,{type:'evidence-audit',items:[{id:c.id,fingerprint:auditFingerprint(c),decision:'approve',reason:'Verified',confirmedKnows:['A'],permissionProof:[{name:'A',message:1,quote:'A secret was whispered.'}]}]},refs,read);
+ assert.equal(s.facts.length,1);
+ const f=s.facts[0];
+ const repaired=await memoryAction(s,{type:'evidence-support-edit',id:f.id,reviewed:true,support:[{message:1,quote:'A secret was whispered.'}]},refs,read);
+ assert.deepEqual(repaired.facts[0].permissionProof,f.permissionProof);
+ await assert.rejects(memoryAction(s,{type:'evidence-support-edit',id:f.id,reviewed:true,support:[]},refs,read),/permission proof/i);
+});
