@@ -5,7 +5,7 @@ import {compile,macro} from '../lib/spectrum-core.js';
 import {originalMacroEnabled,expandOriginalMacros} from '../lib/macro-engine-runtime.js';
 const reference=JSON.parse(readFileSync(new URL('./macro-registry-reference.json',import.meta.url),'utf8'));
 const now=Date.UTC(2026,0,2,12),local=new Date(now),pad=v=>String(v).padStart(2,'0');
-const env={macroNow:now,user:'User',char:'Character',group:'Character',groupnotmuted:'Character',charifnotgroup:'Character',notchar:'User',charprompt:'Prompt',charinstruction:'Instruction',description:'Description',personality:'Personality',scenario:'Scenario',persona:'Persona',mesexamplesraw:'Raw',mesexamples:'Examples',chardepthprompt:'Depth',charcreatornotes:'Notes',charfirstmessage:'Greeting',macroGreetings:['Alternate'],charversion:'2',model:'fixture',original:'Original',ismobile:'true',lastmessage:'Message',lastmessageid:'4',lastusermessage:'Question',lastcharmessage:'Answer',firstincludedmessageid:'1',firstdisplayedmessageid:'2',lastswipeid:'3',currentswipeid:'2',allchatrange:'0-4',lastgenerationtype:'normal',input:'Input',maxprompt:'92000',maxprompttokens:'92000',maxcontext:'100000',maxcontexttokens:'100000',maxresponse:'8000',maxresponsetokens:'8000',systemprompt:'System',defaultsystemprompt:'Default',instructsystem:'Default',instructsystemprompt:'Default',exampleseparator:'---',chatseparator:'---',chatstart:'Start'};
+const env={macroNow:now,user:'User',char:'Character',group:'Character',groupnotmuted:'Character',charifnotgroup:'Character',notchar:'User',charprompt:'Prompt',charinstruction:'Instruction',description:'Description',personality:'Personality',scenario:'Scenario',persona:'Persona',mesexamplesraw:'Raw',mesexamples:'Examples',chardepthprompt:'Depth',charcreatornotes:'Notes',charfirstmessage:'Greeting',macroGreetings:['Alternate'],charversion:'2',model:'fixture',original:'Original',ismobile:'true',lastmessage:'Message',lastmessageid:'4',lastusermessage:'Question',lastcharmessage:'Answer',firstincludedmessageid:'1',firstdisplayedmessageid:'2',lastswipeid:'3',currentswipeid:'2',allchatrange:'0-4',lastgenerationtype:'normal',input:'Input',maxprompt:'92000',maxprompttokens:'92000',maxcontext:'100000',maxcontexttokens:'100000',maxresponse:'8000',maxresponsetokens:'8000',systemprompt:'Default',defaultsystemprompt:'Default',instructsystem:'Default',instructsystemprompt:'Default',exampleseparator:'---',chatseparator:'---',chatstart:'Start'};
 const aliases={chardescription:'description',charpersonality:'personality',charscenario:'scenario',creatornotes:'charcreatornotes',version:'charversion',char_version:'charversion',greeting:'charfirstmessage',varexists:'hasvar',globalvarexists:'hasglobalvar',flushvar:'deletevar',flushglobalvar:'deleteglobalvar',setvarindex:'setvarkey',getvarindex:'getvarkey',setglobalvarindex:'setglobalvarkey',getglobalvarindex:'getglobalvarkey',idle_duration:'idleduration'};
 const examples={
  space:['::2','  '],newline:['::2','\n\n'],noop:['',''],trim:['',''],reverse:['::abc','cba'],roll:['::1d1','1'],random:[':Green::Green','Green'],pick:['::Blue','Blue'],banned:['::word',''],outlet:['::garden','Flowers'],hasextension:['::not-installed','false'],
@@ -41,4 +41,18 @@ test('formatted and raw dialogue examples are distinct in ST preset mode',()=>{
  const preset={prompts:[{identifier:'x',name:'X',role:'system',content:'{{mesExamples}}|{{mesExamplesRaw}}'},{identifier:'chatHistory',name:'History',role:'system',marker:true}],prompt_order:[{character_id:100001,order:[{identifier:'x',enabled:true},{identifier:'chatHistory',enabled:true}]}]};
  const result=compile({preset,promptPostProcessing:'preset',rows:[{mes:'Garden.'}],character:{payload:{name:'Guide',mes_example:'Guide: Welcome.'}}});
  assert.equal(result.blocked,false,result.warnings.join(';'));assert.equal(result.messages[0].content,'<START>\nGuide: Welcome.\n|Guide: Welcome.');
+});
+
+// Match the original ST instruct-macros.js contract, rather than supplying an
+// impossible precomputed active system prompt with character preference off.
+test('systemPrompt selects the default, explicit character override, or disabled value',{skip:!originalMacroEnabled()},()=>{
+ const expand=(systemEnabled,preferCharacterPrompt,charprompt='Character override')=>{
+  const warnings=new Set(),persistent={chat:new Map(),global:new Map(),allowWrite:false,allowGlobalWrite:false};
+  const actual=expandOriginalMacros('{{systemPrompt}}|{{defaultSystemPrompt}}',{...env,charprompt},warnings,'fixture',new Map(),persistent,{systemEnabled,preferCharacterPrompt});
+  assert.deepEqual([...warnings],[]);return actual;
+ };
+ assert.equal(expand(true,false),'Default|Default');
+ assert.equal(expand(true,true),'Character override|Default');
+ assert.equal(expand(true,true,''),'Default|Default');
+ assert.equal(expand(false,true),'|');
 });
