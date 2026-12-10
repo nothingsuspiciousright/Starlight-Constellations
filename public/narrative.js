@@ -4,7 +4,8 @@ import {replyRequest,bindQuickReplies,quickRepliesEnabled} from './quick-replies
 import {runInteractiveScript} from './stscript-dialog.js';
 import {cognitiveEnabled} from './cognitive-tools.js';
 import {openHistory,closeHistory,beginLive,updateLive,discardLive,liveAnchor,patchHistory,refreshIdentityPortrait,macroDisplayedIndex} from './reader.js';
-import {getEventSourceStream,power_user,Stopwatch} from './silly-streaming.js';
+import EventSourceStream,{power_user,Stopwatch} from './silly-streaming.js';
+import {smoothStreamingEnabled,createSmoothPresenter} from './smooth-presenter.js';
 import {createGenerationLifecycle,eventSource,event_types,nexus_events,revisionEvents} from './nexus.js';
 import {bindExtensionContext,registerExtension,initializeExtensions,runGenerationInterceptors} from './constellations.js';
 import {armChime,playChime} from './atmosphere.js';
@@ -352,12 +353,13 @@ async function generate(mode,clearCommand=false,swipe=false){
  const lifecycle=createGenerationLifecycle({story:a.id,revision:a.revision,mode,model:config.model,stream:config.stream,swipe});
  let saved=null,partial='',model=config.model,vaultId=null,runAfterAnswer=false;failedVault=null;
  const reducedMotion=()=>document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
- power_user.smooth_streaming=config.stream!==false&&!reducedMotion()&&new URLSearchParams(location.search).get('silly-smooth')==='1';
+ const smooth=config.stream!==false&&!reducedMotion()&&smoothStreamingEnabled();
  // Original SillyTavern StreamingProcessor cadence (30 FPS by default).
  const sw=new Stopwatch(1000/power_user.streaming_fps),started=performance.now();
  let firstDelta=null,lastDelta=null,deltaCount=0;
  const paint=()=>{if(valid())updateLive(partial,model)};
  const valid=()=>active?.id===a.id&&serial===ticket;
+ const presenter=smooth?createSmoothPresenter({paint:text=>{if(valid())updateLive(text,model)},frameMs:1000/power_user.streaming_fps}):null;
  let recoveryTicket=ticket;
  async function recoverSaved(){
   if(!valid())return false;
@@ -382,12 +384,12 @@ async function generate(mode,clearCommand=false,swipe=false){
     flush(c){if(buffer.trim())c.enqueue(encoder.encode('data: '+buffer+'\n\n'))}
    }));
   }
-  const eventStream=getEventSourceStream();
+  const eventStream=new EventSourceStream();
   const reader=wire.pipeThrough(eventStream).getReader();
   const event=async line=>{
    const e=JSON.parse(line);
    if(e.type==='error'){const err=Error(e.message);err.recoverable=e.recoverable===true;throw err}
-   if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;void revisionEvents.committed(a,{id:a.id,revision:e.revision,messages:a.messages+(mode==='send'?2:['opening','reply'].includes(mode)?1:0)},{op:'generated',mode});await lifecycle.commit(saved);return}
+   if(e.type==='saved'){if(e.story!==a.id||typeof e.revision!=='string'&&typeof e.revision!=='number')throw Error('Некорректное подтверждение сохранения');saved=e;presenter?.flush();void revisionEvents.committed(a,{id:a.id,revision:e.revision,messages:a.messages+(mode==='send'?2:['opening','reply'].includes(mode)?1:0)},{op:'generated',mode});await lifecycle.commit(saved);return}
    if(!valid())return;
    if(e.type==='vault'&&typeof e.id==='string')vaultId=e.id;
    if(e.type==='vault-warning')commandStatus('Recovery Vault: не удалось записать контрольную точку. Скопируй текст перед закрытием.');
@@ -398,26 +400,26 @@ async function generate(mode,clearCommand=false,swipe=false){
     if(typeof text!=='string'||!text)return;
     partial+=text;lastDelta=performance.now();deltaCount++;
     await lifecycle.token(partial);
-    if(firstDelta===null){firstDelta=lastDelta;if(config.stream!==false)paint()}
-    else if(config.stream!==false)await sw.tick(paint);
+    if(firstDelta===null){firstDelta=lastDelta;if(config.stream!==false){if(presenter)presenter.offer(partial);else paint()}}
+    else if(config.stream!==false){if(presenter)presenter.offer(partial);else await sw.tick(paint)}
    }
   };
   try{for(;;){const {done,value}=await reader.read();if(done)break;if(value.data==='[DONE]')break;await event(value.data)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved){const err=Error('Поток завершился без подтверждения сохранения.');err.recoverable=true;throw err}
   finishMagic(a,mode,value,partial,magic);
   // No synthetic tail: show the actual accumulated text and adopt saved revision.
-  paint();
-  console.info('[Starlight · Silly stream]',{stream:config.stream!==false,smooth:power_user.smooth_streaming,deltaCount,firstDeltaMs:firstDelta===null?null:Math.round(firstDelta-started),deltaSpanMs:firstDelta===null?null:Math.round(lastDelta-firstDelta)});
+  presenter?.flush();paint();
+  console.info('[Starlight · Silly stream]',{stream:config.stream!==false,smooth,deltaCount,firstDeltaMs:firstDelta===null?null:Math.round(firstDelta-started),deltaSpanMs:firstDelta===null?null:Math.round(lastDelta-firstDelta)});
   if(valid()){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    const restored=await recoverSaved();if(restored&&active?.id===a.id&&!controller.signal.aborted){playChime();runAfterAnswer=true;}else if(!restored)warnSaved();if(saved.globalVariableWarning)commandStatus('Ответ сохранён, но глобальные переменные не записаны: конфликт ревизии или ошибка хранилища.');
   }
- }catch(e){if(valid()){if(saved){
+ }catch(e){presenter?.dispose();if(valid()){if(saved){
    // The server has committed this turn. Never present it as an unsaved retry.
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    if(!await recoverSaved())warnSaved();
   }else {if(vaultId)failedVault={id:vaultId,story:a.id,revision:a.revision,mode,draft:mode==='send'?value:''};updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}}
- finally{generation=null;busy=false;sync();void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200);
+ finally{presenter?.dispose();generation=null;busy=false;sync();void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200);
   await lifecycle.finish({stopped:controller.signal.aborted,adopted:runAfterAnswer,savedRevision:saved?.revision??null,messageCount:active?.id===a.id?active.messages:null});
  }
 }

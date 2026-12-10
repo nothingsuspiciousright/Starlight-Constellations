@@ -97,3 +97,27 @@ test('original volume source is independent of Braille format and shared across 
  const restarted=createNarrative(root,createLibrary(root));
  for(const v of [a,b]){const aux=(await restarted.memory(v.id)).memory.chronicleAux;assert.equal(aux.originalVolumes,true);assert.equal(aux.brailleVolumes,false)}
 });
+
+test('master Chronicle switch suppresses every memory layer without deleting data or changing global settings',async()=>{
+ const {memoryState,memoryAction,projectMemory}=await import('../lib/memory-core.js');
+ const {effectiveChronicle}=await import('../lib/chronicle-settings.js');
+ const {evidenceEnabled}=await import('../lib/evidence-core.js');
+ const {compile,defaultPreset}=await import('../lib/spectrum-core.js');
+ const before=memoryState({schema:1,mode:'chronicle',summaryEnabled:true,summary:{manual:true,text:'SUMMARY_SENTINEL'},facts:[{kind:'genesis',text:'FACT_SENTINEL'}],volumes:[{id:'archive',text:'ARCHIVE_SENTINEL'}],draft:{id:'draft'},evidenceConfig:{genesis:true,anima:true},worldPulseEnabled:true});
+ const paused=await memoryAction(before,{type:'chronicle-enable',enabled:false},[],async()=>{throw Error('unexpected read')});
+ const shared={revision:1,settings:{...settings,genesisEnabled:true,animaEnabled:true,worldPulseEnabled:true,stableEnabled:true,epochEnabled:true}};
+ const effective=effectiveChronicle(paused,shared);
+ assert.equal(effective.memoryPaused,true);assert.deepEqual(evidenceEnabled(effective),{genesis:false,anima:false});
+ const projection=projectMemory(effective,[],'LEGACY_SENTINEL');
+ assert.deepEqual(projection.blocks,[]);assert.deepEqual(projection.optional,[]);assert.deepEqual(projection.covered,[]);assert.equal(projection.tokens,0);assert.equal(projection.blocked,false);
+ const preset=defaultPreset();const main=preset.prompts?.find(p=>p.identifier==='main');if(main)main.content='{{summary}} {{palimpest}}';
+ const compiled=compile({rows:[{mes:'Ordinary scene',is_user:true}],memory:effective,preset,settings:{context:100000,output:8000,summary:'LEGACY_SENTINEL'}});
+ assert(!JSON.stringify(compiled.messages).includes('LEGACY_SENTINEL'));
+ assert(!JSON.stringify(compiled.messages).includes('SUMMARY_SENTINEL'));
+ for(const key of ['archive','verified','summary','recall','worldPulse'])assert.equal(compiled.budget.layers[key],0);
+ assert.deepEqual(paused.volumes,before.volumes);assert.deepEqual(paused.facts,before.facts);assert.deepEqual(paused.summary,before.summary);assert.deepEqual(paused.draft,before.draft);
+ const enabled=await memoryAction(paused,{type:'chronicle-enable',enabled:true},[],async()=>{throw Error('unexpected read')});
+ assert.equal(enabled.memoryPaused,false);assert.deepEqual(enabled.volumes,before.volumes);assert.equal(enabled.summaryEnabled,true);
+ assert.equal(memoryState({schema:1,mode:'off',volumes:before.volumes}).memoryPaused,true);
+ assert.equal(memoryState({schema:1,mode:'off',volumes:before.volumes,evidencePausedForSummary:true}).memoryPaused,false);
+});

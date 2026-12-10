@@ -181,7 +181,8 @@ export function mountMemory(parent,mode){
    dashboard=section(body,'✧ Память истории');dashboard.classList.add('chronicle-dashboard');
    settings=details(body,'Настройки памяти');
    const settingsScope=data.chronicleSettings??{scope:'legacy',revision:0,settings:null},global=settingsScope.settings;
-   const cfg=global??s.chronicleConfig??{},enabled=field(dashboard,'Память включена',s.mode==='chronicle','checkbox');
+   const cfg=global??s.chronicleConfig??{},enabled=field(dashboard,'Память включена',s.mode==='chronicle'&&s.memoryPaused!==true,'checkbox');
+   note(dashboard,'Главный выключатель: отключает все слои памяти этой истории, включая Summary, Genesis, Anima, Astral Index и World Pulse. Данные и общие настройки сохраняются. Рекапы и Regex истории остаются независимыми.');
    const overview=el('p','chronicle-status');overviewNode=overview;overview.setAttribute('role','status');dashboard.append(overview);
    remoteStatus=jobState?.evidence?.busy?{busy:true,text:memoryProgressText(jobState.evidence.stage,jobState.evidence.state,jobState.evidence.characters??0)}:jobState?.busy?{busy:true,text:'сжатие памяти на сервере'}:null;
    dashboardActions=el('div','chronicle-actions');dashboard.append(dashboardActions);
@@ -189,7 +190,8 @@ export function mountMemory(parent,mode){
    const pending=s.candidates.filter(c=>c.origin==='model'&&!c.auditRestored).length;
    const archived=s.volumes.reduce((n,v)=>n+(v.source?.length??0),0);
    note(dashboard,'Томов: '+s.volumes.length+' · подтверждённых фактов: '+s.facts.length+' · в архиве: '+archived+' сообщ.');
-   if(s.mode!=='chronicle')overview.textContent='Память выключена для этой истории.';
+   if(s.memoryPaused===true)overview.textContent='Вся память отключена · 0 токенов памяти в новых запросах.';
+   else if(s.mode!=='chronicle')overview.textContent='Chronicle выключена; отдельные источники памяти могут быть активны.';
    else if(jobState?.error)overview.textContent='Не удалось получить состояние генерации. Обнови статус.';
    else if(remoteStatus?.busy)overview.textContent='Состояние памяти обновляется. Для проверки дождись окончания операции.';
    else if(jobState?.job?.orphan||s.chronicleStatus?.state==='stale-draft'||s.chronicleStatus?.state==='stale')overview.textContent='Источники изменились. Требуется проверка архива.';
@@ -306,9 +308,9 @@ export function mountMemory(parent,mode){
     i.addEventListener('change',()=>persist().catch(report));
    }
    enabled.onchange=async()=>{
-    const desired=enabled.checked,previous=s.mode==='chronicle';if(busy||!same()){enabled.checked=previous;return}
+    const desired=enabled.checked,previous=s.mode==='chronicle'&&s.memoryPaused!==true;if(busy||!same()){enabled.checked=previous;return}
     let committed=false;
-    await run(async()=>{story=await saveMemory(story,{type:'chronicle-enable',enabled:desired});committed=true;if(same()){await load();status.textContent=desired?'✧ Chronicle enabled for this chat':'✧ Chronicle disabled for this chat'}})();
+    await run(async()=>{story=await saveMemory(story,{type:'chronicle-enable',enabled:desired});committed=true;if(same()){await load();status.textContent=desired?'✧ Chronicle enabled for this chat':'✧ Все слои памяти отключены для этой истории'}})();
     if(!committed)enabled.checked=previous;
    };
    note(settings,'Create draft and Ask again save shared settings first. Existing drafts remain intact. Completed volumes can be applied in one action.');

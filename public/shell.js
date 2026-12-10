@@ -2,6 +2,7 @@ import {eventSource,event_types,nexus_events} from './nexus.js';
 import {initializeExtensions,mountConstellations} from './constellations.js';
 import {mountSoundscape} from './soundscape.js';
 import {mountQuickReplies,mountQuickReplyToggle} from './quick-replies.js';
+import {smoothStreamingEnabled,setSmoothStreaming} from './smooth-presenter.js';
 import {recentMessageLimit,setRecentMessageLimit,refreshHeaderWeather} from './reader.js';
 import {mountVariables} from './variables.js';
 import {mountBackups,mountSettingsCheckpoint} from './backup.js';
@@ -159,6 +160,7 @@ function show(id,remember=true,diagnostic=null){
  if(id==='settings'){
  mountSettingsCheckpoint(content,{currentStory,saveSpectrum,saveMemory,flushIdentityEdits});
  mountWorkspace(content);mountQuickReplyToggle(content);mountConstellations(content);
+ const smoothRow=el('section','workspace-privacy-compact'),smoothLabel=el('label','workspace-incognito-label','Smooth Streaming · плавный текст'),smoothInput=el('input');smoothInput.type='checkbox';smoothInput.checked=smoothStreamingEnabled();smoothLabel.append(smoothInput);smoothRow.append(smoothLabel);const smoothHint=el('small','recent-limit-hint','Плавное отображение крупных порций текста · не задерживает завершение ответа');smoothRow.append(smoothHint);content.append(smoothRow);smoothInput.onchange=()=>{if(!setSmoothStreaming(smoothInput.checked)){smoothInput.checked=smoothStreamingEnabled();smoothHint.textContent='Не удалось сохранить настройку'}};
  const row=el('section','workspace-privacy-compact recent-message-preference'),label=el('label','workspace-incognito-label','Последние сообщения'),input=el('input');
  input.type='number';input.inputMode='numeric';input.min='0';input.step='1';input.value=String(recentMessageLimit());input.title='0 — все сообщения';input.setAttribute('aria-label','Количество последних сообщений, 0 — все');label.append(input);row.append(label);content.append(row);
  const hint=el('small','recent-limit-hint','0 — все сообщения');row.append(hint);

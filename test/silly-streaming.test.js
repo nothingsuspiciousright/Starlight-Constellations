@@ -60,3 +60,14 @@ test('upstream default cadence and smooth-stream settings are preserved',()=>{
  assert.equal(power_user.streaming_fps,30);assert.equal(power_user.smooth_streaming,false);
  const stopwatch=new Stopwatch(1000/power_user.streaming_fps);assert.ok(stopwatch.interval>33&&stopwatch.interval<34);
 });
+
+test('smooth presenter displays burst progressively and never delays saved acknowledgement',async()=>{
+ const {createSmoothPresenter}=await import('../public/smooth-presenter.js');
+ const seen=[];let now=0,next=null;
+ const p=createSmoothPresenter({paint:text=>seen.push(text),now:()=>now,schedule:fn=>{next=fn;return 1},cancel:()=>{next=null},frameMs:33,maxLagMs:660});
+ const raw='🌙'.repeat(500)+' end';p.offer(raw);
+ assert(seen[0].length>0&&seen[0].length<raw.length);
+ assert(!/[\uD800-\uDBFF]$/.test(seen[0]));
+ now=33;const callback=next;next=null;callback();assert(seen.at(-1).length>seen[0].length&&seen.at(-1).length<raw.length);
+ p.flush();assert.equal(seen.at(-1),raw);assert.equal(next,null);p.dispose();
+});
