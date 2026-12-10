@@ -66,8 +66,11 @@ function bracePaper(lines,start,expected,partial){
  }
  return partial?{name:first[1].toUpperCase(),text:pieces.join('\n'),end:lines.length-1}:null;
 }
+// Original Sola Anima display scrub (anima.mjs blob 7991a32e17799f81782b83becf3412aeafdb4cea).
+const comment=()=>/<!--SC_WORLD_DELTA\s+([\s\S]*?)-->/g;
+export function stripDelta(s){return typeof s==='string'?s.replace(/\r?\n[\t ]*<!--SC_WORLD_DELTA\s+[\s\S]*?-->[\t ]*(?=\r?\n)/g,'').replace(comment(),'').replace(/(?:\r?\n[\t ]*)?<!--SC_WORLD_DELTA\b(?:(?!-->)[\s\S])*$/g,''):s;}
 export function splitMessage(source,depth=0,partial=false,rich=false){
- const s=String(source??'');
+ const s=stripDelta(String(source??''));
  // Bounded rich preview; preserve full raw text in raw mode.
  if(s.length>256000||depth>=4)return {parts:[{kind:'prose',text:s}],large:true};
  const parts=[];
@@ -138,7 +141,7 @@ export function markdownBlocks(s){
 }
 
 export function streamProjection(source){
- let s=String(source??'');if(s.length>256000)return s;
+ let s=stripDelta(String(source??''));if(s.length>256000)return s;
  const last=s.lastIndexOf('<'),end=s.lastIndexOf('>');
  if(last>end){const tail=s.slice(last);if(/^<\/?[a-z_]*$/i.test(tail)||/^<\/?(?:mobile_header|ru|en|statblock|sola_easel|letter|diary|note|reasoning|think|details|summary)\b[^>]*$/i.test(tail))s=s.slice(0,last)}
  const stack=[];for(const m of s.matchAll(/<(\/?)(ru|en|statblock|sola_easel|letter|diary|note|reasoning|think|details|summary)(?:\s[^>]*)?>/gi)){const tag=m[2].toLowerCase();if(m[1]){if(stack.at(-1)===tag)stack.pop()}else if(!m[0].endsWith('/>'))stack.push(tag)}
