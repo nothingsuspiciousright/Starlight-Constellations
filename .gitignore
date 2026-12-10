@@ -20,3 +20,9 @@ test-results/
 /.macro-parser-local/
 /.macro-parser-local.stage-*/
 /.macro-parser-local.previous-*/
+
+# Private HTTP diagnostic dumps (never commit credentials or chat data)
+dump_st.json
+dump_sl.json
+dump_st.wire.json
+dump_sl.wire.json
