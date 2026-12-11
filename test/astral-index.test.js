@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,readdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {astralCandidates} from '../lib/astral-index.js';
+import {astralCandidates,astralSession} from '../lib/astral-index.js';
 import {searchNavigator} from '../lib/semantic-navigator.js';
 import {buildAstralVolume,astralRank} from '../public/astral-index-core.js';
 import {emptyMemory,inspectNavigator} from '../lib/memory-core.js';
@@ -34,4 +34,23 @@ test('stale source is not recovered from cached postings',()=>{
 test('shared browser index contains offsets and postings rather than original text',()=>{
  const text='The quartz folding caliper was found.',index=buildAstralVolume(text);
  assert.equal(Object.hasOwn(index,'text'),false);assert.deepEqual(astralRank([{id:'v',index}],new Map([['quartz',1]])).hits[0].span,[0,text.length]);
+});
+
+test('request-local Astral session reuses validated postings for overlapping searches and budget retries',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'astral-session-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const storage={root,story:'c'.repeat(32)},session=astralSession(storage);
+ assert.equal(astralSession(session),session);
+ const accepted=[a(vol(0,'A quartz caliper was found.'),0),a(vol(1,'A red letter arrived.'),1),a(vol(2,'A blue lantern was lit.'),2)];
+ const first=astralCandidates(accepted,'quartz caliper',null,[],session);
+ assert.equal(first.stats.built,3);assert.equal(first.stats.sessionReused,0);
+ const second=astralCandidates(accepted.slice(1),'red letter',null,[],session);
+ assert.equal(second.stats.sessionReused,2);assert.equal(second.stats.built,0);assert.equal(second.stats.reused,0);
+ const fresh=astralCandidates(accepted.slice(1),'red letter',null,[],astralSession(storage));
+ assert.deepEqual(second.hits,fresh.hits);assert.equal(fresh.stats.reused,2);assert.equal(fresh.stats.sessionReused,0);
+ const changed=[accepted[0],a(vol(1,'A green letter arrived.'),1)];
+ const next=astralCandidates(changed,'green letter',null,[],session);
+ assert.equal(next.stats.built,1);assert.equal(next.stats.sessionReused,1);assert.equal(next.hits[0].id,'v1');
+ assert.equal(astralCandidates([accepted[2]],'blue lantern',null,[],session).stats.sessionReused,1);
+ const isolated=astralCandidates([accepted[2]],'blue lantern',null,[],astralSession({...storage,story:'d'.repeat(32)}));
+ assert.equal(isolated.stats.built,1);assert.equal(isolated.stats.sessionReused,0);
 });
