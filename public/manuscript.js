@@ -1,7 +1,7 @@
 import {safeReferences} from './provider-options.js';
 import {appendImportedMarkup,hasImportedMarkup} from './imported-markup.js';
 import {nativeSettings} from './regex-core.js';
-import {splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerEffects,headerDisplayField,headerGlitch,legacyInlineTokens} from './manuscript-core.js';
+import {isSolaDocumentMarkup,splitMessage,markdownBlocks,inlineTokens,displaySpaces,speechParts,recapInlineTokens,headerEffects,headerDisplayField,headerGlitch,legacyInlineTokens} from './manuscript-core.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function markdownInline(host,text,drop,recap=false,depth=0){
  for(const token of (recap?recapInlineTokens(text):inlineTokens(text))){
@@ -78,6 +78,9 @@ export function renderManuscript(article,row,mode,folds,config){
   if(p.kind==='prose'){attach();renderPart(prose,p.text,i,drop,native.dialogue&&['assistant','user'].includes(row.role));continue}
   if(p.kind==='transition'&&!native.transition){attach();prose.append(el('p','native-plain','['+p.text+']'));continue}
   if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),at=p.text.indexOf(' · ');if(at>=0){label.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else label.textContent=p.text;divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
+  // An imported document already owns its title, frame and fold. Do not
+  // print the transport marker or add a redundant native paper wrapper.
+  if(p.kind==='paper'&&isSolaDocumentMarkup(p.text)){attach();renderPart(prose,p.text,i);continue}
   if(p.kind==='paper'&&!native.paper){attach();prose.append(el('p','native-plain',p.label));renderPart(prose,p.text,i);continue}
   if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper'+(/^NOTE(?: · |$)/i.test(p.label)?' manuscript-note':''));paper.append(el('div','paper-title','✧ '+p.label));renderPart(paper,p.text,i);prose.append(paper);continue}
   if(mode==='book')continue;

@@ -2,6 +2,8 @@
 const transitions=new Set(['TIMESKIP','DATE CHANGE','TIME OF DAY CHANGE','WEATHER CHANGE','LOCATION CHANGE','POV CHANGE','INTERLUDE','MEANWHILE','FLASHBACK','DREAM','MEMORY','DISPLAY','WORLDBUILDING','RUMOR','NEWS','FORESHADOW','SPECULATION','SPOILER','FACTS','TRIVIA','DIARY','NOTE','LETTER']);
 export const displaySpaces=s=>String(s??'').replace(/\u2800/g,' ');
 const clean=s=>displaySpaces(s).trim();
+// Recognize the explicit Sola document envelope, not arbitrary HTML.
+export const isSolaDocumentMarkup=text=>/^\s*<(?:details|section|article|div)\b[^>]*(?:\bdata-sola-document\s*=\s*['"](?:letter|note|diary|display)['"]|\bclass\s*=\s*['"][^'"]*\bsola-doc-card\b)/i.test(text);
 const decode=s=>s.replace(/&(?:amp|lt|gt|quot|apos|#39);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'"})[x]);
 // Local display effects derived exclusively from the header weather attribute.
 export function headerStarfall(value){
@@ -80,6 +82,7 @@ export function splitMessage(source,depth=0,partial=false,rich=false){
   // Recognize only exact known line-level transition tags, not ordinary brackets.
   const lines=displaySpaces(text).split(/\r?\n/);let buf=[],paper=null;
   const flush=()=>{push('prose',buf.join('\n'));buf=[]};
+  const finishUnclosed=()=>{const text=paper.lines.join('\n');if(isSolaDocumentMarkup(text)){flush();push('paper',text,{label:paper.label})}else buf.push(paper.original,...paper.lines);paper=null};
   for(let index=0;index<lines.length;index++){
    const line=lines[index],m=/^\s*\[([A-Z][A-Z ]{1,40})(?:\s*[-–—:]\s*([^\]]{0,500}))?\]\s*$/.exec(line);
    if(paper){
@@ -87,7 +90,7 @@ export function splitMessage(source,depth=0,partial=false,rich=false){
     // A malformed/unclosed paper must not swallow subsequent scene transitions.
     // Explicitly closed papers may legitimately contain transition-like text.
     if(!paper.closed&&m&&transitions.has(m[1].trim())&&!['DIARY','LETTER','NOTE','DISPLAY'].includes(m[1].trim())){
-     buf.push(paper.original,...paper.lines);paper=null;
+     finishUnclosed();
     }else{paper.lines.push(line);continue}
    }
    const name=m?.[1].trim(),documentTag=['DIARY','LETTER','NOTE','DISPLAY'].includes(name)&&!/^END$/i.test(m?.[2]||'');
@@ -103,7 +106,7 @@ export function splitMessage(source,depth=0,partial=false,rich=false){
    }
    buf.push(line);
   }
-  if(paper){buf.push(paper.original,...paper.lines)}flush();
+  if(paper)finishUnclosed();flush();
  }
  let end=0;
  for(const m of s.matchAll(re)){

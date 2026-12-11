@@ -214,3 +214,23 @@ test('display regex generated letter remains a safe card in book mode',async({pa
  await page.locator('#book-toggle').click();
  await expect(doc).toHaveCount(1);await doc.locator('summary').click();await expect(doc.locator('p')).toHaveText('Текст письма');
 });
+
+
+for(const end of ['','\n[LETTER - END]'])test('Sola letter consumes service markers and uses its own frame '+(end?'closed':'legacy'),async({page})=>{
+ await page.goto('/');
+ const card='<details class="sola-doc-card sola-doc-letter" data-sola-document="letter"><style>.sola-doc-card{color:rgb(200,210,220)}</style><summary>Письмо домой</summary><p>Дорогая мама!</p></details>';
+ const mes='<ru>До письма.\n[LETTER]\n'+card+end+'\n[MEANWHILE - Коридор]\nПосле письма.</ru>';
+ await page.locator('#file').setInputFiles({name:'letter-marker.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});
+ const row=page.locator('.message[data-id="0"]');
+ for(const mode of ['story','book']){
+  await page.locator('#mode').evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('change'))},mode);
+  await expect(row.locator('.sola-doc-letter')).toHaveCount(1);
+  await expect(row.locator('.paper-title')).toHaveCount(0);
+  await expect(row).not.toContainText('[LETTER]');
+  await expect(row).not.toContainText('[LETTER - END]');
+  await expect(row.locator('.scene-transition')).toContainText('Коридор');
+  await expect(row.locator('.body')).toContainText('После письма.');
+ }
+ await page.locator('#mode').evaluate(e=>{e.value='raw';e.dispatchEvent(new Event('change'))});
+ await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
+});
