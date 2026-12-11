@@ -68,6 +68,32 @@ function bracePaper(lines,start,expected,partial){
  }
  return partial?{name:first[1].toUpperCase(),text:pieces.join('\n'),end:lines.length-1}:null;
 }
+// Locate the actual closing tag of a complete imported paper before handing
+// its HTML to the isolated renderer. Never let a legacy [LETTER] transport
+// marker put subsequent native narrative inside the non-dialogue paper path.
+function importedPaper(lines,start,expected){
+ const first=lines[start]??'';
+ if(!expected&&!isSolaDocumentMarkup(first))return null;
+ if(!/^\s*<(?:style|details|section|article|div)\b/i.test(first))return null;
+ const source=lines.slice(start).join('\n');
+ const prefix=/^\s*(?:<style\b(?:\"[^\"]*\"|'[^']*'|[^'\">])*?>[\s\S]*?<\/style\s*>\s*)*/i.exec(source)?.[0]??'';
+ const root=/^<(details|section|article|div)\b(?:\"[^\"]*\"|'[^']*'|[^'\">])*?>/i.exec(source.slice(prefix.length));
+ if(!root||root[0].endsWith('/>')||(!expected&&!isSolaDocumentMarkup(root[0])))return null;
+ const tag=root[1].toLowerCase();
+ // Skip comments and raw-text elements, where a literal closing tag is
+ // not a document boundary. Quoted attributes are consumed as a unit.
+ const tokens=/<!--[\s\S]*?-->|<(style|script|textarea|title)\b(?:\"[^\"]*\"|'[^']*'|[^'\">])*?>[\s\S]*?<\/\1\s*>|<(\/?)([a-z][\w:-]*)\b(?:\"[^\"]*\"|'[^']*'|[^'\">])*?>/gi;
+ tokens.lastIndex=prefix.length+root[0].length;
+ let depth=1,m;
+ while((m=tokens.exec(source))){
+  if(m[3]?.toLowerCase()!==tag)continue;
+  if(m[2])depth--;else if(!m[0].endsWith('/>'))depth++;
+  if(depth)continue;
+  const end=tokens.lastIndex,raw=source.slice(0,end),lineEnd=source.indexOf('\n',end);
+  return {text:raw,end:start+(raw.match(/\n/g)?.length??0),tail:source.slice(end,lineEnd<0?source.length:lineEnd)};
+ }
+ return null;
+}
 // Original Sola Anima display scrub (anima.mjs blob 7991a32e17799f81782b83becf3412aeafdb4cea).
 const comment=()=>/<!--SC_WORLD_DELTA\s+([\s\S]*?)-->/g;
 export function stripDelta(s){return typeof s==='string'?s.replace(/\r?\n[\t ]*<!--SC_WORLD_DELTA\s+[\s\S]*?-->[\t ]*(?=\r?\n)/g,'').replace(comment(),'').replace(/(?:\r?\n[\t ]*)?<!--SC_WORLD_DELTA\b(?:(?!-->)[\s\S])*$/g,''):s;}
@@ -100,6 +126,14 @@ export function splitMessage(source,depth=0,partial=false,rich=false,userDirecti
    const name=m?.[1].trim(),documentTag=['DIARY','LETTER','NOTE','DISPLAY'].includes(name)&&!/^END$/i.test(m?.[2]||'');
    let start=index;
    if(documentTag){start++;while(start<lines.length&&!lines[start].trim())start++}
+   const html=importedPaper(lines,start,documentTag?name:null);
+   if(html){
+    flush();push('paper',html.text,{label:(documentTag?name:'DOCUMENT')+(documentTag&&m[2]?' · '+m[2]:''),imported:true});index=html.end;
+    if(html.tail.trim())lines.splice(index+1,0,html.tail);
+    const close=/^\s*\[(NOTE|LETTER|DIARY|DISPLAY)\s*[-–—:]\s*END\]\s*$/i.exec(lines[index+1]??'');
+    if(documentTag&&close?.[1].toUpperCase()===name)index++;
+    continue;
+   }
    const doc=bracePaper(lines,start,documentTag?name:null,partial);
    if(doc){flush();push('paper',doc.text,{label:doc.name+(documentTag&&m[2]?' · '+m[2]:'')});index=doc.end;
     const endMarker=/^\s*\[(NOTE|LETTER|DIARY|DISPLAY)\s*[-–—:]\s*END\]\s*$/i.exec(lines[index+1]??'');if(endMarker?.[1].toUpperCase()===doc.name)index++;continue}

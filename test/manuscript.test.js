@@ -245,3 +245,26 @@ test('inline scene markers do not turn arbitrary brackets, paper markers or code
  assert.deepEqual(splitMessage(raw).parts,[{kind:'prose',text:raw}]);
  assert.deepEqual(splitMessage('A [LOCATION CHANGE - Pier] B',0,false,true).parts,[{kind:'prose',text:'A [LOCATION CHANGE - Pier] B'}]);
 });
+
+test('legacy imported letter ends at its own closing HTML tag, not the next scene transition',async()=>{
+ const {speechParts}=await import('../public/manuscript-core.js');
+ const card='<div class="sola-doc-card" data-sola-document="letter"><style>.sola-doc-card::after{content:"</div>"}</style><div>Letter body</div><div><div>Signature</div></div></div>';
+ const after='Пока⠀она⠀читала.\n\n"Точнее⠀некуда,"⠀—⠀отозвался⠀он.⠀"Спасибо⠀тебе."';
+ for(const marker of ['[LETTER]\n','']){
+  const raw='<ru>До письма.\n'+marker+card+'\n'+after+'\n[LOCATION CHANGE - Коридор]\n"Идём."</ru>';
+  const parts=splitMessage(raw,0,false,true).parts;
+  assert.deepEqual(parts.map(p=>p.kind),['prose','paper','prose','transition','prose']);
+  assert.equal(parts[1].text,card);assert.equal(parts[1].imported,true);
+  assert.deepEqual(markdownBlocks(parts[2].text).flatMap(b=>speechParts(b.text)).filter(p=>p.kind==='speech').map(p=>p.text),['"Точнее некуда,"','"Спасибо тебе."']);
+  assert(raw.includes('\u2800'));
+ }
+ const sameLine=splitMessage('[LETTER]\n'+card+' "После письма."').parts;
+ assert.equal(sameLine[1].text,'"После письма."');
+ const explicit=splitMessage('[LETTER]\n'+card+'\n[LETTER - END]\n"После."').parts;
+ assert.deepEqual(explicit.map(p=>p.kind),['paper','prose']);
+});
+test('marked display-regex paper may have leading CSS and generic nested HTML',()=>{
+ const card='<style>.letter-card{color:red}</style>\n<details class="letter-card"><summary>Letter</summary><div><details><summary>Inner</summary></details></div></details>';
+ const p=splitMessage('[LETTER]\n'+card+'\n"After."').parts;
+ assert.equal(p[0].text,card);assert.equal(p[0].imported,true);assert.equal(p[1].text,'"After."');
+});

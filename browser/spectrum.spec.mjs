@@ -172,3 +172,18 @@ test('native dialogue before and after a display-regex letter retains its stylin
  await card.locator('summary').click();await expect(card.locator('div')).toBeVisible();
  await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');await expect(row.locator('.body')).toHaveText(mes);
 });
+
+test('legacy letter marker plus regex HTML never disables Celestial Whisper after the card',async({page})=>{
+ const rule={id:'legacy-letter-boundary',scriptName:'Letter card',findRegex:'/\\{letter\\|[^}]+\\}/g',replaceString:'<div class="sola-doc-card" data-sola-document="letter"><style>.sola-doc-card{color:rgb(12,34,56)}</style><div>Письмо.</div><div><div>Подпись.</div></div></div>',placement:[2],markdownOnly:true,promptOnly:false,disabled:false};
+ await page.route('**/api/regex/global',route=>route.fulfill({json:{revision:0,enabled:true,rules:[rule]}}));
+ await page.goto('/');
+ const mes='<ru>"До письма."\n\n[LETTER]\n{letter|Дата|Текст|Место|Подпись}\n\nОн⠀улыбнулся.\n\n"Точнее⠀некуда,"⠀—⠀отозвался⠀он.⠀"Спасибо⠀тебе."\n\n[LOCATION CHANGE - Коридор]\n"Идём."</ru>';
+ await page.locator('#file').setInputFiles({name:'legacy-letter-boundary.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes,is_user:false}))});
+ const row=page.locator('.message[data-id="0"]'),speech=row.locator('.celestial-whisper');
+ await expect(row.locator('.sola-doc-card')).toBeVisible();
+ await expect(speech).toHaveCount(4);
+ await expect(speech.nth(1)).toHaveText('"Точнее некуда,"');
+ await expect(speech.nth(2)).toHaveText('"Спасибо тебе."');
+ await expect(speech.nth(3)).toHaveText('"Идём."');
+ expect(await speech.evaluateAll(nodes=>nodes.every(n=>n.getRootNode()===document&&!n.closest('.imported-markup,.manuscript-paper')))).toBe(true);
+});

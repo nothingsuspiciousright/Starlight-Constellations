@@ -72,7 +72,7 @@ export function renderManuscript(article,row,mode,folds,config){
  // Keep .body restricted to narrative for legacy tests/selection. Put metadata beside it,
  // preserving ordering for transitions and in-story paper elements.
  let prose=body,added=false;function attach(){if(!prose.isConnected&&!article.contains(prose)){article.append(prose);added=true}}
- const renderPart=(host,text,index,d=null,dialogue=false)=>{if(!(rich||documentMarkup(text))||!appendImportedMarkup(host,text,(dst,s)=>markdown(dst,s,d,dialogue),folds,row.id+':'+row.chosen+':'+index))markdown(host,text,d,dialogue)};
+ const renderPart=(host,text,index,d=null,dialogue=false)=>{if(!(rich||documentMarkup(text)||parts[index]?.imported)||!appendImportedMarkup(host,text,(dst,s)=>markdown(dst,s,d,dialogue),folds,row.id+':'+row.chosen+':'+index))markdown(host,text,d,dialogue)};
  if(row.reasoning&&mode!=='book'){if(native.reasoning)article.append(details('reasoning',row.reasoning,"ORACLE'S REVERIE",row.id+':'+row.chosen,'extra',folds));else article.append(el('div','native-plain manuscript-reasoning',row.reasoning))}
  for(const [i,p] of parts.entries()){
   if(p.kind==='prose'){attach();renderPart(prose,p.text,i,drop,native.dialogue&&['assistant','user'].includes(row.role));continue}
@@ -80,7 +80,7 @@ export function renderManuscript(article,row,mode,folds,config){
   if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),copy=el('span','scene-transition-copy'),at=p.text.indexOf(' · ');if(at>=0){copy.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else copy.textContent=p.text;label.append(copy);divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
   // An imported document already owns its title, frame and fold. Do not
   // print the transport marker or add a redundant native paper wrapper.
-  if(p.kind==='paper'&&isSolaDocumentMarkup(p.text)){attach();renderPart(prose,p.text,i);continue}
+  if(p.kind==='paper'&&(p.imported||isSolaDocumentMarkup(p.text))){attach();renderPart(prose,p.text,i);continue}
   if(p.kind==='paper'&&!native.paper){attach();prose.append(el('p','native-plain',p.label));renderPart(prose,p.text,i);continue}
   if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper'+(/^NOTE(?: · |$)/i.test(p.label)?' manuscript-note':''));paper.append(el('div','paper-title','✧ '+p.label));renderPart(paper,p.text,i);prose.append(paper);continue}
   if(mode==='book')continue;
