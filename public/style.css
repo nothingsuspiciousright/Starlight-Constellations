@@ -1691,10 +1691,14 @@ body[data-theme=light] :is(.message,.demo-message) .manuscript-paper:not(.manusc
 
 /* Starlight · Lyric of the Stars. A disposable, purely visual waiting state. */
 .poetic-wait[hidden]{display:none!important}
-.poetic-wait{display:grid;place-items:center;min-height:clamp(104px,19vw,160px);padding:16px 8px;box-sizing:border-box;text-align:center;pointer-events:none}
-.poetic-wait-verse{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;max-width:100%;animation:starlight-verse 5.6s ease-in-out infinite}
-.poetic-wait-line{font-family:"Dancing Script","Snell Roundhand","Apple Chancery","Segoe Script","URW Chancery L",cursive;font-size:clamp(19px,4.5vw,31px);font-style:italic;line-height:1.4;overflow-wrap:anywhere;color:var(--ink);text-shadow:0 0 12px color-mix(in srgb,var(--accent) 54%,transparent),0 0 26px color-mix(in srgb,var(--accent) 24%,transparent)}
-.poetic-wait-credit{font:9px/1.4 var(--ui-font);letter-spacing:.09em;color:var(--muted);opacity:.75}
+.poetic-wait{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;justify-items:stretch;min-width:0;min-height:clamp(104px,19vw,160px);padding:16px 8px;box-sizing:border-box;text-align:center;pointer-events:none}
+.poetic-wait-reserve,.poetic-wait-verse{grid-area:1/1;min-width:0;width:100%;max-width:100%}
+.poetic-wait-reserve{display:grid;grid-template-columns:minmax(0,1fr);visibility:hidden;pointer-events:none}
+.poetic-wait-sample{grid-area:1/1}
+.poetic-wait-verse,.poetic-wait-sample{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-width:0;max-width:100%}
+.poetic-wait-verse{animation:starlight-verse 5.6s ease-in-out infinite}
+.poetic-wait-line,.poetic-wait-sample-line{max-width:100%;font-family:"Dancing Script","Snell Roundhand","Apple Chancery","Segoe Script","URW Chancery L",cursive;font-size:clamp(19px,4.5vw,31px);font-style:italic;line-height:1.4;overflow-wrap:anywhere;color:var(--ink);text-shadow:0 0 12px color-mix(in srgb,var(--accent) 54%,transparent),0 0 26px color-mix(in srgb,var(--accent) 24%,transparent)}
+.poetic-wait-credit,.poetic-wait-sample-credit{max-width:100%;overflow-wrap:anywhere;font:9px/1.4 var(--ui-font);letter-spacing:.09em;color:var(--muted);opacity:.75}
 @keyframes starlight-verse{0%,100%{opacity:0;transform:translateY(3px);filter:brightness(.95)}20%{opacity:.96;transform:translateY(0);filter:brightness(1)}45%{opacity:1;filter:brightness(1.12)}65%{opacity:.92;filter:brightness(1)}78%{opacity:.9;transform:translateY(0)}}
 body[data-motion="off"] .poetic-wait-verse{animation:none;opacity:1}
 @media(prefers-reduced-motion:reduce){.poetic-wait-verse{animation:none;opacity:1}}

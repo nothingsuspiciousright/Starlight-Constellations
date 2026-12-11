@@ -121,3 +121,31 @@ test('global Gemini safety settings survive reload and apply to all profiles',as
  await row.getByRole('button',{name:'Копировать сообщение целиком',exact:true}).click();expect(await page.evaluate(()=>window.__copiedRaw)).toBe(raw);
  await row.getByRole('button',{name:'Править текст',exact:true}).click();await expect(row.getByLabel('Исходный текст сообщения')).toHaveValue(raw);
  });
+
+
+test('Lyric of the Stars reserves a stable height for every verse at narrow and wide widths',async({page})=>{
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+  const {poems,createVerseSequence,mountPoeticWait}=await import('/poetic-wait.js');
+  const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;visibility:hidden;box-sizing:border-box';document.body.append(host);
+  const box=mountPoeticWait(createVerseSequence(()=>0));host.append(box);box.hidden=false;
+  const verse=box.querySelector('.poetic-wait-verse'),line=box.querySelector('.poetic-wait-line'),credit=box.querySelector('.poetic-wait-credit');
+  const total=poems.reduce((n,p)=>n+p.lines.length,0),results=[];
+  await document.fonts.ready;
+  for(const width of [180,240,320,600]){
+   host.style.width=width+'px';const height=box.getBoundingClientRect().height,seen=new Set();
+   let stable=true,fits=true;
+   for(let i=0;i<total;i++){
+    seen.add(line.textContent);
+    stable&&=Math.abs(box.getBoundingClientRect().height-height)<0.1;
+    fits&&=verse.getBoundingClientRect().height<=height&&line.scrollWidth<=line.clientWidth+1&&credit.scrollWidth<=credit.clientWidth+1;
+    verse.dispatchEvent(new Event('animationiteration'));
+   }
+   results.push({width,stable,fits,count:seen.size});
+  }
+  box.hidden=true;const hidden=box.getBoundingClientRect().height===0;host.remove();
+  return {results,hidden,total};
+ });
+ expect(result.hidden).toBe(true);
+ for(const row of result.results){expect(row.stable,'width '+row.width).toBe(true);expect(row.fits,'width '+row.width).toBe(true);expect(row.count).toBe(result.total)}
+});

@@ -163,7 +163,17 @@ export function mountPoeticWait(sequence,doc=document){
  const verse=doc.createElement('div');verse.className='poetic-wait-verse';
  const line=doc.createElement('span');line.className='poetic-wait-line';
  const credit=doc.createElement('small');credit.className='poetic-wait-credit';
- verse.append(line,credit);box.append(verse);
+ verse.append(line,credit);
+ // The invisible sizing layer reserves the largest wrapped quote + credit at
+ // the actual available width. No resize or reflow of the chat on each verse.
+ const reserve=doc.createElement('div');reserve.className='poetic-wait-reserve';
+ for(const poem of poems)for(const text of poem.lines){
+  const sample=doc.createElement('div');sample.className='poetic-wait-sample';
+  const words=doc.createElement('span');words.className='poetic-wait-sample-line';words.textContent=text;
+  const author=doc.createElement('small');author.className='poetic-wait-sample-credit';author.textContent=poem.author+' · '+poem.title;
+  sample.append(words,author);reserve.append(sample);
+ }
+ box.append(reserve,verse);
  const paint=()=>{const v=sequence.current();line.textContent=v.text;credit.textContent=v.author+' · '+v.title};
  paint();verse.addEventListener('animationiteration',e=>{if(e.target!==verse||box.hidden||!box.isConnected)return;sequence.advance();paint()});
  return box;
