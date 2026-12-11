@@ -1,6 +1,6 @@
 import {syncSoundscapeScene} from './soundscape.js';
 import {syncOriginalWeather,syncStillWeather} from './original-weather.js';
-import {HeightIndex,recentStart,rowAt,windowFor,trimCache,captureAnchor,anchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection,diagnosticCopy} from './reader-core.js';
+import {HeightIndex,recentStart,rowAt,windowFor,trimCache,captureAnchor,anchorTop,measurementAnchor,measuredAnchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection,diagnosticCopy} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
 import {streamProjection,cleanCopy} from './manuscript-core.js';
@@ -33,6 +33,8 @@ function expandRecent(){if(!firstVisible())return;const anchor=logicalTop();expa
 recentControl.onclick=expandRecent;
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
 let scrollIdle=0,liveFrame=0,readingWindow=null,messageGap=12,homeMotion=null,closingToHome=false;
+const measuredRows=new Set();let lastUserTop=0,scrollUp=false,internalScrollTop=null;
+
 function cancelHomeMotion(){homeMotion?.cancel();homeMotion=null;closingToHome=false}
 const folds=new Set();
 const inlineDrafts=new Map();let eraseSelection=null,marginTarget=null,marginTimer=0;
@@ -179,7 +181,7 @@ let metrics=freshMetrics();
 let perfObserver;
 try{perfObserver=new PerformanceObserver(list=>{if(!count&&!worker)return;for(const e of list.getEntries()){if(e.startTime<started)continue;metrics.longTasks++;metrics.maxLongTask=Math.max(metrics.maxLongTask,e.duration)}});perfObserver.observe({type:'longtask',buffered:false})}catch{}
 // Prefix heights are integers; mobile scroll positions can be subpixel-quantized.
-const logicalTop=()=>origin+Math.round(view.scrollTop);
+const logicalTop=()=>origin+view.scrollTop;
 function save(){
  if(!identity||!count||live)return;
  try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');delete v[identity];v[identity]=restore??captureAnchor(prefix,logicalTop());const keys=Object.keys(v);while(keys.length>64)delete v[keys.shift()];localStorage.setItem(KEY,JSON.stringify(v))}catch{}
@@ -209,7 +211,7 @@ function place(top){
  origin=segment.origin;
  const h=segment.height+'px';if(canvas.style.height!==h)canvas.style.height=h;
  if(changed)positionNodes();
- if(Math.abs(view.scrollTop-segment.local)>.5)view.scrollTop=segment.local;
+ if(Math.abs(view.scrollTop-segment.local)>.5){view.scrollTop=segment.local;internalScrollTop=logicalTop();lastUserTop=internalScrollTop;}
 }
 function restoreAnchor(a){
  if(!count)return;
@@ -223,12 +225,12 @@ const observer=new ResizeObserver(entries=>{
 });
 function applySizes(){
  sizeFrame=0;if(!count||!pendingSizes.size)return;
- const a=captureAnchor(prefix,logicalTop()),follow=!restore&&((!!live||tailHold)&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2);let changed=false;
+ const a=measurementAnchor(prefix,logicalTop(),view.clientHeight,measuredRows,nodes.keys(),pendingSizes,scrollUp),follow=!restore&&((!!live||tailHold)&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2);let changed=false;
  const restored=restore&&pendingSizes.has(restore.id)?restore:null;
- for(const [id,h] of pendingSizes){if(id>=0&&id<count&&heights[id]!==h){prefix.add(id,h-heights[id]);heights[id]=h;metrics.heightUpdates++;changed=true}}
+ for(const [id,h] of pendingSizes){if(id>=0&&id<count){measuredRows.add(id);if(heights[id]!==h){prefix.add(id,h-heights[id]);heights[id]=h;metrics.heightUpdates++;changed=true}}}
  pendingSizes.clear();
  if(restored)restore=null;
- if(changed||restored){place(follow?tailTop():anchorTop(prefix,restored??a));positionNodes();schedule()}
+ if(changed||restored){place(follow?tailTop():restored?anchorTop(prefix,restored):measuredAnchorTop(prefix,a));positionNodes();schedule()}
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()})}
 function textEl(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text;return e}
@@ -451,7 +453,7 @@ matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',schedul
 function render(){
  syncRecentControl();if(!count){syncHeaderWeather();syncSoundscapeScene([]);return}
  place(logicalTop());
- const top=logicalTop();view.dataset.fadeTop=top>floorTop()+2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix.at(count)-2?'on':'off';const [start,b]=windowFor(prefix,top,view.clientHeight),a=Math.max(firstVisible(),start),anchor=rowAt(prefix,top);
+ const top=logicalTop(),overscan=scrollUp?{before:2400,after:900}:{before:900,after:1800};view.dataset.fadeTop=top>floorTop()+2?'on':'off';view.dataset.fadeBottom=top+view.clientHeight<prefix.at(count)-2?'on':'off';const [start,b]=windowFor(prefix,top,view.clientHeight,overscan),a=Math.max(firstVisible(),start),anchor=rowAt(prefix,top);
  // The navigation indicator may show the last row at the true bottom even
  // when several short messages fit on screen. The physical anchor stays real.
  const position=top>=tailTop()-2&&(tailTop()>0||tailHold)?count-1:anchor;
@@ -460,14 +462,14 @@ function render(){
  const ids=Array.from({length:b-a},(_,i)=>a+i),needed=[],visibleEnd=Math.min(count,rowAt(prefix,top+view.clientHeight)+1);
  const priority=id=>id>=anchor&&id<visibleEnd?0:1;
  const order=[...ids].sort((x,y)=>priority(x)-priority(y)||Math.abs(x-anchor)-Math.abs(y-anchor));
- const began=performance.now();let built=0,more=false;
+ const began=performance.now(),fresh=[];let built=0,more=false;
  for(const id of order){
   const temporary=liveRow(id),row=temporary??cache.get(id);
   if(id<sourceCount&&!cache.has(id)&&(!temporary||live?.kind==='continue'&&!live.base))needed.push({id,variant:selected.get(id)});
   if(!row)continue;
   if(!nodes.has(id)){
    if(built&&(performance.now()-began>=6||built>=4)){more=true;continue}
-   const node=makeRow(row);node.style.top=rowTop(id)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node);built++;
+   const node=makeRow(row);node.style.top=rowTop(id)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node);fresh.push([id,node]);built++;
   }
   if(!temporary&&!working?.assistant&&mode.value!=='raw'){row.displayDepth=count-id-1;row.displayEnv={char:working?.names?.assistant??row.name,user:working?.names?.user??'You'};display.enqueue(row)}
  }
@@ -478,10 +480,14 @@ function render(){
  if(epigraph&&canvas.firstElementChild!==epigraph)canvas.prepend(epigraph);
  let nextNode=canvas.firstElementChild;if(epigraph&&nextNode===epigraph)nextNode=epigraph.nextElementSibling;
  for(const id of ids){const n=nodes.get(id);if(!n)continue;if(n!==nextNode)canvas.insertBefore(n,nextNode);nextNode=n.nextElementSibling}
+ // Measure new DOM rows as one batch before painting. Do not show a frame
+ // with stale estimated positions and then move everything on the next frame.
+ if(fresh.length){for(const [id,node] of fresh)pendingSizes.set(id,Math.max(56,Math.ceil(node.getBoundingClientRect().height)+messageGap+(id===0?EPIGRAPH:0)));if(sizeFrame){cancelAnimationFrame(sizeFrame);sizeFrame=0}applySizes()}
  // Keep useful in-flight reads during ordinary scroll. Cancel only if a
  // jump leaves the requested window behind, or an explicit swipe/patch invalidates it.
  const overlap=readingWindow&&needed.some(x=>pending.has(x.id));
  if(needed.length&&(!readingWindow||!overlap)){
+  needed.sort((x,y)=>priority(x.id)-priority(y.id)||Math.abs(x.id-anchor)-Math.abs(y.id-anchor));
   pending.clear();const rid=++request;readingWindow=rid;
   for(const x of needed)pending.set(x.id,rid);
   metrics.requests++;worker.postMessage({type:'window',epoch,request:rid,items:needed});
@@ -501,7 +507,7 @@ function reset(){
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.close();clearSwipe();swipeClick=null;
  for(const node of nodes.values())observer.unobserve(node);
- nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();
+ nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();measuredRows.clear();scrollUp=false;lastUserTop=0;internalScrollTop=null;
  epigraph=null;view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new HeightIndex([]);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
  for(const id of ['first','last','number','jump'])$(id).disabled=true;
  $('position').textContent='0 / 0';$('diagnostic').textContent='Reader idle';
@@ -532,14 +538,14 @@ export function openHistory(f,options=null){
  status.classList.remove('quiet-status');status.textContent='Индексирование…';worker.postMessage({type:'open',epoch,file:f,allowEmpty:!!options});
 }
 $('file').addEventListener('change',()=>openHistory($('file').files?.[0]));
-view.addEventListener('scroll',()=>{if(!selectionBox.contains(document.activeElement))clearErase();if(!marginBox.contains(document.activeElement))closeMargin();if(!view.dataset.scrolling)view.dataset.scrolling='true';clearTimeout(scrollIdle);scrollIdle=setTimeout(()=>{delete view.dataset.scrolling;scrollIdle=0;schedule()},140);schedule()},{passive:true});
+view.addEventListener('scroll',()=>{const y=logicalTop();if(internalScrollTop!==null&&Math.abs(y-internalScrollTop)<1){internalScrollTop=null}else if(Math.abs(y-lastUserTop)>1){scrollUp=y<lastUserTop;internalScrollTop=null}lastUserTop=y;if(!selectionBox.contains(document.activeElement))clearErase();if(!marginBox.contains(document.activeElement))closeMargin();if(!view.dataset.scrolling)view.dataset.scrolling='true';clearTimeout(scrollIdle);scrollIdle=setTimeout(()=>{delete view.dataset.scrolling;scrollIdle=0;schedule()},140);schedule()},{passive:true});
 for(const event of ['wheel','touchstart','pointerdown','keydown'])view.addEventListener(event,()=>{restore=null;tailHold=false},{passive:true});
 function reflow(){
  clearErase();closeMargin();
  messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;
  if(!count)return;const follow=!restore&&(tailHold&&nearTail()||tailTop()>0&&logicalTop()>=tailTop()-2),a=restore??captureAnchor(prefix,logicalTop());
  for(const id of nodes.keys())remove(id);
- pendingSizes.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=new HeightIndex(heights);if(follow){tailHold=true;place(tailTop());schedule()}else restoreAnchor(a);
+ pendingSizes.clear();measuredRows.clear();heights.fill(ESTIMATE);heights[0]+=EPIGRAPH;prefix=new HeightIndex(heights);if(follow){tailHold=true;place(tailTop());schedule()}else restoreAnchor(a);
 }
 window.addEventListener('resize',()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(!count){schedule();return}if(view.clientWidth!==width){width=view.clientWidth;reflow()}else{place(tailHold?tailTop():logicalTop());schedule()}})});
 $('first').onclick=()=>jump(0);$('last').onclick=()=>jump(count-1);

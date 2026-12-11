@@ -94,3 +94,37 @@ test('thumb diagonal swipe tolerates short movement, cancellation and vertical i
  await gesture([[70,4]],true);await expect(row(page,1)).toContainText('Alternative 1');
  await gesture([[20,8],[54,24]]);await expect(row(page,1)).toContainText('Scene 1');
 });
+
+
+test('reverse scroll measurement keeps the next measured page at its screen position',async({page})=>{
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+  const {HeightIndex,measurementAnchor,measuredAnchorTop,windowFor}=await import('/reader-core.js');
+  const p=new HeightIndex([520,520,2200,520]);
+  const top=700,measured=new Set([2]),mounted=[1,2],updates=new Map([[1,2100]]);
+  const anchor=measurementAnchor(p,top,740,measured,mounted,updates,true);
+  const before=p.at(2)-top;
+  p.add(1,2100-520);
+  const after=p.at(2)-measuredAnchorTop(p,anchor);
+  const q=new HeightIndex(Array(100).fill(100));
+  const [a,b]=windowFor(q,5000,700,{before:2400,after:900},40);
+  return {before,after,anchor,a,b};
+ });
+ expect(result.anchor).toMatchObject({id:2,signed:true});
+ expect(result.after).toBe(result.before);
+ expect(result.a).toBeLessThan(41);expect(result.b-result.a).toBeLessThanOrEqual(40);
+});
+for(const mode of ['story','book'])test('reverse scrolling through mixed-length pages has no persistent overlaps in '+mode,async({page})=>{
+ await page.setViewportSize({width:390,height:740});await page.goto('/');
+ const messages=Array.from({length:120},(_,i)=>JSON.stringify({name:'Narrator',mes:'<ru>Scene '+(i+1)+' · '+('Звёзды над морем. '.repeat(i%3===0?200:i%3===1?8:85))+'</ru><en>Recap '+(i+1)+'</en>'}));
+ await open(page,Buffer.from(messages.join('\n')));
+ await page.locator('#mode').evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('change'))},mode);
+ await page.evaluate(()=>{document.querySelector('#number').value='90';document.querySelector('#jump').click()});
+ await expect(row(page,90)).toContainText('Scene 90');
+ for(let i=0;i<5;i++){
+  await page.locator('#viewport').evaluate(e=>e.scrollTop-=480);
+  await expect.poll(()=>page.locator('#viewport').getAttribute('data-scrolling')).toBe(null);
+  await expect.poll(()=>page.locator('.message').evaluateAll(nodes=>nodes.every((n,i)=>i===0||nodes[i-1].getBoundingClientRect().bottom<=n.getBoundingClientRect().top+1))).toBe(true);
+ }
+ expect(await page.locator('.message').count()).toBeLessThanOrEqual(40);
+});

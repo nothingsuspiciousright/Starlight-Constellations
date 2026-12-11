@@ -21,9 +21,10 @@ export function windowFor(prefix,top,viewport,overscan=900,cap=40){
  const n=prefix.length-1;if(n<=0)return [0,0];
  const first=rowAt(prefix,Math.max(0,top)),last=Math.min(n,rowAt(prefix,Math.max(top,top+viewport-1))+1);
  const limit=Math.max(cap,last-first);
- let start=rowAt(prefix,Math.max(0,top-overscan));
- let end=Math.min(n,rowAt(prefix,top+viewport+overscan)+1);
- if(end-start>limit){const before=Math.min(first-start,Math.floor((limit-(last-first))/2));start=first-before;end=Math.min(n,start+limit);start=Math.max(0,Math.min(start,end-limit))}
+ const beforePixels=typeof overscan==='object'?overscan.before:overscan,afterPixels=typeof overscan==='object'?overscan.after:overscan;
+ let start=rowAt(prefix,Math.max(0,top-beforePixels));
+ let end=Math.min(n,rowAt(prefix,top+viewport+afterPixels)+1);
+ if(end-start>limit){const room=limit-(last-first),before=Math.min(first-start,Math.floor(room*(beforePixels>afterPixels?.75:beforePixels<afterPixels?.25:.5)));start=first-before;end=Math.min(n,start+limit);start=Math.max(0,Math.min(start,end-limit))}
  return [start,end];
 }
 
@@ -80,6 +81,16 @@ export function trimCache(cache,keep,maxRows=96,maxBytes=16*1024*1024){
  return bytes;
 }
 export function captureAnchor(prefix,top){const id=rowAt(prefix,top);return {id,offset:Math.max(0,top-(prefix.at(id)||0))}}
+// When an unmeasured row is entering from above, keep a nearby already
+// measured page at its previous screen coordinate, rather than anchoring
+// into a guessed 520px row that may grow or shrink dramatically.
+export function measurementAnchor(prefix,top,viewport,measured,mounted,updates,upward=false){
+ const ordinary=captureAnchor(prefix,top);
+ if(!upward||measured.has(ordinary.id)&&(!updates.has(ordinary.id)||ordinary.offset<updates.get(ordinary.id)))return {...ordinary,signed:false};
+ const next=[...mounted].filter(id=>id>ordinary.id&&measured.has(id)&&prefix.at(id)-top<=viewport+900).sort((a,b)=>a-b)[0];
+ return next===undefined?{...ordinary,signed:false}:{id:next,offset:top-prefix.at(next),signed:true};
+}
+export function measuredAnchorTop(prefix,a){return a.signed?prefix.at(a.id)+a.offset:anchorTop(prefix,a)}
 export function anchorTop(prefix,a){if(prefix.length<=1)return 0;const id=Math.max(0,Math.min(prefix.length-2,Math.trunc(a.id)||0));return prefix.at(id)+Math.min(Math.max(0,Number(a.offset)||0),Math.max(0,prefix.at(id+1)-prefix.at(id)-1))}
 
 export function readerRow(raw,id,variant){
