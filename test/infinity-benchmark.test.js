@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runInfinityCase,INFINITY_SIZES} from '../scripts/benchmark-memory.mjs';
+import {runInfinityCase,INFINITY_SIZES,runFinalCase,FINAL_SIZES} from '../scripts/benchmark-memory.mjs';
 // Hard integrity failures are regressions. The 20k/recall/availability goals
 // are reported independently, including failures, until the engine meets them.
 for(const n of INFINITY_SIZES)test('Infinity Benchmark '+n+' messages',{timeout:180000},t=>{
@@ -17,4 +17,11 @@ for(const n of INFINITY_SIZES)test('Infinity Benchmark '+n+' messages',{timeout:
   assert(p.covered>0);
   assert(Number.isFinite(p.projectedMemory)&&Number.isFinite(p.deliveredMemory));
  }
+});
+
+for(const n of FINAL_SIZES)test('Infinity Final combined layers '+n+' messages',{timeout:180000},t=>{
+ const r=runFinalCase(n);
+ t.diagnostic('INFINITY_FINAL_RESULT '+JSON.stringify(r));
+ for(const [key,ok] of Object.entries(r.safety))assert.equal(ok,true,key);
+ for(const [key,ok] of Object.entries(r.goals))assert.equal(ok,true,key);
 });
