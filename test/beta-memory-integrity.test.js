@@ -58,3 +58,22 @@ test('regeneration at #94 with two volumes and fourteen protected slots preserve
  const factFromRemoved=compile({...input,rows:rows.slice(0,-1),replacementPending:true,generationType:'regenerate',memory:{...memory,facts:[fact(93,'removed-response')]}});
  assert(factFromRemoved.blocked);assert(!factFromRemoved.messages.some(m=>m.content.includes('FACT-removed-response')));
 });
+
+test('Chronicle automatically grows mandatory memory allowance without changing saved settings or exceeding total context',()=>{
+ const rows=[row(0,'Old scene'),row(1,'Recent scene'),{...row(2,'Newest question'),is_user:true}];
+ const v={...volume('first',0,1),text:'Historical archive. '.repeat(180)};
+ const memory={...emptyMemory(),mode:'chronicle',recent:2,budget:256,volumes:[v]};
+ const good=compile({rows,memory,preset:defaultPreset(),settings:{context:12000,output:1024}});
+ assert.equal(good.blocked,false,good.warnings.join('; '));
+ assert.equal(good.memory.budgetAllocation.configured,256);
+ assert(good.memory.budgetAllocation.expanded);
+ assert.equal(good.memory.budgetAllocation.optional,0);
+ assert(good.messages.some(m=>m.content.includes(v.text.trim())));
+ assert(good.messages.some(m=>m.content==='Recent scene'));
+ assert(good.messages.some(m=>m.content==='Newest question'));
+ assert.equal(memory.budget,256);
+ const small=compile({rows,memory,preset:defaultPreset(),settings:{context:2048,output:1024}});
+ assert.equal(small.blocked,true);
+ const direct=projectMemory(memory,rows);
+ assert.equal(direct.blocked,true);
+});

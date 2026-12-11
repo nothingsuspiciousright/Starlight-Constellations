@@ -230,9 +230,9 @@ export function mountMemory(parent,mode){
     quickVolume.disabled=!!jobState?.busy||!!jobState?.error||j?.kind==='epoch'||!!j?.orphan;
    }
    stopButton(tools,'Cancel API');
-   const foundation=details(settings,'✧ Memory Foundation'),budget=field(foundation,'Memory budget (estimated)',global?.budget??s.budget,'number'),reserve=field(foundation,'Other-context reserve',cfg.reservePercent??0,'range');reserve.min=0;reserve.max=90;reserve.step=1;
+   const foundation=details(settings,'✧ Memory Foundation'),budget=field(foundation,'Memory budget · базовый (estimated)',global?.budget??s.budget,'number'),reserve=field(foundation,'Other-context reserve',cfg.reservePercent??0,'range');reserve.min=0;reserve.max=90;reserve.step=1;
    const reserveLabel=el('p','chronicle-reserve');foundation.append(reserveLabel);const paintReserve=()=>{reserveLabel.textContent=Number(reserve.value)===0?'Reserve disabled':'Other-context reserve '+reserve.value+'% · remaining for memory and other fixed inputs up to '+(100-Number(reserve.value))+'%'};reserve.oninput=paintReserve;paintReserve();
-   note(foundation,'Reserve applies to available input after output reserve. No approved memory is silently truncated.');
+   note(foundation,'Базовый бюджет ограничивает необязательный поиск. Обязательная Chronicle автоматически получает больше места при необходимости, но общий контекст модели, резерв ответа, пресет и защищённые сообщения остаются жёсткими ограничениями. Настройка не переписывается. No approved memory is silently truncated.');
    const eternal=details(settings,'✧ Eternal Memory'),autoEpoch=field(eternal,'Automatically group approved volumes into epochs',cfg.autoEpoch===true,'checkbox'),perEpoch=field(eternal,'Volumes per epoch',cfg.volumesPerEpoch??5,'number');perEpoch.min=2;perEpoch.max=100;
    note(eternal,'Применённые эпохи заменяют полные тома; оригиналы остаются на диске. Защищённые фрагменты сохраняются дословно. Неоднозначные или пересекающиеся эпохи остаются полными.');
    const epochEnabled=field(eternal,'Enable Epoch Distillation',global?.epochEnabled??(s.epochConfig?.enabled===true),'checkbox'),epochTarget=field(eternal,'Compression target (%)',global?.epochTarget??s.epochConfig?.target??40,'number');epochTarget.min=10;epochTarget.max=75;
