@@ -194,3 +194,22 @@ test('Veil compact projection is accounted in Living Composer and preserves fact
  for(const f of facts)assert(body.includes(f.text));
  assert.equal(p.tokens,p.blocks.reduce((n,b)=>n+b.content.length,0));assert.deepEqual(s,before);
 });
+
+test('deep cold range keeps protected and ambiguous volumes and retrieves exact old boundary events',async()=>{
+ const {archiveProjection}=await import('../lib/stable-memory.js');
+ const measure=s=>s.length;
+ const volumes=Array.from({length:24},(_,i)=>{
+  const from=i*4+1,to=from+3;
+  const text='# Narrative Chronicle\n- '+(i===0?'Unique amber compass received at dawn':'Arrival at courtyard '+i)+' ['+from+']\n- '+('Ordinary travel observation '.repeat(25))+'['+(from+1)+']\n- '+('Ordinary garden observation '.repeat(25))+'['+(from+2)+']\n- Departure ['+to+']'+(i===1?'\n# Hidden Knowledge\nOnly Iris knows the secret.':i===2?'\n# Entities\nUnknown identity remains unclassified.':'');
+  return {id:'v'+i,title:'Volume '+i,from,to,text,source:[{id:'r'+i}]};
+ });
+ const accepted=volumes.map(v=>({v,start:v.from-1,end:v.to}));
+ const s={...emptyMemory(),mode:'chronicle',budget:2500,volumes,stableConfig:{enabled:true,living:true,recallBudget:900,maxRecall:6}};
+ const snapshot=structuredClone(s),p=archiveProjection(s,accepted,'unique amber compass',[],null,[],measure,null,{balance:true});
+ const body=p.blocks.map(b=>b.content).join('\n');
+ assert(p.diag.living.deepColdVolumes>0);assert(p.diag.living.deepColdRanges>0);
+ assert.match(body,/Only Iris knows the secret/);assert.match(body,/Unknown identity remains unclassified/);
+ assert.match(body,/Volume 23/);assert(!body.includes('Unique amber compass'));
+ assert(p.optional.some(b=>b.content.includes('Unique amber compass received at dawn [1]')));
+ assert.deepEqual(s,snapshot);
+});
