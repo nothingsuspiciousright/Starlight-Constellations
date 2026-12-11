@@ -104,3 +104,30 @@ test('living archive keeps a bounded exact warm chronology',async()=>{
  assert(q.blocks.some(b=>b.content.includes('[WARM CHRONOLOGY')&&b.content.includes('- [m1] Quartz folding caliper found.')));
  assert(q.stable.living.warmTokens>0&&q.stable.living.warmTokens<=1600);assert.equal(q.covered.length,4);
 });
+
+test('structured cold epochs retain consequential sections and recall exact synthesis events',async()=>{
+ const s=state();s.recent=1;s.budget=20000;s.worldPulseEnabled=false;
+ s.volumes=[v(0,long),v(1,long),v(2,long),v(3,long)];
+ s.epochs=[{id:'e',title:'Early',volumes:['v0','v1']},{id:'e2',title:'Late',volumes:['v2','v3']}];
+ const rs=[row(0,long),row(1,long),row(2,long),row(3,long),row(4,'amber astrolabe')],refs=rs.map(r=>r._memoryRef);
+ const event='- The amber astrolabe was recovered. '+('A careful historical account. '.repeat(12))+'[m1]';
+ const old='# Narrative Chronicle\n- Arrival at the harbor. [m1]\n'+event+'\n- The ship departed. [m2]\n# Relationships\nAda and Noah reconciled.\n# Unresolved Threads\nThe debt remains unpaid.';
+ for(const e of s.epochs){
+  const p=epochSnapshot(s,e.id),text=e.id==='e'?old:'A later historical account.';
+  await stableAction(s,{type:'stable-epoch-draft',epoch:e.id,signature:p.signature,text},refs,async()=>null);
+  await stableAction(s,{type:'stable-epoch-approve',epoch:e.id,signature:p.signature,text,reviewed:true},refs,async()=>null);
+ }
+ s.stableConfig={enabled:true,living:true,recallBudget:4000,maxRecall:3};
+ const before=structuredClone(s),q=projectMemory(s,rs,'','amber astrolabe');
+ const block=q.blocks.find(b=>b.source==='memory:epoch:e');
+ assert.equal(q.stable.living.structuredEpochs,1);assert.equal(q.stable.living.deferredEpochEvents,1);
+ assert.match(block.content,/Ada and Noah reconciled/);assert.match(block.content,/The debt remains unpaid/);
+ assert.match(block.content,/Arrival at the harbor/);assert.match(block.content,/The ship departed/);
+ assert(!block.content.includes(event));
+ const recall=q.optional.find(b=>b.source.startsWith('memory:recall:epoch:e:'));
+ assert(recall);assert(recall.content.includes(event));assert.equal(q.covered.length,4);assert.deepEqual(s,before);
+ const ambiguous=structuredClone(s);ambiguous.epochs[0].distillation.text='# Hidden Knowledge\nHIDDEN: only Noah knows.\n# Other\nUnclassified text.';
+ const p=projectMemory(ambiguous,rs,'','amber astrolabe');
+ assert.equal(p.stable.living.coldEpochs,0);
+ assert(p.blocks.find(b=>b.source==='memory:epoch:e').content.includes('HIDDEN: only Noah knows.'));
+});
