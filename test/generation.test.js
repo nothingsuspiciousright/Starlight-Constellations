@@ -586,3 +586,20 @@ test('ST prompt order and preset settings are independent of message formatting 
   if(mode==='none')assert.deepEqual(payload.messages,baseline);
  }
 });
+
+test('memory reasoning is isolated per stage and serialized through supported routes',async()=>{
+ const {memoryConnection}=await import('../lib/generation.js');
+ const base={endpoint:'https://example.invalid/v1',key:'fixture',model:'gemini-4-argon',reasoning:'high',stream:false};
+ assert.equal(connection(base).params.reasoning_effort,'high');
+ for(const [stage,level] of [['audit','low'],['extraction','low'],['chronicle','medium'],['epoch','medium']]){
+  const c=memoryConnection(base,stage);
+  assert.equal(c.params.reasoning_effort,level);
+  await requestCompletion(c,[{role:'user',content:'Source'}],16000,signal(),()=>{},async(url,o)=>{const p=JSON.parse(o.body);assert.equal(p.reasoning_effort,level);assert.equal(p.max_tokens,16000);return Response.json({choices:[{message:{content:'OK'},finish_reason:'stop'}]})});
+ }
+ const native={...base,endpoint:'https://example.invalid/v1beta',selection:{id:base.model,base:'https://example.invalid/v1beta',protocol:'gemini'}};
+ await requestCompletion(memoryConnection(native,'audit'),[{role:'user',content:'Source'}],16000,signal(),()=>{},async(url,o)=>{const p=JSON.parse(o.body);assert.equal(p.generationConfig.thinkingConfig.thinkingLevel,'low');assert.equal(p.generationConfig.maxOutputTokens,16000);return Response.json({candidates:[{content:{parts:[{text:'OK'}]},finishReason:'STOP'}]})});
+ assert.equal(memoryConnection(base,'audit',{audit:'inherit'}).params.reasoning_effort,'high');
+ assert.equal(memoryConnection(base,'audit',{audit:'xhigh'}).params.reasoning_effort,undefined);
+ assert.equal(memoryConnection({...base,model:'unknown-model',reasoning:''},'audit').params.reasoning_effort,undefined);
+ assert.equal(base.reasoning,'high');
+});
