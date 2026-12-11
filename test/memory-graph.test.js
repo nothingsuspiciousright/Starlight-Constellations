@@ -29,9 +29,15 @@ test('Living Composer recalls whole reviewed event chains inside one budget',()=
  const rows=Array.from({length:8},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
  const fact=(i,text,extra={})=>({id:'f'+i,kind:'genesis',category:'event',scope:'current',text,quote:'Source '+i,source:rows[i]._memoryRef,message:i+1,hidden:false,knows:[],...extra});
  const facts=[fact(0,'Sapphire compass triggered the incident. '+('ancient device '.repeat(12))),fact(1,'The western bridge collapsed. '+('stone arch '.repeat(12))),fact(2,'Garden rose was planted. '+('garden rose '.repeat(12))),fact(3,'The gardener received a medal. '+('medal award '.repeat(12))),fact(4,'The secret passage exists.',{category:'secret',hidden:true,knows:['Anne']}),fact(5,'The witness heard a sound.')];
- const s={...emptyMemory(),mode:'chronicle',recent:1,budget:1600,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts,memoryLinks:[link('one','f0','f1'),link('two','f2','f3'),link('private','f4','f5','f5','related')]};
- const before=structuredClone(s),run=q=>projectMemory(s,rows,'',q,null,t=>t.length,null,{adaptiveMandatoryBudget:true});
- const a=run('sapphire compass'),b=run('garden rose');
+ const s={...emptyMemory(),mode:'chronicle',recent:1,budget:20000,worldPulseEnabled:false,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts,memoryLinks:[link('one','f0','f1'),link('two','f2','f3'),link('private','f4','f5','f5','related')]};
+ const run=(q,state=s)=>projectMemory(state,rows,'',q,null,t=>t.length,null,{adaptiveMandatoryBudget:true});
+ const full=run('sapphire compass'),chains=full.blocks.flatMap(b=>[...b.content.matchAll(/\[REVIEWED EVENT CHAIN[^\n]*\][\s\S]*?\[\/REVIEWED EVENT CHAIN\]/g)].map(m=>m[0].length));
+ assert.equal(chains.length,2);
+ s.budget=full.tokens-Math.min(...chains)+1;
+ const before=structuredClone(s),a=run('sapphire compass'),b=run('garden rose');
+ const tight=run('sapphire compass',{...s,budget:100});
+ assert.equal(tight.evidence.graph.selectedGroups,0);
+ assert.match(tight.blocks.map(b=>b.content).join('\n'),/HIDDEN · KNOWS: Anne/);
  for(const p of [a,b]){
   const body=p.blocks.map(x=>x.content).join('\n');
   assert.equal(p.evidence.graph.eligibleGroups,2);assert.equal(p.evidence.graph.pinnedComponents,1);

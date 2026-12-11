@@ -263,3 +263,24 @@ test('output-limited audit recovers only complete independently validated decisi
  assert.throws(()=>parseLimitedAuditResponse('{"decisions":['+JSON.stringify(a)+' garbage',['a']));
  assert.throws(()=>parseAuditResponse(prefix,['a','b']));
 });
+
+test('automatic graph links require two unchanged approved public events and original relation proof',async()=>{
+ const refs=[{id:'a',hash:'a'},{id:'b',hash:'b'}];
+ const quote='Because the compass broke, the bridge collapsed.';
+ const read=async ref=>({mes:ref.id==='a'?'<ru>The compass broke.</ru><en>The compass broke.</en>':'<ru>'+quote+'</ru><en>The bridge collapsed. Recap-only claim.</en>'});
+ let s={...emptyMemory(),mode:'chronicle',stableConfig:{enabled:true,living:true}};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:2,items:[candidate(1,'The compass broke.','The compass broke.'),candidate(2,'The bridge collapsed.','The bridge collapsed.')]},refs,read);
+ const [a,b]=s.candidates;
+ const items=s.candidates.map(c=>({id:c.id,fingerprint:auditFingerprint(c),decision:'approve',privacy:'public',reason:'Verified',...(c.id===b.id?{graphLink:{from:a.id,kind:'causes',quote}}:{})}));
+ const parsed=parseAuditResponse(JSON.stringify({decisions:items}),[a.id,b.id]);
+ assert.deepEqual(parsed[1].graphLink,items[1].graphLink);
+ const good=await memoryAction(s,{type:'evidence-audit',items},refs,read);
+ assert.equal(good.facts.length,2);assert.equal(good.memoryLinks.length,1);assert.equal(good.memoryLinks[0].from,a.id);assert.equal(good.memoryLinks[0].to,b.id);assert.equal(good.memoryLinks[0].proof.quote,quote);
+ for(const patch of [{quote:'Recap-only claim.'},{quote:'Invented proof.'},{from:b.id},{kind:'reveals'}]){
+  const bad=await memoryAction(s,{type:'evidence-audit',items:[items[0],{...items[1],graphLink:{...items[1].graphLink,...patch}}]},refs,read);
+  assert.equal(bad.facts.length,2);assert.equal(bad.memoryLinks.length,0);
+ }
+ const rejected=await memoryAction(s,{type:'evidence-audit',items:[{...items[0],decision:'reject'},items[1]]},refs,read);
+ assert.equal(rejected.memoryLinks.length,0);
+ assert.equal(s.memoryLinks.length,0);
+});
