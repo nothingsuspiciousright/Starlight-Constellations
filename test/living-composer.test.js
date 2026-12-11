@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {composeLivingFacts,balanceLivingMemory,livingFoundation} from '../lib/eternal-memory.js';
+import {composeLivingFacts,balanceLivingMemory,livingFoundation,homeostaticRecords,compactLifecycle} from '../lib/eternal-memory.js';
 import {emptyMemory,projectMemory} from '../lib/memory-core.js';
 
 test('living composer preserves protected records, swaps relevant history, and leaves storage unchanged',()=>{
@@ -100,4 +100,36 @@ test('foundation can evolve with independently supported records without mutatin
  assert.deepEqual([...b.ids],['new']);
  assert.equal(b.diagnostics.deferred,1);
  assert.equal(livingFoundation([{...records[0],linked:true}],measure,20000).ids.size,0);
+});
+
+test('homeostasis removes exact public duplicates only, preserving links, audiences and temporal scopes',()=>{
+ const make=(id,index,extra={})=>({id,index,line:'GENESIS · world · The charter is binding.',f:{kind:'genesis',scope:'current',category:'world',text:'The charter is binding.',source:{id:'r'+index,hash:'h'+index},hidden:false,knows:[],...extra}});
+ const records=[make('a',0),make('b',1,{support:[{source:{id:'w'}}]}),make('secret',2,{hidden:true,knows:['Raven']}),make('past',3,{scope:'flashback'}),{...make('linked',4),linked:true},make('belief',5,{sourceMode:'belief'}),{...make('paraphrase',6),line:'GENESIS · world · The charter still applies.'}];
+ const before=structuredClone(records),p=homeostaticRecords(records);
+ assert.deepEqual(p.duplicates,['a']);
+ assert.deepEqual(p.records.map(x=>x.id),['b','secret','past','linked','belief','paraphrase']);
+ assert.deepEqual(records,before);
+});
+test('homeostasis shares lifecycle guidance without losing a closure, slot or private audience',()=>{
+ const closed=Array.from({length:12},(_,i)=>({slot:'obligation:'+i,text:'Exact outcome '+i,lifecycle:i%2?'cancelled':'fulfilled',hidden:i%2===0,knows:['Raven']}));
+ const unresolved=[{slot:'condition:lantern',uncertainty:'Not established',hidden:true,knows:[]}];
+ const a=compactLifecycle({closed,unresolved,measure:s=>s.length}),body=a.lines.join('\n');
+ assert(a.saved>0);
+ for(const f of closed)assert(body.includes(f.slot+' · '+f.text));
+ assert.match(body,/HIDDEN · KNOWS: Raven/);assert.match(body,/HIDDEN · KNOWS: NONE CONFIRMED/);
+ assert.match(body,/UNKNOWN STATE/);assert.match(body,/supersedes older open states/);assert.match(body,/do not infer disclosure/);
+});
+test('living layers share a bounded projection as repeated history grows, while sources remain unchanged',()=>{
+ const measure=s=>s.length,rows=Array.from({length:180},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
+ const fact=(i,text,extra={})=>({id:'f'+i,kind:'genesis',category:'world',scope:'current',text,quote:'Source '+i,source:rows[i]._memoryRef,message:i+1,hidden:false,knows:[],...extra});
+ const common=Array.from({length:120},(_,i)=>fact(i,'Ancient charter is binding. '+('fixed principle '.repeat(20))));
+ const facts=[...common,fact(120,'A secret remains known only to Raven.',{category:'secret',hidden:true,knows:['Raven']}),fact(121,'The sealed letter remains unopened.',{kind:'anima',category:'object',slot:'object:letter'}),...Array.from({length:30},(_,i)=>fact(122+i,'A historic scene '+i+' '+('past events '.repeat(30)),{category:'event'}))];
+ const s={...emptyMemory(),mode:'chronicle',recent:1,budget:6000,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts};
+ const before=structuredClone(s),p=projectMemory(s,rows,'','sealed letter',null,measure,null,{adaptiveMandatoryBudget:true});
+ assert.equal(p.evidence.homeostasis.exactDuplicates,119);
+ assert(p.evidence.foundation.tokens<=900);assert(p.tokens<=6000);assert.equal(p.evidence.homeostasis.overflow,0);
+ const content=p.blocks.map(x=>x.content).join('\n');
+ assert.equal(content.split('Ancient charter is binding.').length-1,1);
+ assert.match(content,/HIDDEN · KNOWS: Raven/);assert.match(content,/The sealed letter remains unopened/);
+ assert(p.evidence.composer.deferred>0);assert.deepEqual(s,before);
 });
