@@ -49,3 +49,33 @@ test('Nomina backfill uses an archived source only, preserves exact hints, and r
  const empty=await buildNominaBackfillInput({...n,async *contextRows(){yield {mes:'<ru>Тихо.</ru><en>Silence.</en>',_memoryRef:ref};yield {mes:'Recent',_memoryRef:second}}},body);
  assert.equal(empty.noHints,true);
 });
+
+test('single names are separately auditable and exact name proofs reject partial words and mixed full names',()=>{
+ const single={mes:'<ru>Вошёл Оминис и сел.</ru><en>Then Ominis sat down.</en>'};
+ const p={en:'Ominis',ru:'Оминис',quote:'Ominis',ruQuote:'Оминис'};
+ assert(nominaHints(single).en.includes('Ominis'));assert(nominaHints(single).ru.includes('Оминис'));
+ assert.deepEqual(nominaProof(single,p),{ruQuote:'Оминис'});
+ assert.equal(nominaProof({mes:'<ru>Оминиса позвали.</ru><en>Ominis arrived.</en>'},p),null);
+ assert.equal(nominaProof(row,{...pair,en:'Ominis',quote:'Ominis'}),null);
+ assert.equal(nominaProof({mes:'<ru>ОминисМракс встал.</ru><en>Ominis sat.</en>'},p),null);
+});
+test('single name overlap with a full registered name remains ambiguous, not an automatic identity merge',async()=>{
+ const {nameConflict}=await import('../lib/nomina.js');
+ assert(nameConflict({en:'Ominis Gaunt',ru:'Оминис Мракс'},{en:'Ominis',ru:'Оминис'}));
+ assert(!nameConflict({en:'Ominis Gaunt',ru:'Оминис Мракс'},{en:'Ominis Other',ru:'Оминис Другой'}));
+});
+test('Nomina search recognizes inflected registered names across languages without storing aliases',async()=>{
+ const {nominaSearchNames,matchedSearchNames}=await import('../lib/nomina-search.js');
+ const {recallRank}=await import('../lib/stable-memory.js');
+ const {astralQuery}=await import('../lib/astral-index.js');
+ const es=[{id:'o',en:'Ominis Gaunt',ru:'Оминис Мракс'}],snapshot=structuredClone(es);
+ for(const q of ['Оминис','Оминиса','Оминисом','Ominis']){
+  assert.deepEqual([...matchedSearchNames(q,nominaSearchNames(es))],['o']);
+  assert(recallRank(q,[{id:'v',title:'',text:'Ominis Gaunt sent a letter.'}],es)[0].entities.includes('o'));
+  assert(astralQuery(q,null,es).has('w:ominis'));
+ }
+ const ambiguous=[...es,{id:'other',en:'Ominis Other',ru:'Оминис Другой'}];
+ assert.equal(matchedSearchNames('Оминисом',nominaSearchNames(ambiguous)).size,0);
+ assert.deepEqual([...matchedSearchNames('Ominis Gaunt',nominaSearchNames(ambiguous))],['o']);
+ assert.deepEqual(es,snapshot);
+});
