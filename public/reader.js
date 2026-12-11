@@ -32,6 +32,16 @@ function syncRecentControl(){
 function expandRecent(){if(!firstVisible())return;const anchor=logicalTop();expandedHistory=true;syncRecentControl();place(anchor);positionNodes();schedule()}
 recentControl.onclick=expandRecent;
 let working=null,initialAnchor=null,sourceCount=0,live=null,patchBytes=0,tailHold=false;
+// One transient reveal per acknowledged non-streamed answer, never stored.
+const ANSWER_FADE_MS=780;let savedReveal=null;
+function startSavedReveal(id){savedReveal=Number.isInteger(id)&&id>=0?{id,at:performance.now()}:null}
+function revealSavedAnswer(node,row){
+ if(!savedReveal||savedReveal.id!==row.id||row.temporary||row.role!=='assistant')return;
+ const elapsed=performance.now()-savedReveal.at;
+ if(elapsed>=ANSWER_FADE_MS)return;
+ if(document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ node.style.setProperty('--saved-answer-delay',(-elapsed)+'ms');node.classList.add('saved-answer-reveal');
+}
 let scrollIdle=0,liveFrame=0,readingWindow=null,messageGap=12,homeMotion=null,closingToHome=false;
 const measuredRows=new Set();let lastUserTop=0,scrollUp=false,internalScrollTop=null;
 
@@ -194,7 +204,7 @@ function replaceRow(id,row,force=false){const old=nodes.get(id);if(!old)return;i
   newRail.replaceWith(oldRail);
  }
  if(old.dataset.temporary!=='true'&&old.dataset.chosen!==next.dataset.chosen){for(const x of next.children)if(!x.matches('.heading,.tarot-rail,.swipes'))x.classList.add('velvet-swipe-ink')}
- const a=old.querySelector(':scope > .live-content');if(a&&old.dataset.temporary==='true'){const parts=[...next.children].filter(x=>!x.matches('.heading,.tarot-rail,.swipes'));const temp=textEl('div','live-content','');temp.append(...parts);reconcileStream(a,temp,{final:true});for(const x of [...a.children])next.insertBefore(x,next.querySelector('.swipes'));}observer.unobserve(old);pendingSizes.delete(id);old.replaceWith(next);nodes.set(id,next);observer.observe(next)}
+ const a=old.querySelector(':scope > .live-content');if(a&&old.dataset.temporary==='true'){const parts=[...next.children].filter(x=>!x.matches('.heading,.tarot-rail,.swipes'));const temp=textEl('div','live-content','');temp.append(...parts);reconcileStream(a,temp,{final:true});for(const x of [...a.children])next.insertBefore(x,next.querySelector('.swipes'));}observer.unobserve(old);pendingSizes.delete(id);old.replaceWith(next);nodes.set(id,next);observer.observe(next);revealSavedAnswer(next,row)}
 function remove(id){if(eraseSelection?.row.id===id)clearErase();if(marginTarget?.row===id)closeMargin();const n=nodes.get(id);if(n){observer.unobserve(n);n.remove();nodes.delete(id)}pendingSizes.delete(id)}
 const rowTop=id=>prefix.at(id)-origin+(id===0?EPIGRAPH:0);
 let epigraph=null;
@@ -357,7 +367,7 @@ export function updateLive(text,model,failure='',recoverable=false){
 export function patchHistory(delta,options={}){
  if(!working||!worker||delta.reload||working.id!==delta.story.id||!Array.isArray(delta.rows))return false;
  const added=delta.rows.reduce((s,x)=>s+x.raw.length*2,0);if(patchBytes+added>16*1024*1024)return false;patchBytes+=added;const anchor=captureAnchor(prefix,logicalTop()),follow=nearTail(),old=heights,wasLive=live;const parsed=delta.rows.map(x=>[x.index,readerRow(x.raw,x.index)]);
- cancelAnimationFrame(liveFrame);liveFrame=0;live=null;tailHold=follow;sourceCount=count=delta.story.messages;const previousPreset=working.preset,previousCharacter=working.character;working={...working,...options};if(previousPreset!==working.preset||previousCharacter!==working.character)configureDisplay();else if(old.length!==count&&display.depthSensitive()){display.reset();for(const row of cache.values())delete row.displayText;}request++;pending.clear();readingWindow=null;signature='';worker.postMessage({type:'patch',epoch,request,rows:delta.rows});
+ cancelAnimationFrame(liveFrame);liveFrame=0;live=null;tailHold=follow;sourceCount=count=delta.story.messages;if(options.revealNonstream)startSavedReveal(count-1);else savedReveal=null;const previousPreset=working.preset,previousCharacter=working.character;working={...working,...options};if(previousPreset!==working.preset||previousCharacter!==working.character)configureDisplay();else if(old.length!==count&&display.depthSensitive()){display.reset();for(const row of cache.values())delete row.displayText;}request++;pending.clear();readingWindow=null;signature='';worker.postMessage({type:'patch',epoch,request,rows:delta.rows});
  heights=new Float64Array(count).fill(ESTIMATE);heights.set(old.subarray(0,Math.min(old.length,count)));if(count&&!old.length)heights[0]+=EPIGRAPH;if(count)canvas.querySelector('.character-empty-state')?.remove();for(const id of ['first','last','number','jump'])$(id).disabled=!count;prefix=new HeightIndex(heights);restore=null;$('number').max=count;
  for(const [id,row] of parsed){selected.delete(id);cache.set(id,row);replaceRow(id,row)}
  for(const [id,node] of nodes){if(id>=count){remove(id);continue}if(node.dataset.temporary==='true'&&cache.has(id))replaceRow(id,cache.get(id));if(options.portraits){const row=cache.get(id);if(row&&node.dataset.temporary!=='true')updatePortrait(nodes.get(id),row)}}
@@ -469,7 +479,7 @@ function render(){
   if(!row)continue;
   if(!nodes.has(id)){
    if(built&&(performance.now()-began>=6||built>=4)){more=true;continue}
-   const node=makeRow(row);node.style.top=rowTop(id)+'px';canvas.append(node);nodes.set(id,node);observer.observe(node);fresh.push([id,node]);built++;
+   const node=makeRow(row);node.style.top=rowTop(id)+'px';revealSavedAnswer(node,row);canvas.append(node);nodes.set(id,node);observer.observe(node);fresh.push([id,node]);built++;
   }
   if(!temporary&&!working?.assistant&&mode.value!=='raw'){row.displayDepth=count-id-1;row.displayEnv={char:working?.names?.assistant??row.name,user:working?.names?.user??'You'};display.enqueue(row)}
  }
@@ -507,7 +517,7 @@ function reset(){
  clearTimeout(saveTimer);clearTimeout(scrollIdle);scrollIdle=0;delete view.dataset.scrolling;cancelAnimationFrame(liveFrame);liveFrame=0;readingWindow=null;cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(sizeFrame);sizeFrame=0;cancelAnimationFrame(resizeFrame);resizeFrame=0;
  live=null;tailHold=false;patchBytes=0;sourceCount=0;identity='';signature='';firstText=false;origin=0;restore=null;segment=null;folds.clear();clearRegexNotice();display.close();clearSwipe();swipeClick=null;
  for(const node of nodes.values())observer.unobserve(node);
- nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();measuredRows.clear();scrollUp=false;lastUserTop=0;internalScrollTop=null;
+ nodes.clear();cache.clear();pending.clear();selected.clear();pendingSizes.clear();measuredRows.clear();savedReveal=null;scrollUp=false;lastUserTop=0;internalScrollTop=null;
  epigraph=null;view.dataset.fadeTop=view.dataset.fadeBottom='off';count=0;heights=[];prefix=new HeightIndex([]);canvas.replaceChildren();canvas.style.height='0px';view.scrollTop=0;document.body.dataset.reader='closed';
  for(const id of ['first','last','number','jump'])$(id).disabled=true;
  $('position').textContent='0 / 0';$('diagnostic').textContent='Reader idle';
@@ -524,7 +534,7 @@ export function openHistory(f,options=null){
   if(m.epoch!==epoch)return;
   if(m.type==='progress'){status.textContent='Индексирование файла: '+m.percent+'%';return}
   if(m.type==='opened'){
-   sourceCount=count=m.count;document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);if(count)heights[0]+=EPIGRAPH;prefix=new HeightIndex(heights);width=view.clientWidth;messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;metrics.indexMs=Math.round(performance.now()-started);
+   sourceCount=count=m.count;if(working?.revealNonstream){startSavedReveal(count-1);delete working.revealNonstream}document.body.dataset.reader='open';identity=working?'story:'+working.id:m.identity;document.dispatchEvent(new CustomEvent('starlight:opened',{detail:{name:m.name,working:!!working}}));heights=new Float64Array(count).fill(ESTIMATE);if(count)heights[0]+=EPIGRAPH;prefix=new HeightIndex(heights);width=view.clientWidth;messageGap=Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--message-gap'))||12;metrics.indexMs=Math.round(performance.now()-started);
    status.classList.add('quiet-status');status.textContent=m.name+' · '+count+' сообщений · '+(working?'история':'только чтение')+' · index '+metrics.indexMs+' ms';$('number').max=count;
    for(const id of ['first','last','number','jump'])$(id).disabled=!count;
    if(!count){document.dispatchEvent(new Event('starlight:empty-story'));return}

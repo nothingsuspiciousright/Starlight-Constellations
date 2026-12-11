@@ -1779,3 +1779,9 @@ body[data-motion=off] .v-letter-open>.wonder-paper{animation:none}
 #panel .smooth-streaming-preference{margin-top:-7px;border-top:0;min-height:34px;display:flex;flex-direction:column;justify-content:center}
 #panel .smooth-streaming-preference .workspace-incognito-label{flex:0 0 auto;width:100%}
 #panel .smooth-streaming-preference .recent-limit-hint[hidden]{display:none!important}
+
+/* A completed non-streamed answer fades in once, without moving its layout. */
+.saved-answer-reveal>:not(.heading,.tarot-rail,.swipes,.wonder-herbarium){animation:saved-answer-ink 780ms cubic-bezier(.2,.65,.25,1) var(--saved-answer-delay,0ms) both}
+@keyframes saved-answer-ink{from{opacity:0}to{opacity:1}}
+body[data-motion=off] .saved-answer-reveal>*{animation:none}
+@media(prefers-reduced-motion:reduce){.saved-answer-reveal>*{animation:none!important}}

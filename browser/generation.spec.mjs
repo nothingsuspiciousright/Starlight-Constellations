@@ -149,3 +149,30 @@ test('Lyric of the Stars reserves a stable height for every verse at narrow and 
  expect(result.hidden).toBe(true);
  for(const row of result.results){expect(row.stable,'width '+row.width).toBe(true);expect(row.fits,'width '+row.width).toBe(true);expect(row.count).toBe(result.total)}
 });
+
+
+test('non-streamed saved answer fades once, with no temporary full-text flash',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[{id:'fixture',name:'Mock',endpoint:'https://example.invalid/v1',model:'mock',stream:false,keyless:true}],selected:'fixture',stories:{}})));
+ await page.emulateMedia({reducedMotion:'no-preference'});await page.goto('/');await openLegacyArchive(page);
+ await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Fade '+randomUUID());await page.locator('#narrative-text').fill('Opening');await page.locator('#narrative-confirm').click();
+ const row=page.locator('.message[data-id="0"]');await expect(row.locator('.body')).toHaveText('Opening');
+ await page.evaluate(()=>{document.body.dataset.motion='on';window.answerFades=0;document.addEventListener('animationstart',e=>{if(e.animationName==='saved-answer-ink')window.answerFades++})});
+ let release;const gate=new Promise(r=>release=r);
+ await page.route('**/api/generate',async route=>{
+  await gate;const b=route.request().postDataJSON();expect(b.connection.stream).toBe(false);
+  const origin=new URL(route.request().url()).origin,current=await(await page.request.get(origin+'/api/stories/'+b.story)).json();
+  const response=await page.request.post(origin+'/api/stories/'+b.story,{headers:{Origin:origin,'X-Starlight-Import':'1','Content-Type':'application/json'},data:{revision:b.revision,op:'alternate',message:current.rowIds[0],text:'A completed answer.'}});
+  expect(response.ok()).toBeTruthy();const saved=await response.json();
+  await route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'delta',text:'A completed answer.'})+'\n'+JSON.stringify({type:'saved',story:saved.id,revision:saved.revision})+'\n'});
+ });
+ await row.getByRole('button',{name:'Сгенерировать новый вариант',exact:true}).click();
+ await expect(row.locator('.poetic-wait')).toBeVisible();release();
+ await expect(row.locator('.body')).toHaveText('A completed answer.');
+ await expect.poll(()=>page.evaluate(()=>window.answerFades)).toBeGreaterThan(0);
+ await expect(row.locator('.body')).toHaveCSS('opacity','1',{timeout:3000});
+ const fades=await page.evaluate(()=>window.answerFades);
+ await page.locator('#book-toggle').click();await expect(row.locator('.body')).toHaveText('A completed answer.');
+ await expect(row).not.toHaveClass(/saved-answer-reveal/);
+ expect(await page.evaluate(()=>window.answerFades)).toBe(fades);
+});

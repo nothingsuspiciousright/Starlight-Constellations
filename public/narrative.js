@@ -249,7 +249,7 @@ document.addEventListener('starlight:closed',clear);
 document.addEventListener('starlight:connections',sync);
 document.addEventListener('starlight:quick-replies-preference',sync);
 draft.addEventListener('input',()=>saveDraft());$('narrative-role').onchange=()=>saveDraft();window.addEventListener('pagehide',()=>{saveDraft(true);for(const id of pendingDrafts.keys())flushDraft(id)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft(true)});
-export async function openStory(id,anchor=null,guard=()=>true,{newStory=false}={}){
+export async function openStory(id,anchor=null,guard=()=>true,{newStory=false,revealNonstream=false}={}){
  if(active?.id!==id&&hasPendingIdentityEdits())await flushIdentityEdits();
  if(generation&&active?.id!==id){generation.controller.abort();discardLive(false)}
  const ticket=++serial;
@@ -262,9 +262,9 @@ export async function openStory(id,anchor=null,guard=()=>true,{newStory=false}={
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft(true);const saved=await readDraft(id);if(ticket!==serial||!guard())return false;saveDraft(true);draftState=saved;draft.value=saved.text;$('narrative-role').value=saved.role==='assistant'?'assistant':'user';draft.title=''}
  if(active?.id!==id){marks=new Map();marksSerial++;failedVault=null;if($('recovery-vault-notice'))$('recovery-vault-notice').hidden=true}
- const previousStory=active?.id;active=v;activePersona=identities.user??null;if(!v.assistant&&links.persona&&identities.user&&lastPersona()===null)rememberLastPersona(links);opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,character:links.character??null,assistant:v.assistant===true})}finally{opening=false}sync();refreshMarks(id);void refreshVaultNotice();if(previousStory!==id)void eventSource.emit(event_types.CHAT_CHANGED,id);if(newStory&&!v.assistant)document.dispatchEvent(new CustomEvent('starlight:new-story',{detail:{id,title:v.title}}));return true;
+ const previousStory=active?.id;active=v;activePersona=identities.user??null;if(!v.assistant&&links.persona&&identities.user&&lastPersona()===null)rememberLastPersona(links);opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,character:links.character??null,assistant:v.assistant===true,revealNonstream})}finally{opening=false}sync();refreshMarks(id);void refreshVaultNotice();if(previousStory!==id)void eventSource.emit(event_types.CHAT_CHANGED,id);if(newStory&&!v.assistant)document.dispatchEvent(new CustomEvent('starlight:new-story',{detail:{id,title:v.title}}));return true;
 }
-async function adoptRevision(a,revision,ticket,identityChanged=false){
+async function adoptRevision(a,revision,ticket,identityChanged=false,{revealNonstream=false}={}){
  let delta;try{delta=await(await api('/'+a.id+'/delta?base='+a.revision+'&revision='+revision)).json()}catch{return null}
  if(ticket!==serial||active?.id!==a.id)return false;
  if(delta.reload)return null;
@@ -273,7 +273,7 @@ async function adoptRevision(a,revision,ticket,identityChanged=false){
   if(ticket!==serial||active?.id!==a.id)return false;
   const identities=Object.fromEntries(entries);activePersona=identities.user??null;options={portraits:Object.fromEntries(entries.map(([k,v])=>[k,v.portrait])),names:Object.fromEntries(entries.map(([k,v])=>[k,v.name]))};
  }
- if(!patchHistory(delta,{...options,preset:delta.story.spectrum?.preset??null,character:delta.story.identity?.character??null}))return null;
+ if(!patchHistory(delta,{...options,revealNonstream,preset:delta.story.spectrum?.preset??null,character:delta.story.identity?.character??null}))return null;
  active=delta.story;$('story-title').textContent=active.title;sync();return true;
 }
 async function operation(payload,anchor){
@@ -362,7 +362,7 @@ async function generate(mode,clearCommand=false,swipe=false){
  let recoveryTicket=ticket;
  async function recoverSaved(){
   if(!valid())return false;
-  try{const adopted=await adoptRevision(a,saved.revision,ticket);if(adopted!==null)return adopted;if(!valid())return false;recoveryTicket=serial+1;return await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:mode==='reply'?a.messages:a.messages-1),()=>active?.id===a.id)}catch{return false}
+  try{const adopted=await adoptRevision(a,saved.revision,ticket,false,{revealNonstream:config.stream===false});if(adopted!==null)return adopted;if(!valid())return false;recoveryTicket=serial+1;return await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:mode==='reply'?a.messages:a.messages-1),()=>active?.id===a.id,{revealNonstream:config.stream===false})}catch{return false}
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
@@ -406,8 +406,10 @@ async function generate(mode,clearCommand=false,swipe=false){
   try{for(;;){const {done,value}=await reader.read();if(done)break;if(value.data==='[DONE]')break;await event(value.data)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved){const err=Error('Поток завершился без подтверждения сохранения.');err.recoverable=true;throw err}
   finishMagic(a,mode,value,partial,magic);
-  // No synthetic tail: show the actual accumulated text and adopt saved revision.
-  presenter?.flush();paint();
+  // Streamed text is already visible. Non-streamed text stays behind the
+  // waiting verse until the authoritative saved row can fade in; no flash
+  // of the temporary full answer before the saved revision is adopted.
+  presenter?.flush();if(config.stream!==false)paint();
   console.info('[Starlight · Silly stream]',{stream:config.stream!==false,smooth,deltaCount,firstDeltaMs:firstDelta===null?null:Math.round(firstDelta-started),deltaSpanMs:firstDelta===null?null:Math.round(lastDelta-firstDelta)});
   if(valid()){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
