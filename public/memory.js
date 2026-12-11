@@ -187,6 +187,8 @@ export function mountMemory(parent,mode){
    const pending=s.candidates.filter(c=>c.origin==='model'&&!c.auditRestored).length;
    const archived=s.volumes.reduce((n,v)=>n+(v.source?.length??0),0);
    note(dashboard,'Томов: '+s.volumes.length+' · подтверждённых фактов: '+s.facts.length+' · в архиве: '+archived+' сообщ.');
+   const inheritedPending=data.chronicleArchive?.pending??[];
+   if(inheritedPending.length)note(dashboard,'✧ Сохранены и ожидают выхода из защищённого хвоста: '+inheritedPending.length+' том(а). Повторное сжатие не требуется. До подключения ближайшего: '+Math.min(...inheritedPending.map(v=>v.remaining))+' сообщений.');
    if(s.mode!=='chronicle')overview.textContent='Память выключена для этой истории.';
    else if(jobState?.error)overview.textContent='Не удалось получить состояние генерации. Обнови статус.';
    else if(remoteStatus?.busy)overview.textContent='Состояние памяти обновляется. Для проверки дождись окончания операции.';

@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createLibrary} from '../lib/library-store.js';
 import {createNarrative} from '../lib/narrative-store.js';
-import {emptyMemory,projectMemory} from '../lib/memory-core.js';
+import {emptyMemory,projectMemory,planChronicle,chronicleArchiveStatus} from '../lib/memory-core.js';
 import {volumeSignature,recallRank,inheritStableMemory} from '../lib/stable-memory.js';
 import {compile,defaultPreset} from '../lib/spectrum-core.js';
 const ref=i=>({id:'r'+i,hash:'h'+i});
@@ -68,4 +68,26 @@ test('full clone preserves disabled or stale reviewed memory without inheriting 
  const s={...base,mode:'off',stableConfig:{enabled:false},summary:{manual:true,text:'MANUAL SUMMARY'},summaryEnabled:true,summaryVersions:[{id:'prior',manual:true,text:'Prior'}],draft:{id:'pending'},candidates:[{id:'pending-evidence'}],questions:[{id:'pending-ask'}],evidenceChecks:[{id:'old-check'}]};
  const clone=inheritStableMemory(s,rows.map(r=>r._memoryRef),{clone:true});
  assert.deepEqual(clone.volumes,s.volumes);assert.deepEqual(clone.facts,s.facts);assert.deepEqual(clone.summary,s.summary);assert.deepEqual(clone.summaryVersions,s.summaryVersions);assert.equal(clone.mode,'off');assert.equal(clone.draft,null);assert.equal(clone.candidates.length,0);assert.equal(clone.questions.length,0);assert.equal(clone.evidenceChecks.length,0);clone.facts[0].text='Independent';assert.notEqual(clone.facts[0].text,s.facts[0].text);
+});
+
+
+test('temporal inheritance retains complete volumes in the protected tail without recompression',async()=>{
+ const refs=Array.from({length:102},(_,i)=>ref(i)),rows=refs.map((r,i)=>({...row(i,'Original scene '+i),is_user:i%2===0}));
+ const volume=(id,a,b)=>({id,title:id,text:'Approved '+id,from:a+1,to:b,source:refs.slice(a,b)});
+ const parent={...emptyMemory(),mode:'chronicle',recent:14,volumes:[volume('first',0,40),volume('future',40,80)],chronicleConfig:{...emptyMemory().chronicleConfig,recapsPerVolume:20,autoPrepare:true}};
+ const branch=inheritStableMemory(parent,refs.slice(0,52));
+ assert.deepEqual(branch.volumes,[parent.volumes[0]]);
+ assert.deepEqual(chronicleArchiveStatus(branch,refs.slice(0,52)),{active:[],pending:[{id:'first',remaining:2}],stale:[]});
+ const plan=await planChronicle(branch,refs.slice(0,52),async()=>{throw Error('Already archived source must not be reread')});
+ assert.equal(plan.state,'waiting');assert.equal(plan.count,0);
+ const pending=projectMemory(branch,rows.slice(0,52));
+ assert.equal(pending.covered.length,0);assert(!pending.blocks.some(x=>x.content.includes('Approved first')));
+ assert.equal(pending.archiveIssues[0].reason,'protected-tail');assert.equal(pending.fallbackIds.length,40);
+ const ready=projectMemory(branch,rows.slice(0,54));assert.equal(ready.covered.length,40);assert(ready.blocks.some(x=>x.content.includes('Approved first')));
+ assert.deepEqual(chronicleArchiveStatus(branch,refs.slice(0,54)),{active:['first'],pending:[],stale:[]});
+ const next=await planChronicle(branch,refs.slice(0,54),async()=>{throw Error('No unarchived eligible rows yet')});assert.equal(next.state,'waiting');assert.equal(next.count,0);
+ const changed=refs.slice(0,52);changed[10]={...changed[10],hash:'edited'};
+ assert.equal(inheritStableMemory(parent,changed),null);
+ assert.equal((await planChronicle(branch,changed,async()=>({mes:'irrelevant'}))).state,'stale');
+ assert.equal(parent.volumes.length,2);
 });
