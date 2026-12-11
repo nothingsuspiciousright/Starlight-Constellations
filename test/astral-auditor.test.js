@@ -284,3 +284,31 @@ test('automatic graph links require two unchanged approved public events and ori
  assert.equal(rejected.memoryLinks.length,0);
  assert.equal(s.memoryLinks.length,0);
 });
+
+test('cross-batch graph audit shortlists verified older events and binds the link to both fact versions',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const {activeLinks}=await import('../lib/stable-memory.js');
+ const refs=[{id:'old',hash:'a'},{id:'other',hash:'b'},{id:'new',hash:'c'}];
+ const proof='Because the sapphire compass broke, the western bridge collapsed.';
+ const rows=[{mes:'<ru>The sapphire compass broke.</ru><en>The sapphire compass broke.</en>'},{mes:'A rose was planted.'},{mes:'<ru>'+proof+'</ru><en>The western bridge collapsed.</en>'}].map((r,i)=>({...r,_memoryRef:refs[i]}));
+ const read=async ref=>rows[refs.findIndex(r=>r.id===ref.id)];
+ let s={...emptyMemory(),mode:'chronicle',stableConfig:{enabled:true,living:true}};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:1,to:2,items:[candidate(1,'The sapphire compass broke.','The sapphire compass broke.'),candidate(2,'A rose was planted.','A rose was planted.')]},refs,read);
+ s=await memoryAction(s,{type:'evidence-audit',items:s.candidates.map(c=>({id:c.id,fingerprint:auditFingerprint(c),decision:'approve',privacy:'public',reason:'Verified'}))},refs,read);
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:3,to:3,items:[candidate(3,'The western bridge collapsed.','The western bridge collapsed because the sapphire compass broke.')]},refs,read);
+ const old=s.facts.find(f=>f.message===1),c=s.candidates[0];
+ const narrative={async *contextRows(){yield*rows}};
+ const input=await buildAuditInput(narrative,{story:'s',context:100000,maxOutput:16000},{measure:async m=>JSON.stringify(m).length/3,method:'test'},{memory:s,revision:1,messages:3});
+ assert.deepEqual(JSON.parse(input.messages[1].content).graphEarlier.map(f=>f.id),[old.id]);
+ const item={id:c.id,fingerprint:auditFingerprint(c),decision:'approve',privacy:'public',reason:'Verified',graphLink:{from:old.id,kind:'causes',quote:proof,fromFingerprint:auditFingerprint(old)}};
+ assert.equal(parseAuditResponse(JSON.stringify({decisions:[item]}),[c.id],[old.id])[0].graphLink.from,old.id);
+ assert.equal(parseAuditResponse(JSON.stringify({decisions:[item]}),[c.id])[0].graphLink,undefined);
+ const next=await memoryAction(s,{type:'evidence-audit',items:[item]},refs,read);
+ assert.equal(next.memoryLinks.length,1);assert.equal(activeLinks(next,next.facts).length,1);
+ assert.equal(activeLinks(next,next.facts.map(f=>f.id===old.id?{...f,text:'Different assertion'}:f)).length,0);
+ const bad=await memoryAction(s,{type:'evidence-audit',items:[{...item,graphLink:{...item.graphLink,fromFingerprint:'stale'}}]},refs,read);
+ assert.equal(bad.memoryLinks.length,0);assert.equal(bad.facts.length,3);
+ const stale={...s,facts:s.facts.map(f=>f.id===old.id?{...f,source:{...f.source,hash:'stale'}}:f)};
+ const p=await buildAuditInput(narrative,{story:'s',context:100000,maxOutput:16000},{measure:async m=>JSON.stringify(m).length/3,method:'test'},{memory:stale,revision:1,messages:3});
+ assert.equal(JSON.parse(p.messages[1].content).graphEarlier,undefined);
+});
