@@ -50,3 +50,28 @@ test('Living Composer recalls whole reviewed event chains inside one budget',()=
  assert.doesNotMatch(a.blocks.map(x=>x.content).join('\n'),/Garden rose was planted/);
  assert.deepEqual(s,before);
 });
+
+test('reviewed manual graph links bind all three assertions and support edits require renewed review',async()=>{
+ const {memoryAction}=await import('../lib/memory-core.js');
+ const {activeLinks,inheritStableMemory}=await import('../lib/stable-memory.js');
+ const refs=Array.from({length:5},(_,i)=>({id:'r'+i,hash:'h'+i}));
+ const read=async r=>({mes:'Source '+r.id});
+ const fact=(id,i)=>({id,kind:'genesis',category:'event',scope:'current',hidden:false,knows:[],text:id,quote:'Source r'+i,source:refs[i],message:i+1});
+ let s={...emptyMemory(),mode:'chronicle',facts:[fact('a',1),fact('b',2),fact('proof',3)]};
+ const action={type:'stable-link',kind:'causes',from:'a',to:'b',evidence:'proof'};
+ s=await memoryAction(s,action,refs,read);
+ assert.equal(activeLinks(s,s.facts).length,1);
+ assert(s.memoryLinks[0].proof.evidenceFingerprint);
+ await assert.rejects(memoryAction(s,action,refs,read),/Duplicate link/);
+ const stale=structuredClone(s);stale.facts[2].text='Revised proof';
+ assert.equal(activeLinks(stale,stale.facts).length,0);
+ assert.equal(inheritStableMemory(stale,refs).memoryLinks.length,0);
+ const renewed=await memoryAction(stale,action,refs,read);
+ assert.equal(renewed.memoryLinks.length,1);assert.equal(activeLinks(renewed,renewed.facts).length,1);
+ const legacy={id:'legacy',kind:'related',from:'a',to:'b',evidence:'proof'};
+ s.memoryLinks.push(legacy);
+ const edited=await memoryAction(s,{type:'evidence-support-edit',id:'proof',reviewed:true,support:[{message:1,quote:'Source r0'}]},refs,read);
+ assert.equal(edited.facts.length,3);assert.equal(edited.memoryLinks.length,0);
+ const repaired=await memoryAction(edited,action,refs,read);
+ assert.equal(activeLinks(repaired,repaired.facts).length,1);
+});

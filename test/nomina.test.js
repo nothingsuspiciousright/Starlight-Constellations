@@ -98,3 +98,13 @@ test('Nomina Autopilot plans only unprocessed exact source ranges and resumes sa
  assert.deepEqual(planNominaBackfill(s,refs).ranges,[{volume:'old',from:1,to:40}]);
  assert.deepEqual(planNominaBackfill({...s,memoryPaused:true},refs).ranges,[]);
 });
+
+test('explicit Nomina correction of a sourced name survives an earlier fork without importing scene aliases',async()=>{
+ const {inheritStableMemory}=await import('../lib/stable-memory.js');
+ const s={...emptyMemory(),mode:'chronicle',entities:[{id:'name',en:'Ominis Gaunt',ru:'Оминис Гонт',aliases_en:['Future alias'],aliases_ru:[],source:ref,quote:'Ominis Gaunt',nominaProof:{ruQuote:'Оминис Гонт'},volumeId:'later',origin:'model'}]};
+ importNomina(s,'Ominis Gaunt — Оминис Мракс');
+ assert.equal(s.entities[0].id,'name');assert.equal(s.entities[0].source,undefined);assert.equal(s.entities[0].volumeId,undefined);assert.deepEqual(s.entities[0].aliases_en,[]);
+ const branch=inheritStableMemory(s,[{id:'earlier',hash:'b'}]);
+ assert.equal(branch.entities.length,1);assert.equal(branch.entities[0].ru,'Оминис Мракс');
+ assert.doesNotMatch(nominaProjection(branch.entities),/Future alias/);
+});
