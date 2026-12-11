@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {replayAnima,stripDelta,animaPrompt,packAnimaRows} from '../lib/world-pulse/anima.mjs';
+import {replayAnima,stripDelta,animaPrompt,packAnimaRows,historicalAnimaLines} from '../lib/world-pulse/anima.mjs';
 import {projectWorldPulse,worldPulseEnabled} from '../lib/world-pulse/adapter.mjs';
 import {splitMessage,streamProjection,cleanCopy} from '../public/manuscript-core.js';
 const row=(i,mes,is_user=false)=>({mes,is_user,name:is_user?'Player':'Narrator',_memoryRef:{id:'row'+i,hash:'hash'+i}});
@@ -70,4 +70,21 @@ test('Metabolism retains historical private evidence and only uses packing when 
  assert(animaPrompt(state,{compactActive:true}).includes('Old location'));
  const p=projectWorldPulse(rows,{...memory,stableConfig:{living:true}},{measure:s=>s.length});
  assert.equal(p.diagnostics.metabolism.protectedHistoryRetained,1);assert.equal(p.diagnostics.metabolism.format,'objects');
+});
+
+test('Veil packs historical journal rows losslessly without making old holders current',()=>{
+ const ops=Array.from({length:12},(_,i)=>({op:'ADD',id:'secret_'+i,kind:'knowledge',text:'Old secret '+i,scope:'HIDDEN',known:['Alice','Raven']}));
+ const rows=[row(0,reply('Old secrets.',ops)),row(1,reply('New secrets.',ops.map((o,i)=>({op:'UPDATE',id:o.id,text:'New secret '+i}))))];
+ const state=replayAnima(rows),original=historicalAnimaLines(state.protectedHistory).map(JSON.parse);
+ let fields=[];const decoded=[];
+ for(const l of historicalAnimaLines(state.protectedHistory,true)){
+  if(l.startsWith('FIELDS '))fields=JSON.parse(l.slice(7));
+  else if(l.startsWith('['))decoded.push(Object.fromEntries(JSON.parse(l).map((v,i)=>[fields[i],v])));
+ }
+ assert.equal(original.length,12);assert.deepEqual(decoded,original);
+ assert(decoded.every(r=>r.superseded&&r.known.includes('Alice')&&r.text.startsWith('Old secret')));
+ const p=projectWorldPulse(rows,{...memory,stableConfig:{living:true}},{measure:s=>s.length});
+ assert.equal(p.diagnostics.veil.historyFormat,'columnar');assert(p.diagnostics.veil.saved>0);assert.equal(p.diagnostics.veil.historicalRetained,12);
+ assert.match(p.base,/Historical rows only/);
+ assert(!projectWorldPulse(rows.slice(0,1),{...memory,stableConfig:{living:true}},{measure:s=>s.length}).base.includes('New secret'));
 });

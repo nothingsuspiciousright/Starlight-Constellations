@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {composeLivingFacts,balanceLivingMemory,livingFoundation,homeostaticRecords,compactLifecycle} from '../lib/eternal-memory.js';
+import {composeLivingFacts,balanceLivingMemory,livingFoundation,homeostaticRecords,compactLifecycle,compactVeilRecords} from '../lib/eternal-memory.js';
 import {emptyMemory,projectMemory} from '../lib/memory-core.js';
 
 test('living composer preserves protected records, swaps relevant history, and leaves storage unchanged',()=>{
@@ -167,4 +167,30 @@ test('Reconciliation keeps the newest verified public state despite obsolete sup
   {...s,memoryLinks:[{from:'old',to:'new',evidence:'new',kind:'related'}]},
   {...s,stableConfig:{...s.stableConfig,living:false}}
  ])assert.equal(projectMemory(variant,rows).blocked,true);
+});
+
+test('Veil dictionary preserves exact audiences, order, links, text and unknown permissions',()=>{
+ const names=['Alexandra the First','Benedict of the Western Isles','Catherine of the Northern Court','Dorian of the Eastern Tower'];
+ const make=(id,knows,linked=false)=>{const f={id,kind:'genesis',hidden:true,knows};return {id,f,linked,line:(linked?'RECORD '+id+' · ':'')+'GENESIS · HIDDEN · KNOWS: '+(knows.join(', ')||'NONE CONFIRMED')+' · secret · Exact fact '+id}};
+ const rows=[...Array.from({length:12},(_,i)=>make('s'+i,names,i===2)),make('other',[...names].reverse()),make('unknown',[])];
+ const before=structuredClone(rows),p=compactVeilRecords(rows,s=>s.length);
+ assert(p.saved>0);assert.equal(p.groups,1);assert.equal(p.records,12);
+ const dict=JSON.parse(p.lines.find(l=>l.startsWith('{"V1"')));
+ assert.deepEqual(dict.V1,names);
+ const actual=p.lines.filter(l=>l.includes('Exact fact')).map(l=>l.replace('KNOWS GROUP: V1','KNOWS: '+dict.V1.join(', ')));
+ assert.deepEqual(actual,rows.map(r=>r.line));
+ assert.deepEqual(rows,before);
+ assert.equal(compactVeilRecords(rows.slice(0,2),s=>s.length).saved,0);
+});
+test('Veil compact projection is accounted in Living Composer and preserves facts',()=>{
+ const names=['Alexandra the First','Benedict of the Western Isles','Catherine of the Northern Court','Dorian of the Eastern Tower'];
+ const rows=Array.from({length:15},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
+ const facts=Array.from({length:12},(_,i)=>({id:'f'+i,kind:'genesis',category:'secret',scope:'current',text:'Exact hidden fact '+i,quote:'Source '+i,source:rows[i]._memoryRef,message:i+1,hidden:true,knows:names}));
+ const s={...emptyMemory(),mode:'chronicle',budget:20000,worldPulseEnabled:false,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts};
+ const before=structuredClone(s),p=projectMemory(s,rows,'','',null,t=>t.length);
+ assert(p.evidence.homeostasis.veil.saved>0);assert.equal(p.evidence.homeostasis.veil.records,12);
+ const body=p.blocks.map(b=>b.content).join('\n');
+ assert.match(body,/KNOWS GROUP: V1/);
+ for(const f of facts)assert(body.includes(f.text));
+ assert.equal(p.tokens,p.blocks.reduce((n,b)=>n+b.content.length,0));assert.deepEqual(s,before);
 });
