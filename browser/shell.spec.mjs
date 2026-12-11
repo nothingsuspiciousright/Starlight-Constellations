@@ -189,3 +189,11 @@ test('cinematic weather module is served and reader entrypoint starts',async({pa
  expect(result).toBe('function');
  await expect(page.locator('.demo-message')).toBeVisible();
 });
+
+
+test('settings omit Silver Constellations extension registry card',async({page})=>{
+ await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
+ await expect(page.locator('#panel')).toBeVisible();
+ await expect(page.getByText('✧ Silver Constellations',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('Quick Replies · Automation · 1',{exact:true})).toHaveCount(0);
+});
