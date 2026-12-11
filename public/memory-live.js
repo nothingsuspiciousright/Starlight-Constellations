@@ -84,3 +84,10 @@ export function automaticAuditOffer(memory,{continuation=false,attempts=0,maxAtt
 export function readyCheckpointRecovery(job,{busy=false,enabled=false,protectedEpoch=false,stale=false}={}){
  return !!job&&!busy&&enabled&&!protectedEpoch&&!stale&&!job.orphan&&job.edited!==true&&job.status==='ready'&&typeof job.text==='string'&&!!job.text.trim()&&['stop','STOP','end_turn','stop_sequence','done'].includes(job.finish);
 }
+
+ // One explicit click starts one audit batch. Unverified manual candidates
+ // and quarantined records are not counted as pending model audits.
+export function auditShortcutState(pending,{busy=false,blocked=false,completed=false}={}){
+ if(pending>0)return {label:(busy?'✧ Проверка памяти… · осталось ':'✧ Проверить память · осталось ')+pending,disabled:!!(busy||blocked),running:!!busy};
+ return {label:completed?'✓ Автоматическая проверка завершена':'✧ Нет записей для аудита',disabled:true,running:false};
+}

@@ -17,3 +17,14 @@ test('active memory operations override stale ready text until final save',()=>{
  assert.equal(memoryOperationStatus({stored,busy:false}).text,stored);
  assert.match(memoryOperationStatus({stored:'Осталось проверить 3 записи.',outcome:{state:'error',text:'Ошибка'}}).text,/Ошибка.*Осталось проверить/);
 });
+
+import {auditShortcutState} from '../public/memory-live.js';
+test('quick audit button preserves count and becomes available again after each batch or error',()=>{
+ assert.deepEqual(auditShortcutState(26),{label:'✧ Проверить память · осталось 26',disabled:false,running:false});
+ assert.equal(auditShortcutState(26,{busy:true}).disabled,true);
+ assert.equal(auditShortcutState(26,{busy:true}).running,true);
+ assert.equal(auditShortcutState(12).disabled,false);
+ assert.match(auditShortcutState(12).label,/12/);
+ assert.equal(auditShortcutState(12,{blocked:true}).disabled,true);
+ assert.deepEqual(auditShortcutState(0,{completed:true}),{label:'✓ Автоматическая проверка завершена',disabled:true,running:false});
+});
