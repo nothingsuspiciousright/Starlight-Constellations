@@ -312,3 +312,11 @@ test('cross-batch graph audit shortlists verified older events and binds the lin
  const p=await buildAuditInput(narrative,{story:'s',context:100000,maxOutput:16000},{measure:async m=>JSON.stringify(m).length/3,method:'test'},{memory:stale,revision:1,messages:3});
  assert.equal(JSON.parse(p.messages[1].content).graphEarlier,undefined);
 });
+
+test('stale first hundred audit candidates cannot starve a later valid candidate',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const row={mes:'A blue lantern was found.',_memoryRef:refs[0]};
+ const s={...emptyMemory(),mode:'chronicle',candidates:[...Array.from({length:100},(_,i)=>({...candidate(1,row.mes,row.mes),id:'stale'+i,origin:'model',source:{id:'missing'+i,hash:'old'}})),{...candidate(1,row.mes,row.mes),id:'valid',origin:'model',source:refs[0]}]};
+ const input=await buildAuditInput({async *contextRows(){yield row}},{story:'s',context:20000,maxOutput:1000},{method:'fixture',measure:async()=>1000},{memory:s,revision:1,messages:1});
+ assert.deepEqual(input.candidates.map(c=>c.id),['valid']);
+});

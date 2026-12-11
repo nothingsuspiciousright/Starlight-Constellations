@@ -131,3 +131,14 @@ test('structured cold epochs retain consequential sections and recall exact synt
  assert.equal(p.stable.living.coldEpochs,0);
  assert(p.blocks.find(b=>b.source==='memory:epoch:e').content.includes('HIDDEN: only Noah knows.'));
 });
+
+test('epoch creation rejects incomplete and overlapping ranges, removal leaves originals',async()=>{
+ const {memoryAction}=await import('../lib/memory-core.js');
+ const s=state(),refs=rows.map(r=>r._memoryRef),read=async()=>null;
+ await assert.rejects(memoryAction(s,{type:'epoch',title:'Single',volumes:['v0']},refs,read),/двух/);
+ await assert.rejects(memoryAction(s,{type:'epoch',title:'Overlap',volumes:['v0','v1']},refs,read),/непересекающихся/);
+ const removed=await memoryAction(s,{type:'epoch-remove',id:'e'},refs,read);
+ assert.equal(removed.epochs.length,0);assert.deepEqual(removed.volumes,s.volumes);
+ const next=await memoryAction(removed,{type:'epoch',title:'Valid',volumes:['v0','v1']},refs,read);
+ assert.equal(next.epochs.length,1);assert.deepEqual(s.epochs.map(e=>e.id),['e']);
+});

@@ -120,3 +120,19 @@ test('auditor honors streaming preference independently of browser progress',asy
  assert.equal(auditConnection({...c,stream:false}).stream,false);
  assert.equal(auditConnection({...c,stream:true}).stream,true);
 });
+
+test('older unfinished volume survives newer approval and incomplete checkpoint is not coverage',()=>{
+ const refs=Array.from({length:8},(_,i)=>({id:'r'+i,hash:'h'+i}));
+ const sig=(a,b)=>createHash('sha256').update(JSON.stringify(refs.slice(a-1,b).map(r=>[r.id,r.hash]))).digest('hex');
+ const s={mode:'chronicle',recent:2,volumes:[{id:'old',source:refs.slice(0,3)},{id:'new',source:refs.slice(3,6)}],evidenceConfig:{genesis:true,anima:true},evidenceChecks:[{volumeId:'old',from:1,to:3,kind:'both',signature:sig(1,3),incomplete:true}]};
+ assert.equal(planEvidenceExtraction(s,refs).volume,'old');
+ s.evidenceChecks.push({volumeId:'old',from:1,to:3,kind:'genesis',signature:sig(1,3)},{volumeId:'old',from:1,to:3,kind:'anima',signature:sig(1,3)});
+ assert.equal(planEvidenceExtraction(s,refs).volume,'new');
+ s.evidenceChecks.push({volumeId:'new',from:4,to:6,kind:'both',signature:sig(4,6)});
+ assert.equal(planEvidenceExtraction(s,refs),null);
+});
+test('invalid extraction is recorded but never certifies source coverage',async t=>{
+ const x=await setup(t,['The blue key remained.','New scene.']);
+ const m=await x.act({type:'evidence-batch',origin:'model',kind:'both',from:1,to:1,items:[candidate(1,'invented quote','False')]});
+ assert.equal(m.evidenceChecks[0].incomplete,true);assert.equal(m.evidenceReport.incomplete,true);assert.equal(m.candidates.length,0);
+});
