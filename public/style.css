@@ -370,8 +370,7 @@ label.setting-toggle input[type=checkbox]{flex-shrink:0;margin-inline-start:auto
 .composer .send svg,#generation-stop.orbit-busy svg{width:30px;height:30px;margin:auto}
 #quick-persona{position:relative;display:grid;place-items:center;flex:0 0 36px;width:36px;height:40px;padding:3px;border:0;box-shadow:none;background:transparent;border-radius:50%;color:var(--muted)}
 #quick-persona>img{display:block;width:29px;height:29px;object-fit:cover;border-radius:50%;border:1px solid #ffffff30}
-#quick-persona>span:not(.persona-lock-mark){font-size:21px}
-#quick-persona .persona-lock-mark{position:absolute;right:0;bottom:2px;font-size:10px;color:var(--accent);text-shadow:0 0 3px #000}
+#quick-persona>span{font-size:21px}
 #persona-popover{position:absolute;left:max(8px,calc((100% - var(--story-width))/2));bottom:calc(100% + 3px);width:min(360px,calc(100% - 16px));z-index:15}
 #persona-popover .arcana-inner{max-height:min(65dvh,520px)}
 .persona-quick-status{font-size:11px;font-weight:400;color:var(--muted);margin:3px 0 8px;overflow-wrap:anywhere}

@@ -1,4 +1,4 @@
-import {createIdentityAutosave,createChatLoreAutosave} from './identity-autosave.js';
+import {createIdentityAutosave,createChatLoreAutosave,createPersonaBindingAutosave} from './identity-autosave.js';
 import {renderDefinitionMarkdown} from './manuscript.js';
 import {mountLoreEditor} from './lore-editor.js';
 import {currentStory,bindStory,renameUserHistory,createCharacterStory,ASSISTANT_SCOPE,mountCharacterChats,openStory,openLatestCharacterStory,characterStoriesPage,emptyCharacterStory} from './narrative.js';
@@ -178,13 +178,32 @@ export function mountIdentity(parent,mode,options={}){
    if(story.assistant){card.append(el('p','panel-note','В чате Assistant персоны не используются.'));return}
    if(b.locked&&b.persona!==personaItem.id){card.append(el('p','panel-note','Другая персона закреплена. Сними Persona Lock внутри её карточки.'));return}
    const bound=b.persona===personaItem.id;
-   card.append(el('p','panel-note',bound?'Эта персона привязана к текущей истории.':'Эта персона пока не привязана к текущей истории.'));
-   const per=select(card,'Персона',[['','Не выбрана'],[personaItem.id,personaItem.name]],personaItem.id);
+   const bindingNote=el('p','panel-note',bound?'Эта персона привязана к текущей истории.':'Эта персона пока не привязана к текущей истории.');card.append(bindingNote);
+   const per=select(card,'Персона',[['','Не выбрана'],[personaItem.id,personaItem.name]],bound?personaItem.id:'');
    const facet=select(card,'Воплощение Facet',[['','Original']],''),fill=()=>{facet.replaceChildren();for(const [v,t] of [['','Original'],...(catalog.find(x=>x.id===per.value)?.facets||[]).map(x=>[x.id,x.name])]){const o=el('option','',t);o.value=v;facet.append(o)}};
-   fill();facet.value=bound?(b.facet||''):'';per.onchange=fill;facet.addEventListener('focus',()=>{const value=facet.value;fill();facet.value=value});
+   fill();facet.value=bound?(b.facet||''):'';facet.addEventListener('focus',()=>{const value=facet.value;fill();facet.value=value});
    const locked=checkbox(card,'Закрепить персону (Persona Lock)',bound&&b.locked);
-   const lock=()=>{per.disabled=facet.disabled=locked.checked;};lock();locked.onchange=lock;
-   collect=()=>({...b,persona:per.value||null,facet:facet.value||null,locked:locked.checked,unlock:b.locked&&!locked.checked});
+   const lock=()=>{per.disabled=locked.checked;facet.disabled=locked.checked||!per.value;};lock();
+   const indicator=el('p','panel-note','✧ Автосохранение привязки');indicator.setAttribute('role','status');
+   const renameHost=el('details','panel-card');renameHost.hidden=!bound;renameHost.append(el('summary','','✧ Переименовать в истории'));
+   const target=personaItem.facets?.find(f=>f.id===b.facet)?.name||personaItem.name;
+   const old=field(renameHost,'Старое имя',personaItem.name),next=field(renameHost,'Новое имя',target),first=field(renameHost,'С сообщения (необязательно)',''),last=field(renameHost,'По сообщение (необязательно)','');
+   first.type=last.type='number';first.min=last.min='1';
+   renameHost.append(el('p','panel-note','Только подписи сообщений пользователя с точным старым именем в этой истории. Текст, свайпы и другие персонажи не меняются. Можно отменить через Undo. Проверенные тома и Evidence с изменёнными источниками могут потребовать повторной проверки.'));
+   renameHost.append(button('Переименовать сообщения',guard(async()=>{if(!confirm('Переименовать сообщения пользователя «'+old.value+'» в «'+next.value+'»? Источники памяти могут потребовать повторной проверки.'))return;await root.starlightFlush?.();const current=currentStory();if(current?.id!==story.id||current.identity?.persona!==personaItem.id)throw Error('Привязка изменилась');await renameUserHistory(current,old.value,next.value,first.value?Number(first.value):undefined,last.value?Number(last.value):undefined);tell('Подписи сообщений изменены')})));
+   const selection=()=>({persona:per.value||null,facet:per.value?facet.value||null:null,locked:!!per.value&&locked.checked});
+   const bindingAuto=createPersonaBindingAutosave({story,readStory:currentStory,bindStory,selection,onState:(phase,error)=>{
+    indicator.textContent=phase==='pending'?'✧ Есть изменения':phase==='saving'?'✧ Сохраняется…':phase==='saved'?'✧ Привязка сохранена':'Не сохранено · '+(error?.message??'Ошибка');
+    retry.hidden=phase!=='error';
+    if(phase==='saved'){const current=currentStory();if(current?.id!==story.id)return;const linked=current.identity?.persona===personaItem.id;bindingNote.textContent=linked?'Эта персона привязана к текущей истории.':'Эта персона пока не привязана к текущей истории.';renameHost.hidden=!linked}
+   }});
+   const retry=button('Повторить сохранение',guard(()=>bindingAuto.flush()));retry.hidden=true;
+   const events=new AbortController();
+   per.addEventListener('change',()=>{fill();facet.value='';if(!per.value)locked.checked=false;lock();bindingAuto.changed()},{signal:events.signal});
+   facet.addEventListener('change',()=>bindingAuto.changed(),{signal:events.signal});
+   locked.addEventListener('change',()=>{if(locked.checked&&!per.value){per.value=personaItem.id;fill();facet.value=''}lock();bindingAuto.changed()},{signal:events.signal});
+   card.append(indicator,retry,renameHost);
+   return {flush:()=>bindingAuto.flush(),get dirty(){return bindingAuto.dirty},cleanup:()=>events.abort()};
   }else if(mode==='lore'){
    if(story.assistant){card.append(el('p','panel-note','В чате Assistant лорбуки не используются.'));return}
    const lore=el('div','identity-options');card.append(el('p','panel-note','Chat World Info · только для этой истории. Глобальные лорбуки активируются независимо, персонажные — в профиле персонажа.'),lore);
@@ -214,20 +233,13 @@ export function mountIdentity(parent,mode,options={}){
   }
   const save=button('Сохранить привязку',guard(async()=>{save.disabled=true;try{await root.starlightFlush?.();await bindStory(story,collect(),{rememberPersona:mode==='persona'&&!!personaItem});if(personaItem){host.replaceChildren();renderBinding(host,personaItem)}else await refresh();tell('Привязка сохранена для этой истории')}finally{save.disabled=false}}));
   card.append(save);
-  if(mode==='persona'&&personaItem&&b.persona===personaItem.id){
-   const d=el('details','panel-card');d.append(el('summary','','✧ Переименовать в истории'));card.append(d);
-   const target=personaItem.facets?.find(f=>f.id===b.facet)?.name||personaItem.name;
-   const old=field(d,'Старое имя',personaItem.name),next=field(d,'Новое имя',target),first=field(d,'С сообщения (необязательно)',''),last=field(d,'По сообщение (необязательно)','');
-   first.type=last.type='number';first.min=last.min='1';
-   d.append(el('p','panel-note','Только подписи сообщений пользователя с точным старым именем в этой истории. Текст, свайпы и другие персонажи не меняются. Можно отменить через Undo. Проверенные тома и Evidence с изменёнными источниками могут потребовать повторной проверки.'));
-   d.append(button('Переименовать сообщения',guard(async()=>{if(!confirm('Переименовать сообщения пользователя «'+old.value+'» в «'+next.value+'»? Источники памяти могут потребовать повторной проверки.'))return;await renameUserHistory(story,old.value,next.value,first.value?Number(first.value):undefined,last.value?Number(last.value):undefined);host.replaceChildren();renderBinding(host,personaItem);tell('Подписи сообщений изменены')})));
-  }
+
  }
  function editor(item,galleryOnly=false){
-  enterEditor();++token;root.starlightCleanup?.();root.starlightFlush=null;root.starlightDirty=null;body.replaceChildren();let auto=null;const track=task=>auto?.hold(task);const draft=structuredClone(item),bar=el('div','library-bar');bar.append(button('‹ Назад',leaveEditor));body.append(bar,el('h3','panel-section identity-editor-name',item.name||item.payload?.data?.name||'Новая запись'));
+  enterEditor();++token;root.starlightCleanup?.();root.starlightFlush=null;root.starlightDirty=null;body.replaceChildren();let auto=null,bindingAuto=null;const track=task=>auto?.hold(task);const draft=structuredClone(item),bar=el('div','library-bar');bar.append(button('‹ Назад',leaveEditor));body.append(bar,el('h3','panel-section identity-editor-name',item.name||item.payload?.data?.name||'Новая запись'));
   const hero=el('div','identity-hero');if(item.kind==='character'||item.kind==='persona')body.append(hero);
   const wardrobe=el('section','persona-wardrobe');if(item.kind==='persona')body.append(wardrobe);
-  if(item.id&&item.kind==='persona'&&!galleryOnly){const binding=el('div','persona-binding-host');body.append(binding);renderBinding(binding,item)}
+  if(item.id&&item.kind==='persona'&&!galleryOnly){const binding=el('div','persona-binding-host');body.append(binding);bindingAuto=renderBinding(binding,item)}
   let collect,readGreetings;
   if(item.kind==='character'){
    const payload=draft.payload,d=payload.data||payload;
@@ -287,7 +299,7 @@ export function mountIdentity(parent,mode,options={}){
     catalog=previous?catalog.map(x=>x.id===saved.id?summary:x):[...catalog,summary];
     if(heading.isConnected)heading.textContent=saved.name;
    },onState:(state,error)=>{indicator.dataset.state=state;indicator.textContent=state==='pending'?'✧ Есть изменения':state==='saving'?'✧ Сохраняется…':state==='saved'?'✧ Сохранено':'Не сохранено · '+(error?.message??'Ошибка');if(state==='error')tell('Автосохранение: '+error.message+' · правки остались в редакторе');else if(state==='saved'&&status.textContent.startsWith('Автосохранение:'))tell('')}});
-   root.starlightFlush=()=>auto.flush();root.starlightDirty=()=>auto.dirty;root.starlightCleanup=()=>events.abort();
+   root.starlightFlush=async()=>{await auto.flush();await bindingAuto?.flush()};root.starlightDirty=()=>auto.dirty||!!bindingAuto?.dirty;root.starlightCleanup=()=>{events.abort();bindingAuto?.cleanup()};
    const edited=e=>{if(e.target.matches('input:not([type=file]), textarea, select')&&!e.target.closest('.persona-binding-host, #character-new-story'))auto.changed()};
    body.addEventListener('input',edited,{signal:events.signal});body.addEventListener('change',edited,{signal:events.signal});
    if(!item.id)auto.changed();

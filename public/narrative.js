@@ -111,7 +111,6 @@ function paintPersonaButton(){
  const key=JSON.stringify([name,hash??null,!!active?.identity?.locked]);if(key===paintedPersona){if(!active)closePersonas();return}paintedPersona=key;
  personaButton.replaceChildren();
  if(hash&&/^[a-f0-9]{64}$/.test(hash)){const img=el('img');img.src='/api/identity/asset/'+hash;img.alt='';img.className='velvet-portrait';personaButton.append(img)}else personaButton.append(el('span','persona-star-glyph'));
- if(active?.identity?.locked)personaButton.append(el('span','persona-lock-mark','✦'));
  if(!active)closePersonas();
 }
 async function openPersonas(){
