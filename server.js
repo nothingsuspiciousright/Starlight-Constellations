@@ -31,6 +31,7 @@ import {createNarrative} from './lib/narrative-store.js';
 import {createSceneFinder} from './lib/scene-finder.js';
 import {Readable} from 'node:stream';
 import {createServer} from 'node:http';
+import {waitForProvider} from './lib/gateway/provider-wait.js';
 import {spawn} from 'node:child_process';
 import {browserLaunch} from './lib/browser-launch.js';
 import {readFile} from 'node:fs/promises';
@@ -57,7 +58,7 @@ const promptTokenizer=createIsolatedTokenizer();let promptCounting=false;
 const linguisticInstaller=createLinguisticInstaller({onInstalled:()=>spectrum.resetLinguistics()});
 const observatory=createObservatory(root);
 const recoveryVault=createRecoveryVault(root,narrative,{onWarning:()=>console.error('[Starlight · Recovery Vault] Checkpoint write failed')});
-const generate=createGeneration(narrative,spectrum,identity,fetch,observatory,console.log,recoveryVault);
+const generate=createGeneration(narrative,spectrum,identity,waitForProvider,observatory,console.log,recoveryVault);
 const generateMemory=createMemoryAuxiliary(narrative,observatory);
 const summaries=createSummaryService(root,narrative,identity,observatory);
 const chronicles=createChronicleService(root,narrative,observatory);
@@ -337,6 +338,7 @@ const server=createServer(async(req,res)=>{
        json(res,200,await generate.previewSwipe(body));return;
       }
       res.on('close',()=>controller.abort());
+      res.setTimeout(0); // No local response inactivity timeout for narrative generation.
       // The browser uses the upstream SillyTavern SSE decoder. Keep the
       // old NDJSON wire format for older callers and local test fixtures.
       const useSse=String(req.headers.accept??'').includes('text/event-stream');
