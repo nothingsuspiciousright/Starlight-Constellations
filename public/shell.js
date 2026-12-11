@@ -36,6 +36,7 @@ const catalog={
  persona:"Personas · Facets",
  gallery:"Celestial Gallery",
  lore:"Silver Lorebooks",
+ chatLore:"Лорбуки только для этого чата",
  memory:"Chronicle · Anima · Genesis",
  summary:"Summary · Palimpest",
  palimpest:"Palimpest",
@@ -141,6 +142,7 @@ function show(id,remember=true,diagnostic=null){
  if(staged){content.dataset.panelPending='true';content.setAttribute('aria-busy','true');placeholder=el('p','panel-note panel-loading-label','Загрузка…');placeholder.setAttribute('role','status');content.append(placeholder)}
  if(id==='appearance')appearance();else{
  
+ if(id==='chatLore')mountIdentity(content,'lore',{chatOnly:true});
  if(['character','persona','gallery','lore'].includes(id))mountIdentity(content,id,id==='character'?{...(diagnostic??{}),selectedCharacterId:currentStory()?.identity?.character??selectedCharacter?.id??null}:{});
  if(id==='characterChats'){if(diagnostic?.characterId===ASSISTANT_SCOPE){$('panel-title').textContent='Чаты Assistant';$('panel-title').title='Чаты Assistant';content.append(button('‹ Профиль Assistant',()=>show('character',false,{characterId:ASSISTANT_SCOPE})))}mountCharacterChats(content,diagnostic?.characterId,()=>panel.close())}
  if(id==='regex'){ready.push(mountRegexStudio(content,diagnostic),mountVariables(content));mountQuickReplies(content,currentStory)}

@@ -32,3 +32,13 @@ if(typeof window!=='undefined'){
  window.addEventListener('beforeunload',e=>{if(hasPendingIdentityEdits()){e.preventDefault();e.returnValue=''}});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void flushIdentityEdits().catch(()=>{})});
 }
+
+ // A chat-scoped selection uses the latest revision of that same chat.
+ // Never apply a pending selection to another chat or overwrite unrelated links.
+ export function createChatLoreAutosave({story,readStory,bindStory,selection,onState,schedule,cancel}){
+  return createIdentityAutosave({snapshot:()=>({lorebooks:[...new Set(selection())]}),initial:JSON.stringify({lorebooks:[...new Set(story.identity?.lorebooks??[])]}),delay:150,schedule,cancel,onState,write:async({lorebooks})=>{
+   const current=readStory();
+   if(!current||current.id!==story.id||current.assistant)throw Error('Открой исходную историю, чтобы сохранить лорбуки.');
+   await bindStory(current,{...current.identity,lorebooks});
+  }});
+ }

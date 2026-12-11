@@ -1,4 +1,4 @@
-import {createIdentityAutosave} from './identity-autosave.js';
+import {createIdentityAutosave,createChatLoreAutosave} from './identity-autosave.js';
 import {renderDefinitionMarkdown} from './manuscript.js';
 import {mountLoreEditor} from './lore-editor.js';
 import {currentStory,bindStory,renameUserHistory,createCharacterStory,ASSISTANT_SCOPE,mountCharacterChats,openStory,openLatestCharacterStory,characterStoriesPage,emptyCharacterStory} from './narrative.js';
@@ -68,6 +68,8 @@ export function mountIdentity(parent,mode,options={}){
  const tell=s=>{status.textContent=s};
  const guard=fn=>async(...args)=>{try{await fn(...args)}catch(e){tell(e.message)}};
  async function refresh(back=false){
+  if(root.starlightDirty?.())await root.starlightFlush();
+  root.starlightCleanup?.();root.starlightFlush=null;root.starlightDirty=null;root.starlightCleanup=null;
   const t=++token,params=new URLSearchParams(),direct=mode==='character'?initial:null;
   // Direct defs do not need chat counts. Read the card and lightweight catalogue
   // concurrently; never paint the catalogue before showing the requested editor.
@@ -79,7 +81,7 @@ export function mountIdentity(parent,mode,options={}){
   if(direct){initial=null;if(direct===ASSISTANT_SCOPE){assistantProfile();return}if(record?.kind==='character'){editor(record);return}}
   savedCharacterNodes=null;await revealCatalog(t,{back:back===true});
  }
- async function openRecord(recordId,galleryOnly=false){const ticket=++token;const record=await api('/'+recordId);if(alive()&&ticket===token)editor(record,galleryOnly)}
+ async function openRecord(recordId,galleryOnly=false){if(root.starlightDirty?.())await root.starlightFlush();const ticket=++token;const record=await api('/'+recordId);if(alive()&&ticket===token)editor(record,galleryOnly)}
  function assistantProfile(){
   enterEditor();++token;root.starlightCleanup?.();root.starlightFlush=null;root.starlightDirty=null;body.replaceChildren();
   const bar=el('div','library-bar');bar.append(button('‹ Назад',leaveEditor));
@@ -90,6 +92,7 @@ export function mountIdentity(parent,mode,options={}){
  function renderList(){
   body.replaceChildren();
   if(['gallery','lore'].includes(mode))renderBinding(body);
+  if(mode==='lore'&&options.chatOnly)return;
   const title=el('h3','panel-section',mode==='lore'?'Silver Lorebooks':mode==='gallery'?'Портреты и галереи':mode==='character'?'Персонажи · Character Cards':'Персоны · Facets');body.append(title);
   const createActions=el('div','identity-create-actions');
   if(mode==='persona'){
@@ -183,9 +186,26 @@ export function mountIdentity(parent,mode,options={}){
    const lock=()=>{per.disabled=facet.disabled=locked.checked;};lock();locked.onchange=lock;
    collect=()=>({...b,persona:per.value||null,facet:facet.value||null,locked:locked.checked,unlock:b.locked&&!locked.checked});
   }else if(mode==='lore'){
+   if(story.assistant){card.append(el('p','panel-note','В чате Assistant лорбуки не используются.'));return}
    const lore=el('div','identity-options');card.append(el('p','panel-note','Chat World Info · только для этой истории. Глобальные лорбуки активируются независимо, персонажные — в профиле персонажа.'),lore);
    const books=catalog.filter(x=>x.kind==='lorebook').map(x=>[x.id,checkbox(lore,x.name,b.lorebooks?.includes(x.id))]);
-   collect=()=>({...b,lorebooks:books.filter(x=>x[1].checked).map(x=>x[0])});
+   const known=new Set(books.map(x=>x[0])),unlisted=(b.lorebooks??[]).filter(id=>!known.has(id));
+   const search=field(card,'Поиск лорбука','');search.type='search';card.insertBefore(search.parentElement,lore);
+   search.oninput=()=>{const q=search.value.trim().toLocaleLowerCase();for(const [id,input] of books)input.parentElement.hidden=!catalog.find(x=>x.id===id)?.name.toLocaleLowerCase().includes(q)};
+   const indicator=el('p','panel-note','✧ Изменения сохраняются автоматически');indicator.setAttribute('role','status');
+   const count=el('p','muted','');const selection=()=>[...unlisted,...books.filter(x=>x[1].checked).map(x=>x[0])];
+   const updateCount=()=>{count.textContent='Лорбуков этого чата: '+selection().length};updateCount();
+   const auto=createChatLoreAutosave({story,readStory:currentStory,bindStory,selection,onState:(phase,error)=>{
+    indicator.textContent=phase==='pending'?'✧ Есть изменения':phase==='saving'?'✧ Сохраняется…':phase==='saved'?'✧ Сохранено для этого чата':'Не сохранено · '+(error?.message??'Ошибка');
+    retry.hidden=phase!=='error';
+   }});
+   const retry=button('Повторить сохранение',guard(()=>auto.flush()));retry.hidden=true;
+   root.starlightFlush=()=>auto.flush();root.starlightDirty=()=>auto.dirty;
+   const events=new AbortController();root.starlightCleanup=()=>events.abort();
+   for(const [,input] of books)input.addEventListener('change',()=>{updateCount();auto.changed()},{signal:events.signal});
+   card.append(count,indicator,retry);
+   if(!books.length)lore.append(el('p','panel-empty','Нет доступных лорбуков. Импортируй их в Silver Lorebooks.'));
+   return;
   }else{
    const media=el('div','identity-options');card.append(el('h3','','Визуальные референсы · локальный выбор'),media);
    const hashes=new Set([...(b.media||[]),...catalog.filter(x=>x.id===b.character||x.id===b.persona).flatMap(x=>[x.portrait,...x.gallery].filter(Boolean))]);
