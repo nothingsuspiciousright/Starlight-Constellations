@@ -2,7 +2,7 @@
 // Original visual algorithms, one visible header, bounded particles.
 import {createCinematicWeather} from './cinematic-weather.js';
 const imported=new Set(['fireflies','embers','sun','petals','leaves','frost','starfall','vhs','snow','fog','rain']);
-const atmospheric=new Set(['moonveil','aurora','tempest','rainveil','sylph','abyss','dust','vesper','arcana','ashen','rosarium','sirocco','stars']);
+const atmospheric=new Set(['moonveil','aurora','tempest','rainveil','sylph','abyss','surf','dust','vesper','arcana','ashen','rosarium','sirocco','stars']);
 let host=null,layer=null,frame=0,resize=null,kind='',smokeSprites=null;
 const stillframes=new Map();
 const STILL_LIMIT=6,STILL_PIXELS=48000;
@@ -172,7 +172,7 @@ export function syncStillWeather(visible,active,{scrolling=false}={}){
 }
 
 function atmosphereParticles(layer,k){
- const counts={moonveil:9,aurora:3,tempest:17,rainveil:10,sylph:9,abyss:10,dust:14,vesper:3,arcana:12,ashen:12,rosarium:7,sirocco:10,stars:15,rain:18};
+ const counts={moonveil:9,aurora:3,tempest:17,rainveil:10,sylph:9,abyss:10,surf:0,dust:14,vesper:3,arcana:12,ashen:12,rosarium:7,sirocco:10,stars:15,rain:18};
  const fragment=document.createDocumentFragment();
  for(let i=0;i<counts[k];i++){
   const p=document.createElement('span');p.className='atmosphere-particle';

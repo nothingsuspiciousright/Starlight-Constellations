@@ -321,6 +321,7 @@ const atmospherePatterns={
  tempest:/гроза|гроз[а-яё]*\s+(?:неб[а-яё]*|туч[а-яё]*|облак[а-яё]*)|молни[а-яё]*|thunderstorm|lightning|⛈/iu,
  rainveil:/дожд[а-яё]*\s+(?:за стеклом|за окном|по стеклу)|капл[а-яё]*\s+(?:на стекле|на окне|по стеклу)|rain on (?:the )?(?:window|glass)|rainveil|raindrops on glass/iu,
  sylph:/пушинк[а-яё]*|одуванчик[а-яё]*|тополин[а-яё]*\s+пух|летн[а-яё]*\s+(?:ветер|ветерок)|dandelion|floating seeds|summer breeze|sylph/iu,
+ surf:/(?:^|[^\p{L}\p{N}])(?:приб[оó]й|прибо[яюе]|прибоем|морск[а-яё]*\s+(?:волн[а-яё]*|пен[а-яё]*|вет[её]р[а-яё]*|бриз[а-яё]*|берег[а-яё]*|побережь[а-яё]*|брызг[а-яё]*)|бел[а-яё]*\s+греб[а-яё]*\s+волн[а-яё]*|океанск[а-яё]*\s+волн[а-яё]*|сол[её]н[а-яё]*\s+брызг[а-яё]*|sea\s+(?:foam|spray|breeze|waves?)|ocean\s+(?:surf|waves?|foam)|breaking waves|shorebreak|shoreline|sea surf|surf)(?![\p{L}\p{N}])/iu,
  abyss:/подводн[а-яё]*|под водой|толщ[а-яё]*\s+воды|underwater|submerged|water caustics/iu,
  dust:/золот[а-яё]*\s+пыл[а-яё]*|пыл[а-яё]*\s+в луч[а-яё]*|пылинк[а-яё]*|пыльн[а-яё]*\s+луч[а-яё]*|golden dust|dust motes|dust in (?:the )?light/iu,
  vesper:/свеч[а-яё]*|подсвечник[а-яё]*|candle(?:light|s)?|vesper/iu,
@@ -348,10 +349,13 @@ export function headerEffects(fields){
  const clockTwilight=!daytime&&hour!==null&&(hour<7||hour>=18);
  const explicitSun=fields.some(([k,v])=>relevant.has(k.toLowerCase())&&k.toLowerCase()!=='location'&&/(?:^|[^\p{L}])(?:солнечно|солнечн[а-яё]*\s+(?:луч[а-яё]*|свет[а-яё]*|сияни[а-яё]*|блик[а-яё]*|день|погода|утро)|луч[а-яё]*\s+солнца|(?:закатн[а-яё]*|рассветн[а-яё]*|вечерн[а-яё]*|утренн[а-яё]*)\s+солнце|солнце\s+(?:светит|сияет|пригревает|взошло|восходит|пробивается|выглянуло|выглядывает|садится)|sunny|sunlight|sunbeams?|sunrays?|sun rays?|(?:morning|evening|setting|rising) sun|sun\s+(?:shines|shining|rises|rose|breaks through|is setting|sets))(?![\p{L}])/iu.test(displaySpaces(v)));
  const solar=!night&&!clockNight&&!times.some(v=>solarAbsent.some(re=>re.test(v)))&&!solarFields.includes(-1)&&((twilight||clockTwilight)?explicitSun:solarFields.includes(1));
- const matches=k=>values.some(v=>atmospherePatterns[k]?.test(v));
+ const marineContext=values.join(' · ');
+ // A beach sensory palette can imply surf without saying "sea"; salt or pebbles alone cannot.
+ const shorePalette=/(?:мокр[а-яё]*\s+гальк[а-яё]*|wet pebbles|wet shingle)/iu.test(marineContext)&&/(?:^|[^\p{L}])(?:сол[ьиью]|соли|salt|водоросл[а-яё]*|seaweed)(?![\p{L}])/iu.test(marineContext);
+ const matches=k=>values.some(v=>atmospherePatterns[k]?.test(v))||(k==='surf'&&shorePalette);
  const old=k=>values.some(v=>originalWeatherRegex[k]?.test(v));
  const out=[];const add=k=>{if(k&&!out.includes(k)&&out.length<2)out.push(k)};
- const specific=['tempest','rainveil','aurora','sirocco','ashen','abyss','moonveil','stars','sylph'].find(matches);
+ const specific=['tempest','rainveil','aurora','sirocco','ashen','abyss','surf','moonveil','stars','sylph'].find(matches);
  const stopped=values.some(v=>/огонь погас|кост[её]р потух|fire went out|flames died|extinguished/iu.test(v));
  const melted=values.some(v=>/иней растаял|иней исчез|frost melted|frost vanished/iu.test(v));
  // "зол..." used to match golden objects as well as ash; match only actual ash forms.
@@ -362,7 +366,7 @@ export function headerEffects(fields){
  const meteor=values.some(v=>/зв[её]здопад|метеорн[а-яё]*\s+(?:дожд|поток)|падающ[а-яё]*\s+зв[её]зд|starfall|shooting stars?|falling stars?|meteor shower|🌠/iu.test(v));
  if(meteor)add('starfall');
  if(weather&&(weather!=='sun'||solar)&&!(weather==='rain'&&['tempest','rainveil'].some(k=>out.includes(k)))&&!(weather==='embers'&&matches('ashen'))&&!(weather==='starfall'&&matches('stars')&&!meteor)&&!(weather==='fog'&&['sirocco','ashen'].some(k=>out.includes(k))))add(weather);
- for(const k of ['vesper','dust','arcana','rosarium','sylph','moonveil','stars','aurora','abyss','rainveil','tempest','ashen','sirocco'])if(matches(k)&&!(k==='rainveil'&&out.includes('tempest'))&&!(k==='vesper'&&out.includes('embers')))add(k);
+ for(const k of ['surf','vesper','dust','arcana','rosarium','sylph','moonveil','stars','aurora','abyss','rainveil','tempest','ashen','sirocco'])if(matches(k)&&!(k==='rainveil'&&out.includes('tempest'))&&!(k==='vesper'&&out.includes('embers')))add(k);
  for(const k of ['leaves','petals','fireflies','sun','vhs'])if((k==='sun'?solar:old(k))&&!(k==='petals'&&out.includes('rosarium')))add(k);
  if(!out.length&&values.some(headerStarfall))add('starfall');
  return out;

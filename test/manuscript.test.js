@@ -268,3 +268,20 @@ test('marked display-regex paper may have leading CSS and generic nested HTML',(
  const p=splitMessage('[LETTER]\n'+card+'\n"After."').parts;
  assert.equal(p[0].text,card);assert.equal(p[0].imported,true);assert.equal(p[1].text,'"After."');
 });
+
+test('shore wash recognizes coastal sensory cues without confusing underwater or ordinary salt',async()=>{
+ const {headerEffects}=await import('../public/manuscript-core.js');
+ for(const [fields,want] of [
+  [[['atmosphere','Мокрая галька · соль и водоросли ·']],['surf']],
+  [[['sensory_palette','Мокрая галька · соль и водоросли']],['surf']],
+  [[['atmosphere','Белые гребни волн · морская пена']],['surf']],
+  [[['location','Морское побережье'],['weather','Густой туман']],['surf','fog']],
+  [[['atmosphere','Sea spray and breaking waves']],['surf']],
+  [[['atmosphere','Wet pebbles · seaweed']],['surf']],
+  [[['location','Подводный грот']],['abyss']],
+  [[['atmosphere','Соль на столе']],[]],
+  [[['atmosphere','Мокрая галька']],[]],
+  [[['atmosphere','Без морского прибоя']],[]],
+  [[['atmosphere','Surface of a desk']],[]]
+ ])assert.deepEqual(headerEffects(fields),want,JSON.stringify(fields));
+});
