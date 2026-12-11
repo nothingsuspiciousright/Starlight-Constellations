@@ -100,10 +100,15 @@ export function mountSpectrum(parent){
   const collect=()=>({loreMinActivations:Number(loreMin.value),loreMinDepthMax:Number(loreMinDepth.value),loreStrategy:Number(loreStrategy.value),loreNoteScan:loreNoteScan.checked,loreGroupScoring:groupScoring.checked,loreCase:loreCase.checked,loreWhole:loreWhole.checked,loreNames:loreNames.checked,loreRecursive:loreRecursive.checked,loreRecursionSteps:Number(loreRecursionSteps.value),preset:choose.value||null,orderKey:order.value,context:Number(context.value),output:Number(output.value),scenario:scenario.value,summary:summary.value,note:{position:notePosition.value,text:note.value,enabled:enabled.checked,depth:Number(depth.value),role:noteRole.value,frequency:Number(freq.value)},scanDepth:Number(scan.value),loreBudget:Number(loreBudget.value),regex:regex.checked,recapOnly:recap.checked,recapDepth:Number(recapDepth.value)});
   const inspect=el('section','panel-card spectrum-inspector');body.append(inspect);inspect.append(el('h3','','Prompt Inspector'));
   const result=el('div','spectrum-result');
-  settings.append(el('p','panel-note','Пресет и общие параметры RP применяются ко всем RP-историям автоматически. Сценарий, Summary и Author’s Note остаются в этой истории.'));
-  const localValue=v=>story?{scenario:v.scenario,summary:v.summary,note:v.note,...(story.assistant?{context:v.context,output:v.output}:{})}:null;
+  settings.append(el('p','panel-note','Пресет и общие параметры RP применяются ко всем RP-историям автоматически. Author’s Note (текст и все параметры) общий для RP-историй. Сценарий и Summary остаются в этой истории.'));
+  const localValue=v=>story?{scenario:v.scenario,summary:v.summary,...(story.assistant?{context:v.context,output:v.output}:{})}:null;
   const globalValue=v=>{const {scenario,summary,note,...shared}=v;return story?.assistant?{...shared,context:common?.context??100000,output:common?.output??4096}:shared};
-  const snapshotSettings=()=>{const v=collect();return {global:globalValue(v),local:localValue(v)}};
+  // Do not silently promote an imported or legacy chat note when changing an
+  // unrelated setting. Only an explicit note edit updates the shared note.
+  let noteVersion=0,savedNoteVersion=0;
+  if(!common?.note)settings.append(el('p','panel-note','Чтобы перенести прежнюю локальную Author’s Note во все RP-истории, измени её текст или тумблер.'));
+  const noteControls=new Set([note,enabled,depth,noteRole,freq,notePosition]);
+  const snapshotSettings=()=>{const v=collect();return {global:globalValue(v),local:localValue(v),note:v.note,noteVersion}};
   let lastGlobal,lastLocal,settingsSave,presetSave=null,activeChoice=choose.value;
   if(story){
    inspect.append(button('Собрать запрос',safe(async()=>{await flushIdentityEdits();const before=currentStory();if(!before||before.id!==story.id)throw Error('История изменилась');story=before;result.replaceChildren(el('p','panel-note','Компиляция…'));const v=await api('/preview',{story:before.id,revision:before.revision,settings:collect(),draft:document.getElementById('narrative-draft')?.value??'',tokenizerModel:selectedConnection(before.id)?.model??null,promptPostProcessing:selectedConnection(before.id)?.promptPostProcessing??'none',inheritPresetSettings:selectedConnection(before.id)?.inheritPresetSettings,webSearch:selectedConnection(before.id)?.webSearch===true,macroRuntime:macroRuntime(),localTokenizer:true});if(!live()||currentStory()?.id!==before.id||currentStory()?.revision!==before.revision)return;observePreview(v);showResult(v,result)})));
@@ -193,11 +198,12 @@ export function mountSpectrum(parent){
   const initial=snapshotSettings();lastGlobal=JSON.stringify(initial.global);lastLocal=JSON.stringify(initial.local);
   settingsSave=createIdentityAutosave({snapshot:snapshotSettings,initial:JSON.stringify(initial),onState:notice,write:async value=>{
    const global=JSON.stringify(value.global),local=JSON.stringify(value.local);
-   if(global!==lastGlobal||!common){const v=await api('/shared',{settings:value.global});common=v.settings;lastGlobal=global;document.dispatchEvent(new Event('starlight:display-rules'))}
+   if(global!==lastGlobal||!common||value.noteVersion!==savedNoteVersion){const updateNote=value.noteVersion!==savedNoteVersion;const v=await api('/shared',{settings:{...value.global,...(updateNote?{note:value.note}:{})}});common=v.settings;lastGlobal=global;if(updateNote)savedNoteVersion=value.noteVersion;document.dispatchEvent(new Event('starlight:display-rules'))}
    if(story&&local!==lastLocal){const current=currentStory();if(current?.id!==story.id)throw Error('История изменилась');story=await saveSpectrum(current,{...(current.spectrum??{}),...value.local});lastLocal=local}
   }});
-  settings.addEventListener('input',e=>{if(e.target!==order)markSettings()});
-  settings.addEventListener('change',e=>{if(e.target!==order)markSettings()});
+  const onSettingsEdit=e=>{if(e.target===order)return;if(noteControls.has(e.target))noteVersion++;markSettings()};
+  settings.addEventListener('input',onSettingsEdit);
+  settings.addEventListener('change',onSettingsEdit);
   async function switchPreset(){
    if(choose.value===activeChoice)return;
    if(manageBusy){choose.value=activeChoice;return}

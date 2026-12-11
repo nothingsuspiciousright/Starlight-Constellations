@@ -269,3 +269,33 @@ test('pick remains stable across request seeds and legacy comma escape is honore
  const r=compile({...input,seed:'1',macroRandomSeed:'r1'}),s=compile({...input,seed:'2',macroRandomSeed:'r2'});
  assert.equal(r.blocked,false,r.warnings.join(';'));assert.equal(r.messages[0].content,s.messages[0].content);assert.match(r.messages[0].content,/^(red|green|blue)\|one,two$/);
 });
+
+test('shared Author Note overrides legacy chat notes, survives restart and unrelated settings writes',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-shared-note-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const id=createIdentity(root),n=createNarrative(root,createLibrary(root),id),s=createSpectrum(root,n,id);
+ let a=await n.create({title:'First',text:'First scene'}),b=await n.create({title:'Second',text:'Second scene'});
+ a=await n.mutate(a.id,{revision:a.revision,op:'spectrum',settings:{scenario:'First only',note:{text:'Legacy private note',enabled:true}}});
+ await s.saveShared({settings:{context:48000}});
+ assert.equal(Object.hasOwn(await s.shared(),'note'),false);
+ assert.equal((await s.preview({story:a.id,revision:a.revision})).settings.note.text,'Legacy private note');
+ const note={text:'Shared narrative instruction',enabled:true,depth:0,role:'system',frequency:1,position:'depth'};
+ await s.saveShared({settings:{context:48000,note}});
+ for(const story of [a,b]){
+  const result=await s.preview({story:story.id,revision:story.revision});
+  assert.deepEqual(result.settings.note,note);assert(result.messages.some(m=>m.content===note.text));assert(!result.messages.some(m=>m.content==='Legacy private note'));
+ }
+ assert.equal((await n.snapshot(a.id)).spectrum.note.text,'Legacy private note');
+ assert.equal((await s.preview({story:a.id,revision:a.revision})).settings.scenario,'First only');
+ assert.equal((await s.preview({story:b.id,revision:b.revision})).settings.scenario,'');
+ await s.saveShared({settings:{context:52000}});
+ const restarted=createSpectrum(root,n,id);assert.deepEqual((await restarted.shared()).note,note);
+ await restarted.saveShared({settings:{context:52000,note:{...note,enabled:false}}});
+ for(const story of [a,b]){
+  const result=await restarted.preview({story:story.id,revision:story.revision});
+  assert.equal(result.settings.note.enabled,false);assert.equal(result.settings.note.text,note.text);assert(!result.messages.some(m=>m.content===note.text||m.content==='Legacy private note'));
+ }
+ await restarted.saveShared({settings:{note:{...note,text:'',enabled:false}}});
+ assert.equal((await restarted.preview({story:a.id,revision:a.revision})).settings.note.text,'');
+ assert.equal((await n.snapshot(a.id)).revision,a.revision);
+ assert.equal((await n.snapshot(b.id)).revision,b.revision);
+});
