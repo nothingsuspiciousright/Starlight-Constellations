@@ -121,3 +121,11 @@ test('master Chronicle switch suppresses every memory layer without deleting dat
  assert.equal(memoryState({schema:1,mode:'off',volumes:before.volumes}).memoryPaused,true);
  assert.equal(memoryState({schema:1,mode:'off',volumes:before.volumes,evidencePausedForSummary:true}).memoryPaused,false);
 });
+
+test('independent memory reasoning defaults migrate and custom preferences survive restart',async t=>{
+ const {validateChronicleSettings,createChronicleSettings}=await import('../lib/chronicle-settings.js');
+ assert.deepEqual(validateChronicleSettings(settings).memoryReasoning,{chronicle:'medium',epoch:'medium',extraction:'low',audit:'low'});
+ const root=await mkdtemp(join(tmpdir(),'starlight-memory-effort-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ await createChronicleSettings(root).save({revision:0,settings:{...settings,memoryReasoning:{audit:'medium',epoch:'inherit'}}});
+ assert.deepEqual((await createChronicleSettings(root).get()).settings.memoryReasoning,{chronicle:'medium',epoch:'inherit',extraction:'low',audit:'medium'});
+});

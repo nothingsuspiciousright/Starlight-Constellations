@@ -22,3 +22,9 @@ test('automatic recovery never applies stale, edited, interrupted or protected r
  for(const opts of [{enabled:false},{enabled:true,busy:true},{enabled:true,protectedEpoch:true},{enabled:true,stale:true}])assert.equal(readyCheckpointRecovery(job,opts),false);
  for(const patch of [{edited:true},{orphan:true},{status:'interrupted'},{finish:'length'},{text:' '}])assert.equal(readyCheckpointRecovery({...job,...patch},{enabled:true}),false);
 });
+
+test('explicit audit continues only while saved pending count strictly decreases',async()=>{
+ const {continueAuditBatch}=await import('../public/memory-live.js');
+ assert.equal(continueAuditBatch(14,{auditStatus:'partial',auditProgress:true,auditPending:3}),true);
+ for(const v of [{auditStatus:'partial',auditProgress:true,auditPending:14},{auditStatus:'partial',auditProgress:false,auditPending:3},{auditStatus:'partial',auditProgress:true,auditPending:0},{auditStatus:'completed',auditProgress:true,auditPending:0},{auditStatus:'deferred',auditProgress:true,auditPending:3}])assert.equal(continueAuditBatch(14,v),false);
+});

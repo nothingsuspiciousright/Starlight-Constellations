@@ -1,6 +1,6 @@
 import {panelPaint} from './loading.js';
 import {epochProtection} from './epoch-protection.js';
-import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState} from './memory-live.js';
+import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch} from './memory-live.js';
 import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {observePreview} from './observatory.js';
@@ -99,14 +99,18 @@ export function mountMemory(parent,mode){
   profile.addEventListener('change',updateActive);updateActive();
   const maxOutput=field(host,'Max output tokens',pref.maxOutput??8192,'number');maxOutput.min=256;maxOutput.max=32000;
   const advanced=details(host,'Advanced API settings'),context=field(advanced,'Context limit',pref.context??100000,'number'),prompt=field(advanced,'Additional prompt',pref.prompt||'','textarea');context.min=4096;context.max=200000;
-  const collect=()=>({profile:profile.value,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value});
+  const effortOptions=[['low','Low'],['medium','Medium'],['high','High'],['xhigh','Extra High (если поддерживается)'],['auto','Auto'],['inherit','Как в API-профиле']];
+  const effortFields=Object.fromEntries(Object.entries({chronicle:['Reasoning · Том','medium'],epoch:['Reasoning · Эпоха','medium'],extraction:['Reasoning · Кандидаты','low'],audit:['Reasoning · Аудит','low']}).map(([key,[label,defaultValue]])=>[key,select(advanced,label,effortOptions,pref.memoryReasoning?.[key]??defaultValue)]));
+  const memoryReasoning=()=>Object.fromEntries(Object.entries(effortFields).map(([key,node])=>[key,node.value]));
+  note(advanced,'Уровни памяти не меняют RP-профиль. Неподдерживаемый уровень отправляется как Auto; провайдер может игнорировать requested effort.');
+  const collect=()=>({profile:profile.value,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value,memoryReasoning:memoryReasoning()});
   const savePrefs=()=>{if(!saved)localStorage.setItem(prefKey,JSON.stringify(collect()))};
-  return {profile,context,maxOutput,prompt,savePrefs,collect};
+  return {profile,context,maxOutput,prompt,savePrefs,collect,effortFields,memoryReasoning};
  }
  function chronicleGenerator(host,draft,t,jobState,shared=null,kind='chronicle',automation=null){
   const aux=details(host,kind==='epoch'?'✧ Epoch Distillation · API / Continue':'✧ Вспомогательная модель · потоковый черновик');let job=jobState?.job??null;aux.open=!!job;
   if(jobState?.error){note(aux,jobState.error);button(aux,'Проверить снова',run(load));return}
-  const {profile,context,maxOutput,prompt,savePrefs}=shared??chronicleProfile(aux);
+  const {profile,context,maxOutput,prompt,savePrefs,memoryReasoning}=shared??chronicleProfile(aux);
   note(aux,'Независимый запрос без RP-пресета и медиа. При стриминге checkpoint сохраняется примерно каждые 12 секунд поступления текста. Continue использует тот же источник и промпт, провайдера можно сменить. Активный архив не меняется.');
   const result=field(aux,'Результат генерации',job?.text??'','textarea'),meta=el('p','panel-note');aux.append(meta);
   const local=()=>!t||t.value===draft.text;
@@ -120,7 +124,7 @@ export function mountMemory(parent,mode){
    if((automation?.ask()??true)&&!confirm('Сжать '+(kind==='epoch'?'эпоху':'том')+' через API модели '+connection.model+'? Запрос расходует квоту.'))return;
    savePrefs();const expected={...story};liveRun=true;live?.begin('chronicle',op==='resume'?job?.text??'':'',true);if(op==='resume'&&job?.text)live?.text('chronicle',job.text);setStream(new AbortController());result.readOnly=true;stop.hidden=false;status.textContent='✧ Генерация тома…';operationText(memoryProgressText(kind,'preparing'));
    try{
-    const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({op,kind,story:expected.id,revision:expected.revision,draftId:draft.id,jobId:job?.id,connection,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value,includeEvidence:kind==='chronicle'&&!!automation?.includeEvidence?.()})});
+    const r=await fetch('/api/chronicle',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({op,kind,story:expected.id,revision:expected.revision,draftId:draft.id,jobId:job?.id,connection,context:Number(context.value),maxOutput:Number(maxOutput.value),prompt:prompt.value,memoryReasoning:memoryReasoning(),includeEvidence:kind==='chronicle'&&!!automation?.includeEvidence?.()})});
     if(!r.ok){const v=await r.json();throw Error(v.error||'Ошибка Chronicle')}
     const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',error=null,saved=false;
     try{for(;;){const {value,done}=await reader.read();buffer+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);if(!line)continue;const e=JSON.parse(line);
@@ -283,7 +287,7 @@ export function mountMemory(parent,mode){
    const auditor=select(evidenceToggles,'✧ Astral Auditor',[['intelligent','Intelligent Autopilot'],['silent','Silent Autopilot'],['manual','Manual']],global?.auditorMode??'intelligent');auditorSetting=()=>auditor.value;
    note(evidenceToggles,'Shared and auto-saved. New volumes include a structured Evidence appendix in the same request. Independent audit or legacy fallback extraction may use extra requests; only reviewed records enter the prompt. Summary-only pauses evidence.');
    const collectSettings=()=>({auditorMode:auditor.value,autoExtractEvidence:autoEvidence.checked,genesisEnabled:gEnabled.checked,animaEnabled:aEnabled.checked,worldPulseEnabled:worldPulse.checked,autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,brailleVolumes:brailleVolumes.checked,originalVolumes:originalVolumes.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,livingEnabled:living.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
-   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,living,originalVolumes,brailleVolumes,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen,gEnabled,aEnabled,worldPulse,autoEvidence,auditor];
+   const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,...Object.values(shared.effortFields),budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,living,originalVolumes,brailleVolumes,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen,gEnabled,aEnabled,worldPulse,autoEvidence,auditor];
    chronicleFields=[enabled,...editFields];
    let revision=settingsScope.revision,saved=global?JSON.stringify(collectSettings()):null,timer=null;
    const initial=JSON.stringify(collectSettings());
@@ -372,7 +376,7 @@ export function mountMemory(parent,mode){
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
      if(automation.ask()&&!confirm('Извлечь Genesis и Anima из #'+plan.from+'–'+plan.to+'? Если диапазон слишком большой, он будет разделён на части; каждая часть — отдельный API-запрос. '+(auditorSetting()==='manual'?'Факты требуют ручного утверждения.':'Astral Auditor выполнит дополнительный запрос и применит проверенные факты.')+''))return;
      const expected={...story};setStream(new AbortController());status.textContent='✧ Genesis / Anima · извлечение кандидатов…';
-     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,automatic:evidenceAutomation(),signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),prompt:'',mnemonic:true,connection});if(!same()||currentStory()?.revision!==expected.revision)return;if(v.auditStatus==='partial')auditContinuation=true;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.remaining?'✧ Пакет #'+v.range.from+'–'+v.range.to+' сохранён · осталось #'+v.remaining.from+'–'+v.remaining.to+(v.auditStatus==='deferred'?' · аудит отложен: '+v.auditError:''):v.auditStatus==='completed'?'✧ Astral Auditor · проверенные записи применены':v.auditStatus==='deferred'?'✧ Audit deferred · '+v.auditError:v.auditStatus==='partial'?'✧ Astral Auditor · осталось '+v.auditPending+' кандидатов':'✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{setStream(null)}
+     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,automatic:evidenceAutomation(),signature:plan.signature,kind:plan.kind,from:plan.from,to:plan.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),memoryReasoning:shared.memoryReasoning(),prompt:'',mnemonic:true,connection});if(!same()||currentStory()?.revision!==expected.revision)return;if(v.auditStatus==='partial')auditContinuation=true;story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.remaining?'✧ Пакет #'+v.range.from+'–'+v.range.to+' сохранён · осталось #'+v.remaining.from+'–'+v.remaining.to+(v.auditStatus==='deferred'?' · аудит отложен: '+v.auditError:''):v.auditStatus==='completed'?'✧ Astral Auditor · проверенные записи применены':v.auditStatus==='deferred'?'✧ Audit deferred · '+v.auditError:v.auditStatus==='partial'?'✧ Astral Auditor · осталось '+v.auditPending+' кандидатов':'✧ Genesis / Anima · кандидаты готовы к проверке'}}finally{setStream(null)}
     });
     const quick=extractButton=button(evidence,'✦ Извлечь факты из тома · #'+plan.from+'–'+plan.to,extractNext);
     stopButton(evidence,'Остановить Evidence / Auditor');
@@ -388,7 +392,7 @@ export function mountMemory(parent,mode){
       if(!confirm('Извлечь только Anima из #'+latestVolume.from+'–'+latestVolume.to+' по рекапам, не пересжимая том? Это отдельный API-запрос'+(auditorSetting()==='manual'?'. Кандидаты требуют проверки.':' и последующий аудит.')+' Продолжить?'))return;
       const expected={...story};setStream(new AbortController());status.textContent='✧ Anima · восстановление состояний…';
       try{
-       const v=await evidenceRequest({story:expected.id,revision:expected.revision,kind:'anima',repairAnimaVolume:latestVolume.id,from:latestVolume.from,to:latestVolume.to,context:Number(shared.context.value),maxOutput:Math.min(8192,Number(shared.maxOutput.value)),connection});
+       const v=await evidenceRequest({story:expected.id,revision:expected.revision,kind:'anima',repairAnimaVolume:latestVolume.id,from:latestVolume.from,to:latestVolume.to,context:Number(shared.context.value),maxOutput:Math.min(8192,Number(shared.maxOutput.value)),memoryReasoning:shared.memoryReasoning(),connection});
        if(!same()||currentStory()?.revision!==expected.revision)return;
        story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent=v.auditStatus==='deferred'?'✧ Anima сохранена кандидатами · '+v.auditError:v.auditStatus==='partial'?'✧ Anima · осталось проверить '+v.auditPending:v.auditStatus==='completed'?'✧ Anima · проверка завершена':'✧ Anima · извлечение завершено'}
       }finally{setStream(null)}
@@ -446,8 +450,27 @@ export function mountMemory(parent,mode){
      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Choose Chronicle API profile');
      if(!shortcut&&automation.ask()&&!confirm('Проверить кандидатов компактным API-запросом? Если весь пакет не помещается, оставшиеся записи сохранятся для следующей проверки.'))return;
      if(automated){if(!autoOffer||!evidenceAutomation())return;auditAttempts++}
-     const expected={...story};setStream(new AbortController());status.textContent='✧ Astral Auditor · reviewing sources…';
-     try{const v=await evidenceRequest({story:expected.id,revision:expected.revision,auditOnly:true,...(automated?{automaticVolumeAudit:true}:{}),context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});if(same()&&currentStory()?.revision===expected.revision){if(shortcut)auditCompleted=v.auditStatus==='completed'&&v.auditPending===0;auditContinuation=v.auditStatus==='partial'&&v.auditProgress===true;if(automated&&v.auditStatus==='partial'&&!v.auditProgress)auditAttempts=4;story=await adoptMemoryRevision(expected,v.revision);await load();status.textContent=(v.auditStatus==='partial'?'✧ Astral Auditor · часть проверена · осталось '+v.auditPending+' кандидатов':'✧ Astral Auditor · '+v.auditStatus)+(v.auditLimited?' · лимит ответа · сохранено решений '+(v.auditProcessed??0):'')+(v.auditBudget?' · input ≈ '+v.auditBudget.estimated+' · output '+(v.auditUsage?.completion_tokens??'—')+' · '+v.auditBudget.method:'')}}finally{setStream(null)}
+     let remaining=pendingAudit.length;
+     const controller=new AbortController();setStream(controller);status.textContent='✧ Astral Auditor · reviewing sources…';
+     try{
+      do{
+       const expected={...story};
+       const v=await evidenceRequest({story:expected.id,revision:expected.revision,auditOnly:true,...(automated?{automaticVolumeAudit:true}:{}),context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),memoryReasoning:shared.memoryReasoning(),connection});
+       if(!same()||currentStory()?.revision!==expected.revision)return;
+       const complete=v.auditStatus==='no-candidates'||v.auditStatus==='completed'&&v.auditPending===0;
+       if(shortcut)auditCompleted=complete;
+       const again=continueAuditBatch(remaining,v);
+       auditContinuation=!shortcut&&again;
+       if(automated&&v.auditStatus==='partial'&&!v.auditProgress)auditAttempts=4;
+       story=await adoptMemoryRevision(expected,v.revision);await load();
+       status.textContent=(v.auditStatus==='partial'?'✧ Astral Auditor · часть проверена · осталось '+v.auditPending+' кандидатов':'✧ Astral Auditor · '+v.auditStatus)+(v.auditLimited?' · лимит ответа · сохранено решений '+(v.auditProcessed??0):'')+(v.auditBudget?' · input ≈ '+v.auditBudget.estimated+' · output '+(v.auditUsage?.completion_tokens??'—')+' · '+v.auditBudget.method:'');
+       if(!shortcut||!again||controller.signal.aborted||!same()){
+        if(shortcut&&v.auditStatus==='partial'&&!again)status.textContent+=' · без прогресса, автоматический повтор остановлен';
+        break;
+       }
+       remaining=v.auditPending;
+      }while(true);
+     }finally{setStream(null)}
     };
     const auditButton=reviewButton=button(auditorPanel,'✦ Проверить память · '+pendingAudit.length,run(executeAudit));
     reviewShortcut=run(()=>executeAudit(false,true),{singleAudit:true});
@@ -502,7 +525,7 @@ export function mountMemory(parent,mode){
        if(!confirm('Проверить имена #'+p.from+'–'+p.to+'? При наличии имён потребуется отдельный API-запрос'+(auditorSetting()==='manual'?'.':' и аудит.')+' Том не изменится.'))return;
        const expected={...story};setStream(new AbortController());status.textContent='✧ Nomina · восстановление имён…';
        try{
-        const v=await evidenceRequest({story:expected.id,revision:expected.revision,kind:'nomina',nominaVolume:p.v.id,from:p.from,to:p.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});
+        const v=await evidenceRequest({story:expected.id,revision:expected.revision,kind:'nomina',nominaVolume:p.v.id,from:p.from,to:p.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),memoryReasoning:shared.memoryReasoning(),connection});
         if(!same()||currentStory()?.revision!==expected.revision)return;
         story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent='✧ Nomina · #'+v.range.from+'–'+v.range.to+(v.noHints?' · нет пар, API не использован':v.auditStatus==='deferred'?' · аудит отложен: '+v.auditError:v.auditStatus==='partial'?' · остались кандидаты для аудита':v.auditStatus==='completed'?' · аудит завершён':' · извлечение завершено')}
        }finally{setStream(null)}
@@ -517,7 +540,7 @@ export function mountMemory(parent,mode){
    const active=jobState?.job;
    const proxy=(label,target)=>{if(target&&!target.disabled)button(dashboardActions,label,()=>{if(!busy&&target.isConnected&&!target.disabled)target.click()})};
    if(s.mode==='chronicle'&&!s.memoryPaused&&(reviewShortcut||auditCompleted&&auditorSetting()!=='manual')){
-    quickAuditBlocked=!!jobState?.error;quickAuditButton=button(dashboardActions,'',()=>{if(!quickAuditButton.disabled&&reviewShortcut)void reviewShortcut()});quickAuditButton.className='chronicle-audit-shortcut';quickAuditButton.title='Один пакет аудита за нажатие · расходует квоту API';syncAuditShortcut();
+    quickAuditBlocked=!!jobState?.error;quickAuditButton=button(dashboardActions,'',()=>{if(!quickAuditButton.disabled&&reviewShortcut)void reviewShortcut()});quickAuditButton.className='chronicle-audit-shortcut';quickAuditButton.title='Проверить весь остаток последовательными запросами, пока есть прогресс · расходует квоту API';syncAuditShortcut();
    }
    if(remoteStatus?.busy||jobState?.error||outcome?.state==='error'||outcome?.state==='stopped')button(dashboardActions,'Обновить состояние',run(async()=>{outcome=null;await load()}));
    else if(s.mode==='chronicle'){

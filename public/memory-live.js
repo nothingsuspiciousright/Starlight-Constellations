@@ -10,7 +10,7 @@ const labels={chronicle:'Том',candidates:'Кандидаты',audit:'Ауди
 export function memoryMetricsText(metric,elapsed=metric?.elapsedMs){
  const number=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('ru-RU'):'—';
  const duration=Number.isFinite(elapsed)&&elapsed>=0?(elapsed/1000).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' с':'—';
- return 'Output '+number(metric?.usage?.completion_tokens)+' · '+duration+' · Max '+number(metric?.maxOutput)+' · Reasoning '+number(metric?.usage?.reasoning_tokens);
+ return 'Output '+number(metric?.usage?.completion_tokens)+' · '+duration+' · Max '+number(metric?.maxOutput)+' · Reasoning '+number(metric?.usage?.reasoning_tokens)+(metric?.reasoningEffort?' ('+metric.reasoningEffort+')':'');
 }
 export function createMemoryLive(){
  const root=document.createElement('details');root.className='panel-card memory-live';root.hidden=true;
@@ -96,7 +96,12 @@ export function readyCheckpointRecovery(job,{busy=false,enabled=false,protectedE
  return !!job&&!busy&&enabled&&!protectedEpoch&&!stale&&!job.orphan&&job.edited!==true&&job.status==='ready'&&typeof job.text==='string'&&!!job.text.trim()&&['stop','STOP','end_turn','stop_sequence','done'].includes(job.finish);
 }
 
- // One explicit click starts one audit batch. Unverified manual candidates
+// An explicitly started full audit can continue only after a durable
+// reduction in pending records; no automatic replay of a failed request.
+export function continueAuditBatch(previous,result){
+ return Number.isSafeInteger(previous)&&previous>0&&result?.auditStatus==='partial'&&result.auditProgress===true&&Number.isSafeInteger(result.auditPending)&&result.auditPending>0&&result.auditPending<previous;
+}
+ // An explicit click drains progressing batches. Unverified manual candidates
  // and quarantined records are not counted as pending model audits.
 export function auditShortcutState(pending,{busy=false,blocked=false,completed=false}={}){
  if(pending>0)return {label:(busy?'✧ Проверка памяти… · осталось ':'✧ Проверить память · осталось ')+pending,disabled:!!(busy||blocked),running:!!busy};
