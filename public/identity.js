@@ -84,7 +84,7 @@ export function mountIdentity(parent,mode,options={}){
  async function openRecord(recordId,galleryOnly=false){if(root.starlightDirty?.())await root.starlightFlush();const ticket=++token;const record=await api('/'+recordId);if(alive()&&ticket===token)editor(record,galleryOnly)}
  function assistantProfile(){
   enterEditor();++token;root.starlightCleanup?.();root.starlightFlush=null;root.starlightDirty=null;body.replaceChildren();
-  const bar=el('div','library-bar');bar.append(button('‹ Назад',leaveEditor));
+  const bar=el('div','library-bar assistant-profile-navigation');bar.append(button('‹ Назад',leaveEditor));
   const hero=el('div','identity-hero'),frame=el('div','identity-hero-frame');frame.append(el('span','identity-hero-placeholder','✧'));hero.append(frame);
   body.append(bar,el('h3','panel-section identity-editor-name','Assistant'),hero,el('p','panel-note','Обычный разговор · без RP-пресета, дефов, персон и лорбуков.'));
   mountCharacterChats(body,ASSISTANT_SCOPE,()=>parent.closest('dialog')?.close());settle();

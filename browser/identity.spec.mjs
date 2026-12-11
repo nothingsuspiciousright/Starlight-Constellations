@@ -253,3 +253,26 @@ test('current persona and selected facet appear first, once, with the full profi
  await tiles.first().click();await expect(page.getByLabel('Original · описание')).toHaveValue('Second');await expect(page.getByLabel('Описание Facet')).toHaveValue('Facet prose');await expect(page.getByLabel('Воплощение Facet')).toHaveValue(b.facets[0].id);
  await closePanels(page);await choose(a);await panel(page,'Персоны');await expect(tiles.first()).toHaveAttribute('data-persona-id',a.id);await expect(page.locator('.persona-profile-tile[aria-current="true"]')).toHaveCount(1);await expect(page.locator('[data-persona-id="'+b.id+'"]')).toHaveCount(1);
 });
+
+
+test('Assistant nested profile closes on one cross; Back remains separate; story closes once without deletion',async({page})=>{
+ await page.goto('/');
+ const title='Assistant close '+randomUUID(),headers={'Content-Type':'application/json','X-Starlight-Import':'1',Origin:new URL(page.url()).origin};
+ const response=await page.request.post('/api/stories',{headers,data:{title,assistant:true}});expect(response.ok()).toBeTruthy();const story=await response.json();
+ await panel(page,'Персонажи');await page.getByRole('button',{name:'Открыть Assistant',exact:true}).click();
+ await expect(page.locator('#panel')).toBeHidden();await expect(page.locator('#story-title')).toHaveText(title);
+ await page.getByRole('button',{name:'Чаты Assistant',exact:true}).click();
+ await page.getByRole('button',{name:'‹ Профиль Assistant',exact:true}).click();await expect(page.locator('.assistant-profile-navigation')).toBeVisible();
+ await page.locator('#panel-close').click();await expect(page.locator('#panel')).toBeHidden();
+ await expect(page.locator('#story-title')).toHaveText(title);await expect(page.locator('body')).toHaveAttribute('data-assistant','on');
+ await page.getByRole('button',{name:'Профиль Assistant',exact:true}).click();
+ await expect(page.locator('.assistant-profile-navigation')).toBeVisible();
+ await page.locator('.assistant-profile-navigation button').click();await expect(page.locator('.identity-character-grid')).toBeVisible();
+ // Explicit Back remains navigation, not closing the dialog.
+ await expect(page.locator('#panel')).toBeVisible();
+ await page.locator('#panel-close').click();await expect(page.locator('#panel')).toBeHidden();
+ await page.locator('#cancel').click();await expect(page.locator('#cancel')).toBeHidden();
+ await expect(page.locator('body')).toHaveAttribute('data-assistant','off');
+ await expect(page.locator('#story-title')).toHaveText('Silver Grimoire');
+ const saved=await page.request.get('/api/stories/'+story.id);expect(saved.ok()).toBeTruthy();expect((await saved.json()).title).toBe(title);
+});

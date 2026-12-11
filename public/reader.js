@@ -552,6 +552,9 @@ document.addEventListener('starlight:display-rules',configureDisplay);
 export function closeHistory(character=null){cancelHomeMotion();save();epoch++;worker?.terminate();worker=null;reset();working=null;initialAnchor=null;$('cancel').hidden=true;$('cancel').disabled=true;status.classList.add('quiet-status');status.textContent=character?'Новая история · '+character.name:'История закрыта. Исходный файл не изменён.';document.dispatchEvent(new CustomEvent('starlight:closed',{detail:{character}}))}
 $('cancel').onclick=()=>{
  if(closingToHome)return;
+ // Closing Assistant invalidates the current reader and pending story requests
+ // immediately; animation completion must never decide whether it exits.
+ if(working?.assistant){closeHistory();return}
  if(document.body.dataset.reader!=='open'||document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof view.animate!=='function'){closeHistory();return}
  // Fade only the existing reading surface, never animate its scroll geometry.
  closingToHome=true;$('cancel').disabled=true;const ticket=epoch;

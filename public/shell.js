@@ -126,6 +126,17 @@ function appearance(){
 function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
 let selectedCharacter=null;
 const panelTrail=[];let panelDescriptor=null,returningPanel=false,panelEpoch=0;
+// Assistant's close button dismisses the entire panel stack. The orbit and
+// explicit Back controls still navigate one level at a time.
+function closeAssistantPanel(){
+ if(!panel.open)return;
+ if(panelDescriptor?.diagnostic?.characterId!==ASSISTANT_SCOPE&&!content.querySelector('.assistant-profile-navigation')){backPanel();return}
+ const editing=content.querySelector('.identity-view,.spectrum-view,.regex-studio');
+ const ticket=panelEpoch;
+ const close=()=>{if(!panel.open||ticket!==panelEpoch)return;editing?.starlightCleanup?.();panel.close()};
+ if(editing?.starlightDirty?.()){void editing.starlightFlush().then(close).catch(()=>{});return}
+ close();
+}
 function backPanel(){
  const nested=content.querySelector('.identity-view');if(nested?.starlightBack?.())return;
  const editing=content.querySelector('.identity-view,.spectrum-view,.regex-studio');if(editing?.starlightDirty?.()){void editing.starlightFlush().then(()=>{if(editing.isConnected&&panel.open)backPanel()}).catch(()=>{});return}
@@ -184,7 +195,7 @@ function offerChronicle(){clearTimeout(chronicleOfferTimer);const ready=readyChr
 eventSource.on(nexus_events.STORY_IDLE,detail=>{const ready=readyChronicle();if(ready?.id===detail?.story)offerChronicle()});document.addEventListener('starlight:opened',offerChronicle);
 document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));
 document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.detail?.refs??[]));
-document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=$('panel-orbit-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{if(panel.open)return;delete content.dataset.panelPending;content.removeAttribute('aria-busy');content.replaceChildren();finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelEpoch++;panelMotion?.cancel();panelMotion=null;if(lastTrigger?.isConnected)lastTrigger.focus({preventScroll:true})});
+document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=closeAssistantPanel;$('panel-orbit-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{if(panel.open)return;delete content.dataset.panelPending;content.removeAttribute('aria-busy');content.replaceChildren();finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelEpoch++;panelMotion?.cancel();panelMotion=null;if(lastTrigger?.isConnected)lastTrigger.focus({preventScroll:true})});
 function showHome(initial=false){
  if(document.body.dataset.reader==='open')return;selectedCharacter=null;$('character-defs').hidden=true;$('cancel').hidden=true;
  const loading=initial?beginLoading('Initializing…'):null,canvas=$('canvas');canvas.style.height='auto';canvas.replaceChildren($('demo').content.cloneNode(true));refreshHeaderWeather();
