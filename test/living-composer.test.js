@@ -136,7 +136,7 @@ test('living layers share a bounded projection as repeated history grows, while 
 
 test('Metabolism is charged inside the same living memory budget and never edits the journal',()=>{
  const ops=Array.from({length:12},(_,i)=>({op:'ADD',id:'item_'+i,kind:'item',text:'The item '+i+' is retained.',scope:'UNSPECIFIED',known:[]}));
- const rows=[{mes:'<ru>Items are kept.</ru><!--SC_WORLD_DELTA '+JSON.stringify(ops)+'-->\n<en>Items are kept.</en>',_memoryRef:{id:'r0',hash:'h0'}}];
+ const rows=[{mes:'<ru>Items are kept.</ru><!--SC_WORLD_DELTA '+JSON.stringify(ops)+'-->\n<en><details><summary>recap</summary>Items are kept.</details></en>',_memoryRef:{id:'r0',hash:'h0'}}];
  const s={...emptyMemory(),mode:'chronicle',budget:20000,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0}};
  const snapshot=structuredClone({s,rows}),p=projectMemory(s,rows,'','items',null,t=>t.length,null,{adaptiveMandatoryBudget:true});
  assert.equal(p.worldPulse.metabolism.format,'columnar');
@@ -145,4 +145,26 @@ test('Metabolism is charged inside the same living memory budget and never edits
  assert.equal(p.budgetAllocation.balance.worldPulse,p.blocks.find(b=>b.source==='memory:world-pulse').content.length);
  assert.equal(p.evidence.homeostasis.worldPulse.saved,p.worldPulse.metabolism.saved);
  assert.deepEqual({s,rows},snapshot);
+});
+
+test('Reconciliation keeps the newest verified public state despite obsolete support, without changing storage',()=>{
+ const rows=Array.from({length:4},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
+ const f=(id,i,text,extra={})=>({id,kind:'anima',scope:'current',category:'object',slot:'object:letter',text,quote:'Source '+i,source:rows[i]._memoryRef,message:i+1,hidden:false,knows:[],...extra});
+ const old=f('old',1,'The letter is sealed.',{support:[{source:{id:'r0',hash:'old-hash'},quote:'Source 0',message:1}]});
+ const next=f('new',2,'The letter is opened.');
+ const s={...emptyMemory(),mode:'chronicle',budget:20000,worldPulseEnabled:false,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts:[old,next]};
+ const before=structuredClone(s),p=projectMemory(s,rows);
+ assert.equal(p.blocked,false);assert.equal(p.evidence.reconciliation.retired,1);
+ assert.deepEqual(p.evidence.reconciliation.retiredRecords,[{id:'old',supersededBy:'new'}]);
+ assert.deepEqual(p.staleFacts,['old']);assert.match(p.blocks.map(b=>b.content).join('\n'),/The letter is opened/);
+ assert.doesNotMatch(p.blocks.map(b=>b.content).join('\n'),/The letter is sealed/);
+ assert.deepEqual(s,before);
+ assert.equal(projectMemory(s,rows.slice(0,2)).blocked,true);
+ for(const variant of [
+  {...s,facts:[{...old,hidden:true,knows:['Raven']},next]},
+  {...s,facts:[{...old,source:{id:'r1',hash:'bad'}},next]},
+  {...s,facts:[old,next,{...next,id:'conflict',text:'The letter is burned.'}]},
+  {...s,memoryLinks:[{from:'old',to:'new',evidence:'new',kind:'related'}]},
+  {...s,stableConfig:{...s.stableConfig,living:false}}
+ ])assert.equal(projectMemory(variant,rows).blocked,true);
 });
