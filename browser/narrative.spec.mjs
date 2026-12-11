@@ -102,12 +102,17 @@ test('message copy acknowledges successful clipboard writes and resets',async({p
  await expect(page.locator('#status')).not.toHaveText('✧ Полный исходный текст скопирован',{timeout:7000});await page.evaluate(()=>window.failCopy=true);await copy.click();await expect(copy).not.toHaveAttribute('data-copied','true');
 });
 
-test('inline editor shows normal spaces while keeping untouched braille blanks in the saved source',async({page})=>{
+test('quick erase maps normal display spaces back to Braille source; editor remains exact',async({page})=>{
  await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
  await page.locator('#narrative-name').fill('Braille '+randomUUID());await page.locator('#narrative-text').fill('Первое\u2800второе\u2800третье слово');await page.locator('#narrative-confirm').click();
- const row=page.locator('.message[data-id="0"]');await page.locator('#mode').evaluate(el=>{el.value='raw';el.dispatchEvent(new Event('change'))});
- await row.getByRole('button',{name:'Править текст',exact:true}).click();const area=row.getByLabel('Исходный текст сообщения');await expect(area).toHaveValue('Первое второе третье слово');
- await area.fill('Первое третье слово');await row.getByRole('button',{name:'Сохранить',exact:true}).click();
- await expect(row.locator('.body')).toHaveText('Первое\u2800третье слово');
- await row.getByRole('button',{name:'Править текст',exact:true}).click();await expect(area).toHaveValue('Первое третье слово');await area.fill('discard');await row.getByRole('button',{name:'Отмена',exact:true}).click();await expect(row.locator('.body')).toHaveText('Первое\u2800третье слово');
+ const row=page.locator('.message[data-id="0"]');
+ for(const mode of ['raw','story']){
+  await page.locator('#mode').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change'))},mode);
+  await expect(row.locator('.body')).toHaveText('Первое второе третье слово');
+  await row.locator('.body').evaluate(el=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.data.indexOf('второе ');if(i<0)continue;const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+7);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'));return}throw Error('word missing')});
+  await page.getByRole('button',{name:'Удалить выделенный фрагмент'}).click();
+  await expect(row.locator('.body')).toHaveText('Первое третье слово');
+  await row.getByRole('button',{name:'Править текст',exact:true}).click();await expect(row.getByLabel('Исходный текст сообщения')).toHaveValue('Первое\u2800третье слово');await row.getByRole('button',{name:'Отмена',exact:true}).click();
+  await page.locator('#orbit-toggle').click();await page.locator('#narrative-undo').click();await expect(row.locator('.body')).toHaveText('Первое второе третье слово');
+ }
 });

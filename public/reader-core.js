@@ -139,15 +139,3 @@ export function swipeDirection(axis,dx,dy,ms){
 }
 
 export function recentStart(count,limit){return limit>0?Math.max(0,count-limit):0}
-
-// U+2800 is visually blank but not a Unicode word separator. The editor uses
-// regular spaces; only the changed span is committed from that projection.
-export const editableText=text=>text.replace(/\u2800/g,' ');
-export function applyEditableText(source,next){
- const before=editableText(source);next=editableText(next);
- if(before===next)return source;
- let start=0;while(start<before.length&&start<next.length&&before[start]===next[start])start++;
- let oldEnd=before.length,newEnd=next.length;
- while(oldEnd>start&&newEnd>start&&before[oldEnd-1]===next[newEnd-1]){oldEnd--;newEnd--}
- return source.slice(0,start)+next.slice(start,newEnd)+source.slice(oldEnd);
-}

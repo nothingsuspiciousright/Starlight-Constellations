@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,recentStart,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage,readerRow,swipeAxis,swipeDirection,diagnosticCopy,editableText,applyEditableText} from '../public/reader-core.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {HeightIndex,recentStart,prefixHeights,rowAt,windowFor,scrollSegment,captureAnchor,anchorTop,storyText,parseMessage,readerRow,swipeAxis,swipeDirection,diagnosticCopy} from '../public/reader-core.js';
 for(const n of [300,1000,3000,10000])test('bounded window '+n,()=>{const p=prefixHeights(Array.from({length:n},(_,i)=>160+(i%11)*97));for(const i of [0,Math.floor(n/2),n-1]){assert.equal(rowAt(p,p[i]),i);const [a,b]=windowFor(p,p[i],800);assert(a<=i&&i<b&&b-a<=40)}});
 test('story and raw',()=>{assert.equal(storyText('<ru>Привет</ru><en>Hello</en>','story'),'Привет');assert.equal(storyText('<ru>x</ru>','raw'),'<ru>x</ru>')});
 test('swipes',()=>{assert.equal(parseMessage('{"mes":"b","swipes":["a","b"],"swipe_id":1}',7).swipes.length,2)});
@@ -67,16 +67,4 @@ test('clipboard persona diagnostics follow the generated swipe, not current iden
  const raw=JSON.stringify({mes:'B',swipes:['A','B'],swipe_id:1,extra:b,swipe_info:[{extra:a},{extra:b}]});
  assert.equal(diagnosticCopy(readerRow(raw,0,0)),'A\n\n[Starlight · Preset: v0.8 · rev 0 · Persona: Alba · Facet: Iris · Compiler user: Iris]');
  assert.equal(diagnosticCopy(readerRow(raw,0)),'B\n\n[Starlight · Preset: v0.8 · rev 0 · Persona: Alba · Facet: Original · Compiler user: Alba]');
-});
-
-test('inline editor projects braille blanks as ordinary word separators, preserving unchanged source spans',()=>{
- const source='<ru>Первое\u2800второе\u2800третье слово</ru>\n<en>A\u2800recap</en>';
- const visible=editableText(source);
- assert.equal(visible,'<ru>Первое второе третье слово</ru>\n<en>A recap</en>');
- assert.equal(visible.length,source.length);
- assert.equal(applyEditableText(source,visible),source);
- const edited=applyEditableText(source,visible.replace('второе ',''));
- assert.equal(edited,'<ru>Первое\u2800третье слово</ru>\n<en>A\u2800recap</en>');
- assert.equal(applyEditableText(edited,editableText(edited).replace('третье','новое слово')),'<ru>Первое\u2800новое слово слово</ru>\n<en>A\u2800recap</en>');
- assert.equal(applyEditableText('A\u2800B','A B\u2800C'),'A\u2800B C');
 });

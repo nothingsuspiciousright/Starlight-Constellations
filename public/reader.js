@@ -1,9 +1,9 @@
 import {syncSoundscapeScene} from './soundscape.js';
 import {syncOriginalWeather,syncStillWeather} from './original-weather.js';
-import {HeightIndex,recentStart,rowAt,windowFor,trimCache,captureAnchor,anchorTop,measurementAnchor,measuredAnchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection,diagnosticCopy,editableText,applyEditableText} from './reader-core.js';
+import {HeightIndex,recentStart,rowAt,windowFor,trimCache,captureAnchor,anchorTop,measurementAnchor,measuredAnchorTop,scrollSegment,readerRow,eraseRange,swipeAxis,swipeDirection,diagnosticCopy} from './reader-core.js';
 import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
-import {streamProjection,cleanCopy} from './manuscript-core.js';
+import {streamProjection,cleanCopy,displaySpaces} from './manuscript-core.js';
 import {createDisplayPipeline} from './display-regex.js';
 import {createVerseSequence,showPoeticWait,mountPoeticWait} from './poetic-wait.js';
 import {decorateHerbarium} from './gentle-wonders.js';
@@ -70,30 +70,26 @@ function startEdit(row,selection=null){
  const ticket=working?.editTicket?.(row);if(!ticket||working?.swipeState?.(row)?.busy)return;
  const existing=currentEdit();if(existing&&existing.ticket.message!==ticket.message){note('Сначала сохрани или отмени открытый редактор сообщения #'+(existing.ticket.index+1));return}
  const e=existing??{ticket,text:row.text,start:0,end:0,focus:true,saving:false,note:''};
- if(selection&&!existing){const source=editableText(row.text),selected=editableText(selection),at=source.indexOf(selected);if(at>=0&&source.indexOf(selected,at+1)<0){e.start=at;e.end=at+selection.length}e.note='Выделение не имеет однозначного соответствия исходнику. Проверь текст и удали нужный фрагмент вручную.'}
+ if(selection&&!existing){const source=displaySpaces(row.text),selected=displaySpaces(selection),at=source.indexOf(selected);if(at>=0&&source.indexOf(selected,at+1)<0){e.start=at;e.end=at+selection.length}e.note='Выделение не имеет однозначного соответствия исходнику. Проверь текст и удали нужный фрагмент вручную.'}
  if(!existing){if(inlineDrafts.size>=12){note('Открыто 12 редакторов. Сохрани или отмени один из них перед новым редактированием.');return}inlineDrafts.set(ticket.story,e)}
  clearErase();replaceRow(row.id,row,true);
 }
 function renderInline(article,row,e){
- article.classList.add('is-editing');const form=textEl('form','inline-editor',''),area=document.createElement('textarea');area.value=editableText(e.text);area.setAttribute('aria-label','Исходный текст сообщения');area.spellcheck=false;area.rows=4;
+ article.classList.add('is-editing');const form=textEl('form','inline-editor',''),area=document.createElement('textarea');area.value=e.text;area.setAttribute('aria-label','Исходный текст сообщения');area.spellcheck=false;area.rows=4;
  const hint=textEl('p','inline-editor-note',e.note||'Исходный текст · разметка сохраняется');hint.setAttribute('role','status');
  const actions=textEl('div','post-actions inline-editor-actions',''),save=textEl('button','post-icon inline-edit-save',''),cancel=textEl('button','post-icon inline-edit-cancel','');
  for(const [b,label,glyph] of [[cancel,'Отмена','cross'],[save,'Сохранить','check']]){b.type='button';b.title=label;b.setAttribute('aria-label',label);postGlyph(b,glyph)}
  actions.append(cancel,save);const top=article.querySelector('.post-top'),previous=top.querySelector('.post-actions');if(previous)previous.replaceWith(actions);else top.append(actions);
  save.onclick=()=>form.requestSubmit();form.append(hint,area);article.append(form);
  function fit(){area.style.height='auto';area.style.height=Math.min(Math.max(100,area.scrollHeight+2),Math.max(120,view.clientHeight*.65))+'px'}
- function capture(normalize=false){
-  const value=editableText(area.value);e.start=area.selectionStart;e.end=area.selectionEnd;
-  e.text=applyEditableText(e.text,value);
-  if(normalize&&area.value!==value){const direction=area.selectionDirection;area.value=value;area.setSelectionRange(e.start,e.end,direction)}
- }
- area.addEventListener('input',ev=>{capture(!ev.isComposing);fit()});area.addEventListener('compositionend',()=>{capture(true);fit()});for(const event of ['select','blur','keyup'])area.addEventListener(event,()=>capture());
+ function capture(){e.text=area.value;e.start=area.selectionStart;e.end=area.selectionEnd}
+ area.addEventListener('input',()=>{capture();fit()});area.addEventListener('select',capture);area.addEventListener('blur',capture);area.addEventListener('keyup',capture);
  const t=working?.editTicket?.(row),stale=t?.revision!==e.ticket.revision||row.chosen!==e.chosen&&e.chosen!==undefined;
  if(e.chosen===undefined)e.chosen=row.chosen;
  if(stale){e.note='Версия сообщения изменилась. Черновик сохранён здесь; скопируй его перед отменой.';hint.textContent=e.note}
  save.disabled=e.saving||stale;area.readOnly=e.saving;cancel.disabled=e.saving;
  cancel.onclick=()=>{inlineDrafts.delete(e.ticket.story);replaceRow(row.id,cache.get(row.id)??row,true);schedule()};
- form.onsubmit=async ev=>{ev.preventDefault();if(e.saving||stale)return;capture();if(!editableText(e.text).trim()){hint.textContent='Сообщение не может быть пустым.';return}e.saving=true;save.disabled=cancel.disabled=true;area.readOnly=true;
+ form.onsubmit=async ev=>{ev.preventDefault();if(e.saving||stale)return;capture();if(!e.text.trim()){hint.textContent='Сообщение не может быть пустым.';return}e.saving=true;save.disabled=cancel.disabled=true;area.readOnly=true;
   try{const ok=await working?.action('inline-save',row,{ticket:e.ticket,text:e.text});if(!ok)throw Error('Не удалось сохранить. Черновик остался в редакторе.');inlineDrafts.delete(e.ticket.story);if(working?.id===e.ticket.story){const fresh=cache.get(row.id);if(fresh)replaceRow(row.id,fresh,true);else remove(row.id);schedule()}}
   catch(err){e.note=err.message;hint.textContent=e.note}finally{e.saving=false;save.disabled=stale;cancel.disabled=false;area.readOnly=false}
  };
@@ -121,9 +117,20 @@ function updateEraseSelection(){
  if(eraseSelection?.key===key)return;
  clearErase();closeMargin();
  let match=null;
- if(mode.value==='raw'&&bodyText===row.text)match=eraseRange(row.text,text,row.text,from,true);
- else if((row.displayText??row.text)===row.text&&start===end&&start.nodeType===Node.TEXT_NODE&&!start.parentElement?.closest('.scene-transition,.manuscript-paper,.list-marker,.drop-cap,.corvus-secret'))match=sourceSelection(row.text,text,start.nodeValue,r.startOffset);
- else if((row.displayText??row.text)===row.text&&!r.cloneContents().querySelector('.scene-transition,.manuscript-paper,.list-marker,.drop-cap,.corvus-secret'))match=sourceSelection(row.text,text,bodyText,from);
+ if(mode.value==='raw'&&bodyText===displaySpaces(row.text))match=eraseRange(displaySpaces(row.text),text,bodyText,from,true);
+ else if(displaySpaces(row.displayText??row.text)===displaySpaces(row.text)){
+  const protectedMarkup='.scene-transition,.manuscript-paper,.list-marker,.drop-cap,.corvus-secret';
+  const startEl=start.nodeType===Node.ELEMENT_NODE?start:start.parentElement,endEl=end.nodeType===Node.ELEMENT_NODE?end:end.parentElement;
+  if(!startEl?.closest(protectedMarkup)&&!endEl?.closest(protectedMarkup)&&!r.cloneContents().querySelector(protectedMarkup)){
+   if(start===end&&start.nodeType===Node.TEXT_NODE)match=sourceSelection(row.text,text,start.nodeValue,r.startOffset);
+   // A repeated word or split inline node can still be identified by its
+   // enclosing paragraph. Only accept a unique, contiguous normalized source.
+   for(let parent=startEl;!match&&parent&&host.contains(parent);parent=parent.parentElement){
+    if(parent.contains(end))match=sourceSelection(row.text,text,parent.textContent,selectionOffset(parent,start,r.startOffset));
+    if(parent===host)break;
+   }
+  }
+ }
  const quote=article.querySelector('.quick-quote');const rects=r.getClientRects(),rect=rects[rects.length-1]??r.getBoundingClientRect();
  const picked={key,row,text,match,ticket,anchor,quote,host};eraseSelection=picked;if(quote)quote.hidden=false;selectionUI(picked,rect)
 }

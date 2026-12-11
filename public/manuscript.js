@@ -63,7 +63,7 @@ function details(kind,text,label,rowId,index,folds,accents=true,rich=false){
 }
 export function renderManuscript(article,row,mode,folds,config){
  const native=nativeSettings(config);
- const body=el('div','body');if(mode==='raw'){body.textContent=row.text;article.append(body);return}
+ const body=el('div','body');if(mode==='raw'){body.textContent=displaySpaces(row.text);article.append(body);return}
  if(row.assistant){markdown(body,row.text,null,false);article.append(body);return}
  // Book mode hides metadata, not safely rendered in-story documents.
  const rich=row.richProjection===true;
