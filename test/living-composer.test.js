@@ -213,3 +213,19 @@ test('deep cold range keeps protected and ambiguous volumes and retrieves exact 
  assert(p.optional.some(b=>b.content.includes('Unique amber compass received at dawn [1]')));
  assert.deepEqual(s,snapshot);
 });
+
+test('chronological insertion preserves exact old Composer output and budget under non-additive measurement',()=>{
+ const facts=Array.from({length:40},(_,i)=>({id:'f'+i,index:(i*7)%19,score:(i*13)%11,line:'fact '+i+' '+('x'.repeat(i%9))}));
+ const recalls=Array.from({length:5},(_,i)=>({id:'r'+i,index:i,score:i*3,cost:10+i}));
+ const render=(base,selected)=>[...base,...selected.map(x=>x.line)].join('|');
+ const measure=s=>s.length-(s.match(/x\|fact/g)?.length??0)*3;
+ for(const target of [0,20,50,100,300,1000]){
+  const input={protectedLines:['core'],optionalRecords:facts,recalls,render,measure,target,fixed:5,recallBudget:40,maxRecall:3};
+  const base=measure(render(input.protectedLines,[])),cap=Math.max(0,target-5-base);
+  const order=xs=>[...xs].sort((a,b)=>a.index-b.index||String(a.id).localeCompare(String(b.id)));
+  const ranked=[...facts.map(r=>({...r,layer:'fact'})),...recalls.map(r=>({...r,layer:'recall'}))].sort((a,b)=>(b.score??0)-(a.score??0)||(b.index??-1)-(a.index??-1)||String(a.id).localeCompare(String(b.id)));
+  const chosen=[],picked=[];let rc=0,fc=0;
+  for(const item of ranked){if(item.layer==='recall'){if(picked.length<3&&rc+item.cost<=40&&fc+rc+item.cost<=cap){picked.push(item);rc+=item.cost}}else{const next=measure(render(input.protectedLines,order([...chosen,item])))-base;if(next+rc<=cap){chosen.push(item);fc=next}}}
+  const result=balanceLivingMemory(input);assert.equal(result.content,render(input.protectedLines,order(chosen)));assert.deepEqual(result.recallIds,picked.map(x=>x.id));assert.equal(result.diagnostics.contextualFactTokens,fc);
+ }
+});

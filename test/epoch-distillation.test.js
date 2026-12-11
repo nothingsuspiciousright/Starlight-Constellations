@@ -152,3 +152,14 @@ test('shared memory operation lock excludes concurrent Chronicle and Evidence re
  await assert.rejects(e({story:id},new AbortController().signal),err=>err.status===409);
  assert(locks.has(id));
 });
+
+test('automatic epoch grouping never creates an unsynthesizable group from an ambiguous volume',async()=>{
+ const {memoryAction}=await import('../lib/memory-core.js');
+ const s=state();s.recent=1;s.epochs=[];s.volumes=[v(0,'# Hidden Knowledge\nHIDDEN: only Ada knows.'),v(1,long),v(2,long),v(3,long)];
+ // A non-contiguous or otherwise invalid group must not be committed; use
+ // explicit overlapping source refs to exercise sourcePositions as well.
+ const rs=[row(0,'private'),row(1,long),row(2,long),row(3,long),row(4,'tail')],refs=rs.map(r=>r._memoryRef);
+ const next=await memoryAction(s,{type:'chronicle-config',autoPrepare:true,recapsPerVolume:2,autoEpoch:true,volumesPerEpoch:2,reservePercent:48},refs,async r=>rs.find(x=>x._memoryRef.id===r.id));
+ for(const e of next.epochs)assert(epochSnapshot(next,e.id));
+ assert.deepEqual(next.volumes,s.volumes);
+});
