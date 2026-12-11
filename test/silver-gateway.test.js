@@ -107,3 +107,82 @@ for(const protocol of ['gemini','anthropic']){
   assert.equal(calls,1);
  });
 }
+
+
+// Neutral transport fixtures; the established Semi-strict implementation is untouched.
+const auditRows=[
+ {role:'system',content:'Context A.'},
+ {role:'system',content:'Context B.'},
+ {role:'user',content:'Request A.'},
+ {role:'user',content:'Request B.'},
+ {role:'assistant',content:'Reply A.'},
+ {role:'user',content:'Request C.'},
+];
+const mergedAuditRows=[
+ {role:'system',content:'Context A.\n\nContext B.'},
+ {role:'user',content:'Request A.\n\nRequest B.'},
+ {role:'assistant',content:'Reply A.'},
+ {role:'user',content:'Request C.'},
+];
+const auditExpected={
+ none:auditRows,
+ merge:mergedAuditRows,
+ strict:mergedAuditRows,
+ single:[{role:'user',content:auditRows.map(m=>m.content).join('\n\n')}],
+};
+for(const mode of Object.keys(auditExpected)){
+ for(const protocol of Object.keys(replies)){
+  for(const stream of [false,true]){
+   test('transport audit '+mode+' / '+protocol+' / '+(stream?'SSE':'JSON'),async()=>{
+    const rows=structuredClone(auditRows),original=structuredClone(rows);
+    const config={...base,protocol,stream,promptPostProcessing:mode};
+    const m=mock(stream?frames[protocol]:replies[protocol],stream);
+    const response=await requestCompletion(config,rows,128,new AbortController().signal,()=>{},m.fetcher);
+    assert.equal(response.text,'Hello');
+    assert.equal(m.wire.length,1);
+    const payload=JSON.parse(m.wire[0].body);
+    assert.deepEqual(rows,original);
+    if(protocol==='openai')assert.deepEqual(payload.messages,auditExpected[mode]);
+    else {
+     const turns=protocol==='gemini'?payload.contents:payload.messages;
+     assert.deepEqual(turns.map(m=>m.role),mode==='single'?['user']:['user',protocol==='gemini'?'model':'assistant','user']);
+     const serialized=JSON.stringify(payload);let last=-1;
+     // Native schemas store the system prompt separately from conversation turns.
+     const system=protocol==='gemini'?payload.systemInstruction:payload.system;
+     const conversation=JSON.stringify(turns);
+     const ordered=JSON.stringify(system??'')+conversation;
+     for(const row of rows){
+      const at=ordered.indexOf(row.content);
+      assert.ok(at>last,row.content);last=at;
+     }
+     assert.ok(serialized.includes('Request C.'));
+    }
+    if(protocol==='gemini'){
+     assert.equal(payload.generationConfig.maxOutputTokens,128);
+     assert.equal(payload.generationConfig.temperature,0.8);
+     assert.equal(payload.generationConfig.topP,0.9);
+    }else{
+     assert.equal(payload.max_tokens,128);
+     assert.equal(payload.temperature,0.8);
+     assert.equal(payload.top_p,0.9);
+     assert.equal(payload.stream,stream);
+    }
+   });
+  }
+ }
+}
+test('strict inserts a user turn before an assistant greeting; merge does not',()=>{
+ const rows=[{role:'system',content:'Context.'},{role:'assistant',content:'Greeting.'},{role:'user',content:'Question.'}];
+ assert.deepEqual(providerBody({...base,protocol:'openai',promptPostProcessing:'strict'},rows,128).messages,[
+  rows[0],{role:'user',content:'[Start a new chat]'},rows[1],rows[2],
+ ]);
+ assert.deepEqual(providerBody({...base,protocol:'openai',promptPostProcessing:'merge'},rows,128).messages,rows);
+});
+test('none and merge do not silently adapt unsupported native system roles',async()=>{
+ for(const mode of ['none','merge'])for(const protocol of ['gemini','anthropic']){
+  const rows=[{role:'user',content:'Question.'},{role:'system',content:'Additional context.'}];
+  const m=mock(replies[protocol]);
+  await assert.rejects(requestCompletion({...base,protocol,promptPostProcessing:mode,adaptSystem:false},rows,128,new AbortController().signal,()=>{},m.fetcher),/interleaved system roles/);
+  assert.equal(m.wire.length,0);
+ }
+});
