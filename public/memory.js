@@ -36,7 +36,7 @@ export function mountMemory(parent,mode){
   const n=++seq,headers={'X-Starlight-Import':'1'};if(mode==='memory')await sharedSettingsQueue.catch(()=>{});
   const r=await fetch('/api/stories/'+story.id+'/memory',{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
   let jobState=null;if(mode==='memory'){try{const j=await fetch('/api/chronicle?story='+story.id,{headers});if(!j.ok)throw Error('Checkpoint · HTTP '+j.status);jobState=await j.json()}catch(e){jobState={error:e.message}}}
-  if(!same()||n!==seq)return;if(data.revision!==story.revision||jobState?.revision!==undefined&&jobState.revision!==story.revision){remoteStatus=null;storedStatus='История изменилась. Открой панель заново для проверки сохранения.';throw Error(storedStatus)};const finish=panelPaint(body);paint(data,jobState);finish()
+  if(!same()||n!==seq)return;if(data.revision!==story.revision||jobState?.revision!==undefined&&jobState.revision!==story.revision){remoteStatus=null;storedStatus='История изменилась. Открой панель заново для проверки сохранения.';throw Error(storedStatus)};const finish=panelPaint(body);paint(data,jobState);finish();return data
  }
  // The next stage is scheduled only after the previous run releases its lock.
  function scheduleAutomatic(){
@@ -505,33 +505,67 @@ export function mountMemory(parent,mode){
    const facts=details(evidence,'Подтверждённые записи · '+s.facts.length);
    for(const c of s.facts){const d=details(facts,'✦ '+c.kind+' · '+c.text.slice(0,60));note(d,c.text);if(c.historyOnly)note(d,'История · не входит в актуальные состояния');if(c.sourceBasis==='recap')note(d,'Только рекап · контекст рассказчика, не подтверждён независимо');if(c.unconfirmedKnows?.length)note(d,'Права не подтверждены: '+c.unconfirmedKnows.join(', '));note(d,'Evidence: '+c.quote);if(c.category||c.scope||c.slot||c.due)note(d,[c.category,c.scope,c.slot,c.due].filter(Boolean).join(' · '));if(c.hidden)note(d,'HIDDEN · '+(c.knows.join(', ')||'NONE CONFIRMED'));const support=supportEditor(d,c);button(support.d,'Save reviewed sources',()=>{try{const citations=support.collect();if(confirm('Review and save supporting sources? Primary fact and knowledge permissions stay unchanged.'))action({type:'evidence-support-edit',id:c.id,support:citations,reviewed:true})()}catch(e){status.textContent=e.message}});const hint=mnemonicEditor(d,c);button(hint.d,'Save reviewed search hints',()=>{try{const resonance=hint.collect();if(confirm('Save search hints only? The fact and its source stay unchanged.'))action({type:'evidence-mnemonic-edit',id:c.id,resonance,reviewed:true})()}catch(e){status.textContent=e.message}});button(d,'Убрать запись',()=>{if(confirm('Убрать утверждённую запись?'))action({type:'fact-remove',id:c.id})()})}
    const graph=details(body,'✧ Memory links · '+(s.memoryLinks?.length??0));note(graph,'Reviewed relations only. They never automatically disclose secrets or close obligations. Directional links require the current timeline and source order.');if(s.facts.length>=2){const opts=s.facts.map(f=>[f.id,f.text.slice(0,80)]),from=select(graph,'Earlier / subject record',opts,opts[0][0]),to=select(graph,'Later / target record',opts,opts[1][0]),proof=select(graph,'Evidence record',opts,opts[1][0]),kind=select(graph,'Relation',['related','causes','resolves','reveals','contradicts'].map(x=>[x,x]),'related');button(graph,'Approve relation',()=>{if(confirm('Confirm relation and supporting evidence?'))action({type:'stable-link',kind:kind.value,from:from.value,to:to.value,evidence:proof.value})()});}for(const l of s.memoryLinks??[]){const d=details(graph,l.kind+' · '+l.id.slice(0,8));note(d,[l.from,l.to,l.evidence].map(id=>s.facts.find(f=>f.id===id)?.text??'(missing record)').join(' → '));button(d,'Remove relation',action({type:'stable-link-remove',id:l.id}));}
-   const entities=details(body,'✧ Nomina · EN / RU · '+s.entities.length);note(entities,'Новые тома предлагают пары полных имён, найденных в оригинале и рекапе; Astral Auditor проверяет их вместе с фактами. Неоднозначные или тайные личности автоматически не добавляются.');const dictionary=field(entities,'Словарь имён · English — Русский','','textarea');dictionary.placeholder='Ominis Gaunt — Оминис Мракс';button(entities,'Добавить / исправить словарь · без API',()=>{if(dictionary.value.trim())action({type:'nomina-import',text:dictionary.value})()});for(const e of s.entities){const d=details(entities,e.en+' · '+e.ru+' · '+e.id.slice(0,8));note(d,'EN: '+e.aliases_en.join(', ')+' · RU: '+e.aliases_ru.join(', '));if(e.quote)note(d,'Evidence: '+e.quote);button(d,'Убрать сущность',()=>{if(confirm('Убрать эту сущность? Другие записи не объединяются.'))action({type:'evidence-entity-remove',id:e.id})()})}
+   const entities=details(body,'✧ Nomina · EN / RU · '+s.entities.length);note(entities,'Новые тома предлагают пары полных и одиночных имён, найденных в оригинале и рекапе; Astral Auditor проверяет их вместе с фактами. Неоднозначные или тайные личности автоматически не добавляются.');const dictionary=field(entities,'Словарь имён · English — Русский','','textarea');dictionary.placeholder='Ominis Gaunt — Оминис Мракс';button(entities,'Добавить / исправить словарь · без API',()=>{if(dictionary.value.trim())action({type:'nomina-import',text:dictionary.value})()});for(const e of s.entities){const d=details(entities,e.en+' · '+e.ru+' · '+e.id.slice(0,8));note(d,'EN: '+e.aliases_en.join(', ')+' · RU: '+e.aliases_ru.join(', '));if(e.quote)note(d,'Evidence: '+e.quote);button(d,'Убрать сущность',()=>{if(confirm('Убрать эту сущность? Другие записи не объединяются.'))action({type:'evidence-entity-remove',id:e.id})()})}
    note(entities,'Предложенные имена находятся в кандидатах Evidence. Одинаковые имена никогда не объединяются автоматически.');
     if(shared&&s.mode==='chronicle'&&s.volumes.length){
      const backfill=details(entities,'✧ Nomina · старые тома');
      note(backfill,'Извлечение только имён из исходных сообщений сохранённых томов. Том и факты не переписываются. Использует профиль Хроники; при наличии кандидатов выполняется обычный аудит. Пустые диапазоны проверяются локально.');
-     const ranges=s.volumes.filter(v=>v.source?.length&&Number.isInteger(v.from)&&Number.isInteger(v.to)).map(v=>{
-      const covered=new Set();for(const c of s.evidenceChecks??[])if(c.kind==='nomina'&&c.volumeId===v.id)for(let n=c.from;n<=c.to;n++)covered.add(n);
-      let from=v.from;while(from<=v.to&&covered.has(from))from++;
-      let to=from;while(to<v.to&&to-from<199&&!covered.has(to+1))to++;
-      return {v,from,to};
-     }).filter(p=>p.from<=p.v.to);
-     if(!ranges.length)note(backfill,'Все доступные тома уже обработаны Nomina.');
-     else{
-      const selected=select(backfill,'Том',ranges.map(p=>[p.v.id,'#'+p.v.from+'–'+p.v.to+' · осталось с #'+p.from]),ranges[0].v.id);
-      button(backfill,'✦ Восстановить имена выбранного тома',run(async()=>{
-       const p=ranges.find(p=>p.v.id===selected.value);if(!p)return;
-       const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
-       if(!confirm('Проверить имена #'+p.from+'–'+p.to+'? При наличии имён потребуется отдельный API-запрос'+(auditorSetting()==='manual'?'.':' и аудит.')+' Том не изменится.'))return;
-       const expected={...story};setStream(new AbortController());status.textContent='✧ Nomina · восстановление имён…';
-       try{
-        const v=await evidenceRequest({story:expected.id,revision:expected.revision,kind:'nomina',nominaVolume:p.v.id,from:p.from,to:p.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),memoryReasoning:shared.memoryReasoning(),connection});
-        if(!same()||currentStory()?.revision!==expected.revision)return;
-        story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent='✧ Nomina · #'+v.range.from+'–'+v.range.to+(v.noHints?' · нет пар, API не использован':v.auditStatus==='deferred'?' · аудит отложен: '+v.auditError:v.auditStatus==='partial'?' · остались кандидаты для аудита':v.auditStatus==='completed'?' · аудит завершён':' · извлечение завершено')}
-       }finally{setStream(null)}
-      }));
-      stopButton(backfill,'Остановить Nomina');
-     }
+     const plan=data.nominaPlan??{ranges:[],unavailable:[]};
+     const ranges=plan.ranges;
+     const pending=m=>m.candidates.filter(c=>c.kind==='entity'&&c.nominaProof&&c.origin==='model'&&!c.auditRestored).length;
+     if(plan.unavailable.length)note(backfill,'Недоступно томов: '+plan.unavailable.length+' · исходники изменены или защищены.');
+     if(!ranges.length)note(backfill,'Все доступные тома уже извлечены Nomina.');
+     if(pending(s))note(backfill,'Ожидают аудита имён: '+pending(s));
+     const selected=ranges.length?select(backfill,'Том',ranges.map(p=>[p.volume,'#'+p.from+'–'+p.to+' · необработанный диапазон']),ranges[0].volume):null;
+     const executeNomina=async(all)=>{
+      if(remoteStatus?.busy)throw Error('Другой запрос памяти уже выполняется');
+      const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
+      const selectedId=all?null:selected?.value;
+      if(!all&&!selectedId)return;
+      const manual=auditorSetting()==='manual';
+      if(!confirm(all?'Восстановить имена всех доступных старых томов? При наличии подсказок будут последовательные платные API-запросы'+(manual?' без автоматического аудита.':' и аудит только имён.')+' Прогресс сохраняется после каждого диапазона.':'Восстановить имена выбранного диапазона? При наличии подсказок будет отдельный API-запрос.'))return;
+      const controller=new AbortController();setStream(controller);
+      const config={context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),memoryReasoning:shared.memoryReasoning(),connection};
+      let fresh=data,scanned=0,requests=0;
+      const active=()=>same()&&!controller.signal.aborted;
+      const invoke=async(payload)=>{
+       const expected={...story};
+       const v=await evidenceRequest({story:expected.id,revision:expected.revision,...config,...payload});
+       if(!same()||currentStory()?.revision!==expected.revision)return null;
+       story=await adoptMemoryRevision(expected,v.revision);if(!same())return null;
+       fresh=await load();if(!fresh)return null;
+       return v;
+      };
+      try{
+       while(active()){
+        const before=pending(fresh.memory);
+        // Resume previously saved name candidates before further extraction.
+        if(all&&!manual&&before){
+         const v=await invoke({auditOnly:true,nominaOnly:true});if(!v)return;
+         if(!active())break;
+         const after=pending(fresh.memory);
+         if(after>=before)throw Error('Nomina: аудит не продвинулся; кандидаты сохранены, автоматический повтор остановлен');
+         status.textContent='✧ Nomina · аудит имён · осталось '+after;
+         continue;
+        }
+        const p=fresh.nominaPlan?.ranges?.find(x=>all||x.volume===selectedId);
+        if(!p){status.textContent='✧ Nomina · обработано '+scanned+' сообщений · ожидают аудита '+before+(fresh.nominaPlan?.unavailable?.length?' · недоступно томов '+fresh.nominaPlan.unavailable.length:'');break}
+        status.textContent='✧ Nomina · #'+p.from+'–'+p.to;
+        const v=await invoke({kind:'nomina',nominaVolume:p.volume,from:p.from,to:p.to});if(!v)return;
+        if(!v.range||v.range.from!==p.from||!Number.isInteger(v.range.to)||v.range.to<p.from||v.range.to>p.to)throw Error('Nomina: диапазон не подтверждён');
+        scanned+=v.range.to-v.range.from+1;if(!v.noHints)requests++;
+        if(!active())break;
+        if(v.auditStatus==='deferred')throw Error('Nomina: извлечение сохранено, аудит отложен · '+(v.auditError??'ошибка'));
+        if(!all){status.textContent='✧ Nomina · #'+v.range.from+'–'+v.range.to+(v.noHints?' · нет пар, API не использован':' · извлечение сохранено')+' · ожидают аудита '+pending(fresh.memory);break}
+        const next=fresh.nominaPlan?.ranges?.find(x=>x.volume===p.volume);
+        if(next&&next.from<=v.range.to)throw Error('Nomina: контрольная точка не продвинулась; автоматический повтор остановлен');
+        status.textContent='✧ Nomina · обработано '+scanned+' сообщений · запросов извлечения '+requests;
+       }
+      }finally{setStream(null)}
+     };
+     if(ranges.length||pending(s)&&auditorSetting()!=='manual')button(backfill,'✧ Nomina Autopilot · все старые тома',run(()=>executeNomina(true),{singleAudit:true}));
+     if(selected)button(backfill,'✦ Восстановить имена выбранного тома',run(()=>executeNomina(false),{singleAudit:true}));
+     stopButton(backfill,'Остановить Nomina');
     }
   }
   const diagnostics=details(body,'Техническая диагностика');note(diagnostics,'Ревизия истории: '+data.revision);

@@ -79,3 +79,22 @@ test('Nomina search recognizes inflected registered names across languages witho
  assert.deepEqual([...matchedSearchNames('Ominis Gaunt',nominaSearchNames(ambiguous))],['o']);
  assert.deepEqual(es,snapshot);
 });
+
+test('Nomina Autopilot plans only unprocessed exact source ranges and resumes saved prefixes',async()=>{
+ const {planNominaBackfill}=await import('../lib/evidence-core.js');
+ const {createHash}=await import('node:crypto');
+ const refs=Array.from({length:230},(_,i)=>({id:'r'+i,hash:'h'+i}));
+ const signature=(a,b)=>createHash('sha256').update(JSON.stringify(refs.slice(a-1,b).map(r=>[r.id,r.hash]))).digest('hex');
+ const v={id:'old',from:1,to:210,source:refs.slice(0,210)};
+ const s={...emptyMemory(),mode:'chronicle',recent:14,volumes:[v]};
+ assert.deepEqual(planNominaBackfill(s,refs).ranges,[{volume:'old',from:1,to:200}]);
+ s.evidenceChecks=[{kind:'nomina',volumeId:'old',from:1,to:40,signature:signature(1,40)},{kind:'both',volumeId:'old',from:41,to:50,signature:signature(41,50)}];
+ assert.deepEqual(planNominaBackfill(s,refs).ranges,[{volume:'old',from:41,to:210}]);
+ s.evidenceChecks.push({kind:'nomina',volumeId:'old',from:41,to:210,signature:signature(41,210)});
+ assert.deepEqual(planNominaBackfill(s,refs).ranges,[]);
+ const changed=[...refs];changed[5]={...refs[5],hash:'changed'};
+ assert.deepEqual(planNominaBackfill(s,changed),{ranges:[],unavailable:['old']});
+ s.evidenceChecks[0].signature='invalid';
+ assert.deepEqual(planNominaBackfill(s,refs).ranges,[{volume:'old',from:1,to:40}]);
+ assert.deepEqual(planNominaBackfill({...s,memoryPaused:true},refs).ranges,[]);
+});
