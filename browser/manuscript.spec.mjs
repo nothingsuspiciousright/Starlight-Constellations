@@ -269,3 +269,15 @@ test('transition stars flank wrapped text without an orphan line at mobile width
   }
  }
 });
+
+test('inline scene change with Braille spaces renders as a divider between prose',async({page})=>{
+ await page.goto('/');
+ const mes='<ru>Он свернул.⠀[LOCATION⠀CHANGE⠀-⠀ХОГВАРТС⠀·⠀ПЕРЕХОД⠀ЧАСОВОЙ⠀БАШНИ]⠀Здесь⠀светло.</ru>';
+ await page.locator('#file').setInputFiles({name:'inline-transition.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes,is_user:false}))});
+ const row=page.locator('.message[data-id="0"]');
+ await expect(row.locator('.scene-transition-label')).toHaveText('LOCATION CHANGE · ХОГВАРТС · ПЕРЕХОД ЧАСОВОЙ БАШНИ');
+ await expect(row.locator('.body > p')).toHaveText(['Он свернул.','Здесь светло.']);
+ await page.locator('#mode').evaluate(el=>{el.value='raw';el.dispatchEvent(new Event('change'))});
+ await expect(row.locator('.scene-transition')).toHaveCount(0);
+ await expect(row.locator('.body')).toHaveText(mes.replace(/\u2800/g,' '));
+});

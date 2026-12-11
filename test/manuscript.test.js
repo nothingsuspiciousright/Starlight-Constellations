@@ -232,3 +232,16 @@ test('twilight headers need explicit sunlight, not weather emoji or candle glow'
  assert.deepEqual(headerEffects([['time','Вечер'],['weather','🌨 Снег'],['atmosphere','Свечи']]),['snow','vesper']);
  assert.equal(headerEffects([['time','18:14'],['time_of_day','День'],['weather','☀️']]).includes('sun'),true);
 });
+
+test('inline scene transitions split Braille-separated prose without modifying source or recap',()=>{
+ const raw='<ru>Он свернул.⠀[LOCATION⠀CHANGE⠀-⠀ХОГВАРТС⠀·⠀ПЕРЕХОД⠀ЧАСОВОЙ⠀БАШНИ]⠀Здесь⠀светло. [TIMESKIP - Later] Дальше.</ru><en>Before [LOCATION CHANGE - Pier] after.</en>';
+ assert.deepEqual(splitMessage(raw).parts,[
+  {kind:'prose',text:'Он свернул.'},{kind:'transition',text:'LOCATION CHANGE · ХОГВАРТС · ПЕРЕХОД ЧАСОВОЙ БАШНИ'},{kind:'prose',text:'Здесь светло.'},{kind:'transition',text:'TIMESKIP · Later'},{kind:'prose',text:'Дальше.'},{kind:'recap',text:'Before [LOCATION CHANGE - Pier] after.'}
+ ]);
+ assert(raw.includes('\u2800'));
+});
+test('inline scene markers do not turn arbitrary brackets, paper markers or code examples into dividers',()=>{
+ const raw='Текст [ordinary] [LETTER] '+String.fromCharCode(96)+'[LOCATION CHANGE - Example]'+String.fromCharCode(96)+'\n'+String.fromCharCode(96).repeat(3)+'\n[LOCATION CHANGE - Example]\n'+String.fromCharCode(96).repeat(3);
+ assert.deepEqual(splitMessage(raw).parts,[{kind:'prose',text:raw}]);
+ assert.deepEqual(splitMessage('A [LOCATION CHANGE - Pier] B',0,false,true).parts,[{kind:'prose',text:'A [LOCATION CHANGE - Pier] B'}]);
+});

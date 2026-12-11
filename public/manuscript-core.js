@@ -94,6 +94,9 @@ export function splitMessage(source,depth=0,partial=false,rich=false,userDirecti
      finishUnclosed();
     }else{paper.lines.push(line);continue}
    }
+   // Literal examples in fenced code are not narrative directions.
+   if(/^\s*\x60{3}/.test(line)){fenced=!fenced;buf.push(line);continue}
+   if(fenced){buf.push(line);continue}
    const name=m?.[1].trim(),documentTag=['DIARY','LETTER','NOTE','DISPLAY'].includes(name)&&!/^END$/i.test(m?.[2]||'');
    let start=index;
    if(documentTag){start++;while(start<lines.length&&!lines[start].trim())start++}
@@ -106,13 +109,25 @@ export function splitMessage(source,depth=0,partial=false,rich=false,userDirecti
     push('transition',label);continue
    }
    if(userDirections){
-    if(/^\s*\x60{3}/.test(line))fenced=!fenced;
     const direction=!fenced&&/^\s*\[([^\[\]<>\n]{1,500})\]\s*$/.exec(line);
     if(direction&&direction[1].trim()&&/\p{L}/u.test(direction[1])&&!/^(?:\/?(?:LETTER|NOTE|DIARY|DISPLAY|CURRENT POSES AND PHYSICAL CONTACT)(?:\s*[-–—:]\s*END)?)$/i.test(direction[1].trim())){
      flush();push('transition',direction[1]);continue;
     }
    }
-   buf.push(line);
+   // A model may put a known scene marker between two sentences instead
+   // of giving it a dedicated line. Split the display projection only.
+   // Do not interpret inline code, HTML attributes or document delimiters.
+   let offset=0;
+   if(!rich&&!/<\/?[a-z][^>]*>/i.test(line)){
+    for(const hit of line.matchAll(/\x60+[^\x60]*\x60+|\[([A-Z][A-Z ]{1,40})(?:[ \t]*[-–—:][ \t]*([^\[\]]{0,500}))?\]/g)){
+     const name=hit[1]?.trim();
+     if(!transitions.has(name)||['DIARY','LETTER','NOTE','DISPLAY'].includes(name)||line[hit.index-1]==='\\')continue;
+     buf.push(line.slice(offset,hit.index));flush();
+     push('transition',name+(hit[2]?' · '+hit[2].trim():''));
+     offset=hit.index+hit[0].length;
+    }
+   }
+   buf.push(line.slice(offset));
   }
   if(paper)finishUnclosed();flush();
  }
