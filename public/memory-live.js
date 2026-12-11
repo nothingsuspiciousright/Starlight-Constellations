@@ -85,7 +85,8 @@ export function automaticAuditOffer(memory,{continuation=false,attempts=0,maxAtt
  if(attempts>=maxAttempts)return null;
  const volumes=new Set((memory.volumes??[]).map(v=>v.id));
  const pending=(memory.candidates??[]).filter(c=>c.origin==='model'&&!c.auditRestored&&volumes.has(c.volumeId));
- if(!pending.length||!continuation&&!pending.some(c=>c.bundled))return null;
+ const extracted=new Set((memory.evidenceChecks??[]).filter(c=>c.origin==='model'&&c.kind!=='nomina'&&volumes.has(c.volumeId)).flatMap(c=>c.candidateIds??[]));
+ if(!pending.length||!continuation&&!pending.some(c=>c.bundled||extracted.has(c.id)))return null;
  const ids=[...new Set(pending.map(c=>c.id))].sort();
  return {ids,key:'volume-audit:'+JSON.stringify(ids)};
 }
@@ -106,4 +107,21 @@ export function continueAuditBatch(previous,result){
 export function auditShortcutState(pending,{busy=false,blocked=false,completed=false}={}){
  if(pending>0)return {label:(busy?'✧ Проверка памяти… · осталось ':'✧ Проверить память · осталось ')+pending,disabled:!!(busy||blocked),running:!!busy};
  return {label:completed?'✓ Автоматическая проверка завершена':'✧ Нет записей для аудита',disabled:true,running:false};
+}
+
+// Browser-local paid-operation guard, scoped to a story and exact pending
+// work. Claim before sending; never clear merely because a request failed.
+// A different saved pending set is new work. Explicit user retries bypass
+// the guard. No story prose, credentials or provider output is stored.
+const attemptKey=story=>'starlight-memory-attempts:'+story;
+export function automaticAttemptSeen(storage,story,key){
+ try{const list=JSON.parse(storage.getItem(attemptKey(story))??'[]');return !Array.isArray(list)||list.includes(key)}catch{return true}
+}
+export function claimAutomaticAttempt(storage,story,key){
+ if(automaticAttemptSeen(storage,story,key))return false;
+ try{
+  const list=JSON.parse(storage.getItem(attemptKey(story))??'[]');
+  storage.setItem(attemptKey(story),JSON.stringify([...list,key].slice(-64)));
+  return true;
+ }catch{return false}
 }

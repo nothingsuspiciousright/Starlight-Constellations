@@ -28,3 +28,25 @@ test('explicit audit continues only while saved pending count strictly decreases
  assert.equal(continueAuditBatch(14,{auditStatus:'partial',auditProgress:true,auditPending:3}),true);
  for(const v of [{auditStatus:'partial',auditProgress:true,auditPending:14},{auditStatus:'partial',auditProgress:false,auditPending:3},{auditStatus:'partial',auditProgress:true,auditPending:0},{auditStatus:'completed',auditProgress:true,auditPending:0},{auditStatus:'deferred',auditProgress:true,auditPending:3}])assert.equal(continueAuditBatch(14,v),false);
 });
+
+test('automatic audit resumes ordinary extraction checkpoints after panel reload',()=>{
+ const memory={volumes:[{id:'v'}],candidates:[candidate('b'),candidate('c',{origin:'manual'}),candidate('d',{auditRestored:true})],evidenceChecks:[{origin:'model',kind:'both',volumeId:'v',candidateIds:['a','b']}]};
+ assert.deepEqual(automaticAuditOffer(memory).ids,['b']);
+ assert.equal(automaticAuditOffer({...memory,evidenceChecks:[{...memory.evidenceChecks[0],kind:'nomina'}]}),null);
+ assert.equal(automaticAuditOffer({...memory,evidenceChecks:[{...memory.evidenceChecks[0],volumeId:'deleted'}]}),null);
+});
+test('automatic paid work is claimed before request and not retried on reload without durable progress',async()=>{
+ const {automaticAttemptSeen,claimAutomaticAttempt}=await import('../public/memory-live.js');
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const memory={volumes:[{id:'v'}],candidates:[candidate('a',{bundled:true}),candidate('b')],evidenceChecks:[{origin:'model',kind:'both',volumeId:'v',candidateIds:['a','b']}]};
+ const first=automaticAuditOffer(memory).key;
+ assert(claimAutomaticAttempt(storage,'story',first));
+ assert(automaticAttemptSeen(storage,'story',first));
+ assert(!claimAutomaticAttempt(storage,'story',first));
+ assert(claimAutomaticAttempt(storage,'other',first));
+ const next=automaticAuditOffer({...memory,candidates:[candidate('b')]}).key;
+ assert.notEqual(next,first);assert(claimAutomaticAttempt(storage,'story',next));
+ assert(!claimAutomaticAttempt(storage,'story',next));
+ const broken={getItem:()=>null,setItem:()=>{throw Error('quota')}};
+ assert(!claimAutomaticAttempt(broken,'story',first));
+});
