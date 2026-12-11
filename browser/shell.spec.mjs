@@ -197,3 +197,12 @@ test('settings omit Silver Constellations extension registry card',async({page})
  await expect(page.getByText('✧ Silver Constellations',{exact:true})).toHaveCount(0);
  await expect(page.getByText('Quick Replies · Automation · 1',{exact:true})).toHaveCount(0);
 });
+
+
+test('Smooth Streaming preference has a compact toggle without the explanatory paragraph',async({page})=>{
+ await page.goto('/');await page.locator('.header-actions [data-panel="settings"]').click();
+ const row=page.locator('.smooth-streaming-preference');await expect(row.getByRole('checkbox')).toBeVisible();
+ await expect(row.locator('.recent-limit-hint')).toBeHidden();
+ await expect(page.getByText('Плавное отображение крупных порций текста · не задерживает завершение ответа',{exact:true})).toHaveCount(0);
+ const sizes=await page.evaluate(()=>{const smooth=document.querySelector('.smooth-streaming-preference').getBoundingClientRect(),quick=document.querySelector('.quick-reply-preference').getBoundingClientRect();return {width:Math.abs(smooth.width-quick.width),height:Math.abs(smooth.height-quick.height)}});expect(sizes.width).toBeLessThanOrEqual(1);expect(sizes.height).toBeLessThanOrEqual(1);
+});

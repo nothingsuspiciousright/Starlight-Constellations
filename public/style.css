@@ -1775,3 +1775,8 @@ body[data-motion=off] .wonder-envelope,body[data-motion=off] .wonder-envelope *{
 .v-correspondence-turn.from-user{background:#8881;color:var(--ink)}
 body[data-motion=off] .v-letter-open>.wonder-paper{animation:none}
 @media(prefers-reduced-motion:reduce){.v-letter-open>.wonder-paper{animation:none}}
+
+/* Atlas preferences share the same compact row rhythm and dividers. */
+#panel .smooth-streaming-preference{margin-top:-7px;border-top:0;min-height:34px;display:flex;flex-direction:column;justify-content:center}
+#panel .smooth-streaming-preference .workspace-incognito-label{flex:0 0 auto;width:100%}
+#panel .smooth-streaming-preference .recent-limit-hint[hidden]{display:none!important}
