@@ -53,3 +53,22 @@ test('dream and alternate evidence stays available to author but cannot alone tr
   const args={accepted,facts,query:'brass key oak door'};assert(searchNavigator({...args,scope}).hits.some(h=>h.id==='fact:'+scope));assert(!searchNavigator({...args,manual:false}).hits.some(h=>h.id==='fact:'+scope));
  }
 });
+
+test('Navigator labels superseded Anima as historical and never uses it to trigger automatic recall',()=>{
+ const rows=[row(0,'Ada owns the sapphire compass.'),row(1,'Ada returned the sapphire compass.'),row(2,'Ada secretly recovered the sapphire compass.')];
+ const accepted=rows.map((r,i)=>({v:vol(i,'A quiet afternoon.'),start:i,end:i+1}));
+ const state=(id,i,extra={})=>({id,kind:'anima',category:'object',scope:'current',slot:'object:compass',text:rows[i].mes,quote:rows[i].mes,source:ref(i),hidden:false,knows:[],...extra});
+ const old=state('old',0),current=state('current',1);
+ const verified=verifiedNavigatorFacts([old,current],rows);
+ const args={accepted,facts:verified,query:'sapphire compass'};
+ const manual=searchNavigator(args);
+ assert.match(manual.hits.find(h=>h.id==='fact:old').text,/HISTORICAL ONLY/);
+ assert.doesNotMatch(manual.hits.find(h=>h.id==='fact:current').text,/HISTORICAL ONLY/);
+ assert.deepEqual(searchNavigator({...args,manual:false}).hits.filter(h=>h.kind==='fact').map(h=>h.id),['fact:current']);
+ const privateState=state('private',2,{hidden:true,knows:['Ada']});
+ const restricted=verifiedNavigatorFacts([old,current,privateState],rows);
+ assert.equal(searchNavigator({...args,facts:restricted,manual:false}).hits.filter(h=>h.kind==='fact').length,0);
+ const stale=verifiedNavigatorFacts([old,{...current,source:{...current.source,hash:'changed'}}],rows);
+ assert.equal(searchNavigator({...args,facts:stale,manual:false}).hits.filter(h=>h.kind==='fact').length,0);
+ assert.equal(old.navigatorHistorical,undefined);
+});
