@@ -136,3 +136,13 @@ test('invalid extraction is recorded but never certifies source coverage',async 
  const m=await x.act({type:'evidence-batch',origin:'model',kind:'both',from:1,to:1,items:[candidate(1,'invented quote','False')]});
  assert.equal(m.evidenceChecks[0].incomplete,true);assert.equal(m.evidenceReport.incomplete,true);assert.equal(m.candidates.length,0);
 });
+
+test('all outstanding disjoint volume ranges are exposed while legacy first-plan API remains stable',async()=>{
+ const {planEvidenceExtractions}=await import('../lib/evidence-core.js');
+ const refs=Array.from({length:10},(_,i)=>({id:'r'+i,hash:'h'+i}));
+ const s={mode:'chronicle',recent:2,volumes:[{id:'a',source:refs.slice(0,4)},{id:'b',source:refs.slice(4,8)}],evidenceConfig:{genesis:true,anima:true},evidenceChecks:[]};
+ const plans=planEvidenceExtractions(s,refs);
+ assert.deepEqual(plans.map(p=>[p.volume,p.from,p.to]),[['a',1,4],['b',5,8]]);
+ assert.deepEqual(planEvidenceExtraction(s,refs),plans[0]);
+ assert.deepEqual(planEvidenceExtractions({...s,memoryPaused:true},refs),[]);
+});

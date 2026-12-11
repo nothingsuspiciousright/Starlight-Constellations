@@ -125,3 +125,7 @@ export function claimAutomaticAttempt(storage,story,key){
   return true;
  }catch{return false}
 }
+
+export function nextAutomaticEvidence(offers,storage,story,seen){
+ return offers.find(o=>o&&!automaticAttemptSeen(storage,story,o.attemptKey)&&!seen.has(story+':'+o.id))??null;
+}

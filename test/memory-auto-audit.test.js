@@ -50,3 +50,14 @@ test('automatic paid work is claimed before request and not retried on reload wi
  const broken={getItem:()=>null,setItem:()=>{throw Error('quota')}};
  assert(!claimAutomaticAttempt(broken,'story',first));
 });
+
+test('blocked audit and failed extraction do not starve independent automatic offers',async()=>{
+ const {nextAutomaticEvidence,claimAutomaticAttempt}=await import('../public/memory-live.js');
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const offers=[{id:'audit',attemptKey:'audit'},{id:'old',attemptKey:'extract:old'},{id:'new',attemptKey:'extract:new'}],seen=new Set();
+ assert.equal(nextAutomaticEvidence(offers,storage,'s',seen).id,'audit');
+ claimAutomaticAttempt(storage,'s','audit');claimAutomaticAttempt(storage,'s','extract:old');
+ assert.equal(nextAutomaticEvidence(offers,storage,'s',seen).id,'new');
+ seen.add('s:new');assert.equal(nextAutomaticEvidence(offers,storage,'s',seen),null);
+ assert.equal(nextAutomaticEvidence(offers,storage,'other',seen).id,'audit');
+});
