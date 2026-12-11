@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createIdentityAutosave,hasPendingIdentityEdits,flushIdentityEdits,createChatLoreAutosave} from '../public/identity-autosave.js';
+import {createIdentityAutosave,hasPendingIdentityEdits,flushIdentityEdits,createChatLoreAutosave,createPersonaBindingAutosave} from '../public/identity-autosave.js';
 test('autosave debounces and serializes changes during a write',async()=>{
  let value='old',clock,release;const saved=[];
  const editor=createIdentityAutosave({snapshot:()=>({value}),initial:JSON.stringify({value}),schedule:fn=>(clock=fn,1),cancel:()=>{clock=null},write:async fields=>{saved.push(fields.value);if(saved.length===1)await new Promise(r=>release=r)}});
@@ -35,4 +35,21 @@ test('chat lore pending changes cannot be applied to a different chat',async()=>
  auto.changed();current={id:'chat-b',revision:1,identity:{lorebooks:[]}};
  await assert.rejects(auto.flush(),/исходную историю/);assert.equal(calls,0);assert.equal(auto.dirty,true);
  current=original;await auto.flush();assert.equal(calls,1);assert.equal(auto.dirty,false);
+});
+
+test('persona binding autosaves lock and facet using the latest chat revision',async()=>{
+ let current={id:'chat-a',revision:1,identity:{character:'char',persona:'persona',facet:'old',locked:true,lorebooks:['book']}};
+ let fields={persona:'persona',facet:'old',locked:true};const original=current,calls=[];
+ const editor=createPersonaBindingAutosave({story:original,personaId:'persona',readStory:()=>current,selection:()=>fields,schedule:()=>1,cancel:()=>{},bindStory:async(expected,binding,options)=>{
+  assert.equal(expected.revision,current.revision);assert.equal(options.rememberPersona,true);
+  calls.push(binding);const {unlock,...identity}=binding;current={...current,revision:current.revision+1,identity};
+ }});
+ await editor.flush();assert.equal(calls.length,0);
+ fields={...fields,locked:false};editor.changed();fields={...fields,facet:'new'};editor.changed();
+ await editor.flush();assert.equal(calls[0].unlock,true);assert.equal(current.identity.facet,'new');assert.equal(current.identity.locked,false);assert.deepEqual(current.identity.lorebooks,['book']);
+ current={...current,revision:current.revision+1,identity:{...current.identity,media:['pic']}};
+ fields={...fields,locked:true};editor.changed();await editor.flush();assert.equal(current.identity.locked,true);assert.deepEqual(current.identity.media,['pic']);
+ fields={...fields,locked:false};editor.changed();const originalChat=current;current={id:'chat-b',revision:1,identity:{}};
+ await assert.rejects(editor.flush(),/исходную историю/);assert.equal(calls.length,2);assert.equal(editor.dirty,true);
+ current=originalChat;await editor.flush();assert.equal(calls.length,3);assert.equal(editor.dirty,false);
 });

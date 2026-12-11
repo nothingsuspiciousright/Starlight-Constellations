@@ -46,13 +46,13 @@ if(typeof window!=='undefined'){
  // Binding a persona is a chat revision, not an edit of the persona record.
  // Use the current revision on every queued change; never carry old lore/media
  // or the old lock flag across an intervening save.
- export function createPersonaBindingAutosave({story,readStory,bindStory,selection,onState,schedule,cancel}){
+ export function createPersonaBindingAutosave({story,personaId,readStory,bindStory,selection,onState,schedule,cancel}){
   return createIdentityAutosave({snapshot:selection,initial:JSON.stringify(selection()),delay:150,schedule,cancel,onState,write:async fields=>{
    const current=readStory();
    if(!current||current.id!==story.id||current.assistant)throw Error('Открой исходную историю, чтобы сохранить персону.');
    const b=current.identity??{};
-   if(b.locked&&fields.locked&&b.persona!==fields.persona)throw Error('Другая персона закреплена.');
-   if(b.locked&&b.persona!==fields.persona)throw Error('Сними Persona Lock перед сменой персоны.');
+   if(b.locked&&b.persona!==personaId)throw Error('Другая персона закреплена.');
+   if(b.locked&&fields.locked&&(b.persona!==fields.persona||b.facet!==fields.facet))throw Error('Сними Persona Lock перед сменой персоны.');
    await bindStory(current,{...b,...fields,unlock:!!b.locked&&!fields.locked},{rememberPersona:true});
   }});
  }
