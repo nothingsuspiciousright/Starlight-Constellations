@@ -7,7 +7,7 @@ function cycle(seq){return Array.from({length:lines.length},(_,i)=>i===0?seq.cur
 test('large pool of contiguous excerpts retains both poets and attribution',()=>{
  assert(poems.length>=30);assert(lines.length>=180);
  assert.equal(new Set(poems.map(p=>p.title)).size,poems.length);
- for(const p of poems){assert.deepEqual(p.lines,p.passages.flat());assert(p.passages.every(x=>x.length>0))}
+ for(const p of poems){assert.deepEqual(p.lines,p.passages.flat());assert(p.passages.every(x=>x.length>0&&!/[;,:—–-]$/.test(x.at(-1))))}
  assert(poems.filter(p=>p.author==='William Blake').flatMap(p=>p.lines).length>poems.filter(p=>p.author==='W. B. Yeats').flatMap(p=>p.lines).length);
 });
 test('shuffle bag exhausts complete excerpts in author order, never splits a passage',()=>{

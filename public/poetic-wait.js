@@ -897,9 +897,7 @@ export const poems=Object.freeze([
         "If thought is life",
         "And strength & breath,",
         "And the want",
-        "Of thought is death;"
-      ],
-      [
+        "Of thought is death;",
         "Then am I",
         "A happy fly,",
         "If I live,",
