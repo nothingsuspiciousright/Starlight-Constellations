@@ -181,3 +181,36 @@ test('welcome snow shares the chat weather renderer and obeys stillframe control
  await page.emulateMedia({reducedMotion:'reduce'});
  await expect(demo.locator('.original-weather-layer,canvas.weather-stillframe')).toHaveCount(0);
 });
+
+
+test('Sola document cards stay formatted in book mode, raw source is unchanged',async({page})=>{
+ await page.goto('/');
+ const card='<details class="sola-doc-card sola-doc-letter" data-sola-document="letter"><style>.sola-doc-card{color:rgb(200,210,220);padding:8px} .sola-doc-letter{background:url(https://invalid.example/letter)}</style><summary>Письмо домой</summary><p>Дорогая мама!</p><script>window.letterExecuted=true</script><img src="https://invalid.example/letter"></details>';
+ const mes='<ru>До письма.\n[LETTER]\n'+card+'\n[LETTER - END]\nПосле письма.</ru><en>Recap.</en>';
+ await page.locator('#file').setInputFiles({name:'book-letter.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});
+ const row=page.locator('.message[data-id="0"]'),doc=row.locator('.imported-markup .sola-doc-letter');
+ await expect(doc).toHaveCount(1);
+ await page.locator('#book-toggle').click();
+ await expect(page.locator('body')).toHaveAttribute('data-reading','book');
+ await expect(doc).toHaveCount(1);
+ await doc.locator('summary').click();
+ await expect(doc.locator('p')).toHaveText('Дорогая мама!');
+ await expect(doc).toHaveCSS('color','rgb(200, 210, 220)');
+ await expect(doc).toHaveCSS('background-image','none');
+ await expect(doc.locator('img,script')).toHaveCount(0);
+ await expect(row.locator('.manuscript-recap')).toHaveCount(0);
+ expect(await page.evaluate(()=>window.letterExecuted)).toBeUndefined();
+ await page.locator('#mode').evaluate(e=>{e.value='raw';e.dispatchEvent(new Event('change'))});
+ await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
+});
+test('display regex generated letter remains a safe card in book mode',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(()=>localStorage.setItem('starlight-display-rules-v1',JSON.stringify([{name:'letter',pattern:'LETTER_TOKEN',flags:'g',replacement:'<details class="sola-doc-card" data-sola-document="letter"><style>.sola-doc-card{color:rgb(210,220,230)}</style><summary>Конверт</summary><p>Текст письма</p></details>',enabled:true}])));
+ await page.reload();
+ const mes='<ru>До письма.\nLETTER_TOKEN\nПосле письма.</ru>';
+ await page.locator('#file').setInputFiles({name:'regex-letter.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});
+ const row=page.locator('.message[data-id="0"]'),doc=row.locator('.imported-markup .sola-doc-card');
+ await expect(doc).toHaveCount(1);
+ await page.locator('#book-toggle').click();
+ await expect(doc).toHaveCount(1);await doc.locator('summary').click();await expect(doc.locator('p')).toHaveText('Текст письма');
+});
