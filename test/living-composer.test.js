@@ -56,3 +56,15 @@ test('living balance ranks facts and recalls together and lends unused recall sp
  const tiny=balanceLivingMemory({protectedLines:['core'],optionalRecords:facts,recalls:[recall],render,measure,target:3,fixed:2,recallBudget:9,maxRecall:2});
  assert.equal(tiny.content,'core');assert.equal(tiny.diagnostics.protectedOverflow,3);assert.deepEqual(tiny.recallIds,[]);
 });
+
+test('continuity ranks previous topics below current ones and expires with its source window',async()=>{
+ const {continuityRank}=await import('../lib/stable-memory.js');
+ const volumes=[{id:'old',title:'',text:'Sapphire pendant was given to Raven.'},{id:'new',title:'',text:'Crimson letter was delivered to Morgan.'},{id:'noise',title:'',text:'Sapphire stone.'}];
+ const oldCue={text:'Raven examined the sapphire pendant.',age:1,weight:.62};
+ const ranked=continuityRank('crimson letter',volumes,[],null,[oldCue]);
+ assert.equal(ranked[0].volume,'new');assert(ranked.find(x=>x.volume==='old').carryOnly);
+ assert(!ranked.some(x=>x.volume==='noise'));
+ assert(!continuityRank('crimson letter',volumes,[],null,[]).some(x=>x.volume==='old'));
+ const weaker=continuityRank('crimson letter',volumes,[],null,[{...oldCue,age:3,weight:.23}]);
+ assert(weaker.find(x=>x.volume==='old').score<ranked.find(x=>x.volume==='old').score);
+});

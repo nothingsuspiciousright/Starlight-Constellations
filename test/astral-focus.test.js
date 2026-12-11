@@ -142,3 +142,17 @@ test('Celestial motif edges require distinct verified sources, literal objects a
  }
  assert.equal(buildAstralFocus(rows,'Raven remembered the shipwreck.',{facts:[a,b],entities:[...entities,{...entities[0],id:'r2'}]}).diagnostics.motifNodes,0);
 });
+
+test('Living Continuity uses a decaying source-local window and stops at explicit discontinuities',()=>{
+ const scene=(id,body)=>row(id,'<mobile_header location="Library" date="1890-09-06"/><ru>'+body+'</ru>');
+ const older=scene('old','Raven examined the sapphire pendant.');const newer=scene('new','Morgan unfolded the crimson letter.');const now=scene('now','They waited quietly.');
+ const result=buildAstralFocus([older,newer,now],'Go on.');
+ assert.equal(result.continuity.length,2);assert.match(result.continuity[0].text,/crimson letter/);assert.match(result.continuity[1].text,/sapphire pendant/);
+ assert(result.continuity[0].weight>result.continuity[1].weight);
+ assert.equal(buildAstralFocus([older,newer,now],'[TIMESKIP - Tomorrow]').continuity.length,0);
+ assert.equal(buildAstralFocus([older,newer,scene('cut','[FLASHBACK⠀-⠀Earlier]\nThey waited.')],'').continuity.length,0);
+ assert.equal(buildAstralFocus([older,newer,row('other','<mobile_header location="Garden"/><ru>They waited quietly.</ru>')],'').continuity.length,0);
+ const later=Array.from({length:9},(_,i)=>scene('later'+i,'They discussed the ordinary weather '+i+'.'));
+ assert(!buildAstralFocus([older,newer,now,...later],'').continuity.some(c=>/pendant|crimson/.test(c.text)));
+ assert(!buildAstralFocus([older,now],'').continuity.some(c=>/crimson/.test(c.text)));
+});
