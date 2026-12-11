@@ -77,7 +77,10 @@ function startEdit(row,selection=null){
 function renderInline(article,row,e){
  article.classList.add('is-editing');const form=textEl('form','inline-editor',''),area=document.createElement('textarea');area.value=e.text;area.setAttribute('aria-label','Исходный текст сообщения');area.spellcheck=false;area.rows=4;
  const hint=textEl('p','inline-editor-note',e.note||'Исходный текст · разметка сохраняется');hint.setAttribute('role','status');
- const actions=textEl('div','inline-editor-actions',''),save=textEl('button','','Сохранить'),cancel=textEl('button','','Отмена');save.type='submit';cancel.type='button';actions.append(cancel,save);form.append(area,hint,actions);article.append(form);
+ const actions=textEl('div','post-actions inline-editor-actions',''),save=textEl('button','post-icon inline-edit-save',''),cancel=textEl('button','post-icon inline-edit-cancel','');
+ for(const [b,label,glyph] of [[cancel,'Отмена','cross'],[save,'Сохранить','check']]){b.type='button';b.title=label;b.setAttribute('aria-label',label);postGlyph(b,glyph)}
+ actions.append(cancel,save);const top=article.querySelector('.post-top'),previous=top.querySelector('.post-actions');if(previous)previous.replaceWith(actions);else top.append(actions);
+ save.onclick=()=>form.requestSubmit();form.append(hint,area);article.append(form);
  function fit(){area.style.height='auto';area.style.height=Math.min(Math.max(100,area.scrollHeight+2),Math.max(120,view.clientHeight*.65))+'px'}
  function capture(){e.text=area.value;e.start=area.selectionStart;e.end=area.selectionEnd}
  area.addEventListener('input',()=>{capture();fit()});area.addEventListener('select',capture);area.addEventListener('blur',capture);area.addEventListener('keyup',capture);
@@ -144,7 +147,7 @@ function decorateAnchors(article,row,items){
   for(const c of chunks.reverse()){const r=document.createRange();r.setStart(c.n,c.start);r.setEnd(c.n,c.end);const span=textEl('span','margin-anchor','');span.tabIndex=0;span.setAttribute('role','button');span.setAttribute('aria-label','Открыть маргиналию');r.surroundContents(span);span.onpointerenter=()=>openMargin(span,item,row);span.onpointerleave=deferMarginClose;span.onclick=()=>openMargin(span,item,row);span.onfocus=()=>openMargin(span,item,row);span.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMargin(span,item,row)}}}
  }
 }
-const postGlyphs={moon:'M20 15.1A8.5 8.5 0 0 1 8.9 4 8.5 8.5 0 1 0 20 15.1Z',feather:'M20 4C13 2 5 7 6 15L3 21 9 18C17 19 22 11 20 4ZM6 18L15 9M9 15H15',ribbon:'M6 3H18V21L12 17 6 21Z',copy:'M8 7H20V21H8ZM16 7V3H4V17H8',check:'M5 12l4 4L19 6',continue:'M4 12H20M14 6L20 12 14 18',edit:'M4 20L5 15 16 4 20 8 9 19 4 20ZM14 6L18 10',more:'M5 12H5.1M12 12H12.1M19 12H19.1',quote:'M5 7H10V12L7 17M14 7H19V12L16 17',erase:'M4 14L13 5 20 12 13 19H9ZM9 9L17 17M13 19H21'};
+const postGlyphs={moon:'M20 15.1A8.5 8.5 0 0 1 8.9 4 8.5 8.5 0 1 0 20 15.1Z',feather:'M20 4C13 2 5 7 6 15L3 21 9 18C17 19 22 11 20 4ZM6 18L15 9M9 15H15',ribbon:'M6 3H18V21L12 17 6 21Z',copy:'M8 7H20V21H8ZM16 7V3H4V17H8',check:'M5 12l4 4L19 6',cross:'M6 6L18 18M18 6L6 18',continue:'M4 12H20M14 6L20 12 14 18',edit:'M4 20L5 15 16 4 20 8 9 19 4 20ZM14 6L18 10',more:'M5 12H5.1M12 12H12.1M19 12H19.1',quote:'M5 7H10V12L7 17M14 7H19V12L16 17',erase:'M4 14L13 5 20 12 13 19H9ZM9 9L17 17M13 19H21'};
 function postGlyph(button,key){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d',postGlyphs[key]);p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width',key==='more'?'2.5':'1.45');p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');svg.append(p);button.replaceChildren(svg);return button}
 // The latest copy click owns the confirmation and reset timer.
 const copyStates=new WeakMap();
