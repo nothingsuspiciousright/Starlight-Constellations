@@ -1,158 +1,9 @@
 // Gentle Wonders: local presentation only. No model, request, or story writes.
-const KEY='starlight-gentle-wonders-v1',ARCHIVE='starlight-v-letters-v1';
+const KEY='starlight-gentle-wonders-v1';
 const defaults={herbarium:true,chapter:true,letters:true,opacity:45,frequency:12};
-export const letters=Object.freeze([
-  {
-    "id": 1,
-    "title": "На полях",
-    "body": "I found a pressed flower between two pages this morning. It had outlived the hand that placed it there. There is a quiet sort of courage in small things."
-  },
-  {
-    "id": 2,
-    "title": "Зимний свет",
-    "body": "The snow has covered the garden again. It is rather generous of winter to make even the untidy branches look elegant."
-  },
-  {
-    "id": 3,
-    "title": "Незаконченная страница",
-    "body": "A book may be closed without its ending being lost. There is no indignity in leaving a page until tomorrow."
-  },
-  {
-    "id": 4,
-    "title": "Тишина",
-    "body": "The room is unusually quiet. I thought of filling it with verse, but silence has its own peculiar metre."
-  },
-  {
-    "id": 5,
-    "title": "Лунная бумага",
-    "body": "I have been watching the moon through the glass. It leaves the garden precisely as it found it, and yet everything looks different."
-  },
-  {
-    "id": 6,
-    "title": "Чёрное перо",
-    "body": "Griffon insists that a feather is a perfectly adequate pen. His opinion of the resulting handwriting is less charitable."
-  },
-  {
-    "id": 7,
-    "title": "Читатель",
-    "body": "There is a rather lovely moment in a book when the words cease to be ink. I hope you find such a page today."
-  },
-  {
-    "id": 8,
-    "title": "Дремота",
-    "body": "Shadow has appropriated my chair. I find that arguing with a creature of darkness is considerably less effective than offering it a cushion."
-  },
-  {
-    "id": 9,
-    "title": "Рассвет",
-    "body": "Morning arrived quite without ceremony. A pale line of gold slipped beneath the curtains; that was all the announcement it required."
-  },
-  {
-    "id": 10,
-    "title": "Старая книга",
-    "body": "A little dust, a broken spine, a familiar passage. Not everything precious needs to be immaculate."
-  },
-  {
-    "id": 11,
-    "title": "Дождь",
-    "body": "The rain has been writing on the windows all afternoon. Its handwriting is deplorable, but its persistence is admirable."
-  },
-  {
-    "id": 12,
-    "title": "Переплёт",
-    "body": "I repaired a loose page today. It is a modest satisfaction, persuading something fragile to remain whole a little longer."
-  },
-  {
-    "id": 13,
-    "title": "Звезда",
-    "body": "A star disappeared behind the clouds as I looked up. I rather suspect it has better things to do than be admired."
-  },
-  {
-    "id": 14,
-    "title": "Чай",
-    "body": "The kettle is singing in the next room. For once, I shall allow someone else to provide the poetry."
-  },
-  {
-    "id": 15,
-    "title": "Роза",
-    "body": "A rose in the garden has lost its last petal. The stem remains, an elegant little silhouette against the snow."
-  },
-  {
-    "id": 16,
-    "title": "Лаванда",
-    "body": "A sprig of lavender fell from my book. The scent lingered after I had put it back, as certain memories do."
-  },
-  {
-    "id": 17,
-    "title": "Чернила",
-    "body": "My ink has dried a shade paler than expected. It seems even the written word has its own opinions about the passage of time."
-  },
-  {
-    "id": 18,
-    "title": "Окно",
-    "body": "There is frost on the window, delicate enough to rival an engraver. By noon, the entire masterpiece will have vanished."
-  },
-  {
-    "id": 19,
-    "title": "Закладка",
-    "body": "I have left a ribbon in the book at a particularly fine passage. The rest of the volume can wait its turn."
-  },
-  {
-    "id": 20,
-    "title": "Полночь",
-    "body": "At midnight the clock sounded almost apologetic. I cannot blame it; twelve strokes are rather a great deal of noise."
-  },
-  {
-    "id": 21,
-    "title": "Ветер",
-    "body": "The wind has been turning the leaves of the trees. I wonder whether it reads them in any particular order."
-  },
-  {
-    "id": 22,
-    "title": "Огонёк",
-    "body": "A little light is enough to read by. A great deal more is not always an improvement."
-  },
-  {
-    "id": 23,
-    "title": "Путешествие",
-    "body": "An unopened book has the curious charm of a road one has not yet taken. I am in no hurry to reach its end."
-  },
-  {
-    "id": 24,
-    "title": "Весна",
-    "body": "The first green shoot has appeared beside the stone path. Winter, evidently, has neglected to inform it of the season."
-  },
-  {
-    "id": 25,
-    "title": "Подснежник",
-    "body": "A small white flower has made its appearance beneath the snow. It seems quite indifferent to the grandeur of its surroundings."
-  },
-  {
-    "id": 26,
-    "title": "Облака",
-    "body": "The clouds have been drifting like loose sheets of manuscript. The sky must have a rather untidy desk."
-  },
-  {
-    "id": 27,
-    "title": "Музыка",
-    "body": "Some words are best read aloud, others are content to remain on the page. The silence between them is part of the music."
-  },
-  {
-    "id": 28,
-    "title": "Тёплый плед",
-    "body": "The evening has grown cold. I have put another blanket over the chair; the garden can keep its winter to itself."
-  },
-  {
-    "id": 29,
-    "title": "Забытый сон",
-    "body": "I remembered a dream only by the colour of its sky. Perhaps not every story demands to be told in its entirety."
-  },
-  {
-    "id": 30,
-    "title": "Письмо",
-    "body": "I meant to write something terribly profound. Instead I have written a few ordinary lines. They seem rather more honest."
-  }
-]);
+export {letters} from './v-letters-core.js';
+import {letters} from './v-letters-core.js';
+import {collected,rememberLetter} from './v-letter-storage.js';
 const scenes=[
  'Ви отложил раскрытую книгу. Из-под её обложки он извлёк конверт и протянул его тебе. «A little something from the garden.»',
  'Ви поднял глаза от страницы; между его пальцами поблёскивала серебряная печать. Он молча протянул тебе письмо, чуть улыбнувшись.',
@@ -177,11 +28,9 @@ export function applyWonders(){const p=wonderPrefs();document.body.dataset.herba
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,fn,cls)=>{const n=el('button',cls,text);n.type='button';n.onclick=fn;return n};
 const reduced=()=>document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
-function collected(){const a=read(ARCHIVE,[]);return Array.isArray(a)?[...new Set(a.filter(id=>letters.some(x=>x.id===id)))]:[]}
 export function selectLetter(random,owned=[]){const missing=letters.filter(x=>!owned.includes(x.id));const pool=missing.length?missing:letters;return pool[Math.floor(random()*pool.length)]}
 export function rollLetter(random,owned=[],chance=.05){return random()<chance?selectLetter(random,owned):null}
-function rememberLetter(id){const ids=collected();return ids.includes(id)||write(ARCHIVE,[...ids,id])}
-function paper(letter){const p=el('div','wonder-paper');p.append(el('div','wonder-paper-star','✧'),el('p','','My dear,'),el('p','',letter.body),el('p','wonder-signature','V.'));p.lang='en';return p}
+export function paper(letter){const p=el('div','wonder-paper');p.append(el('div','wonder-paper-star','✧'),el('p','','My dear,'),el('p','',letter.body),el('p','wonder-signature','V.'));p.lang='en';return p}
 export function mountWinterLetter(root,{random=Math.random}={}){
  const host=root.querySelector('.demo-text');if(!host||!wonderPrefs().letters||host.querySelector('.wonder-letter-scene'))return null;
  const letter=rollLetter(random,collected());if(!letter)return null;
@@ -192,7 +41,7 @@ export function mountWinterLetter(root,{random=Math.random}={}){
  const hint=el('small','wonder-letter-hint','Коснись серебряной печати'),sheet=paper(letter),result=el('small','wonder-letter-hint');sheet.hidden=true;scene.append(env,hint,sheet,result);host.append(scene);
  let opened=false;
  function open(){if(opened)return;opened=true;env.disabled=true;scene.classList.add('is-opening');hint.hidden=true;
-  const reveal=()=>{if(!scene.isConnected)return;env.hidden=true;sheet.hidden=false;scene.classList.add('is-open');result.textContent=rememberLetter(letter.id)?'✧ Сохранено в Letters from V':'Письмо открыто · локальное сохранение недоступно'};
+  const reveal=()=>{if(!scene.isConnected)return;env.hidden=true;sheet.hidden=false;scene.classList.add('is-open');result.textContent=rememberLetter(letter.id)?'✧ Сохранено в Luminance · Letters from V':'Письмо открыто · локальное сохранение недоступно'};
   if(reduced())reveal();else setTimeout(reveal,650)
  }
  return scene;
@@ -237,5 +86,5 @@ export function mountWondersSettings(root){
  const p=wonderPrefs(),save=()=>{write(KEY,p);applyWonders();for(const n of document.querySelectorAll('.wonder-herbarium'))paintHerb(n,p.frequency);if(!p.chapter)dismissChapter()};
  for(const [key,label] of [['herbarium','Herbarium · цветы на полях'],['chapter','Once Upon a Star · начало истории'],['letters','Letters from V · редкие письма']]){const l=el('label','setting-toggle',label),input=el('input');input.type='checkbox';input.checked=p[key];input.onchange=()=>{p[key]=input.checked;save()};l.append(input);section.append(l)}
  for(const [key,label,max] of [['opacity','Прозрачность гербария',100],['frequency','Частота цветов',40]]){const w=el('div','setting'),l=el('label','',label),o=el('output','',p[key]+'%'),i=el('input');i.type='range';i.min=0;i.max=max;i.value=p[key];i.setAttribute('aria-label',label);i.oninput=()=>{p[key]=Number(i.value);o.textContent=i.value+'%';save()};l.append(o);w.append(l,i);section.append(w)}
- const archive=el('details','wonder-letter-archive'),ids=collected();archive.append(el('summary','','Letters from V · Collection · '+ids.length+'/'+letters.length));if(!ids.length)archive.append(el('p','panel-note','Здесь будут письма, которые ты случайно найдёшь в зимнем саду.'));for(const id of ids){const entry=el('details','wonder-letter-entry'),letter=letters.find(x=>x.id===id);entry.append(el('summary','',letter.title),paper(letter));archive.append(entry)}section.append(archive);root.append(section)
+ section.append(el('p','panel-note','Полученные письма и переписка: Luminance → Letters from V.'));root.append(section)
 }

@@ -1742,3 +1742,36 @@ body:not([data-herbarium=on]) .wonder-herbarium,.wonder-herbarium[hidden],body[d
 body[data-motion=off] .wonder-chapter{display:none}
 body[data-motion=off] .wonder-envelope,body[data-motion=off] .wonder-envelope *{transition:none!important}
 @media(prefers-reduced-motion:reduce){.wonder-chapter{display:none}.wonder-envelope,.wonder-envelope *{transition:none!important}}
+
+
+/* V's Correspondence — a private, separate collection in Luminance. */
+.v-correspondence{padding:12px 2px 22px;min-width:0}
+.v-correspondence-heading{text-align:center;padding:14px 4px 18px;border-bottom:1px solid var(--line);margin-bottom:12px;background:radial-gradient(ellipse at center,#9a88b016,transparent 72%)}
+.v-correspondence-heading h3{font:italic 25px Georgia,serif;color:var(--ink);margin:8px 0}
+.v-correspondence-heading p,.v-letter-meta{font:11px Georgia,serif;color:var(--muted);line-height:1.5;margin:8px 0}
+.v-correspondence-ornament{color:var(--accent);font:23px Georgia,serif}
+.v-envelope-list{display:grid;gap:10px;min-width:0}
+.v-letter-card{min-width:0;border:1px solid var(--line);border-radius:var(--round);background:linear-gradient(115deg,#bba5c113,#8880)}
+.v-letter-card-open{width:100%;display:grid;grid-template-columns:58px minmax(0,1fr);gap:13px;align-items:center;text-align:left;padding:12px;border:0;background:transparent;cursor:pointer}
+.v-envelope-mini{position:relative;display:block;width:56px;height:36px;border-radius:2px;background:#d3c4a6;box-shadow:0 4px 8px #0004;overflow:hidden;transform:rotate(-5deg)}
+.v-mini-fold{position:absolute;inset:0;clip-path:polygon(0 0,100% 0,50% 63%);background:linear-gradient(#f2e7cf,#c4b28f)}
+.v-mini-seal{position:absolute;top:50%;left:calc(50% - 7px);width:14px;height:14px;display:grid;place-items:center;color:#f1e6f5;background:#71647e;border-radius:49% 51% 46% 54%;font:italic 10px Georgia,serif}
+.v-letter-card-label{display:grid;gap:4px;min-width:0}
+.v-letter-card-label strong{font:italic 17px Georgia,serif;color:var(--ink);overflow-wrap:anywhere}
+.v-letter-card-label small{font-size:10px;color:var(--muted)}
+.v-letter-preview{font:italic 12px/1.45 Georgia,serif;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.v-letter-empty{text-align:center;white-space:pre-line;font:italic 15px/1.8 Georgia,serif;color:var(--muted);padding:30px 8px}
+.v-letter-open{min-width:0;text-align:center}
+.v-letter-open>.wonder-paper{animation:wonder-unfold .75s cubic-bezier(.16,.7,.25,1) both}
+.v-letter-favorite,.v-letter-reply,.v-letter-back,.v-letter-filter{font:12px Georgia,serif;color:var(--muted);background:transparent}
+.v-letter-compose{margin-top:14px;text-align:left}
+.v-letter-compose[hidden],.v-letter-reply[hidden],.v-letter-stop[hidden],.luminance-view .library-bar[hidden]{display:none!important}
+.v-letter-draft{width:100%;box-sizing:border-box;min-height:100px;resize:vertical;font:italic 15px/1.5 Georgia,serif;padding:12px;border:1px solid var(--line);border-radius:var(--round);color:var(--ink);background:color-mix(in srgb,var(--surface) 75%,transparent)}
+.v-correspondence-history{display:grid;gap:12px;margin:18px 0;text-align:left}
+.v-correspondence-turn{padding:14px;border:1px solid var(--line);border-radius:3px;min-width:0}
+.v-correspondence-turn p{white-space:pre-wrap;overflow-wrap:anywhere;font:italic 15px/1.65 Georgia,serif;margin:8px 0}
+.v-correspondence-turn.from-v{background:linear-gradient(110deg,#efe5cf,#dfd0b5);color:#534751;border-color:#b6a88d}
+.v-correspondence-turn.from-v .v-letter-meta{color:#796c74}
+.v-correspondence-turn.from-user{background:#8881;color:var(--ink)}
+body[data-motion=off] .v-letter-open>.wonder-paper{animation:none}
+@media(prefers-reduced-motion:reduce){.v-letter-open>.wonder-paper{animation:none}}
