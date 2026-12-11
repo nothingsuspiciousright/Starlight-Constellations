@@ -77,3 +77,28 @@ test('Living Composer uses mnemonic cues without injecting metadata or changing 
  assert(!body.includes('rain on the railway platform'));assert(body.includes(f.text));assert(full.tokens<=s.budget);
  assert.equal(run('unrelated sapphire compass').evidence.mnemonic.matched,0);
 });
+
+test('Symphony recalls one-hop motif echoes from protected direct seeds without invented associations',async()=>{
+ const {composerMnemonicScores}=await import('../lib/mnemonic-constellations.js');
+ const a={...parent,text:'Ada showed Noah a silver pocket watch beside cracked porcelain.',quote:'Ada showed Noah a silver pocket watch beside cracked porcelain.',resonance:{motifs:[motif]}};
+ const b={...a,id:'b',message:2,source:ref(2),category:'event',text:'Ada handed Noah a silver pocket watch before departure.',quote:'Ada handed Noah a silver pocket watch before departure.',resonance:{motifs:[{...motif,refs:[2]}]}};
+ const query='cracked porcelain';
+ const run=(first=a,second=b,registry=entities,q=query)=>composerMnemonicScores([{id:'f',f:first},{id:'b',f:second}],[],registry,q,{targetIds:new Set(['b'])});
+ const good=run();assert.deepEqual(good.scores.get('b'),{score:1.15,family:'motif echo'});assert.equal(good.diagnostics.echoes,1);assert(!good.scores.has('f'));
+ for(const patch of [{hidden:true,knows:['Ada']},{scope:'dream'},{source:a.source},{quote:'Ada handed Noah an unnamed object.'},{quote:'A silver pocket watch was given.'}]){
+  assert.equal(run(a,{...b,...patch}).scores.size,0);
+ }
+ assert.equal(run({...a,hidden:true,knows:['Ada']}).scores.size,0);
+ assert.equal(run(a,b,[...entities,{...entities[0],id:'duplicate'}]).scores.size,0);
+ assert.equal(run(a,b,entities,'porcelain').scores.size,0);
+ const graph=composerMnemonicScores([{id:'f',f:a},{id:'b',f:b}],[{id:'graph:b',members:['b']}],entities,query,{targetIds:new Set(['graph:b'])});
+ assert.equal(graph.scores.get('graph:b').family,'motif echo');assert(!graph.scores.has('b'));
+});
+test('motif echo flows into the existing Composer budget from a protected fact',async()=>{
+ const a={...parent,text:'Ada showed Noah a silver pocket watch beside cracked porcelain.',quote:'Ada showed Noah a silver pocket watch beside cracked porcelain.',resonance:{motifs:[motif]}};
+ const b={...a,id:'b',message:2,source:ref(2),category:'event',text:'Ada handed Noah a silver pocket watch before departure.',quote:'Ada handed Noah a silver pocket watch before departure.',resonance:{motifs:[{...motif,refs:[2]}]}};
+ const rows=[{mes:a.quote,_memoryRef:a.source},{mes:b.quote,_memoryRef:b.source}];
+ const s={...emptyMemory(),mode:'chronicle',worldPulseEnabled:false,budget:20000,facts:[a,b],entities,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0}};
+ const p=projectMemory(s,rows,'','cracked porcelain',null,t=>t.length,null,{adaptiveMandatoryBudget:true});
+ assert.equal(p.evidence.mnemonic.echoes,1);assert(p.evidence.mnemonic.selectedIds.includes('b'));assert(p.tokens<=s.budget);
+});
