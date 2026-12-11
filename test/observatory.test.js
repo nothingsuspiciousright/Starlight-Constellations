@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,readdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {createObservatory,cacheState,comparePrefix,auditTotals} from '../lib/observatory.js';
+import {createObservatory,cacheState,comparePrefix,auditTotals,requestShape} from '../lib/observatory.js';
 import {compile,defaultPreset} from '../lib/spectrum-core.js';
 test('cache states require provider evidence and totals preserve missing usage',()=>{
  assert.equal(cacheState({}), 'UNKNOWN');assert.equal(cacheState({cached_tokens:0}), 'MISS');assert.equal(cacheState({cached_tokens:2}), 'HIT');
@@ -35,4 +35,15 @@ test('compact context meter counts only disjoint allocated savings and never inv
  assert.equal(contextSavings({allocated:{recap:0,regex:-20},archive:null}),-20);
  assert.equal(contextSavings({allocated:{recap:20,regex:10},archive:{estimated:null}}),null);
  assert.equal(contextSavings(null),null);
+});
+
+test('finish diagnostics distinguish absent, empty and present stop fields without retaining text',()=>{
+ const shape=(body,protocol='openai')=>requestShape(body,protocol);
+ assert.deepEqual(shape({}).stopFields,{});
+ assert.deepEqual(shape({stop:null}).stopFields,{stop:{state:'null',count:0}});
+ assert.deepEqual(shape({stop:[]}).stopFields,{stop:{state:'empty',count:0}});
+ const a=shape({stop:'PRIVATE_STOP',max_completion_tokens:16000});assert.deepEqual(a.stopFields,{stop:{state:'present',count:1}});assert.equal(a.parameters.max_completion_tokens,16000);assert(!JSON.stringify(a).includes('PRIVATE_STOP'));
+ assert.deepEqual(shape({generationConfig:{stopSequences:['a','b'],maxOutputTokens:8000}},'gemini').stopFields,{'generationConfig.stopSequences':{state:'present',count:2}});
+ assert.deepEqual(shape({stop_sequences:['']},'anthropic').stopFields,{stop_sequences:{state:'empty',count:1}});
+ assert.deepEqual(shape({stop:123}).stopFields,{stop:{state:'invalid',count:null}});
 });
