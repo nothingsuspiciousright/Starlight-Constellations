@@ -1702,3 +1702,43 @@ body[data-theme=light] :is(.message,.demo-message) .manuscript-paper:not(.manusc
 @keyframes starlight-verse{0%,100%{opacity:0;transform:translateY(3px);filter:brightness(.95)}20%{opacity:.96;transform:translateY(0);filter:brightness(1)}45%{opacity:1;filter:brightness(1.12)}65%{opacity:.92;filter:brightness(1)}78%{opacity:.9;transform:translateY(0)}}
 body[data-motion="off"] .poetic-wait-verse{animation:none;opacity:1}
 @media(prefers-reduced-motion:reduce){.poetic-wait-verse{animation:none;opacity:1}}
+
+
+/* Gentle Wonders — decorations do not contribute to reader height or text. */
+.wonder-herbarium{position:absolute;right:1px;top:40%;width:min(15px,var(--pad,16px));height:62px;display:block;opacity:var(--herb-opacity,.45);transform:rotate(var(--herb-tilt,0deg));z-index:1;pointer-events:none;user-select:none}
+.wonder-herbarium svg{width:100%;height:100%;overflow:visible}
+body:not([data-herbarium=on]) .wonder-herbarium,.wonder-herbarium[hidden],body[data-reading=normal] .wonder-herbarium{display:none!important}
+.wonder-letter-scene{padding:6px 0 16px;text-align:center}
+.wonder-letter-action{text-align:left;font:var(--prose-size)/var(--leading) var(--prose-font);color:var(--ink);margin:0 0 26px}
+.wonder-envelope{position:relative;display:block;margin:10px auto 20px;width:min(220px,90%);height:140px;isolation:isolate;padding:0;border:1px solid #b8a98a;border-radius:3px;background:linear-gradient(135deg,#e4dac5,#bbae92);box-shadow:0 8px 28px #0005;perspective:600px;transition:opacity .55s,transform .65s}
+.wonder-envelope-fold,.wonder-envelope-flap{position:absolute;inset:0;display:block;pointer-events:none}
+.wonder-envelope-fold{clip-path:polygon(0 100%,0 0,50% 62%,100% 0,100% 100%);background:#d4c5a9;z-index:1}
+.wonder-envelope-flap{clip-path:polygon(0 0,100% 0,50% 64%);background:linear-gradient(#f0e5ce,#cbb99a);transform-origin:top;transition:transform .55s;z-index:2}
+.wonder-envelope-seal{position:absolute;left:calc(50% - 16px);top:calc(62% - 16px);z-index:3;width:32px;height:32px;display:grid;place-items:center;color:#ece5f1;font:italic 22px Georgia,serif;border-radius:46% 51% 47% 53%;border:1px solid #b5a9be;background:radial-gradient(circle at 33% 26%,#a89cb5,#655e77);box-shadow:0 2px 8px #0005;transition:opacity .35s}
+.wonder-envelope-to{position:absolute;bottom:12px;left:0;right:0;z-index:2;color:#695d61;font:italic 13px Georgia,serif}
+.wonder-letter-hint{display:block;color:var(--muted);font:11px Georgia,serif;margin:12px 0}
+.wonder-letter-scene.is-opening .wonder-envelope-flap{transform:rotateX(170deg)}
+.wonder-letter-scene.is-opening .wonder-envelope-seal{opacity:0}
+.wonder-letter-scene.is-opening .wonder-envelope{opacity:0;transform:translateY(18px) scale(.93)}
+.wonder-paper{width:min(340px,100%);box-sizing:border-box;margin:12px auto;padding:22px 20px;border:1px solid #b6a88d;border-radius:2px;background:linear-gradient(110deg,#f3ead4,#e4d6bb);color:#534751;box-shadow:0 8px 24px #0004;text-align:left;font:italic 16px/1.65 Georgia,serif;overflow-wrap:anywhere}
+.wonder-paper p{margin:10px 0}
+.wonder-paper-star{text-align:center;color:#897a91}
+.wonder-signature{text-align:right;font:italic 25px Georgia,serif}
+.wonder-letter-scene.is-open .wonder-paper{animation:wonder-unfold 1s cubic-bezier(.16,.7,.25,1) both}
+@keyframes wonder-unfold{from{opacity:0;transform:translateY(12px) scaleY(.2)}to{opacity:1;transform:none}}
+.wonder-letter-scene [hidden]{display:none!important}
+.wonder-letter-archive,.wonder-letter-entry{margin:12px 0;color:var(--muted);font-size:12px}
+.wonder-letter-entry summary,.wonder-letter-archive summary{cursor:pointer;padding:8px 0}
+.wonder-chapter{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at center,#29243ddd,#10121cf2 72%);color:#e7def0;animation:wonder-chapter-fade 2.8s ease both;text-align:center}
+.wonder-chapter-inner{position:relative;z-index:2;padding:24px;max-width:min(620px,90vw);animation:wonder-chapter-title 2.8s ease both}
+.wonder-chapter-inner small{letter-spacing:.3em;font:11px Georgia,serif;color:#b4a4c9}
+.wonder-chapter-title{font:italic clamp(25px,7vw,52px)/1.2 Georgia,serif;overflow-wrap:anywhere;margin:20px 0;text-shadow:0 0 24px #bcb0dd55}
+.wonder-chapter-rule{color:#b7a3d2;letter-spacing:2px}
+.wonder-chapter-inner p{font:italic 14px Georgia,serif;color:#b4a9c2;margin:16px 0}
+.wonder-chapter-star{position:absolute;color:#cbb8ea;font:13px Georgia,serif;animation:wonder-twinkle 2.3s ease-in-out infinite alternate}
+@keyframes wonder-chapter-fade{0%,100%{opacity:0}15%,72%{opacity:1}}
+@keyframes wonder-chapter-title{0%{opacity:0;transform:translateY(8px);filter:blur(5px)}28%,72%{opacity:1;transform:none;filter:none}100%{opacity:0}}
+@keyframes wonder-twinkle{from{opacity:.12;transform:translateY(3px)}to{opacity:.7;transform:translateY(-3px)}}
+body[data-motion=off] .wonder-chapter{display:none}
+body[data-motion=off] .wonder-envelope,body[data-motion=off] .wonder-envelope *{transition:none!important}
+@media(prefers-reduced-motion:reduce){.wonder-chapter{display:none}.wonder-envelope,.wonder-envelope *{transition:none!important}}

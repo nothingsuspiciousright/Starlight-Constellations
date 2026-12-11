@@ -1,4 +1,5 @@
 import {eventSource,event_types,nexus_events} from './nexus.js';
+import {applyWonders, mountWondersSettings, mountWinterLetter, showChapter, dismissChapter} from './gentle-wonders.js';
 import {initializeExtensions,mountConstellations} from './constellations.js';
 import {mountSoundscape} from './soundscape.js';
 import {mountQuickReplies,mountQuickReplyToggle} from './quick-replies.js';
@@ -121,6 +122,7 @@ function appearance(){
  section('Палитра и фон');const glass=el('div','glass-presets');for(const [k,label] of [['dense','Плотно'],['balanced','Баланс'],['airy','Воздушно'],['ethereal','Почти прозрачно']]){const b=button(label,()=>{Object.assign(prefs,glassPresets[k]);apply();const y=content.scrollTop;show('appearance',false);content.scrollTop=y});b.setAttribute('aria-pressed',String(Object.entries(glassPresets[k]).every(([k,v])=>prefs[k]===v)));glass.append(b)}content.append(glass);note('Прозрачность регулируется отдельно от размытия. 0% у сообщений — полностью прозрачная карточка.');choice('Тема','theme',[['dark','Серебряная ночь'],['light','Лунная бумага']]);backgroundPicker();choice('Положение фона','backgroundPosition',[['center','Центр'],['top','Верх'],['bottom','Низ'],['left','Слева'],['right','Справа']]);choice('Масштаб фона','backgroundScale',[['cover','Заполнить'],['contain','Вписать']]);range('Непрозрачность сообщений','chatAlpha',0,100,1,'%');range('Размытие фона','blur',0,24,1,' px');range('Затемнение','dim',0,65,1,'%');range('Размытие панели','panelBlur',0,16,1,' px');range('Непрозрачность панели','alpha',0,100,1,'%');content.append(button('Стекло Starlight Echo Tarot',()=>{Object.assign(prefs,{alpha:38,panelBlur:12});apply();show('appearance',false)}));
  section('Типографика');content.append(button('Типографика Starlight Echo Tarot',()=>{Object.assign(prefs,{font:'system-ui,sans-serif',fontWeight:300,size:15,leading:1.22,letter:.15});apply();show('appearance',false)}));const fonts=fontOptions.map(x=>[x,x.split(',')[0]]);choice('Шрифт повествования','font',fonts);choice('Шрифт интерфейса','ui',fonts);range('Размер текста','size',13,24,1,' px');range('Межстрочный интервал','leading',1.2,2.2,.05);range('Межбуквенный интервал','letter',0,2,.1,' px');range('Толщина текста','fontWeight',300,600,100);range('Размер интерфейса','uiSize',11,16,1,' px');
  section('Геометрия');range('Верхний фейд чата','edgeFadeTop',0,80,1,' px');range('Нижний фейд чата','edgeFadeBottom',0,80,1,' px');range('Ширина истории','width',420,1200,20,' px');range('Внутренний отступ','pad',8,30,1,' px');range('Скругления','radius',0,20,1,' px');range('Промежуток между сообщениями','gap',4,24,1,' px');range('Высота поля ввода','composerHeight',36,80,2,' px');toggle('Аватары сообщений','avatars');range('Размер аватара','avatarSize',28,96,2,' px');choice('Аватар на телефоне','mobilePortraitLayout',[['header','Рядом с хедером · широкий текст'],['center','По центру сверху'],['side','Слева вдоль сообщения']]);section('Цвета');toggle('Своя палитра','customColors');for(const [k,l] of [['textColor','Текст'],['accentColor','Акцент'],['surfaceColor','Панели и сообщения']]){const wrap=el('label','setting',l),i=el('input');i.type='color';i.value=prefs[k];i.oninput=()=>{prefs[k]=i.value;apply()};wrap.append(i);content.append(wrap)}section('Буквица и звёзды');toggle('Буквица первого сообщения','drop');choice('Шрифт буквицы','dropFont',fonts);range('Размер буквицы','dropSize',2,4.5,.1,' em');const col=el('label','setting','Цвет буквицы');const color=el('input');color.type='color';color.value=prefs.dropColor;color.oninput=()=>{prefs.dropColor=color.value;apply()};col.append(color);content.append(col);toggle('Созвездие на полях','ornaments');toggle('Мерцание','motion');
+ mountWondersSettings(content);
  content.append(button('Восстановить тему',()=>{prefs={...defaults};apply();show('appearance',false)}));
 }
 function realCard(title,description,action,fn){const card=el('div','panel-card');card.append(el('h3','',title),el('p','',description),button(action,fn));content.append(card)}
@@ -200,6 +202,7 @@ function showHome(initial=false){
  if(document.body.dataset.reader==='open')return;selectedCharacter=null;$('character-defs').hidden=true;$('cancel').hidden=true;
  const loading=initial?beginLoading('Initializing…'):null,canvas=$('canvas');canvas.style.height='auto';canvas.replaceChildren($('demo').content.cloneNode(true));refreshHeaderWeather();
  $('story-title').textContent='Silver Grimoire';$('story-subtitle').textContent='Зимний сад';$('story-state').textContent='ГЛАВНАЯ';
+ mountWinterLetter(canvas);
  for(const b of canvas.querySelectorAll('[data-home]'))b.onclick=()=>show(b.dataset.home);
  const recent=canvas.querySelector('.home-recent');if(!recent){loading?.end();return}
  const demo=canvas.querySelector('.demo');demo?.classList.add('home-pending');
@@ -239,6 +242,8 @@ const orbit=$('orbit-menu'),orbitToggle=$('orbit-toggle');function closeOrbit(){
  fetch('/api/stories/page?'+new URLSearchParams({character:character.id,kind:'rp',limit:'2'})).then(r=>r.ok?r.json():{stories:[]}).then(v=>{if(stage.isConnected&&v.stories.some(s=>!s.assistant&&s.id!==story?.id&&s.identity?.character===character.id))actions.append(button('Выбрать старый',()=>choose('old')))}).catch(()=>{});
  }
  document.addEventListener('starlight:empty-story',()=>{const story=currentStory();if(story&&!story.messages&&story.identity?.character)emptyCharacter({id:story.identity.character,name:story.title},story)});
- document.addEventListener('starlight:closed',e=>{switchStory(null);if(e.detail?.character)emptyCharacter(e.detail.character);else showHome()});apply(false);applyAtmosphere();showHome(true);
+ document.addEventListener('starlight:closed',e=>{switchStory(null);if(e.detail?.character)emptyCharacter(e.detail.character);else showHome()});apply(false);applyWonders();applyAtmosphere();showHome(true);
+ document.addEventListener('starlight:new-story',e=>{if(currentStory()?.id===e.detail.id&&!currentStory()?.assistant)showChapter(e.detail.title)});
+ document.addEventListener('starlight:opening',dismissChapter);document.addEventListener('starlight:closed',dismissChapter);
 // Shell initialization complete; late subscribers receive upstream sticky events.
 void (async()=>{await initializeExtensions();await eventSource.emit(event_types.APP_INITIALIZED);await eventSource.emit(event_types.APP_READY)})();

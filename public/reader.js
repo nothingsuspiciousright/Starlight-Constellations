@@ -6,6 +6,7 @@ import {renderManuscript,reconcileStream} from './manuscript.js';
 import {streamProjection,cleanCopy} from './manuscript-core.js';
 import {createDisplayPipeline} from './display-regex.js';
 import {createVerseSequence,showPoeticWait,mountPoeticWait} from './poetic-wait.js';
+import {decorateHerbarium} from './gentle-wonders.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new HeightIndex([]),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
@@ -323,7 +324,7 @@ function makeRow(row){
   controls.append(prev,label,next);el.append(controls);
   if(total>1||terminal){el.dataset.gestureSwipes='true';el.selectGesture=direction=>{if(!el.isConnected||editFor(row)||working?.swipeState?.(row)?.busy)return;const i=chosen+direction;if(i<0)return;if(i>=total){if(direction===1&&generateNext&&working?.swipeState?.(row)?.connected)void working.action('regenerate',row);return}if(working)void working.action('select',row,row.valid[i]);else select(i)}}
  }
- decorateMarks(el,row);return el;
+ decorateMarks(el,row);if(!working?.assistant&&!row.error&&!row.assistantWelcome)decorateHerbarium(el,working?.id||identity,row.id);return el;
 }
 // Transient rows share the virtual reader's height index, never the source cache.
 function tailTop(){return Math.max(floorTop(),(prefix.at(count)||0)-view.clientHeight)}

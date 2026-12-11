@@ -250,7 +250,7 @@ document.addEventListener('starlight:closed',clear);
 document.addEventListener('starlight:connections',sync);
 document.addEventListener('starlight:quick-replies-preference',sync);
 draft.addEventListener('input',()=>saveDraft());$('narrative-role').onchange=()=>saveDraft();window.addEventListener('pagehide',()=>{saveDraft(true);for(const id of pendingDrafts.keys())flushDraft(id)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft(true)});
-export async function openStory(id,anchor=null,guard=()=>true){
+export async function openStory(id,anchor=null,guard=()=>true,{newStory=false}={}){
  if(active?.id!==id&&hasPendingIdentityEdits())await flushIdentityEdits();
  if(generation&&active?.id!==id){generation.controller.abort();discardLive(false)}
  const ticket=++serial;
@@ -263,7 +263,7 @@ export async function openStory(id,anchor=null,guard=()=>true){
  const portraits=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.portrait])),names=Object.fromEntries(Object.entries(identities).map(([role,v])=>[role,v.name]));
  if(active?.id!==id){saveDraft(true);const saved=await readDraft(id);if(ticket!==serial||!guard())return false;saveDraft(true);draftState=saved;draft.value=saved.text;$('narrative-role').value=saved.role==='assistant'?'assistant':'user';draft.title=''}
  if(active?.id!==id){marks=new Map();marksSerial++;failedVault=null;if($('recovery-vault-notice'))$('recovery-vault-notice').hidden=true}
- const previousStory=active?.id;active=v;activePersona=identities.user??null;if(!v.assistant&&links.persona&&identities.user&&lastPersona()===null)rememberLastPersona(links);opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,character:links.character??null,assistant:v.assistant===true})}finally{opening=false}sync();refreshMarks(id);void refreshVaultNotice();if(previousStory!==id)void eventSource.emit(event_types.CHAT_CHANGED,id);return true;
+ const previousStory=active?.id;active=v;activePersona=identities.user??null;if(!v.assistant&&links.persona&&identities.user&&lastPersona()===null)rememberLastPersona(links);opening=true;try{openHistory(new File([blob],v.title,{type:'application/json'}),{id,anchor,action,editTicket,marksFor,portraits,names,swipeState,preset:v.spectrum?.preset??null,character:links.character??null,assistant:v.assistant===true})}finally{opening=false}sync();refreshMarks(id);void refreshVaultNotice();if(previousStory!==id)void eventSource.emit(event_types.CHAT_CHANGED,id);if(newStory&&!v.assistant)document.dispatchEvent(new CustomEvent('starlight:new-story',{detail:{id,title:v.title}}));return true;
 }
 async function adoptRevision(a,revision,ticket,identityChanged=false){
  let delta;try{delta=await(await api('/'+a.id+'/delta?base='+a.revision+'&revision='+revision)).json()}catch{return null}
@@ -562,7 +562,7 @@ $('narrative-refresh').onclick=async()=>{if(!active||busy)return;try{await openS
 export async function createFromImport(entry,guard,close){const existing=(await(await api('')).json()).stories.find(s=>s.source===entry.id&&!s.parent);const v=existing??await(await api('',{source:entry.id,title:entry.displayTitle.replace(/\.jsonl$/i,'')})).json();if(guard()&&await openStory(v.id,0,guard))close()}
 export function mountStories(parent,close,{query='',sort='recent'}={}){
  const root=el('section','working-list'),status=el('p','library-status','Загрузка историй…'),list=el('div','working-list');
- const create=button('＋ Новая история',async()=>{const v=await ask('Новая история',{name:'Новая история',value:'',note:'Введи первое сообщение рассказчика.'});if(!v||!root.isConnected)return;try{const binding=await newStoryPersona();const created=await(await api('',{...v,role:'assistant',...(binding.persona?{binding}:{})})).json();if(root.isConnected&&await openStory(created.id,0,()=>root.isConnected&&parent.closest('dialog')?.open))close()}catch(e){status.textContent=e.message}});create.className='arcana-primary';root.append(el('h3','panel-section','✧ Истории'),create,status,list);
+ const create=button('＋ Новая история',async()=>{const v=await ask('Новая история',{name:'Новая история',value:'',note:'Введи первое сообщение рассказчика.'});if(!v||!root.isConnected)return;try{const binding=await newStoryPersona();const created=await(await api('',{...v,role:'assistant',...(binding.persona?{binding}:{})})).json();if(root.isConnected&&await openStory(created.id,0,()=>root.isConnected&&parent.closest('dialog')?.open,{newStory:true}))close()}catch(e){status.textContent=e.message}});create.className='arcana-primary';root.append(el('h3','panel-section','✧ Истории'),create,status,list);
  parent.append(root);const pager=el('div','library-bar');root.append(pager);let pageSeq=0;status.setAttribute('role','status');status.setAttribute('aria-atomic','true');status.dataset.state='loading';
  async function loadPage(offset=0){const seq=++pageSeq;status.dataset.state='loading';status.textContent='Загрузка историй…';try{const [data,cards]=await Promise.all([api('/page?'+new URLSearchParams({query,sort,offset:String(offset),limit:'24'})).then(r=>r.json()),fetch('/api/identity').then(r=>r.ok?r.json():{items:[]}).catch(()=>({items:[]}))]);if(!root.isConnected||seq!==pageSeq)return;const stories=data.stories;list.replaceChildren();pager.replaceChildren();status.textContent=data.total+' игровых историй'+(data.warnings?' · ошибок: '+data.warnings:'');status.dataset.state=data.warnings?'warning':'ready';if(!stories.length)list.append(el('p','panel-empty',query.trim()?'Ничего не найдено.':'Здесь появятся твои истории. Создай новую или импортируй JSONL.'));
  list.classList.add('grimoire-grid');const byId=new Map((cards.items??[]).map(x=>[x.id,x]));if(!root.isConnected||seq!==pageSeq)return;
@@ -572,7 +572,7 @@ export function mountStories(parent,close,{query='',sort='recent'}={}){
 }
 sync();
 
-export async function createCharacterStory(character,title,text,guard=()=>true){const v=await(await api('',{title,text,empty:!text.trim(),role:'assistant',name:character.name,binding:{character:character.id,...await newStoryPersona()}})).json();if(guard()&&await openStory(v.id,0,guard))return v;return null}
+export async function createCharacterStory(character,title,text,guard=()=>true){const v=await(await api('',{title,text,empty:!text.trim(),role:'assistant',name:character.name,binding:{character:character.id,...await newStoryPersona()}})).json();if(guard()&&await openStory(v.id,0,guard,{newStory:true}))return v;return null}
 // Shared fresh-chat action. Never copy messages or mutate the source story.
 export const ASSISTANT_SCOPE='assistant';
 export async function createEmptyCharacterStory(characterId,guard=()=>true){

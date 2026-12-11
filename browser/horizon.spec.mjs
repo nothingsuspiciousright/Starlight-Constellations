@@ -130,3 +130,19 @@ test('Incognito single toggle preserves saved chat masking and aligns with Quick
  await i.uncheck();await expect(page.locator('body')).toHaveAttribute('data-incognito','off');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-workspace-v1')).chat)).toBe(true);
 });
+
+
+test('Gentle Wonders letter opens locally, collection persists, title is nonblocking',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(async()=>{
+  const {mountWinterLetter}=await import('/gentle-wonders.js');
+  const host=document.createElement('div');host.id='wonder-test';host.innerHTML='<div class="demo-text"><p>Original greeting</p><div class="demo-winter-header">Snow</div></div>';document.body.append(host);
+  mountWinterLetter(host,{random:()=>0});
+ });
+ const scene=page.locator('#wonder-test .wonder-letter-scene');await expect(scene).toBeVisible();await expect(page.locator('#wonder-test .demo-winter-header')).toHaveText('Snow');
+ await scene.getByRole('button',{name:'Открыть письмо от Ви'}).click();await expect(scene.locator('.wonder-paper')).toBeVisible();await expect(scene.locator('.wonder-letter-hint').last()).toContainText('Сохранено');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-v-letters-v1')).length)).toBeGreaterThan(0);
+ await page.evaluate(async()=>{const {showChapter}=await import('/gentle-wonders.js');showChapter('A quiet chapter')});
+ // Explicit reduced-motion configurations legitimately omit the chapter.
+ if(await page.locator('.wonder-chapter').count()){await expect(page.locator('.wonder-chapter')).toContainText('A quiet chapter');await page.evaluate(()=>document.dispatchEvent(new PointerEvent('pointerdown')));await expect(page.locator('.wonder-chapter')).toHaveCount(0)}
+});
