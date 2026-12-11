@@ -28,3 +28,11 @@ test('quick audit button preserves count and becomes available again after each 
  assert.equal(auditShortcutState(12,{blocked:true}).disabled,true);
  assert.deepEqual(auditShortcutState(0,{completed:true}),{label:'✓ Автоматическая проверка завершена',disabled:true,running:false});
 });
+
+import {memoryMetricsText} from '../public/memory-live.js';
+test('live memory metrics distinguish provider-reported zero from unavailable counts and show request duration and limit',()=>{
+ assert.equal(memoryMetricsText({maxOutput:16000,usage:{completion_tokens:1420,reasoning_tokens:0},elapsedMs:12340}),'Output '+(1420).toLocaleString('ru-RU')+' · '+(12.3).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' с · Max '+(16000).toLocaleString('ru-RU')+' · Reasoning 0');
+ assert.match(memoryMetricsText({maxOutput:16000,usage:null,elapsedMs:0}),/^Output — .*Reasoning —$/);
+ assert.equal(memoryMetricsText(null),'Output — · — · Max — · Reasoning —');
+ assert.match(memoryMetricsText({usage:{completion_tokens:8},maxOutput:16000,elapsedMs:500},1500),/Output 8 · 1,5 с/);
+});

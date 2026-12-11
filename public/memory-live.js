@@ -7,20 +7,30 @@ export function splitLiveVolume(raw){
  return {chronicle:raw.slice(0,at).trimEnd(),candidates:(end<0?tail:tail.slice(0,end)).trimStart()};
 }
 const labels={chronicle:'Том',candidates:'Кандидаты',audit:'Аудит'};
+export function memoryMetricsText(metric,elapsed=metric?.elapsedMs){
+ const number=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('ru-RU'):'—';
+ const duration=Number.isFinite(elapsed)&&elapsed>=0?(elapsed/1000).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' с':'—';
+ return 'Output '+number(metric?.usage?.completion_tokens)+' · '+duration+' · Max '+number(metric?.maxOutput)+' · Reasoning '+number(metric?.usage?.reasoning_tokens);
+}
 export function createMemoryLive(){
  const root=document.createElement('details');root.className='panel-card memory-live';root.hidden=true;
  const summary=document.createElement('summary');summary.textContent='✧ Живой поток памяти';
+ const metrics=document.createElement('p');metrics.className='panel-note memory-live-metrics';metrics.style.fontSize='0.78em';metrics.style.margin='4px 0';metrics.style.fontVariantNumeric='tabular-nums';metrics.title='Output и Reasoning — токены по данным API; время — длительность запроса; Max — установленный лимит выходных токенов. Прочерк означает, что API пока не сообщил значение. Reasoning может входить в Output в зависимости от провайдера.';
  const label=document.createElement('p');label.className='panel-note memory-live-status';label.setAttribute('aria-live','polite');
  const tabs=document.createElement('div');tabs.className='memory-live-tabs';
  const output=document.createElement('pre');output.className='memory-live-output';output.tabIndex=0;output.setAttribute('aria-label','Полученный текст модели');
  const foot=document.createElement('p');foot.className='panel-note';foot.textContent='Текст поступает от модели. Кандидаты и решения до сохранения предварительные.';
- root.append(summary,label,tabs,output,foot);
- let streams={},selected='chronicle',active=null,phase='',started=false,lastText=null;
+ root.append(summary,metrics,label,tabs,output,foot);
+ let streams={},measurements={},selected='chronicle',active=null,phase='',started=false,lastText=null,timer=null;
+ function stopClock(){if(timer!==null){clearInterval(timer);timer=null}}
+ function paintMetrics(){const m=measurements[selected]??(selected==='candidates'&&!measurements.candidates?measurements.chronicle:null);const elapsed=m&&!m.done?m.elapsedMs+Math.max(0,performance.now()-m.receivedAt):m?.elapsedMs;metrics.textContent=memoryMetricsText(m,elapsed);}
+ function updateClock(){stopClock();if(Object.values(measurements).some(m=>!m.done))timer=setInterval(()=>{if(!root.isConnected){stopClock();return}paintMetrics()},250);}
+ function metric(key,value){if(!value)return;measurements[key]={...value,elapsedMs:Number.isFinite(value.elapsedMs)?value.elapsedMs:0,receivedAt:performance.now()};paintMetrics();updateClock();}
  const buttons={};
  for(const [key,title] of Object.entries(labels)){const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=()=>{selected=key;render(true)};buttons[key]=b;tabs.append(b)}
  function render(force=false){
   root.hidden=!started;if(!started)return;
-  label.textContent=phase||'Последний полученный текст';
+  label.textContent=phase||'Последний полученный текст';paintMetrics();
   for(const [key,b] of Object.entries(buttons)){b.hidden=!(key in streams);b.setAttribute('aria-pressed',String(key===selected));}
   const text=streams[selected]??'',empty=active===selected?'Ожидание первого символа…':'Нет полученного текста.';
   const display=text||empty;
@@ -29,7 +39,7 @@ export function createMemoryLive(){
   summary.textContent='✧ Живой поток памяти'+(active?' · '+labels[active]:'');
  }
  function begin(key,initial='',reset=false){
-  if(reset)streams={};
+  if(reset){streams={};measurements={};stopClock()}else{delete measurements[key];if(key==='candidates')delete measurements.chronicle;stopClock();}
   foot.textContent='Текст поступает от модели. Кандидаты и решения до сохранения предварительные.';streams[key]=initial;selected=active=key;started=true;phase=labels[key]+' · '+(initial?'продолжение':'подготовка запроса');root.open=true;render(true);
  }
  function stage(key,state,characters=0){
@@ -49,11 +59,12 @@ export function createMemoryLive(){
  function restore(job){
   if(!job||started)return;
   const key='chronicle';begin(key,job.text??'',true);text(key,job.text??'');
+  if(job.metrics)metric(key,{...job.metrics,done:true});
   active=null;
   phase=(job.status==='interrupted'?'Прервано':'Сохранённый checkpoint')+' · '+(job.text?.length??0).toLocaleString('ru-RU')+' символов';render();
  }
- function finish(message){if(!started)return;active=null;phase=message;foot.textContent='Последний полученный текст. Итог сохранения указан в карточке памяти.';render()}
- return {root,begin,stage,text,restore,finish};
+ function finish(message){stopClock();for(const m of Object.values(measurements))if(!m.done){m.elapsedMs+=Math.max(0,performance.now()-m.receivedAt);m.done=true}if(!started)return;active=null;phase=message;foot.textContent='Последний полученный текст. Итог сохранения указан в карточке памяти.';render()}
+ return {root,begin,stage,text,restore,finish,metric,dispose:stopClock};
 }
 
 export function memoryOperationStatus({operation=null,busy=false,remote=null,stored='',outcome=null}={}){

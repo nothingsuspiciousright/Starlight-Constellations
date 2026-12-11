@@ -31,7 +31,7 @@ export function mountMemory(parent,mode){
  function remotePoll(){clearTimeout(remoteTimer);remoteTimer=null;if(remoteStatus?.busy&&!busy&&same())remoteTimer=setTimeout(()=>{remoteTimer=null;if(!busy&&same())run(load)()},2000)}
  if(!story||story.assistant){note(body,'Открой рабочую RP-историю. Для Assistant сюжетная память не используется.');return}
  const same=()=>!disposed&&root.isConnected&&currentStory()?.id===story.id;
- const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){closeChronicleSettings?.();disposed=true;seq++;clearTimeout(remoteTimer);streamController?.abort();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+ const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){closeChronicleSettings?.();disposed=true;seq++;clearTimeout(remoteTimer);streamController?.abort();live?.dispose();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
  async function load(){
   const n=++seq,headers={'X-Starlight-Import':'1'};if(mode==='memory')await sharedSettingsQueue.catch(()=>{});
   const r=await fetch('/api/stories/'+story.id+'/memory',{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
@@ -60,6 +60,7 @@ export function mountMemory(parent,mode){
   const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',result=null;
   function consume(line){if(!line.trim())return;const e=JSON.parse(line);if(e.type==='error')throw Error(e.message);if(e.type==='result')result=e.result;
    if(e.type==='progress'&&same()){const key=e.stage==='audit'?'audit':'candidates',stage=e.stage==='audit'?'✧ Astral Auditor':'✧ Genesis / Anima';live?.stage(key,e.state,e.characters??0);status.textContent=stage+' · '+({preparing:'подготовка источников',waiting:'ожидание ответа модели',receiving:e.characters>0?'получено '+e.characters+' символов':'ожидание первого символа',saving:'проверка и сохранение'}[e.state]??e.state);operationText(memoryProgressText(key,e.state,e.characters??0))}
+   if(e.type==='metrics'&&same())live?.metric(e.stage==='audit'?'audit':'candidates',e.metrics);
    if(e.type==='text'&&same()&&typeof e.text==='string')live?.text(e.stage==='audit'?'audit':'candidates',e.text);
    if(e.type==='range'&&same()&&e.to<e.requestedTo)status.textContent='✧ Извлечение #'+e.from+'–'+e.to+' · остальное следующим пакетом';
   }
@@ -124,7 +125,7 @@ export function mountMemory(parent,mode){
     const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',error=null,saved=false;
     try{for(;;){const {value,done}=await reader.read();buffer+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);if(!line)continue;const e=JSON.parse(line);
      if(!same()||currentStory()?.revision!==expected.revision){streamController.abort();return}
-     if(e.type==='job'||e.type==='saved'){show(e.job);if(e.type==='job'){live?.stage('chronicle','waiting');operationText(memoryProgressText(kind,'waiting'));if(e.job.text)live?.text('chronicle',e.job.text)}if(e.type==='saved'){saved=true;operationText('ответ получен · проверка результата');if(!completeJob(e.job))live?.text('chronicle',e.job.text??'')}}else if(e.type==='text'){result.value=e.text;live?.text('chronicle',e.text);meta.textContent='✧ Получено '+e.text.length+' символов';operationText(memoryProgressText(e.text.includes('<<<STARLIGHT_EVIDENCE_JSON>>>')?'candidates':kind,'receiving',e.text.length))}else if(e.type==='error')error=e.message;
+     if(e.type==='job'||e.type==='saved'){show(e.job);if(e.type==='job'){live?.stage('chronicle','waiting');operationText(memoryProgressText(kind,'waiting'));if(e.job.text)live?.text('chronicle',e.job.text)}if(e.type==='saved'){saved=true;operationText('ответ получен · проверка результата');if(!completeJob(e.job))live?.text('chronicle',e.job.text??'')}}else if(e.type==='metrics'){live?.metric('chronicle',e.metrics)}else if(e.type==='text'){result.value=e.text;live?.text('chronicle',e.text);meta.textContent='✧ Получено '+e.text.length+' символов';operationText(memoryProgressText(e.text.includes('<<<STARLIGHT_EVIDENCE_JSON>>>')?'candidates':kind,'receiving',e.text.length))}else if(e.type==='error')error=e.message;
     }if(done)break}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
     if(error)throw Error(error);
     if(!saved)throw Error('Поток закрыт без подтверждения сохранения');
