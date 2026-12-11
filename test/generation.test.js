@@ -150,7 +150,7 @@ test('opt-in terminal trace logs actual provider request, answer and failure wit
  const {id,n,s,story}=await setup(t);const logs=[],key='private-console-key';let calls=0;
  const generate=createGeneration(n,s,id,async(url,o)=>{calls++;assert.equal(o.headers.Authorization,'Bearer '+key);return calls===1?success():streamResponse([event({choices:[{delta:{content:'Interrupted '+key}}]})])},null,line=>logs.push(line));
  let v=await generate({story:story.id,revision:story.revision,draft:'Console prompt '+key,connection:{...config,key,consoleTrace:true}},signal(),()=>{});
- assert(logs.some(x=>x.includes('PROMPT')&&x.includes('Console prompt')));assert(logs.some(x=>x.includes('RESPONSE')&&x.includes('Привет мир')));assert(logs.some(x=>x.includes('SAVED')));assert(!logs.join('').includes(key));
+ assert(logs.some(x=>x.includes('PROMPT')&&x.includes('Console prompt')));assert(logs.some(x=>x.includes('RESPONSE')&&x.includes('Привет мир')));assert(logs.some(x=>x.includes('SAVED')));assert(logs.some(x=>x.includes('REASONING')&&x.includes('not_reported')&&x.includes('provider_default')));assert(!logs.join('').includes(key));
  logs.length=0;await assert.rejects(generate({story:v.id,revision:v.revision,draft:'Again',connection:{...config,key,consoleTrace:true}},signal(),()=>{}),/before completion/);assert(logs.some(x=>x.includes('ERROR')&&x.includes('Interrupted')));assert(!logs.join('').includes(key));
  logs.length=0;await assert.rejects(generate({story:v.id,revision:v.revision,draft:'Silent',connection:{...config,key}},signal(),()=>{}));assert.equal(logs.length,1);assert.match(logs[0],/GENERATION ERROR/);assert(!logs[0].includes('Silent'));assert(!logs[0].includes(key));
 });
@@ -602,4 +602,21 @@ test('memory reasoning is isolated per stage and serialized through supported ro
  assert.equal(memoryConnection(base,'audit',{audit:'xhigh'}).params.reasoning_effort,undefined);
  assert.equal(memoryConnection({...base,model:'unknown-model',reasoning:''},'audit').params.reasoning_effort,undefined);
  assert.equal(base.reasoning,'high');
+});
+
+test('console reasoning diagnostics distinguish actual wire settings and missing, zero or positive provider counts',async()=>{
+ const {createConsoleTrace,reasoningDiagnostic,reasoningWire}=await import('../lib/console-trace.js');
+ const logs=[],trace=createConsoleTrace({enabled:true,colors:false,requestedReasoning:'high',write:x=>logs.push(x)});
+ const payload={generationConfig:{thinkingConfig:{thinkingLevel:'low',includeThoughts:false}}};
+ trace.request(JSON.stringify(payload));trace.response({text:'Story',usage:{completion_tokens:3425},finish:'STOP'});
+ const metric=()=>JSON.parse(logs.filter(x=>x.includes(' · REASONING]')).at(-1).split('\n').slice(1).join('\n'));
+ assert.equal(metric().requested,'high');assert.equal(metric().wire_mode,'low');assert.equal(metric().reasoning_tokens,null);assert.equal(metric().reasoning_status,'not_reported');
+ trace.request(JSON.stringify({generationConfig:{thinkingConfig:{thinkingBudget:0}}}));trace.response({text:'Story',usage:{reasoning_tokens:0}});
+ assert.equal(metric().wire_mode,'off');assert.equal(metric().reasoning_status,'reported_zero');
+ trace.request(JSON.stringify({reasoning_effort:'medium'}));trace.usage({reasoning_tokens:32000});trace.error(Error('length'),'provider',false);
+ assert.equal(metric().wire_mode,'medium');assert.equal(metric().reasoning_tokens,32000);assert.equal(metric().reasoning_status,'reported');
+ assert.equal(reasoningDiagnostic('high',null,null).wire_mode,'unavailable');
+ assert.equal(reasoningWire({thinking:{type:'disabled'}}).mode,'off');
+ assert.equal(reasoningWire({}).mode,'provider_default');
+ assert.equal(reasoningDiagnostic('auto',reasoningWire({}),{reasoning_tokens:-1}).reasoning_tokens,null);
 });
