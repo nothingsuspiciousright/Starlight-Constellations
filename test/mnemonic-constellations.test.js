@@ -48,3 +48,32 @@ test('approved hint edit validates source, leaves fact identity and state unchan
  await assert.rejects(evidenceAction(state,{type:'evidence-mnemonic-edit',id:'f',reviewed:true,resonance:{anticipation:[{...hint,refs:[2]}]}},refs,read));
  await assert.rejects(evidenceAction(state,{type:'evidence-mnemonic-edit',id:'f',reviewed:true,resonance:null},[{...ref(1),hash:'changed'}],read));
 });
+
+test('Symphony ranks optional facts and whole chains with bounded advisory cues only',async()=>{
+ const {composerMnemonicScores}=await import('../lib/mnemonic-constellations.js');
+ const f={...parent,category:'event',resonance:{anticipation:[hint]}};
+ const record={id:f.id,f};
+ const q='when words failed he offered shelter';
+ const a=composerMnemonicScores([record],[],entities,q);
+ assert(a.scores.get('f').score>0);assert(a.scores.get('f').score<=2.75);
+ assert.equal(a.scores.get('f').family,'anticipation');
+ const group=composerMnemonicScores([record],[{id:'graph:f',members:['f']}],entities,q);
+ assert.equal(group.scores.get('graph:f').score,a.scores.get('f').score);assert(!group.scores.has('f'));
+ for(const patch of [{hidden:true,knows:['Ada']},{scope:'dream'},{sourceBasis:'recap'},{uncertainty:'unknown'},{historyOnly:true}]){
+  assert.equal(composerMnemonicScores([{id:'f',f:{...f,...patch}}],[],entities,q).scores.size,0);
+ }
+ assert.equal(composerMnemonicScores([record],[],entities,'sapphire compass').scores.size,0);
+ assert.equal(composerMnemonicScores([record],[],entities,'shelter').scores.size,0);
+});
+test('Living Composer uses mnemonic cues without injecting metadata or changing its token budget',()=>{
+ const f={...parent,category:'event',text:'Ada offered Noah shelter.',resonance:{anticipation:[{en:'rain on the railway platform',ru:'дождь на железнодорожном перроне',kind:'sensory',refs:[1]}]}};
+ const noise={...parent,id:'z',category:'event',message:2,source:ref(2),text:'A marble statue stood in the courtyard.',quote:'A marble statue stood in the courtyard.'};
+ const rows=[{mes:f.quote,_memoryRef:f.source},{mes:noise.quote,_memoryRef:noise.source}];
+ const s={...emptyMemory(),mode:'chronicle',worldPulseEnabled:false,budget:20000,facts:[f,noise],stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0}};
+ const measure=t=>t.length,run=q=>projectMemory(s,rows,'',q,null,measure,null,{adaptiveMandatoryBudget:true});
+ const full=run('rain on the railway platform');
+ assert(full.evidence.mnemonic.selectedIds.includes('f'));
+ const body=full.blocks.map(b=>b.content).join('\n');
+ assert(!body.includes('rain on the railway platform'));assert(body.includes(f.text));assert(full.tokens<=s.budget);
+ assert.equal(run('unrelated sapphire compass').evidence.mnemonic.matched,0);
+});
