@@ -249,3 +249,17 @@ test('latest verified Anima closure is explicitly projected and never reopened b
  const hidden={...closed,hidden:true,knows:['A']};
  const q=evidenceProjection([older,hidden],rowMap);assert.equal(q.active.length,0);assert.deepEqual(q.closed[0].knows,['A']);assert.equal(q.closed[0].hidden,true);
 });
+
+import {parseLimitedAuditResponse} from '../lib/astral-auditor.js';
+test('output-limited audit recovers only complete independently validated decisions',()=>{
+ const a={id:'a',decision:'approve',privacy:'public',reason:'Verified { with brackets ] and quote "'},b={id:'b',decision:'approve',reason:'Verified',confirmedKnows:['Alice'],permissionProof:[{name:'Alice',message:2,quote:'Exact quote.'}]};
+ const prefix='{"decisions":['+JSON.stringify(a)+','+JSON.stringify(b);
+ assert.deepEqual(parseLimitedAuditResponse(prefix.slice(0,-12),['a','b']),[a]);
+ assert.deepEqual(parseLimitedAuditResponse(prefix,['a','b']),[a,b]);
+ assert.deepEqual(parseLimitedAuditResponse(prefix+']',['a','b']),[a,b]);
+ assert.deepEqual(parseLimitedAuditResponse('{"decisions":[{"id":"a"', ['a']),[]);
+ assert.throws(()=>parseLimitedAuditResponse('{"decisions":['+JSON.stringify(a)+','+JSON.stringify({...a,decision:'reject'}),['a','b']));
+ assert.throws(()=>parseLimitedAuditResponse('{"decisions":['+JSON.stringify({...a,id:'unknown'}),['a']));
+ assert.throws(()=>parseLimitedAuditResponse('{"decisions":['+JSON.stringify(a)+' garbage',['a']));
+ assert.throws(()=>parseAuditResponse(prefix,['a','b']));
+});
