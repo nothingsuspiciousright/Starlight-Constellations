@@ -5,6 +5,7 @@ import {fingerprint,anchorMatches,sourceSelection} from './margin-core.js';
 import {renderManuscript,reconcileStream} from './manuscript.js';
 import {streamProjection,cleanCopy} from './manuscript-core.js';
 import {createDisplayPipeline} from './display-regex.js';
+import {createVerseSequence,showPoeticWait,mountPoeticWait} from './poetic-wait.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),canvas=$('canvas'),status=$('status'),mode=$('mode');
 let worker,epoch=0,count=0,heights=[],prefix=new HeightIndex([]),frame=0,request=0,pending=new Map(),cache=new Map(),nodes=new Map(),selected=new Map(),pendingSizes=new Map(),sizeFrame=0;
@@ -281,6 +282,7 @@ function makeRow(row){
   el.classList.add('live-message');el.dataset.temporary='true';
   const content=textEl('div','live-content',''),state=textEl('div','live-error','');state.hidden=true;
   const message=textEl('span','',''),dismiss=textEl('button','live-error-dismiss','');dismiss.type='button';dismiss.title='Закрыть ошибку';dismiss.setAttribute('aria-label','Закрыть ошибку');const cross=document.createElementNS('http://www.w3.org/2000/svg','svg'),stroke=document.createElementNS('http://www.w3.org/2000/svg','path');cross.setAttribute('viewBox','0 0 24 24');cross.setAttribute('aria-hidden','true');stroke.setAttribute('d','M7 7l10 10M17 7 7 17');stroke.setAttribute('fill','none');stroke.setAttribute('stroke','currentColor');stroke.setAttribute('stroke-width','1.5');stroke.setAttribute('stroke-linecap','round');cross.append(stroke);dismiss.append(cross);dismiss.onclick=()=>discardLive();state.setAttribute('role','status');state.append(message,dismiss);el.append(content,state);
+  const poetry=row.role==='assistant'&&live?.poetry?mountPoeticWait(live.poetry):null;if(poetry)content.after(poetry);
   const recovery=textEl('div','post-actions live-recovery-actions',''),rawCopy=rawCopyButton(()=>liveRow(row.id)?.text);
   const editPartial=textEl('button','post-icon',''),resume=textEl('button','post-icon','');editPartial.type=resume.type='button';
   editPartial.title='Править и сохранить полученный фрагмент';resume.title='Сохранить и продолжить сообщение';
@@ -291,6 +293,7 @@ function makeRow(row){
   el.updateLive=next=>{
    const viewMode=mode.value,projected=viewMode==='raw'||next.role==='user'||working?.assistant?next.text:streamProjection(next.text);
    if(projected!==renderedText||viewMode!==renderedMode){const nextContent=textEl('div','live-content','');renderManuscript(nextContent,{...next,assistant:working?.assistant,text:projected},viewMode,live?.folds??new Set(),display.features());reconcileStream(content,nextContent);renderedText=projected;renderedMode=viewMode}
+   if(poetry)poetry.hidden=!showPoeticWait(next);
    const failure=next.failure??'',busy=String(next.role==='assistant'&&!failure),label=next.text?'≈'+Math.ceil(next.text.length/3.5)+'t':'';
    recovery.hidden=!failure||!next.text;editPartial.hidden=resume.hidden=!next.recoverable;
    if(state.hidden!==!failure)state.hidden=!failure;if(message.textContent!==failure)message.textContent=failure;el.classList.toggle('live-failed',!!failure);if(el.getAttribute('aria-busy')!==busy)el.setAttribute('aria-busy',busy);if(tokens.textContent!==label)tokens.textContent=label;
@@ -331,14 +334,14 @@ function liveRow(id){
  if(s.kind==='send'&&id===sourceCount)return {id,role:'user',name:working?.names?.user||'You',text:s.draft,date:s.date,model:'',valid:[],chosen:0,temporary:true};
  const target=s.kind==='opening'?0:s.kind==='send'?sourceCount+1:s.kind==='reply'?sourceCount:sourceCount-1;if(id!==target)return null;
  const text=(s.kind==='continue'?(base?.text??''):'')+s.text;
- return {id,role:'assistant',name:working?.names?.assistant||(base?.role==='assistant'?base.name:'Narrator'),text,date:s.date,model:s.model,valid:[],chosen:(base?.chosen??0)+1,temporary:true,failure:s.failure,recoverable:s.recoverable===true};
+ return {id,role:'assistant',name:working?.names?.assistant||(base?.role==='assistant'?base.name:'Narrator'),text,date:s.date,model:s.model,valid:[],chosen:(base?.chosen??0)+1,temporary:true,poeticWaiting:!!s.poetry&&!s.text&&!s.failure,failure:s.failure,recoverable:s.recoverable===true};
 }
-export function beginLive(kind,draft,model){
+export function beginLive(kind,draft,model,stream=true){
  if(!working||!worker||(!sourceCount&&!['opening','send'].includes(kind)))return false;
  canvas.querySelector('.character-empty-state')?.remove();
  discardLive(false);
  const anchor=captureAnchor(prefix,logicalTop()),oldHeights=heights;
- live={kind,draft,model,text:'',failure:'',date:new Date().toISOString(),base:cache.get(sourceCount-1),anchor,originalHeights:oldHeights.slice(),folds:new Set()};
+ live={kind,draft,model,poetry:stream===false?createVerseSequence():null,text:'',failure:'',date:new Date().toISOString(),base:cache.get(sourceCount-1),anchor,originalHeights:oldHeights.slice(),folds:new Set()};
  count=sourceCount+(kind==='opening'||kind==='reply'?1:kind==='send'?2:0);heights=new Float64Array(count);heights.set(oldHeights);if(kind==='send'){heights[sourceCount]=140+(sourceCount===0?EPIGRAPH:0);heights[sourceCount+1]=160}else if(kind==='opening'){heights[0]=160+EPIGRAPH}else if(kind==='reply'){heights[sourceCount]=160}else{heights[count-1]=160;remove(count-1)}
  prefix=new HeightIndex(heights);restore=null;signature='';$('number').max=count;place(tailTop());positionNodes();schedule();return true;
 }

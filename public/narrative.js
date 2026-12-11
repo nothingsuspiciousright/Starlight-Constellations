@@ -347,7 +347,7 @@ async function generate(mode,clearCommand=false,swipe=false){
  // Explicit permission per call, separate from the profile's capability switch.
  const count=a.identity?.media?.length??0;
  if(config.media&&count>0&&!window.confirm('Отправить '+count+' выбранных изображений вместе с контекстом на '+new URL(config.endpoint).host+'?'))return;
- if(!beginLive(mode,value,config.model)){commandStatus('История ещё не готова к генерации.');return}
+ if(!beginLive(mode,value,config.model,config.stream)){commandStatus('История ещё не готова к генерации.');return}
  armChime();const magic=prepareMagic(a,mode);
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
  const lifecycle=createGenerationLifecycle({story:a.id,revision:a.revision,mode,model:config.model,stream:config.stream,swipe});
