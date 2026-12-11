@@ -7,7 +7,7 @@ test('living composer preserves protected records, swaps relevant history, and l
  const rows=Array.from({length:8},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
  const fact=(i,text,extra={})=>({id:'f'+i,kind:'genesis',category:'event',scope:'current',text,quote:'Source '+i,source:rows[i]._memoryRef,message:i+1,hidden:false,knows:[],...extra});
  const facts=[fact(0,'World rule remains unchanged',{category:'world'}),fact(1,'Hidden secret remains restricted',{hidden:true,knows:['A']}),fact(2,'Lantern quartz '+('lantern '.repeat(95))),fact(3,'Garden rose '+('garden '.repeat(95))),fact(4,'Active relationship',{category:'relationship'}),fact(5,'The letter remains unopened',{kind:'anima',slot:'object:letter',category:'object'})];
- const s={...emptyMemory(),mode:'chronicle',recent:1,budget:1500,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts};
+ const s={...emptyMemory(),mode:'chronicle',recent:1,budget:1800,worldPulseEnabled:false,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts};
  const before=structuredClone(s), measure=t=>String(t).length;
  const first=projectMemory(s,rows,'','lantern quartz',null,measure,null,{adaptiveMandatoryBudget:true});
  const second=projectMemory(s,rows,'','garden rose',null,measure,null,{adaptiveMandatoryBudget:true});
@@ -24,4 +24,23 @@ test('composer never removes protected records when their budget is too small',(
  const render=(base,selected)=>[...base,...selected.map(r=>r.line)].join('\n'),measure=s=>s.length;
  const result=composeLivingFacts({protectedLines:['protected'],optionalRecords:[{id:'a',line:'optional',score:10,index:1}],render,measure,target:4,fixed:2});
  assert.equal(result.content,'protected');assert.equal(result.diagnostics.protectedOverflow,7);assert.equal(result.diagnostics.deferred,1);
+});
+
+test('living chronicle cools only numbered historical events, recalls by scene and preserves other sections',async()=>{
+ const {archiveProjection,livingVolumeProjection}=await import('../lib/stable-memory.js');
+ const measure=t=>String(t).length;
+ const old={id:'old',title:'Old',from:1,to:5,source:[{id:'a'}],text:'# Entities\nFoundation remains.\n# Narrative Chronicle\n- Arrival [1]\n- Lantern quartz '+('lantern '.repeat(65))+'[2]\n- Garden rose '+('garden '.repeat(65))+'[3]\n- A promise remains [4]\n- Departure [5]\n# Hidden Knowledge\nA secret remains restricted.\n# Unresolved Threads\nA pending matter remains.'};
+ const latest={id:'new',title:'New',from:6,to:6,source:[{id:'b'}],text:'Latest scene stays intact.'};
+ const accepted=[{v:old,start:0,end:5},{v:latest,start:5,end:6}];
+ const s={...emptyMemory(),mode:'chronicle',budget:1600,stableConfig:{enabled:true,living:true,recallBudget:900,maxRecall:1},volumes:[old,latest]};
+ const snapshot=structuredClone(s);
+ const p=archiveProjection(s,accepted,'lantern quartz',[],null,[],measure),q=archiveProjection(s,accepted,'garden rose',[],null,[],measure);
+ const body=p.blocks.map(b=>b.content).join('\n');
+ assert.match(body,/Foundation remains/);assert.match(body,/A secret remains restricted/);assert.match(body,/A promise remains/);assert.match(body,/Latest scene stays intact/);
+ assert.match(body,/Arrival/);assert.match(body,/Departure/);assert(!body.includes('Lantern quartz'));assert(!body.includes('Garden rose'));
+ assert.equal(p.diag.living.coldFullVolumes,1);assert.equal(p.diag.living.deferredEvents,2);
+ assert(p.optional.some(b=>b.content.includes('Lantern quartz')));assert(q.optional.some(b=>b.content.includes('Garden rose')));
+ assert.deepEqual(s,snapshot);
+ assert.equal(livingVolumeProjection({...old,text:'# Narrative Chronicle\n- one [1]\n- two [2]\ncontinuation\n- three [3]'},0,5),null);
+ assert.equal(livingVolumeProjection({...old,text:'# Narrative Chronicle\n- one [1]\n- two [99]\n- three [3]'},0,5),null);
 });
