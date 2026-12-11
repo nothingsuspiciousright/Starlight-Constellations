@@ -234,3 +234,19 @@ for(const end of ['','\n[LETTER - END]'])test('Sola letter consumes service mark
  await page.locator('#mode').evaluate(e=>{e.value='raw';e.dispatchEvent(new Event('change'))});
  await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
 });
+
+
+test('user bracketed stage directions share silver transition layout without changing stored text',async({page})=>{
+ await page.goto('/');
+ const user='[Тем временем разговоры в Слизерине]\n\nЯ открыла книгу [заметка].\n\n[Через два часа]\n\n[42]';
+ const model='[Тем временем разговоры в Слизерине]\n\n[MEANWHILE - Коридор]';
+ await page.locator('#file').setInputFiles({name:'user-directions.jsonl',mimeType:'application/json',buffer:Buffer.from([{mes:user,is_user:true},{mes:model,is_user:false}].map(x=>JSON.stringify(x)).join('\n'))});
+ const first=page.locator('.message[data-id="0"]'),second=page.locator('.message[data-id="1"]');
+ await expect(first.locator('.scene-transition-label')).toHaveText(['Тем временем разговоры в Слизерине','Через два часа']);
+ await expect(first.locator('.body')).toContainText('[заметка]');await expect(first.locator('.body')).toContainText('[42]');
+ await expect(second.locator('.scene-transition')).toHaveCount(1);
+ await expect(second.locator('.body')).toContainText('[Тем временем разговоры в Слизерине]');
+ await page.locator('#book-toggle').click();await expect(first.locator('.scene-transition')).toHaveCount(2);
+ await page.locator('#mode').evaluate(e=>{e.value='raw';e.dispatchEvent(new Event('change'))});
+ await expect.poll(()=>first.locator('.body').textContent()).toBe(user);
+});

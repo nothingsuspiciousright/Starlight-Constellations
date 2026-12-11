@@ -71,7 +71,7 @@ function bracePaper(lines,start,expected,partial){
 // Original Sola Anima display scrub (anima.mjs blob 7991a32e17799f81782b83becf3412aeafdb4cea).
 const comment=()=>/<!--SC_WORLD_DELTA\s+([\s\S]*?)-->/g;
 export function stripDelta(s){return typeof s==='string'?s.replace(/\r?\n[\t ]*<!--SC_WORLD_DELTA\s+[\s\S]*?-->[\t ]*(?=\r?\n)/g,'').replace(comment(),'').replace(/(?:\r?\n[\t ]*)?<!--SC_WORLD_DELTA\b(?:(?!-->)[\s\S])*$/g,''):s;}
-export function splitMessage(source,depth=0,partial=false,rich=false){
+export function splitMessage(source,depth=0,partial=false,rich=false,userDirections=false){
  const s=stripDelta(String(source??''));
  // Bounded rich preview; preserve full raw text in raw mode.
  if(s.length>256000||depth>=4)return {parts:[{kind:'prose',text:s}],large:true};
@@ -79,8 +79,9 @@ export function splitMessage(source,depth=0,partial=false,rich=false){
  const re=/<mobile_header\b((?:"[^"]*"|'[^']*'|[^'">])*)\/\s*>|<(ru|en|statblock|sola_easel|letter|diary|note|reasoning|think)(?:\s[^>]*)?>([\s\S]*?)<\/\2\s*>|\[CURRENT POSES AND PHYSICAL CONTACT\]([\s\S]*?)\[\/CURRENT POSES AND PHYSICAL CONTACT\]/gi;
  function push(kind,text,extra={}){if(clean(text))parts.push({kind,text:clean(text),...extra})}
  function prose(text){
-  // Recognize only exact known line-level transition tags, not ordinary brackets.
-  const lines=displaySpaces(text).split(/\r?\n/);let buf=[],paper=null;
+  // Model transitions retain their exact vocabulary. Only the user's own
+  // standalone bracketed directions may use free-form wording.
+  const lines=displaySpaces(text).split(/\r?\n/);let buf=[],paper=null,fenced=false;
   const flush=()=>{push('prose',buf.join('\n'));buf=[]};
   const finishUnclosed=()=>{const text=paper.lines.join('\n');if(isSolaDocumentMarkup(text)){flush();push('paper',text,{label:paper.label})}else buf.push(paper.original,...paper.lines);paper=null};
   for(let index=0;index<lines.length;index++){
@@ -104,6 +105,13 @@ export function splitMessage(source,depth=0,partial=false,rich=false){
     if(['DIARY','LETTER','NOTE','DISPLAY'].includes(name)&&!/^END$/i.test(m[2]||'')){paper={name,label,lines:[],original:line,closed:lines.slice(index+1).some(l=>{const end=/^\s*\[(NOTE|LETTER|DIARY|DISPLAY)\s*[-–—:]\s*END\]\s*$/i.exec(l);return end?.[1].toUpperCase()===name})};continue}
     push('transition',label);continue
    }
+   if(userDirections){
+    if(/^\s*\x60{3}/.test(line))fenced=!fenced;
+    const direction=!fenced&&/^\s*\[([^\[\]<>\n]{1,500})\]\s*$/.exec(line);
+    if(direction&&direction[1].trim()&&/\p{L}/u.test(direction[1])&&!/^(?:\/?(?:LETTER|NOTE|DIARY|DISPLAY|CURRENT POSES AND PHYSICAL CONTACT)(?:\s*[-–—:]\s*END)?)$/i.test(direction[1].trim())){
+     flush();push('transition',direction[1]);continue;
+    }
+   }
    buf.push(line);
   }
   if(paper)finishUnclosed();flush();
@@ -114,7 +122,7 @@ export function splitMessage(source,depth=0,partial=false,rich=false){
   if(m[1]!==undefined){const fields=headerFields(m[1]);if(fields.length)parts.push({kind:'header',fields});else prose(m[0]);continue}
   if(m[4]!==undefined){push('stat',m[4],{label:'CURRENT POSES AND PHYSICAL CONTACT'});continue}
   const tag=m[2].toLowerCase(),body=m[3];
-  if(tag==='ru'){for(const part of splitMessage(body,depth+1,partial,rich).parts)parts.push(part)}
+  if(tag==='ru'){for(const part of splitMessage(body,depth+1,partial,rich,userDirections).parts)parts.push(part)}
   else if(tag==='en')push('recap',rich&&/<details\b[^>]*(?:class|style)\s*=/i.test(body)?body:recapText(body));
   else if(tag==='statblock'||tag==='sola_easel')push('stat',body,{label:tag==='sola_easel'?'SOLA EASEL':'SCENE STATE'});
   else if(tag==='think'||tag==='reasoning')push('reasoning',body);

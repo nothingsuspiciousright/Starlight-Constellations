@@ -68,7 +68,7 @@ export function renderManuscript(article,row,mode,folds,config){
  // Book mode hides metadata, not safely rendered in-story documents.
  const rich=row.richProjection===true;
  const documentMarkup=text=>/<(?:details|section|article|div)\b[^>]*(?:\bdata-sola-document\s*=\s*['"](?:letter|note|diary|display)['"]|\bclass\s*=\s*['"][^'"]*\bsola-doc-card\b)/i.test(text);
- const {parts,large}=splitMessage(row.text,0,row.temporary===true&&!row.failure,rich),drop={pending:row.id===0&&row.role!=='system'&&document.body.dataset.drop!=='off'};
+ const {parts,large}=splitMessage(row.text,0,row.temporary===true&&!row.failure,rich,row.role==='user'),drop={pending:row.id===0&&row.role!=='system'&&document.body.dataset.drop!=='off'};
  // Keep .body restricted to narrative for legacy tests/selection. Put metadata beside it,
  // preserving ordering for transitions and in-story paper elements.
  let prose=body,added=false;function attach(){if(!prose.isConnected&&!article.contains(prose)){article.append(prose);added=true}}
