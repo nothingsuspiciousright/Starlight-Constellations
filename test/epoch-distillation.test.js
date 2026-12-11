@@ -163,3 +163,15 @@ test('automatic epoch grouping never creates an unsynthesizable group from an am
  for(const e of next.epochs)assert(epochSnapshot(next,e.id));
  assert.deepEqual(next.volumes,s.volumes);
 });
+
+test('removing or branching away from a member dissolves newly incomplete epochs but preserves original volumes',async()=>{
+ const {memoryAction}=await import('../lib/memory-core.js');
+ const {inheritStableMemory}=await import('../lib/stable-memory.js');
+ const s=state(),refs=rows.map(r=>r._memoryRef);
+ const removed=await memoryAction(s,{type:'volume-remove',id:'v1'},refs,async()=>null);
+ assert.equal(removed.epochs.length,0);assert.deepEqual(removed.volumes.map(v=>v.id),['v0']);
+ const branch=inheritStableMemory(s,refs.slice(0,2));
+ assert(branch);assert.equal(branch.epochs.length,0);assert.deepEqual(branch.volumes.map(v=>v.id),['v0']);
+ const legacy={...s,epochs:[{id:'legacy',title:'Old grouping',volumes:['v0']}]};
+ assert.equal(inheritStableMemory(legacy,refs.slice(0,2)).epochs.length,1);
+});

@@ -19,3 +19,19 @@ test('legacy orphan cleanup matches bundled checkpoint, not independent records 
  const result=await memoryAction(s,{type:'volume-evidence-cleanup',resetEvidence:true},refs,read);
  assert.deepEqual(result.facts.map(f=>f.id),['manual']);assert.equal(result.evidenceChecks.length,0);assert.equal(result.questions.length,0);
 });
+
+test('bundled evidence certifies only layers enabled when a saved draft is applied',async()=>{
+ const {planEvidenceExtraction}=await import('../lib/evidence-core.js');
+ let s={...emptyMemory(),mode:'chronicle',recent:1};
+ s=await memoryAction(s,{type:'volume-draft',from:1,to:1},refs,read);
+ const id=s.draft.id;
+ s=await memoryAction(s,{type:'volume-generated-edit',id,jobId:'fixture',finish:'stop',text:'History',bundledEvidence:{kind:'both',items:[item,{...item,kind:'anima',slot:'object:lantern'}],questions:[]}},refs,read);
+ const paused=await memoryAction(s,{type:'evidence-config',genesis:false,anima:false},refs,read);
+ const noEvidence=await memoryAction(paused,{type:'volume-apply',id},refs,read);
+ assert.equal(noEvidence.volumes.length,1);assert.equal(noEvidence.evidenceChecks.length,0);
+ s=await memoryAction(s,{type:'evidence-config',genesis:true,anima:false},refs,read);
+ s=await memoryAction(s,{type:'volume-apply',id},refs,read);
+ assert.equal(s.evidenceChecks[0].kind,'genesis');assert.equal(s.candidates.length,1);assert.equal(planEvidenceExtraction(s,refs),null);
+ s=await memoryAction(s,{type:'evidence-config',genesis:true,anima:true},refs,read);
+ assert.equal(planEvidenceExtraction(s,refs).volume,id);
+});
