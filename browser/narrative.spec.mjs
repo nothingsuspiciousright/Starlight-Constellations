@@ -101,3 +101,13 @@ test('message copy acknowledges successful clipboard writes and resets',async({p
  await expect(copy).toHaveAttribute('aria-label','Копировать сообщение целиком',{timeout:5000});
  await expect(page.locator('#status')).not.toHaveText('✧ Полный исходный текст скопирован',{timeout:7000});await page.evaluate(()=>window.failCopy=true);await copy.click();await expect(copy).not.toHaveAttribute('data-copied','true');
 });
+
+test('inline editor shows normal spaces while keeping untouched braille blanks in the saved source',async({page})=>{
+ await page.goto('/');await library(page);await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Braille '+randomUUID());await page.locator('#narrative-text').fill('Первое\u2800второе\u2800третье слово');await page.locator('#narrative-confirm').click();
+ const row=page.locator('.message[data-id="0"]');await page.locator('#mode').evaluate(el=>{el.value='raw';el.dispatchEvent(new Event('change'))});
+ await row.getByRole('button',{name:'Править текст',exact:true}).click();const area=row.getByLabel('Исходный текст сообщения');await expect(area).toHaveValue('Первое второе третье слово');
+ await area.fill('Первое третье слово');await row.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await expect(row.locator('.body')).toHaveText('Первое\u2800третье слово');
+ await row.getByRole('button',{name:'Править текст',exact:true}).click();await expect(area).toHaveValue('Первое третье слово');await area.fill('discard');await row.getByRole('button',{name:'Отмена',exact:true}).click();await expect(row.locator('.body')).toHaveText('Первое\u2800третье слово');
+});
