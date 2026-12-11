@@ -235,3 +235,17 @@ test('auditor tries all candidates, then chooses the largest fitting prefix inst
  assert.equal(measured[0],26);assert.equal(limited.candidates.length,20);assert.equal(limited.remaining,6);
  assert.deepEqual(limited.candidates.map(c=>c.id),candidates.slice(0,20).map(c=>c.id));
 });
+
+test('latest verified Anima closure is explicitly projected and never reopened by older archive state',async()=>{
+ const {evidenceProjection}=await import('../lib/evidence-core.js');
+ const older={id:'open',kind:'anima',scope:'current',slot:'obligation:ring',source:refs[0],text:'Return ring.',hidden:false,knows:[]};
+ const closed={...older,id:'closed',source:refs[1],text:'Returned ring.',historyOnly:true,lifecycle:'fulfilled'};
+ const rowMap=new Map([['one',{index:0}],['two',{index:1}],['three',{index:2}]]);
+ const p=evidenceProjection([older,closed],rowMap);
+ assert.equal(p.active.length,0);assert.deepEqual(p.closed.map(x=>x.id),['closed']);assert.equal(p.historical.length,2);
+ const reopened={...older,id:'reopened',source:{id:'three',hash:'c'}};
+ assert.equal(evidenceProjection([older,closed,reopened],rowMap).closed.length,0);
+ assert.equal(evidenceProjection([older,closed],rowMap,{staleSlots:new Set([older.slot])}).closed.length,0);
+ const hidden={...closed,hidden:true,knows:['A']};
+ const q=evidenceProjection([older,hidden],rowMap);assert.equal(q.active.length,0);assert.deepEqual(q.closed[0].knows,['A']);assert.equal(q.closed[0].hidden,true);
+});
