@@ -33,3 +33,19 @@ test('author dictionary can correct spelling without API, and conflicts are atom
  importNomina(s,'Garreth Weasley — Гаррет Уизли');assert.equal(s.entities.length,2);assert.equal(s.entities[1].ru,'Гаррет Уизли');
  const before=structuredClone(s.entities);assert.throws(()=>importNomina(s,'Other Person — Оминис Мракс'));assert.deepEqual(s.entities,before);
 });
+
+test('Nomina backfill uses an archived source only, preserves exact hints, and rejects a changed source',async()=>{
+ const {buildNominaBackfillInput}=await import('../lib/evidence-service.js');
+ const second={id:'recent',hash:'b'};
+ const memory={...emptyMemory(),mode:'chronicle',recent:1,volumes:[{id:'old',from:1,to:1,source:[ref],text:'Do not rewrite this volume'}]};
+ const n={snapshot:async()=>({id:'s',revision:1,messages:2,rowIds:['one','recent']}),memory:async()=>({memory}),async *contextRows(){yield {...row,_memoryRef:ref};yield {mes:'Recent',_memoryRef:second}}};
+ const body={story:'s',revision:1,nominaVolume:'old',from:1,to:1,context:20000,maxOutput:1000};
+ const p=await buildNominaBackfillInput(n,body);
+ assert.equal(p.kind,'nomina');assert.equal(p.volumeId,'old');assert.equal(p.noHints,false);
+ assert.deepEqual(JSON.parse(p.messages[1].content).records[0].nameHints,nominaHints(row));
+ assert.equal(memory.volumes[0].text,'Do not rewrite this volume');
+ await assert.rejects(buildNominaBackfillInput(n,{...body,to:2}));
+ await assert.rejects(buildNominaBackfillInput({...n,async *contextRows(){yield {...row,_memoryRef:{...ref,hash:'changed'}};yield {mes:'Recent',_memoryRef:second}}},body),/source changed/);
+ const empty=await buildNominaBackfillInput({...n,async *contextRows(){yield {mes:'<ru>Тихо.</ru><en>Silence.</en>',_memoryRef:ref};yield {mes:'Recent',_memoryRef:second}}},body);
+ assert.equal(empty.noHints,true);
+});

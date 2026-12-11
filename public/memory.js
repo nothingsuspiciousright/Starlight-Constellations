@@ -482,6 +482,32 @@ export function mountMemory(parent,mode){
    const graph=details(body,'✧ Memory links · '+(s.memoryLinks?.length??0));note(graph,'Reviewed relations only. They never automatically disclose secrets or close obligations. Directional links require the current timeline and source order.');if(s.facts.length>=2){const opts=s.facts.map(f=>[f.id,f.text.slice(0,80)]),from=select(graph,'Earlier / subject record',opts,opts[0][0]),to=select(graph,'Later / target record',opts,opts[1][0]),proof=select(graph,'Evidence record',opts,opts[1][0]),kind=select(graph,'Relation',['related','causes','resolves','reveals','contradicts'].map(x=>[x,x]),'related');button(graph,'Approve relation',()=>{if(confirm('Confirm relation and supporting evidence?'))action({type:'stable-link',kind:kind.value,from:from.value,to:to.value,evidence:proof.value})()});}for(const l of s.memoryLinks??[]){const d=details(graph,l.kind+' · '+l.id.slice(0,8));note(d,[l.from,l.to,l.evidence].map(id=>s.facts.find(f=>f.id===id)?.text??'(missing record)').join(' → '));button(d,'Remove relation',action({type:'stable-link-remove',id:l.id}));}
    const entities=details(body,'✧ Nomina · EN / RU · '+s.entities.length);note(entities,'Новые тома предлагают пары полных имён, найденных в оригинале и рекапе; Astral Auditor проверяет их вместе с фактами. Неоднозначные или тайные личности автоматически не добавляются.');const dictionary=field(entities,'Словарь имён · English — Русский','','textarea');dictionary.placeholder='Ominis Gaunt — Оминис Мракс';button(entities,'Добавить / исправить словарь · без API',()=>{if(dictionary.value.trim())action({type:'nomina-import',text:dictionary.value})()});for(const e of s.entities){const d=details(entities,e.en+' · '+e.ru+' · '+e.id.slice(0,8));note(d,'EN: '+e.aliases_en.join(', ')+' · RU: '+e.aliases_ru.join(', '));if(e.quote)note(d,'Evidence: '+e.quote);button(d,'Убрать сущность',()=>{if(confirm('Убрать эту сущность? Другие записи не объединяются.'))action({type:'evidence-entity-remove',id:e.id})()})}
    note(entities,'Предложенные имена находятся в кандидатах Evidence. Одинаковые имена никогда не объединяются автоматически.');
+    if(shared&&s.mode==='chronicle'&&s.volumes.length){
+     const backfill=details(entities,'✧ Nomina · старые тома');
+     note(backfill,'Извлечение только имён из исходных сообщений сохранённых томов. Том и факты не переписываются. Использует профиль Хроники; при наличии кандидатов выполняется обычный аудит. Пустые диапазоны проверяются локально.');
+     const ranges=s.volumes.filter(v=>v.source?.length&&Number.isInteger(v.from)&&Number.isInteger(v.to)).map(v=>{
+      const covered=new Set();for(const c of s.evidenceChecks??[])if(c.kind==='nomina'&&c.volumeId===v.id)for(let n=c.from;n<=c.to;n++)covered.add(n);
+      let from=v.from;while(from<=v.to&&covered.has(from))from++;
+      let to=from;while(to<v.to&&to-from<199&&!covered.has(to+1))to++;
+      return {v,from,to};
+     }).filter(p=>p.from<=p.v.to);
+     if(!ranges.length)note(backfill,'Все доступные тома уже обработаны Nomina.');
+     else{
+      const selected=select(backfill,'Том',ranges.map(p=>[p.v.id,'#'+p.v.from+'–'+p.v.to+' · осталось с #'+p.from]),ranges[0].v.id);
+      button(backfill,'✦ Восстановить имена выбранного тома',run(async()=>{
+       const p=ranges.find(p=>p.v.id===selected.value);if(!p)return;
+       const connection=chronicleConnection(shared.profile.value,story.id);if(!connection)throw Error('Выбери API-профиль Хроники');
+       if(!confirm('Проверить имена #'+p.from+'–'+p.to+'? При наличии имён потребуется отдельный API-запрос'+(auditorSetting()==='manual'?'.':' и аудит.')+' Том не изменится.'))return;
+       const expected={...story};setStream(new AbortController());status.textContent='✧ Nomina · восстановление имён…';
+       try{
+        const v=await evidenceRequest({story:expected.id,revision:expected.revision,kind:'nomina',nominaVolume:p.v.id,from:p.from,to:p.to,context:Number(shared.context.value),maxOutput:Number(shared.maxOutput.value),connection});
+        if(!same()||currentStory()?.revision!==expected.revision)return;
+        story=await adoptMemoryRevision(expected,v.revision);if(same()){await load();status.textContent='✧ Nomina · #'+v.range.from+'–'+v.range.to+(v.noHints?' · нет пар, API не использован':v.auditStatus==='deferred'?' · аудит отложен: '+v.auditError:v.auditStatus==='partial'?' · остались кандидаты для аудита':v.auditStatus==='completed'?' · аудит завершён':' · извлечение завершено')}
+       }finally{setStream(null)}
+      }));
+      stopButton(backfill,'Остановить Nomina');
+     }
+    }
   }
   const diagnostics=details(body,'Техническая диагностика');note(diagnostics,'Ревизия истории: '+data.revision);
   button(body,'Экспорт памяти JSON',()=>download(data));
