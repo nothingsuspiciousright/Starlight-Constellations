@@ -77,7 +77,7 @@ export function renderManuscript(article,row,mode,folds,config){
  for(const [i,p] of parts.entries()){
   if(p.kind==='prose'){attach();renderPart(prose,p.text,i,drop,native.dialogue&&['assistant','user'].includes(row.role));continue}
   if(p.kind==='transition'&&!native.transition){attach();prose.append(el('p','native-plain','['+p.text+']'));continue}
-  if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),at=p.text.indexOf(' · ');if(at>=0){label.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else label.textContent=p.text;divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
+  if(p.kind==='transition'){attach();const divider=el('div','scene-transition'),label=el('span','scene-transition-label'),copy=el('span','scene-transition-copy'),at=p.text.indexOf(' · ');if(at>=0){copy.append(el('span','scene-transition-type',p.text.slice(0,at)),document.createTextNode(' · '+p.text.slice(at+3)))}else copy.textContent=p.text;label.append(copy);divider.append(label);divider.classList.toggle('scene-end',/\bEND$/i.test(p.text));prose.append(divider);continue}
   // An imported document already owns its title, frame and fold. Do not
   // print the transport marker or add a redundant native paper wrapper.
   if(p.kind==='paper'&&isSolaDocumentMarkup(p.text)){attach();renderPart(prose,p.text,i);continue}

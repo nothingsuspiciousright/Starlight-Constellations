@@ -250,3 +250,22 @@ test('user bracketed stage directions share silver transition layout without cha
  await page.locator('#mode').evaluate(e=>{e.value='raw';e.dispatchEvent(new Event('change'))});
  await expect.poll(()=>first.locator('.body').textContent()).toBe(user);
 });
+
+
+test('transition stars flank wrapped text without an orphan line at mobile widths',async({page})=>{
+ await page.setViewportSize({width:320,height:740});await page.goto('/');
+ const user='[Тем временем разговоры в Слизерине — продолжение разговора в подземельях Хогвартса]';
+ const model='[MEANWHILE - Коридор подземелий у гостиной Слизерина]';
+ await page.locator('#file').setInputFiles({name:'transition-stars.jsonl',mimeType:'application/json',buffer:Buffer.from([{mes:user,is_user:true},{mes:model}].map(x=>JSON.stringify(x)).join('\n'))});
+ for(const width of [320,390,480]){
+  await page.setViewportSize({width,height:740});
+  for(const mode of ['story','book']){
+   await page.locator('#mode').evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('change'))},mode);
+   const labels=page.locator('.scene-transition-label');await expect(labels).toHaveCount(2);
+   for(const label of await labels.all()){
+    const result=await label.evaluate(el=>{const copy=el.querySelector('.scene-transition-copy'),style=getComputedStyle(el),before=getComputedStyle(el,'::before'),after=getComputedStyle(el,'::after'),l=el.getBoundingClientRect(),c=copy.getBoundingClientRect();return {display:style.display,first:before.gridColumnStart,last:after.gridColumnStart,firstRow:before.gridRowStart,lastRow:after.gridRowStart,copyRow:getComputedStyle(copy).gridRowStart,left:c.left-l.left,right:l.right-c.right,overflow:el.scrollWidth-el.clientWidth}});
+    expect(result.display).toBe('inline-grid');expect(result.first).toBe('1');expect(result.last).toBe('3');expect(result.firstRow).toBe('1');expect(result.lastRow).toBe('1');expect(result.copyRow).toBe('1');expect(result.left).toBeGreaterThan(0);expect(result.right).toBeGreaterThan(0);expect(result.overflow).toBeLessThanOrEqual(1);
+   }
+  }
+ }
+});

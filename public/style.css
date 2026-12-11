@@ -234,7 +234,13 @@ body[data-reading="book"] .post-meta,body[data-reading="book"] .post-actions{dis
 .body .scene-transition::before{background:linear-gradient(to right,transparent,#ffffff61);margin-right:7px}
 .body .scene-transition::after{background:linear-gradient(to left,transparent,#ffffff61);margin-left:7px}
 .scene-transition-label{min-width:0;max-width:85%;overflow-wrap:anywhere;font-family:Georgia,"Times New Roman",serif;font-size:.96em;font-style:italic;line-height:1.25;text-align:center;color:var(--ink);letter-spacing:.04em;text-shadow:0 0 8px #fff3}
-.scene-transition-label::before{content:"✧ ";opacity:.65}.scene-transition-label::after{content:" ✧";opacity:.65}
+/* Ornaments have their own columns: neither can become an orphan line. */
+.scene-transition-label{display:inline-grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:.3em}
+.scene-transition-copy{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+.scene-transition-label::before,.scene-transition-label::after{content:"✧";opacity:.65;white-space:nowrap;line-height:1;align-self:center}
+.scene-transition-label::before{grid-column:1;grid-row:1}
+.scene-transition-copy{grid-column:2;grid-row:1}
+.scene-transition-label::after{grid-column:3;grid-row:1}
 .scene-transition-type{font-style:normal;font-size:.93em;text-transform:uppercase;letter-spacing:.1em;opacity:.65}
 .body .scene-transition.scene-end{margin:10px 0 16px;opacity:.45}
 #generation-stop.orbit-busy{border:0;background:transparent;padding:3px;color:var(--accent);display:grid;place-items:center}
