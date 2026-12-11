@@ -113,3 +113,10 @@ test('Anima continuity supplies latest verified prior slot and never revives a r
  const hints=(facts,from)=>priorAnimaHints(priorAnimaCandidates({facts},from,ids),rows,ids,from);
  assert.deepEqual(hints([a,b],2),[{slot:b.slot,text:b.text,message:2,historyOnly:true}]);assert.deepEqual(hints([a,b,c],3),[{slot:c.slot,text:c.text,message:3,hidden:true,knows:[],permissions:'Narrator-only except explicitly confirmed names; never infer disclosure'}]);assert.deepEqual(hints([a,{...b,quote:'absent'}],2),[]);assert.deepEqual(hints([a,b],1),[{slot:a.slot,text:a.text,message:1}]);
 });
+
+test('auditor honors streaming preference independently of browser progress',async()=>{
+ const {auditConnection}=await import('../lib/evidence-service.js');
+ const c={endpoint:'https://example.test/v1',key:'fixture',model:'gpt-5'};
+ assert.equal(auditConnection({...c,stream:false}).stream,false);
+ assert.equal(auditConnection({...c,stream:true}).stream,true);
+});

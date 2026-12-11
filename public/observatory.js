@@ -95,17 +95,18 @@ function tokenizerAudit(host,t,last){
 function completionDiagnostic(row){
  const p=row.shape?.parameters??{};
  const limits={};for(const k of ['max_tokens','max_completion_tokens','maxOutputTokens'])if(typeof p[k]==='number')limits[k]=p[k];
- return {model:row.model,protocol:row.protocol,mode:row.mode,startedAt:row.startedAt,status:row.status,finish:row.finish??null,explicitFinish:row.integrity?.transport?.explicitFinish??null,endSignal:row.integrity?.transport?.endSignal??null,stopFields:row.shape?.stopFields??null,legacyStopCount:p.stopSequenceCount??null,outputLimits:limits,reasoningEffort:p.reasoning_effort??p.thinkingLevel??null,promptTokens:row.usage?.prompt_tokens??null,completionTokens:row.usage?.completion_tokens??null,reasoningTokens:row.usage?.reasoning_tokens??null};
+ return {model:row.model,protocol:row.protocol,mode:row.mode,startedAt:row.startedAt,status:row.status,finish:row.finish??null,explicitFinish:row.integrity?.transport?.explicitFinish??null,endSignal:row.integrity?.transport?.endSignal??null,stopFields:row.shape?.stopFields??null,legacyStopCount:p.stopSequenceCount??null,outputLimits:limits,reasoningEffort:p.reasoning_effort??p.thinkingLevel??null,promptTokens:row.usage?.prompt_tokens??null,completionTokens:row.usage?.completion_tokens??null,reasoningTokens:row.usage?.reasoning_tokens??null,providerOutcome:row.providerOutcome??null,providerDiagnostic:row.providerDiagnostic??null};
 }
 function stopDescription(d){
  if(d.stopFields===null)return d.legacyStopCount===null?'Не записано (старый журнал)':'Gemini · '+d.legacyStopCount+' (старый журнал)';
  const entries=Object.entries(d.stopFields);if(!entries.length)return 'Не переданы';
  return entries.map(([k,v])=>k+' · '+({present:'заданы',empty:'пусто',null:'null',invalid:'некорректный тип'}[v.state]??'неизвестно')+(v.count==null?'':' ('+v.count+')')).join(' · ');
 }
-function completionCard(host,row){
- const card=el('section','panel-card obs-completion');card.append(el('h3','','✧ Generation Finish'));
+function completionCard(host,row,title='✧ Generation Finish'){
+ const card=el('section','panel-card obs-completion');card.append(el('h3','',title));
  const d=completionDiagnostic(row);
  line(card,'Модель / протокол',d.model+' / '+d.protocol);line(card,'Запрос',new Date(d.startedAt).toLocaleString()+' · '+d.mode);line(card,'Finish Reason',d.finish??'Не записано');line(card,'Stop Sequences',stopDescription(d));line(card,'Max Output (HTTP)',Object.entries(d.outputLimits).map(([k,v])=>k+': '+fmt(v)).join(' · ')||'Не записано');line(card,'Completion Tokens',fmt(d.completionTokens));line(card,'Reasoning Tokens',fmt(d.reasoningTokens));line(card,'Reasoning Effort',d.reasoningEffort??'Не записано');line(card,'Явный finish_reason',d.explicitFinish==null?'Не записано':d.explicitFinish?'Да':'Нет');line(card,'Конец потока',d.endSignal??'Не записано');
+ if(d.providerDiagnostic){const p=d.providerDiagnostic;line(card,'Результат','Пустой основной ответ');line(card,'Символы основного текста',fmt(p.textChars));line(card,'Символы reasoning',fmt(p.reasoningChars));line(card,'Символы альтернативных text',fmt(p.alternateTextChars));line(card,'Нестроковые content',fmt(p.nonStringContent));line(card,'Байты ответа',fmt(p.receivedBytes));}
  const note=el('p','panel-note','Фактический запрос · только технические поля. Stop Sequences: без самих строк. stop не доказывает причину остановки у провайдера.');const status=el('p','panel-note');status.setAttribute('role','status');const bar=el('div','obs-bar');bar.append(button('Копировать диагностику',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(d,null,2));status.textContent='Скопировано'}catch{status.textContent='Не удалось скопировать; используй экспорт'}}),button('JSON ↓',()=>download(d)));card.append(note,bar,status);host.append(card);
 }
 function rowCard(row,host){
@@ -176,6 +177,7 @@ export function mountObservatory(parent,story){
  const finish=panelPaint(body);status.textContent='Последние '+data.retained+' записей · максимум 500 на сервере';body.replaceChildren();
  const latest=data.latest;
  const latestNarrative=data.rows.find(r=>['send','reply','regenerate','continue','opening'].includes(r.mode));if(latestNarrative)completionCard(body,latestNarrative);
+ const latestAudit=data.rows.find(r=>r.mode==='memory-auditor');if(latestAudit)completionCard(body,latestAudit,'✧ Astral Auditor · последний запрос');
  if(!all&&local&&current?.id===story?.id){budgetCard(body,local.budget,local.savings,'Текущий локальный снимок');tokenizerAudit(body,local.tokenization,data.rows.find(r=>['send','regenerate','continue','opening'].includes(r.mode)))}
  budgetCard(body,latest?.budget,latest?.savings,'Последний отправленный запрос');
  if(latest){const card=el('section','panel-card');card.append(el('h3','','✧ Cache · '+latest.cache));line(card,'Модель',latest.model);line(card,'Кешированные токены',fmt(latest.usage?.cached_tokens));line(card,latest.protocol==='anthropic'?'Некешированный вход от провайдера':'Вход от провайдера',fmt(latest.usage?.prompt_tokens));line(card,'Всего от провайдера',fmt(latest.usage?.total_tokens));card.append(el('p','panel-note','Отсутствующее usage не означает ноль. Нет автоматического прогрева, повторов или платного explicit cache.'));body.append(card)}

@@ -107,3 +107,10 @@ for(const protocol of ['gemini','anthropic']){
   assert.equal(calls,1);
  });
 }
+
+test('empty response diagnostics retain counts without exposing reasoning or alternate text',async()=>{
+ const m=mock({choices:[{message:{content:'',reasoning_content:'private thought',text:'private alternate'},finish_reason:'length'}],usage:{completion_tokens:16,completion_tokens_details:{reasoning_tokens:16}}});
+ await assert.rejects(requestCompletion({...base,protocol:'openai',saveReasoning:false},messages,16384,new AbortController().signal,()=>{},m.fetcher),err=>{
+  assert.equal(err.providerOutcome,'empty_response');assert.equal(err.providerDiagnostic.finish,'length');assert.equal(err.providerDiagnostic.reasoningChars,15);assert.equal(err.providerDiagnostic.alternateTextChars,17);assert(!JSON.stringify(err.providerDiagnostic).includes('private'));return true;
+ });assert.equal(m.wire.length,1);
+});
