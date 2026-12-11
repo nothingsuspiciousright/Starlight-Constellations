@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {composeLivingFacts,balanceLivingMemory} from '../lib/eternal-memory.js';
+import {composeLivingFacts,balanceLivingMemory,livingFoundation} from '../lib/eternal-memory.js';
 import {emptyMemory,projectMemory} from '../lib/memory-core.js';
 
 test('living composer preserves protected records, swaps relevant history, and leaves storage unchanged',()=>{
@@ -67,4 +67,37 @@ test('continuity ranks previous topics below current ones and expires with its s
  assert(!continuityRank('crimson letter',volumes,[],null,[]).some(x=>x.volume==='old'));
  const weaker=continuityRank('crimson letter',volumes,[],null,[{...oldCue,age:3,weight:.23}]);
  assert(weaker.find(x=>x.volume==='old').score<ranked.find(x=>x.volume==='old').score);
+});
+
+test('foundation stays bounded and independent of scene, and public overflow remains eligible for contextual recall',()=>{
+ const measure=s=>s.length, rows=Array.from({length:75},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
+ const fact=(i,text,extra={})=>({id:'f'+i,kind:'genesis',category:'world',scope:'current',text,quote:'Source '+i,source:rows[i]._memoryRef,message:i+1,hidden:false,knows:[],...extra});
+ const facts=Array.from({length:65},(_,i)=>fact(i,'Historical law '+i+' '+('ordinary charter '.repeat(22))));
+ facts[64]=fact(64,'Crimson sapphire lighthouse '+('harbor '.repeat(45)));
+ facts.push(fact(65,'Restricted secret remains exact',{hidden:true,knows:['Raven'],category:'secret'}),fact(66,'The letter remains unopened',{kind:'anima',category:'object',slot:'object:letter'}));
+ const s={...emptyMemory(),mode:'chronicle',recent:1,budget:20000,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts};
+ const before=structuredClone(s),options={adaptiveMandatoryBudget:true};
+ const a=projectMemory(s,rows,'','crimson sapphire lighthouse',null,measure,null,options);
+ const b=projectMemory(s,rows,'','unrelated garden',null,measure,null,options);
+ for(const p of [a,b]){
+  const d=p.evidence.foundation;
+  assert.equal(d.budget,3000);assert(d.tokens<=3000);assert(d.deferred>0);
+  assert(!d.selectedIds.includes('f64'));assert(p.tokens<=20000);
+  const txt=p.blocks.map(x=>x.content).join('\n');
+  assert.match(txt,/HIDDEN · KNOWS: Raven/);assert.match(txt,/The letter remains unopened/);
+ }
+ assert.deepEqual(a.evidence.foundation.selectedIds,b.evidence.foundation.selectedIds);
+ assert(a.evidence.composer.selectedIds.includes('f64'));
+ assert.deepEqual(s,before);
+});
+test('foundation can evolve with independently supported records without mutating the ledger',()=>{
+ const mk=(id,index,support=[])=>({id,index,line:id+' '+('x'.repeat(140)),f:{kind:'genesis',scope:'current',category:'world',text:id,support}});
+ const records=[mk('old',0),mk('new',1)];
+ const measure=s=>s.length;
+ const a=livingFoundation(records,measure,2000);
+ assert.deepEqual([...a.ids],['old']);
+ const b=livingFoundation([records[0],mk('new',1,[{source:{id:'support'}}])],measure,2000);
+ assert.deepEqual([...b.ids],['new']);
+ assert.equal(b.diagnostics.deferred,1);
+ assert.equal(livingFoundation([{...records[0],linked:true}],measure,20000).ids.size,0);
 });
