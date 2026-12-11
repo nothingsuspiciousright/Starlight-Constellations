@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {composeLivingFacts} from '../lib/eternal-memory.js';
+import {composeLivingFacts,balanceLivingMemory} from '../lib/eternal-memory.js';
 import {emptyMemory,projectMemory} from '../lib/memory-core.js';
 
 test('living composer preserves protected records, swaps relevant history, and leaves storage unchanged',()=>{
@@ -43,4 +43,16 @@ test('living chronicle cools only numbered historical events, recalls by scene a
  assert.deepEqual(s,snapshot);
  assert.equal(livingVolumeProjection({...old,text:'# Narrative Chronicle\n- one [1]\n- two [2]\ncontinuation\n- three [3]'},0,5),null);
  assert.equal(livingVolumeProjection({...old,text:'# Narrative Chronicle\n- one [1]\n- two [99]\n- three [3]'},0,5),null);
+});
+
+test('living balance ranks facts and recalls together and lends unused recall space back to facts',()=>{
+ const render=(base,selected)=>[...base,...selected.map(r=>r.line)].join(''),measure=s=>s.length;
+ const facts=[{id:'f',line:'123456',score:3,index:1},{id:'g',line:'abcd',score:2,index:2}];
+ const recall={id:'r',cost:5,score:9};
+ const p=balanceLivingMemory({protectedLines:['core'],optionalRecords:facts,recalls:[recall],render,measure,target:13,fixed:0,recallBudget:9,maxRecall:2});
+ assert.deepEqual(p.recallIds,['r']);assert.deepEqual(p.diagnostics.selectedIds,['g']);assert.equal(p.diagnostics.remaining,0);
+ const q=balanceLivingMemory({protectedLines:['core'],optionalRecords:facts,recalls:[],render,measure,target:14,fixed:0,recallBudget:9,maxRecall:2});
+ assert.deepEqual(q.diagnostics.selectedIds,['f','g']);assert.equal(q.diagnostics.recallReserve,0);
+ const tiny=balanceLivingMemory({protectedLines:['core'],optionalRecords:facts,recalls:[recall],render,measure,target:3,fixed:2,recallBudget:9,maxRecall:2});
+ assert.equal(tiny.content,'core');assert.equal(tiny.diagnostics.protectedOverflow,3);assert.deepEqual(tiny.recallIds,[]);
 });
