@@ -220,3 +220,18 @@ test('Evidence Rescue consolidates only exact already reviewed public duplicates
  assert.equal(s.evidenceReport.results[0].duplicateOf,c.id);
  assert.equal(planExactRescue(s).length,0);
 });
+
+test('auditor tries all candidates, then chooses the largest fitting prefix instead of halving',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const raw='A blue lantern was found.';
+ const row={mes:raw,_memoryRef:{id:'one',hash:'a'}};
+ const candidates=Array.from({length:26},(_,i)=>({...candidate(1,raw,'Lantern observation '+i),id:'c'+i,origin:'model',source:row._memoryRef,knows:[]}));
+ const record={revision:1,messages:1,memory:{candidates,facts:[],entities:[]}},n={async *contextRows(){yield row}};
+ const count=messages=>JSON.parse(messages.find(m=>m.role==='user').content).candidates.length;
+ const full=await buildAuditInput(n,{story:'s',context:10000,maxOutput:1000},{method:'fixture',measure:async messages=>count(messages)*100},record);
+ assert.equal(full.candidates.length,26);assert.equal(full.remaining,0);
+ const measured=[];
+ const limited=await buildAuditInput(n,{story:'s',context:10000,maxOutput:1000},{method:'fixture',measure:async messages=>{const size=count(messages);measured.push(size);return size>20?100000:1000}},record);
+ assert.equal(measured[0],26);assert.equal(limited.candidates.length,20);assert.equal(limited.remaining,6);
+ assert.deepEqual(limited.candidates.map(c=>c.id),candidates.slice(0,20).map(c=>c.id));
+});
