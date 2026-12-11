@@ -133,3 +133,16 @@ test('living layers share a bounded projection as repeated history grows, while 
  assert.match(content,/HIDDEN · KNOWS: Raven/);assert.match(content,/The sealed letter remains unopened/);
  assert(p.evidence.composer.deferred>0);assert.deepEqual(s,before);
 });
+
+test('Metabolism is charged inside the same living memory budget and never edits the journal',()=>{
+ const ops=Array.from({length:12},(_,i)=>({op:'ADD',id:'item_'+i,kind:'item',text:'The item '+i+' is retained.',scope:'UNSPECIFIED',known:[]}));
+ const rows=[{mes:'<ru>Items are kept.</ru><!--SC_WORLD_DELTA '+JSON.stringify(ops)+'-->\n<en>Items are kept.</en>',_memoryRef:{id:'r0',hash:'h0'}}];
+ const s={...emptyMemory(),mode:'chronicle',budget:20000,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0}};
+ const snapshot=structuredClone({s,rows}),p=projectMemory(s,rows,'','items',null,t=>t.length,null,{adaptiveMandatoryBudget:true});
+ assert.equal(p.worldPulse.metabolism.format,'columnar');
+ assert.equal(p.worldPulse.metabolism.activeRetained,12);
+ assert(p.worldPulse.metabolism.saved>0);
+ assert.equal(p.budgetAllocation.balance.worldPulse,p.blocks.find(b=>b.source==='memory:world-pulse').content.length);
+ assert.equal(p.evidence.homeostasis.worldPulse.saved,p.worldPulse.metabolism.saved);
+ assert.deepEqual({s,rows},snapshot);
+});
