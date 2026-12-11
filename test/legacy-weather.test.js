@@ -20,3 +20,13 @@ test('legacy weather uses bounded, scene-sized particle budgets',async()=>{
   }
  }finally{for(const [key,value] of Object.entries(prev)){if(value===undefined)delete globalThis[key];else globalThis[key]=value}}
 });
+
+test('classic silver rain mounts the original two SVG layers, not vertical ST particles',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const [css,style,js]=await Promise.all(['original-weather.css','style.css','original-weather.js'].map(p=>readFile(new URL('../public/'+p,import.meta.url),'utf8')));
+ const originals=style.split('\n').filter(l=>l.startsWith('.scene-header.header-weather-rain[data-weather-active="true"]::'));
+ assert.equal(originals.length,2);
+ for(const rule of originals)assert(css.includes(rule.replace('.scene-header.header-weather-rain[data-weather-active="true"]','.legacy-rain-layer')));
+ assert.match(js,/if\(k==='rain'\)\{sub\.classList\.add\('legacy-rain-layer'\);continue\}/);
+ assert.match(css,/legacy-rain-layer::after\{animation-play-state:paused!important\}/);
+});
