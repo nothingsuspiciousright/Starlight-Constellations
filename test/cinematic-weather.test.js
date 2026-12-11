@@ -17,3 +17,24 @@ test('all cinematic effects render bounded frames with finite coordinates',()=>{
  assert.ok(calls>1000);
  assert.equal(createCinematicWeather({},'unknown',320,100,{factory}),null);
 });
+
+test('surf uses neutral white pigment and bounded continuous strokes through a full tidal cycle',()=>{
+ let strokes=0;const pigments=[];
+ function factory(){
+  const ctx=new Proxy({},{
+   get(o,p){if(p in o)return o[p];return (...args)=>{
+    for(const a of args)if(typeof a==='number')assert.ok(Number.isFinite(a));
+    if(p==='stroke')strokes++;
+    if(String(p).includes('Gradient'))return {addColorStop(offset,color){assert.ok(Number.isFinite(offset));pigments.push(color)}};
+   }},
+   set(o,p,v){if((p==='fillStyle'||p==='strokeStyle')&&typeof v==='string')pigments.push(v);o[p]=v;return true}
+  });return {style:{},getContext:()=>ctx};
+ }
+ const draw=createCinematicWeather({append(){}},'surf',360,140,{factory,random:()=>.42,dpr:2});
+ for(let i=0;i<=90;i++)draw(i*100);
+ assert.ok(strokes>90&&strokes<100000);
+ assert.ok(pigments.some(c=>c.startsWith('rgba(255,255,255,')));
+ // Sprite construction also records the shared colored sprites. Frame pigment
+ // after their gradient stops is exclusively neutral.
+ for(const c of pigments.slice(12))assert.match(c,/^rgba\(255,255,255,/);
+});

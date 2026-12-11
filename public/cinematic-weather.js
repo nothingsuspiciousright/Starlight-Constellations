@@ -3,7 +3,7 @@
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t;
 const wrap=(x,n)=>((x%n)+n)%n;
 export const cinematicKinds=Object.freeze(['moonveil','aurora','tempest','rainveil','sylph','abyss','surf','dust','vesper','arcana','ashen','rosarium','sirocco','stars']);
-const budgets={moonveil:22,aurora:3,tempest:44,rainveil:16,sylph:11,abyss:14,surf:34,dust:34,vesper:14,arcana:19,ashen:24,rosarium:12,sirocco:29,stars:38};
+const budgets={moonveil:22,aurora:3,tempest:44,rainveil:16,sylph:11,abyss:14,surf:48,dust:34,vesper:14,arcana:19,ashen:24,rosarium:12,sirocco:29,stars:38};
 const rgba=(rgb,a)=>'rgba('+rgb+','+clamp(a,0,1)+')';
 function rng(seed){let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296}}
 function sprite(factory,rgb){const c=factory();c.width=c.height=64;const g=c.getContext('2d');if(!g)return null;const p=g.createRadialGradient(32,32,0,32,32,32);p.addColorStop(0,rgba(rgb,1));p.addColorStop(.12,rgba(rgb,.85));p.addColorStop(.35,rgba(rgb,.26));p.addColorStop(1,rgba(rgb,0));g.fillStyle=p;g.fillRect(0,0,64,64);return c}
@@ -35,35 +35,69 @@ export function createCinematicWeather(layer,kind,width,height,{factory=()=>docu
  function glass(t){for(const p of ps){const r=1.5+p.z*3.3,travel=H+40;const progress=wrap(p.y*travel+t*(3+13*p.z)*p.speed+Math.sin(t*.7+p.phase)*3,travel)-20,x=p.x*W+Math.sin(progress*.038+p.phase)*1.7;const len=8+p.z*30;const g=ctx.createLinearGradient(x,progress-len,x,progress);g.addColorStop(0,'transparent');g.addColorStop(1,rgba('195,221,245',.19*p.z));ctx.strokeStyle=g;ctx.lineWidth=.5+p.z*.55;ctx.beginPath();ctx.moveTo(x,progress-len);ctx.quadraticCurveTo(x-1,progress-len*.4,x,progress);ctx.stroke();ellipse(ctx,x,progress,r,r*1.42,rgba('92,126,159',.25));ellipse(ctx,x-.4,progress-.8,r*.73,r*1.13,rgba('207,229,248',.12));ellipse(ctx,x-r*.3,progress-r*.48,r*.35,r*.22,rgba('235,246,255',.59*p.z));ctx.strokeStyle=rgba('181,212,240',.34);ctx.lineWidth=.55;ctx.beginPath();ctx.ellipse(x,progress,r,r*1.42,0,.1,2.45);ctx.stroke()}}
  function wind(t){for(const p of ps){const x=wrap(p.x*(W+30)+t*(6+10*p.z),W+30)-15,y=wrap(p.y*H+Math.sin(t*.55+p.phase)*H*.12,H+16)-8,r=2+p.z*4;ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*.7+p.phase)*.9+p.spin);ctx.strokeStyle=rgba('249,240,216',.22+.28*p.z);ctx.lineWidth=.55;for(let j=0;j<8;j++){const a=Math.PI*(.05+j*.115);path(ctx,[[0,1],[Math.cos(a)*r,-Math.sin(a)*r]]);ctx.stroke()}path(ctx,[[0,1],[-.7,r*1.4]]);ctx.stroke();ellipse(ctx,-.7,r*1.4,.65,1.1,rgba('224,194,147',.45));ctx.restore()}}
  function water(t){glow(ctx,W*.5,0,H*1.7,'61,169,216',.15);for(let b=0;b<5;b++){ctx.beginPath();for(let i=0;i<=30;i++){const u=i/30,x=u*W,y=H*(.05+b*.2)+Math.sin(u*TAU*1.8+t*.35+b)*H*.085+Math.sin(u*TAU*3.1-t*.2)*H*.04;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)}ctx.lineWidth=5;ctx.strokeStyle=rgba('98,202,231',.037);ctx.stroke();ctx.lineWidth=.7;ctx.strokeStyle=rgba('161,233,249',.13);ctx.stroke()}for(const p of ps){const [x,y]=floating(p,t,10,4+6*p.z),r=.7+p.z*2.4;ctx.strokeStyle=rgba('198,240,255',.17+.24*p.z);ctx.lineWidth=.65;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.stroke();ellipse(ctx,x-r*.35,y-r*.4,.45,.45,rgba('235,250,255',.48))}}
- // Top-down shore wash: the leading edge advances and retreats, with
- // nested foam ribbons and broken, drifting lace behind the crest.
+ // Overhead white wash. Stable irregular foam cells move with the water;
+ // no tinted fill, pixel readback, extra canvas or per-effect timer.
  function surf(t){
-  const cycle=t*TAU/8.6+.65,reach=.70-.29*Math.sin(cycle),amp=Math.min(H*.085,12);
-  const drift=t*.24;
-  const edge=u=>H*reach+amp*(.72*Math.sin(u*TAU*1.45+drift)+.30*Math.sin(u*TAU*3.7-drift*.8)+.14*Math.sin(u*TAU*8.1+drift*1.3))+(u-.5)*H*.12;
-  const segments=Math.min(64,Math.max(24,Math.ceil(W/12)));
-  function ribbon(offset,width,alpha,fill){
-   ctx.beginPath();for(let i=0;i<=segments;i++){const u=i/segments,y=edge(u)+offset+width*.16*Math.sin(u*TAU*5.1+drift);if(i)ctx.lineTo(u*W,y);else ctx.moveTo(0,y)}
+  const phase=t*TAU/8.6+.65;
+  const surge=.5+.5*Math.sin(phase),retreat=.5-.5*Math.cos(phase);
+  const reach=.93-.53*surge,amp=Math.min(H*.075,12),drift=t*.20;
+  const edge=u=>H*reach+amp*(.72*Math.sin(u*TAU*1.45+drift)+.30*Math.sin(u*TAU*3.7-drift*.8)+.16*Math.sin(u*TAU*8.1+drift*1.3)+.08*Math.sin(u*TAU*14.7-drift))+(u-.5)*H*.10;
+  const segments=Math.min(112,Math.max(40,Math.ceil(W/7)));
+  const band=Math.max(1.5,Math.min(34,H*.24));
+  const white=a=>rgba('255,255,255',a);
+  function ribbon(offset,width,alpha,fill,broken=false){
+   ctx.beginPath();
+   for(let i=0;i<=segments;i++){
+    const u=i/segments,y=edge(u)+offset+width*.22*Math.sin(u*TAU*5.1+drift)+offset*.13*Math.sin(u*TAU*9.2-drift);
+    if(!i||(broken&&Math.sin(u*TAU*6.1+drift)+.35*Math.sin(u*TAU*17.2-drift)<-.25))ctx.moveTo(u*W,y);else ctx.lineTo(u*W,y);
+   }
    if(fill){ctx.lineTo(W,H+1);ctx.lineTo(0,H+1);ctx.closePath();ctx.fillStyle=fill;ctx.fill();return}
-   ctx.strokeStyle=rgba('242,251,250',alpha);ctx.lineWidth=width;ctx.lineJoin='round';ctx.stroke();
+   ctx.strokeStyle=white(alpha);ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
   }
-  const water=ctx.createLinearGradient(0,Math.max(0,H*(reach-.18)),0,Math.max(1,H));
-  water.addColorStop(0,'transparent');water.addColorStop(.3,rgba('120,170,172',.08));water.addColorStop(1,rgba('62,130,145',.22));
-  ribbon(0,0,0,water);
-  ribbon(1.8,Math.max(.9,H*.045),.075);
-  ribbon(0,Math.max(.7,Math.min(1.7,H*.012)),.48);
-  ribbon(H*.075,Math.max(.45,H*.013),.16);
+  const veil=ctx.createLinearGradient(0,Math.max(0,H*(reach-.10)),0,Math.max(1,H));
+  veil.addColorStop(0,white(0));veil.addColorStop(.3,white(.025));veil.addColorStop(1,white(.045));
+  ribbon(0,0,0,veil);
+  ribbon(band*.08,Math.max(.9,band*.27),.04);
+  ribbon(band*.035,Math.max(.75,Math.min(2.1,H*.014)),.30+.12*surge);
+  ribbon(band*.16,Math.max(.5,band*.065),.16+.07*surge,null,true);
+  ribbon(band*.49,Math.max(.35,band*.038),.13,null,true);
+  ribbon(band*.88,Math.max(.3,band*.027),.075,null,true);
+  // Foam lattice: jittered nodes remain coherent while stretching on retreat.
+  // A bounded mesh rather than isolated dots gives a lace-like, cellular edge.
+  const cols=Math.min(72,Math.max(12,Math.ceil(W/10))),rows=4;
+  const noise=(i,j,k)=>{const n=Math.sin(i*127.1+j*311.7+k*74.7)*43758.5453;return n-Math.floor(n)};
+  const mesh=[];
+  for(let j=0;j<=rows;j++){
+   const line=[];
+   for(let i=0;i<=cols;i++){
+    const u=clamp((i+(noise(i,j,1)-.5)*.72)/cols,0,1);
+    const depth=band*(.06+j*.24+(noise(i,j,2)-.5)*.17)*(1+.26*retreat);
+    const x=u*W+Math.sin(t*.48+u*TAU*2+j*.8)*Math.min(2.5,W*.006);
+    const y=edge(u)+depth+Math.sin(t*.7+u*TAU*3+j)*band*.035;
+    line.push([x,y]);
+   }
+   mesh.push(line);
+  }
+  function strand(p,q,i,j,k){
+   if(noise(i,j,k)<.23+j*.075)return;
+   const a=(.075+.16*noise(i,j,k+3))*(1-j*.15)*(.72+.28*surge);
+   ctx.strokeStyle=white(a);ctx.lineWidth=.38+.43*noise(i,j,k+5);
+   ctx.beginPath();ctx.moveTo(...p);
+   ctx.quadraticCurveTo((p[0]+q[0])*.5+(noise(i,j,k+7)-.5)*2,(p[1]+q[1])*.5+Math.sin(t*.6+i*.7+j)*band*.065,...q);ctx.stroke();
+  }
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+   const p=mesh[j][i];
+   strand(p,mesh[j][i+1],i,j,4);
+   strand(p,mesh[j+1][i+(j%2)],i,j,8);
+   if((i+j)%3===0)strand(p,mesh[j+1][i+1],i,j,12);
+  }
   for(const p of ps){
-   const u=wrap(p.x+Math.sin(t*.35+p.phase)*.018,1),x=u*W;
-   const depth=(.012+p.y*p.y*.24)*H,y=edge(u)+depth;
-   const fade=.35+.65*Math.sin(cycle+p.phase)**2,alpha=(.13+.29*p.z)*fade*(1-p.y*.72);
-   const len=Math.min(18,2+p.z*W*.035),rise=Math.min(6,H*.04)*(p.z+.2);
-   ctx.beginPath();ctx.moveTo(x-len*.55,y+rise);
-   ctx.quadraticCurveTo(x-len*.15,y-rise,x+len*.16,y);
-   ctx.quadraticCurveTo(x+len*.35,y+rise*.9,x+len*.65,y-rise*.4);
-   ctx.strokeStyle=rgba('239,251,250',alpha);ctx.lineWidth=.45+p.z*.65;ctx.stroke();
-   if(p.variant<2){ctx.beginPath();ctx.moveTo(x+len*.16,y);ctx.quadraticCurveTo(x+len*.4,y-rise*1.2,x+len*.3,y-rise*2);ctx.stroke()}
-   if(p.variant===0)ellipse(ctx,x,y+rise,.35+p.z*.65,.3+p.z*.4,rgba('250,255,255',alpha*.85));
+   const u=wrap(p.x+Math.sin(t*.35+p.phase)*.012,1),x=u*W;
+   const y=edge(u)+band*(.03+p.y*p.y*1.24)*(1+.25*retreat);
+   const a=(.09+.22*p.z)*(.4+.6*Math.sin(phase+p.phase)**2)*(1-p.y*.68);
+   const r=.3+p.z*Math.min(1.15,band*.075);
+   ellipse(ctx,x,y,r,r*.62,white(a));
+   if(p.variant===0&&p.z>.65)ellipse(ctx,x+r*1.9,y+r*.8,r*.38,r*.38,white(a*.8));
   }
  }
  function candle(t){for(let i=0;i<3;i++){const x=W*(.08+i*.42),y=H*(1.02+i%2*.12),f=.8+.11*Math.sin(t*3.1+i*2)+.055*Math.sin(t*7.7+i);glow(ctx,x,y,Math.max(W*.36,H*.95),'255,145,68',.14*f);glow(ctx,x,y,H*.57,'255,210,135',.17*f)}dust(t,'vesper')}

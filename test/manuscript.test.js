@@ -280,8 +280,31 @@ test('shore wash recognizes coastal sensory cues without confusing underwater or
   [[['atmosphere','Wet pebbles · seaweed']],['surf']],
   [[['location','Подводный грот']],['abyss']],
   [[['atmosphere','Соль на столе']],[]],
-  [[['atmosphere','Мокрая галька']],[]],
+  [[['atmosphere','Мокрая галька']],['surf']],
   [[['atmosphere','Без морского прибоя']],[]],
   [[['atmosphere','Surface of a desk']],[]]
+ ])assert.deepEqual(headerEffects(fields),want,JSON.stringify(fields));
+});
+
+test('white surf accepts coastal textures and standalone shore and sand, but not explicit inland contexts',async()=>{
+ const {headerEffects}=await import('../public/manuscript-core.js');
+ for(const [fields,want] of [
+  [[['atmosphere','Мокрый камень, солёная пена, запах гниющих водорослей, водоросли']],['surf']],
+  [[['atmosphere','Мокрый камень']],['surf']],
+  [[['atmosphere','Солёная пена']],['surf']],
+  [[['atmosphere','Запах гниющих водорослей']],['surf']],
+  [[['atmosphere','Водоросли']],['surf']],
+  [[['location','Берег']],['surf']],
+  [[['location','На берегу']],['surf']],
+  [[['atmosphere','Песок']],['surf']],
+  [[['atmosphere','Мокрый песок']],['surf']],
+  [[['location','Пляж']],['surf']],
+  [[['location','Beach'],['atmosphere','Wet sand · seaweed']],['surf']],
+  [[['location','Берег реки']],[]],
+  [[['location','Берег озера'],['atmosphere','Мокрый песок']],[]],
+  [[['location','Пустыня'],['atmosphere','Песок']],[]],
+  [[['location','Подводный грот'],['atmosphere','Водоросли · песок']],['abyss']],
+  [[['atmosphere','Без водорослей']],[]],
+  [[['atmosphere','Соль на столе']],[]]
  ])assert.deepEqual(headerEffects(fields),want,JSON.stringify(fields));
 });
