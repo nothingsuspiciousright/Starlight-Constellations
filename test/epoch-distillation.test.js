@@ -85,7 +85,7 @@ test('protected partition handles Braille headings without rewriting source byte
 test('living archive moves only older applied epochs to cold storage and restores on disable',async()=>{
  const s=state();s.recent=1;s.volumes=[v(0,long),v(1,long),v(2,long),v(3,long)];s.epochs=[{id:'e',title:'Early',volumes:['v0','v1']},{id:'e2',title:'Late',volumes:['v2','v3']}];
  const rs=[row(0,long),row(1,long),row(2,long),row(3,long),row(4,'caliper')],refs=rs.map(r=>r._memoryRef);
- for(const e of s.epochs){const p=epochSnapshot(s,e.id),text='The quartz caliper was found. '+('A verified historical detail. '.repeat(20));await stableAction(s,{type:'stable-epoch-draft',epoch:e.id,signature:p.signature,text},refs,async()=>null);await stableAction(s,{type:'stable-epoch-approve',epoch:e.id,signature:p.signature,text,reviewed:true},refs,async()=>null)}
+ for(const e of s.epochs){const p=epochSnapshot(s,e.id),text='# Narrative Chronicle\n- Arrived. [m'+p.from+']\n- The quartz caliper was found. '+('A verified historical detail. '.repeat(20))+'[m'+p.from+']\n- Departed. [m'+p.to+']';await stableAction(s,{type:'stable-epoch-draft',epoch:e.id,signature:p.signature,text},refs,async()=>null);await stableAction(s,{type:'stable-epoch-approve',epoch:e.id,signature:p.signature,text,reviewed:true},refs,async()=>null)}
  const base=projectMemory(s,rs,'','quartz caliper');
  s.stableConfig={enabled:false,living:true,recallBudget:4000,maxRecall:3};
  const living=projectMemory(s,rs,'','quartz caliper');
@@ -95,14 +95,14 @@ test('living archive moves only older applied epochs to cold storage and restore
  s.stableConfig.living=false;assert.equal(projectMemory(s,rs,'','quartz caliper').tokens,base.tokens);
 });
 
-test('living archive keeps a bounded exact warm chronology',async()=>{
+test('legacy unstructured epoch retains the complete synthesis',async()=>{
  const s=state();s.recent=1;s.volumes=[v(0,long),v(1,long),v(2,long),v(3,long)];s.epochs=[{id:'e',title:'Early',volumes:['v0','v1']},{id:'e2',title:'Late',volumes:['v2','v3']}];
  const rs=[row(0,long),row(1,long),row(2,long),row(3,long),row(4,'quartz folding caliper')],refs=rs.map(r=>r._memoryRef);
  for(const e of s.epochs){const p=epochSnapshot(s,e.id),text='- [m'+p.from+'] Quartz folding caliper found.\n'+('A verified historical detail. '.repeat(30));await stableAction(s,{type:'stable-epoch-draft',epoch:e.id,signature:p.signature,text},refs,async()=>null);await stableAction(s,{type:'stable-epoch-approve',epoch:e.id,signature:p.signature,text,reviewed:true},refs,async()=>null)}
  s.stableConfig={enabled:false,living:true,recallBudget:4000,maxRecall:3};
  const q=projectMemory(s,rs,'','quartz folding caliper');
- assert(q.blocks.some(b=>b.content.includes('[WARM CHRONOLOGY')&&b.content.includes('- [m1] Quartz folding caliper found.')));
- assert(q.stable.living.warmTokens>0&&q.stable.living.warmTokens<=1600);assert.equal(q.covered.length,4);
+ assert(q.blocks.some(b=>b.content.includes('- [m1] Quartz folding caliper found.')&&b.content.includes('A verified historical detail.')));
+ assert.equal(q.stable.living.preservedEpochs,1);assert.equal(q.stable.living.coldEpochs,0);assert.equal(q.covered.length,4);
 });
 
 test('structured cold epochs retain consequential sections and recall exact synthesis events',async()=>{
@@ -141,4 +141,14 @@ test('epoch creation rejects incomplete and overlapping ranges, removal leaves o
  assert.equal(removed.epochs.length,0);assert.deepEqual(removed.volumes,s.volumes);
  const next=await memoryAction(removed,{type:'epoch',title:'Valid',volumes:['v0','v1']},refs,read);
  assert.equal(next.epochs.length,1);assert.deepEqual(s.epochs.map(e=>e.id),['e']);
+});
+
+test('shared memory operation lock excludes concurrent Chronicle and Evidence requests',async()=>{
+ const {createEvidenceService}=await import('../lib/evidence-service.js');
+ const id='a'.repeat(32),locks=new Set([id]),mock=async()=>{throw Error('unexpected API request')};
+ const c=createChronicleService('/unused',{},null,mock,locks),e=createEvidenceService({},null,mock,locks);
+ await assert.rejects(c.generate({story:id},new AbortController().signal,()=>{}),err=>err.status===409);
+ await assert.rejects(c.mutate({story:id}),err=>err.status===409);
+ await assert.rejects(e({story:id},new AbortController().signal),err=>err.status===409);
+ assert(locks.has(id));
 });

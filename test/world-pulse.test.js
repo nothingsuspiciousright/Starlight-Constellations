@@ -23,7 +23,8 @@ test('original journal restores selected timeline and rejects malformed atomic u
 test('volume-owned exact source produces dynamic hint and ACK retires it',()=>{
  const rows=[row(0,reply('Alice keeps a sealed letter.',[add])),...Array.from({length:7},(_,i)=>row(i+1,'Time passes.',true))];
  const v={id:'v',approvedAt:'today',source:[rows[0]._memoryRef]};
- const m={...memory,volumes:[v],candidates:[{kind:'anima',scope:'current',category:'obligation',text:'Deliver the sealed letter',quote:'Alice keeps a sealed letter.',source:rows[0]._memoryRef,volumeId:v.id,hidden:true,knows:['Alice']}]};
+ const m={...memory,volumes:[v],facts:[{kind:'anima',scope:'current',category:'obligation',text:'Deliver the sealed letter',quote:'Alice keeps a sealed letter.',source:rows[0]._memoryRef,volumeId:v.id,hidden:true,knows:['Alice']}]};
+ assert.equal(projectWorldPulse(rows,{...m,candidates:m.facts,facts:[]}).diagnostics.hints,0);
  const p=projectWorldPulse(rows,m);assert.equal(p.diagnostics.hints,1);
  const id=p.full.match(/"id":"(hint_[^"]+)"/)[1];
  const ack={op:'ACK',id,evidence:[{ref:0,quote:'Alice keeps a sealed letter.'}]};
