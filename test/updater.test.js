@@ -39,12 +39,21 @@ test('updater only fast-forwards verified current upstream, rejects dirty tree, 
  assert.equal((await readFile(join(client,'server.js'),'utf8')).replace(/\r\n/g,'\n'),'// third'+startup);
  assert.equal(await readFile(data,'utf8'),'private');assert.equal((await inspectUpdate(client)).available,false);
 });
-test('updater refuses dependency changes before touching checkout',async t=>{
+test('updater stages new pinned dependencies and promotes only after successful smoke check',async t=>{
  const {writer,client,session,publish}=await fixture(t);
- await writeFile(join(writer,'package.json'),'{"name":"fixture","version":"2.0.0","dependencies":{"new":"1.0.0"},"engines":{"node":">=22"}}');await publish('// dependencies changed');
- const info=await inspectUpdate(client,{fetchRemote:true});
- await assert.rejects(applyUpdate(client,{expected:info.head,target:info.target,session:session.id,pid:process.pid}),/runtime requirements/);
- assert.equal(await git(client,'rev-parse','HEAD'),info.head);
+ await writeFile(join(writer,'.gitignore'),'node_modules/\n');
+ // Commit the ignore rule first so the old runtime tree is a clean checkout.
+ await publish('// ignored packages');let info=await inspectUpdate(client,{fetchRemote:true});
+ const args=v=>({expected:v.head,target:v.target,session:session.id,pid:process.pid});await applyUpdate(client,args(info));
+ await mkdir(join(client,'node_modules','old'),{recursive:true});await writeFile(join(client,'node_modules','old','sentinel'),'old runtime');
+ await writeFile(join(writer,'package.json'),'{"name":"fixture","version":"2.0.0","dependencies":{"new":"1.0.0"},"engines":{"node":">=22"}}');
+ await publish("const fs=require('node:fs'); if(!fs.existsSync('node_modules/new/package.json'))throw Error('missing dependency');");
+ info=await inspectUpdate(client,{fetchRemote:true});
+ await assert.rejects(applyUpdate(client,args(info),{installer:async()=>false}),/dependency installation failed/);
+ assert.equal(await git(client,'rev-parse','HEAD'),info.head);assert.equal(await readFile(join(client,'node_modules','old','sentinel'),'utf8'),'old runtime');
+ const installer=async tree=>{assert.notEqual(tree,client);await mkdir(join(tree,'node_modules','new'),{recursive:true});await writeFile(join(tree,'node_modules','new','package.json'),'{"name":"new","version":"1.0.0"}');return true};
+ const result=await applyUpdate(client,args(info),{installer});assert.equal(result.dependenciesUpdated,true);assert.equal(await git(client,'rev-parse','HEAD'),info.target);assert.equal(JSON.parse(await readFile(join(client,'node_modules','new','package.json'),'utf8')).version,'1.0.0');await assert.rejects(readFile(join(client,'node_modules','old','sentinel')),e=>e.code==='ENOENT');
+ await writeFile(join(writer,'package.json'),'{"name":"fixture","version":"3.0.0","dependencies":{"new":"1.0.0"},"engines":{"node":">=99"}}');await publish('// incompatible Node');info=await inspectUpdate(client,{fetchRemote:true});await assert.rejects(applyUpdate(client,args(info)),/Node.js/);assert.equal(await git(client,'rev-parse','HEAD'),info.head);
 });
 test('launcher restarts child exactly on update exit code',async t=>{
  const {client,root}=await fixture(t);

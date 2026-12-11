@@ -25,8 +25,8 @@ export function mountUpdater(host){
  apply.onclick=async()=>{
   if(busy||!info?.available||info.blocked||!info.supervised)return;
   if(!confirm('Обновить '+info.branch+' до '+info.target.slice(0,7)+' и перезапустить сервер? Сохрани открытые редакторы и черновики, заверши генерацию и закрой другие экземпляры Starlight. Текущая история может закрыться после обновления страницы.'))return;
-  busy=true;check.disabled=apply.disabled=true;status.textContent='Загружаю обновление…';
-  const loader=beginLoading('✧ Starlight Updater',{detail:'Fast-forward update…'});
+  busy=true;check.disabled=apply.disabled=true;status.textContent='Загружаю обновление и проверяю зависимости…';
+  const loader=beginLoading('✧ Starlight Updater',{detail:'Проверка новой версии · установка зависимостей при необходимости…'});
   try{
    const v=await api('apply',{consent:true,expected:info.head,target:info.target});
    if(!v.restarting)throw Error('Restart not confirmed');
