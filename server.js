@@ -49,7 +49,7 @@ const backups=createBackupManager(selection,root);
 const drafts=createDraftStore(root),draftScope=createHash('sha256').update(root).digest('hex');
 const library=createLibrary(root),identity=createIdentity(root),narrative=createNarrative(root,library,identity);
 const sceneFinder=createSceneFinder(narrative,root),luminance=createLuminance(root,narrative);
-const credentials=createCredentials(root);
+const credentials=createCredentials(selection.base,{legacyRoots:[root]});
 const spectrum=createSpectrum(root,narrative,identity);
 const scriptDialogs=createScriptDialogs();
 const runStoryScript=createStoryScriptService(narrative,identity,spectrum.variableStore,quickReplies,runScriptPreview,spectrum);
@@ -235,7 +235,12 @@ const server=createServer(async(req,res)=>{
       let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>32768)throw new LibraryError('Request too large',413);chunks.push(chunk)}
       let b;try{b=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
       if(!b||typeof b!=='object'||Array.isArray(b))throw new LibraryError('Invalid request');
-      if(b.op==='set'){await credentials.set(b.id,b.endpoint,b.key);json(res,200,{saved:true})}
+      if(b.op==='set')json(res,200,await credentials.set(b.id,b.endpoint,b.key,b.name))
+      else if(b.op==='list')json(res,200,await credentials.list(b.id,b.endpoint))
+      else if(b.op==='attach')json(res,200,await credentials.attach(b.id,b.endpoint,b.entryId))
+      else if(b.op==='rename')json(res,200,await credentials.renameKey(b.entryId,b.name))
+      else if(b.op==='setup-password')json(res,200,await credentials.setupPassword(b.password))
+      else if(b.op==='reveal')json(res,200,await credentials.reveal(b.entryId,b.password))
       else if(b.op==='status')json(res,200,await credentials.status(b.id,b.endpoint));
       else if(b.op==='clear'){await credentials.clear(b.id);json(res,200,{saved:false})}
       else throw new LibraryError('Invalid credential operation');

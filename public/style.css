@@ -1681,3 +1681,10 @@ body #persona-popover .persona-quick-facets .persona-facet-choice:focus-visible{
 :is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title::after{transform:scaleX(-1);}
 body[data-theme=light] :is(.message,.demo-message) .manuscript-paper .paper-title{color:#626571;text-shadow:none;}
 body[data-theme=light] :is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title::before,body[data-theme=light] :is(.message,.demo-message) .manuscript-paper:not(.manuscript-note) .paper-title::after{background:linear-gradient(to right,transparent,#62657166);}
+
+/* Anchor the lightbox close control to the actual artwork, not the viewport. */
+#portrait-dialog .portrait-stage{box-sizing:border-box;padding-top:44px}
+#portrait-dialog .portrait-frame{position:relative;display:block;width:max-content;max-width:94vw;max-height:calc(94dvh - 44px)}
+#portrait-dialog .portrait-frame img{max-height:calc(94dvh - 44px)}
+#portrait-dialog .portrait-frame .portrait-top{inset:auto 0 100% auto;justify-content:flex-end;width:40px;height:40px}
+#portrait-dialog .portrait-frame .portrait-top button{color:white;text-shadow:0 1px 5px #000}
