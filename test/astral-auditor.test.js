@@ -320,3 +320,33 @@ test('stale first hundred audit candidates cannot starve a later valid candidate
  const input=await buildAuditInput({async *contextRows(){yield row}},{story:'s',context:20000,maxOutput:1000},{method:'fixture',measure:async()=>1000},{memory:s,revision:1,messages:1});
  assert.deepEqual(input.candidates.map(c=>c.id),['valid']);
 });
+
+test('audit comparison facts and registry must have current exact source bundles',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const rs=[{id:'old',hash:'a'},{id:'now',hash:'b'}];
+ const rows=[{mes:'The blue lantern was found. Ada.',_memoryRef:rs[0]},{mes:'The blue lantern was found.',_memoryRef:rs[1]}];
+ const c={...candidate(2,rows[1].mes,rows[1].mes),id:'c',origin:'model',source:rs[1],knows:[]};
+ const good={...c,id:'good',source:rs[0],message:1};
+ const stale={...good,id:'stale',source:{...rs[0],hash:'previous'}};
+ const hidden={...stale,id:'hidden',hidden:true,text:'STALE PRIVATE ASSERTION'};
+ const registry=[{id:'manual',en:'Manual',ru:'Мануал'},{id:'valid',en:'Ada',ru:'Ада',source:rs[0],quote:'Ada.'},{id:'stale-name',en:'Stale',ru:'Старое',source:stale.source,quote:'Ada.'}];
+ const p=await buildAuditInput({async *contextRows(){yield*rows}},{story:'s',context:20000,maxOutput:1000},{method:'fixture',measure:async()=>1000},{revision:1,messages:2,memory:{candidates:[c],facts:[good,stale,hidden],entities:registry}});
+ const data=JSON.parse(p.messages[1].content);
+ assert.deepEqual(data.existing.map(f=>f.id),['good']);assert.deepEqual(data.restricted,[]);assert.deepEqual(data.registry.map(e=>e.id),['manual','valid']);
+});
+test('audit input rejects ambiguous row identities even when duplicate is excluded',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const row={mes:'A blue lantern was found.',_memoryRef:refs[0]};
+ const c={...candidate(1,row.mes,row.mes),id:'c',origin:'model',source:refs[0],knows:[]};
+ const record={revision:1,messages:2,memory:{candidates:[c],facts:[],entities:[]}};
+ await assert.rejects(buildAuditInput({async *contextRows(){yield row;yield {...row,is_system:true}}},{story:'s',context:20000,maxOutput:1000},{method:'fixture',measure:async()=>1000},record),/No current exact audit sources/);
+});
+test('recap-only and restricted verdicts resolve immutable source after earlier message deletion',async()=>{
+ const rr=[{id:'before',hash:'a'},{id:'source',hash:'b'}],raw='<ru>A secret was whispered.</ru><en>Secret resurrection.</en>';
+ const read=async r=>r?.id==='source'?{mes:raw}:{mes:'Earlier scene.'};
+ let s={...emptyMemory(),mode:'chronicle'};
+ s=await memoryAction(s,{type:'evidence-batch',origin:'model',from:2,to:2,items:[candidate(2,'Secret resurrection.','Secret resurrection.',{category:'secret',hidden:true,knows:['A']}),candidate(2,'A secret was whispered.','A secret was whispered.')]},rr,read);
+ const [a,b]=s.candidates;
+ const next=await memoryAction(s,{type:'evidence-audit',items:[{id:a.id,fingerprint:auditFingerprint(a),decision:'approve',reason:'Recap only.',replacement:'The recap states a secret resurrection.',sourceBasis:'recap',confirmedKnows:[],permissionProof:[]},{id:b.id,fingerprint:auditFingerprint(b),decision:'approve',reason:'Restricted.',privacy:'restricted',confirmedKnows:[],permissionProof:[]}]},[rr[1]],read);
+ assert.equal(next.facts.length,2);assert(next.facts.every(f=>f.hidden&&f.source.id==='source'&&f.knows.length===0));assert.equal(next.facts[0].sourceBasis,'recap');
+});
