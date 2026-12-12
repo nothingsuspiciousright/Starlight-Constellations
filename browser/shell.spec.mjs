@@ -235,3 +235,25 @@ test('Celestial Simplicity exposes only three daily memory switches and keeps ad
  await expect(budget).toBeHidden();
  await expect(switches.getByRole('checkbox')).toHaveCount(3);
 });
+test('Gentle Fortune keeps the same unopened envelope through reload and archives it on opening',async({page})=>{
+ await page.addInitScript(()=>{
+  if(!sessionStorage.getItem('fortune-fixture')){
+   localStorage.setItem('starlight-v-fortune-v1',JSON.stringify({misses:2,pending:null}));
+   localStorage.setItem('starlight-v-letters-v1','[]');
+   localStorage.setItem('starlight-gentle-wonders-v1',JSON.stringify({letters:true}));
+   sessionStorage.setItem('fortune-fixture','1');
+  }
+ });
+ await page.goto('/');
+ const envelope=page.getByRole('button',{name:'Открыть письмо от Ви'});
+ await expect(envelope).toBeVisible();
+ const id=await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-v-fortune-v1')).pending);
+ expect(id).toBeGreaterThan(0);
+ await page.reload();
+ await expect(envelope).toBeVisible();
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-v-fortune-v1')).pending)).toBe(id);
+ await envelope.click();
+ await expect(page.locator('.wonder-paper')).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-v-letters-v1')))).toContain(id);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('starlight-v-fortune-v1')).pending)).toBeNull();
+});

@@ -19,3 +19,14 @@ export function rememberLetter(id){
  if(!letters.some(l=>l.id===id)||!write(ARCHIVE,[...ids,id]))return false;
  patchLetter(id,{received:new Date().toISOString()});return true;
 }
+
+ // Gentle Fortune is separate from the collected archive and correspondence.
+const FORTUNE='starlight-v-fortune-v1';
+export function letterFortune(){const raw=read(FORTUNE,{}),misses=Number.isSafeInteger(raw?.misses)?Math.max(0,Math.min(9,raw.misses)):0;return {misses,pending:letters.some(l=>l.id===raw?.pending)?raw.pending:null}}
+export function saveLetterFortune(value){return write(FORTUNE,value)}
+export function acknowledgeLetter(id){
+ // Commit receipt first: on storage failure the envelope remains pending.
+ if(!rememberLetter(id))return false;
+ const s=letterFortune();if(s.pending===id)saveLetterFortune({misses:0,pending:null});
+ return true;
+}

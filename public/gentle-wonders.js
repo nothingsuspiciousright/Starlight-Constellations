@@ -3,7 +3,7 @@ const KEY='starlight-gentle-wonders-v1';
 const defaults={herbarium:true,chapter:true,letters:true,opacity:45,frequency:12};
 export {letters} from './v-letters-core.js';
 import {letters} from './v-letters-core.js';
-import {collected,rememberLetter} from './v-letter-storage.js';
+import {collected,letterFortune,saveLetterFortune,acknowledgeLetter} from './v-letter-storage.js';
 const scenes=[
  'Ви отложил раскрытую книгу. Из-под её обложки он извлёк конверт и протянул его тебе. «A little something from the garden.»',
  'Ви поднял глаза от страницы; между его пальцами поблёскивала серебряная печать. Он молча протянул тебе письмо, чуть улыбнувшись.',
@@ -30,10 +30,20 @@ const button=(text,fn,cls)=>{const n=el('button',cls,text);n.type='button';n.onc
 const reduced=()=>document.body.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function selectLetter(random,owned=[]){const missing=letters.filter(x=>!owned.includes(x.id));const pool=missing.length?missing:letters;return pool[Math.floor(random()*pool.length)]}
 export function rollLetter(random,owned=[],chance=.05){return random()<chance?selectLetter(random,owned):null}
+// Pure transition; the visit counter advances only on an eligible home visit.
+export function gentleFortune(random,owned=[],state={}){
+ const missing=letters.filter(l=>!owned.includes(l.id)),pool=missing.length?missing:letters;
+ const pending=pool.find(l=>l.id===state.pending);
+ if(pending)return {letter:pending,state:{misses:0,pending:pending.id}};
+ const misses=Number.isSafeInteger(state.misses)?Math.max(0,Math.min(9,state.misses)):0;
+ const cap=owned.length?10:3,chance=Math.min(1,.1+misses*.05);
+ if(misses+1>=cap||random()<chance){const letter=selectLetter(random,owned);return {letter,state:{misses:0,pending:letter.id}}}
+ return {letter:null,state:{misses:misses+1,pending:null}};
+}
 export function paper(letter){const p=el('div','wonder-paper');p.append(el('div','wonder-paper-star','✧'),el('p','','My dear,'),el('p','',letter.body),el('p','wonder-signature','V.'));p.lang='en';return p}
 export function mountWinterLetter(root,{random=Math.random}={}){
  const host=root.querySelector('.demo-text');if(!host||!wonderPrefs().letters||host.querySelector('.wonder-letter-scene'))return null;
- const letter=rollLetter(random,collected());if(!letter)return null;
+ const draw=gentleFortune(random,collected(),letterFortune());saveLetterFortune(draw.state);const letter=draw.letter;if(!letter)return null;
  // Preserve the author and weather header, replacing only the welcome prose.
  for(const n of [...host.children])if(n.matches('p,blockquote'))n.remove();
  const scene=el('section','wonder-letter-scene');scene.append(el('p','wonder-letter-action',scenes[(letter.id-1)%scenes.length]));
@@ -41,7 +51,7 @@ export function mountWinterLetter(root,{random=Math.random}={}){
  const hint=el('small','wonder-letter-hint','Коснись серебряной печати'),sheet=paper(letter),result=el('small','wonder-letter-hint');sheet.hidden=true;scene.append(env,hint,sheet,result);host.append(scene);
  let opened=false;
  function open(){if(opened)return;opened=true;env.disabled=true;scene.classList.add('is-opening');hint.hidden=true;
-  const reveal=()=>{if(!scene.isConnected)return;env.hidden=true;sheet.hidden=false;scene.classList.add('is-open');result.textContent=rememberLetter(letter.id)?'✧ Сохранено в Luminance · Letters from V':'Письмо открыто · локальное сохранение недоступно'};
+  const reveal=()=>{if(!scene.isConnected)return;env.hidden=true;sheet.hidden=false;scene.classList.add('is-open');result.textContent=acknowledgeLetter(letter.id)?'✧ Сохранено в Luminance · Letters from V':'Письмо открыто · локальное сохранение недоступно'};
   if(reduced())reveal();else setTimeout(reveal,650)
  }
  return scene;
