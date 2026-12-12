@@ -87,3 +87,11 @@ test('paid attempt guard never evicts earlier failed ranges when a large backlog
  assert.equal(claimAutomaticAttempt(full,'story','extract:100'),false);
  assert.equal(automaticAttemptSeen(storage,'story','extract:0'),true);
 });
+
+test('remote review pages reject stale revisions, mismatched counts and nonadvancing cursors',async()=>{
+ const {validateMemoryPage}=await import('../public/memory-live.js'),scope={story:'s',revision:4,collection:'evidenceAuditLog',count:3,offset:0};
+ const page={...scope,records:[{id:'a'},{id:'b'}],next:2};
+ assert.equal(validateMemoryPage(page,scope),page);
+ for(const bad of [{...page,revision:5},{...page,count:4},{...page,next:0},{...page,records:[],next:0},{...page,story:'other'}])assert.throws(()=>validateMemoryPage(bad,scope),/Некорректная/);
+ const last={...scope,offset:2,records:[{id:'c'}],next:null};assert.equal(validateMemoryPage(last,{...scope,offset:2}),last);
+});

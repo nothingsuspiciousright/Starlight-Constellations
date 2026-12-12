@@ -66,6 +66,7 @@ test('native legacy revision migrates on write, paged reads pin revision, concur
  assert.equal((await n.memoryPage(id,0,'candidates',{offset:203})).records.length,0);
  n=createNarrative(data,createLibrary(data));assert.deepEqual((await n.memory(id)).memory.facts,state.facts);
  assert.equal((await n.memory(id)).memory.candidates.length,204);
+ const review=await n.memory(id,1,{review:true});assert.equal(review.pagedCollections.evidenceAuditLog,state.evidenceAuditLog.length);assert(!Object.hasOwn(review.memory,'evidenceAuditLog'));assert.deepEqual(review.memory.facts,state.facts);assert.deepEqual((await n.memory(id,1)).memory.evidenceAuditLog,state.evidenceAuditLog);
  v=await n.mutate(id,{revision:1,op:'undo'});assert.equal((await n.memory(id)).memory.candidates.length,203);
  v=await n.mutate(id,{revision:v.revision,op:'redo'});assert.equal((await n.memory(id)).memory.candidates.length,204);
  await makeBackup(data,backup);await restoreBackup(backup,restored);const r=createNarrative(restored,createLibrary(restored));
@@ -78,4 +79,13 @@ test('native legacy revision migrates on write, paged reads pin revision, concur
  await assert.rejects(n.mutate(id,{revision:v.revision,op:'rename',title:'Must not commit'}));
  assert.equal((await n.snapshot(id)).revision,v.revision);
  await assert.rejects(makeBackup(data,join(root,'broken-backup')),/Ledger|ledger|object|Object/);
+});
+
+test('review snapshot skips immutable audit history reads; full load and pinned pages remain exact',async()=>{
+ const o=mockObjects(),ledger=createMemoryLedger(o),state=fixture(2),ref=await ledger.save(state);
+ o.reset();const review=await ledger.loadReview(ref),reads=o.reads();
+ assert.equal(review.auditCount,state.evidenceAuditLog.length);assert(!Object.hasOwn(review.memory,'evidenceAuditLog'));
+ const {evidenceAuditLog,...rest}=state;assert.deepEqual(review.memory,rest);
+ o.reset();assert.deepEqual(await ledger.load(ref),state);assert(o.reads()>reads);
+ const page=await ledger.page(ref,'evidenceAuditLog',{offset:40,limit:40});assert.deepEqual(page.records,evidenceAuditLog.slice(40,80));
 });

@@ -1,6 +1,6 @@
 import {panelPaint} from './loading.js';
 import {epochProtection} from './epoch-protection.js';
-import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch,automaticAttemptSeen,claimAutomaticAttempt,nextAutomaticEvidence,readEvidenceResult,recoverMemorySnapshot,mountMemoryPages,whenMemoryOpen} from './memory-live.js';
+import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch,automaticAttemptSeen,claimAutomaticAttempt,nextAutomaticEvidence,readEvidenceResult,recoverMemorySnapshot,mountMemoryPages,whenMemoryOpen,mountRemoteMemoryPages} from './memory-live.js';
 import {currentStory,saveMemory,adoptMemoryRevision,refreshMemoryStory} from './narrative.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {observePreview} from './observatory.js';
@@ -34,7 +34,7 @@ export function mountMemory(parent,mode){
  const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){closeChronicleSettings?.();disposed=true;seq++;clearTimeout(remoteTimer);streamController?.abort();live?.dispose();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
  async function load(recover=false){
   const n=++seq,headers={'X-Starlight-Import':'1'},expected={...story};if(mode==='memory')await sharedSettingsQueue.catch(()=>{});
-  const read=async()=>{const r=await fetch('/api/stories/'+expected.id+'/memory',{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
+  const read=async()=>{const r=await fetch('/api/stories/'+expected.id+'/memory'+(mode==='memory'?'?view=review':''),{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
    let jobState=null;if(mode==='memory'){try{const j=await fetch('/api/chronicle?story='+expected.id,{headers});if(!j.ok)throw Error('Checkpoint · HTTP '+j.status);jobState=await j.json()}catch(e){jobState={error:e.message}}}return {data,jobState}};
   const snapshot=recover===true?await recoverMemorySnapshot(expected,{read,current:()=>same()&&n===seq?currentStory():null,refresh:refreshMemoryStory}):await read();
   if(!same()||n!==seq)return;if(snapshot.story)story=snapshot.story;
@@ -174,8 +174,9 @@ export function mountMemory(parent,mode){
   if(s.summary){const a=section(body,'Активный Summary');note(a,s.summary.text);note(a,'#'+s.summary.from+'–'+s.summary.to+' · '+s.summary.approvedAt)}
   for(const v of s.summaryVersions){const a=details(body,'Предыдущий Summary · '+v.approvedAt);note(a,v.text);button(a,'Восстановить',action({type:'summary-restore',id:v.id}))}
   const diagnostics=details(body,'Техническая диагностика');note(diagnostics,'Ревизия истории: '+data.revision);
-  button(body,'Экспорт памяти JSON',()=>download(data));
+  button(body,'Экспорт памяти JSON',run(async()=>{const full=await fullExport(data);if(same())download(full)}));
  }
+ async function fullExport(data){if(!data.pagedCollections)return data;const r=await fetch('/api/stories/'+data.story+'/memory?revision='+data.revision,{headers:{'X-Starlight-Import':'1'}});if(!r.ok)throw Error('Экспорт памяти · HTTP '+r.status);const full=await r.json();if(full.story!==data.story||full.revision!==data.revision||full.pagedCollections||!Array.isArray(full.memory?.evidenceAuditLog))throw Error('Неполный экспорт памяти');return full}
  function paint(data,jobState){
   const s=data.memory;nextAutomatic=null;quickAuditButton=null;quickAuditPending=0;quickAuditBlocked=false;body.replaceChildren();note(body,(story.title.replace(/(?:\s+·\s+(?:история|ветка))+$/u,'').trim()||story.title)+' · '+data.messages+' сообщений');if(mode==='summary'){renderSummary(data,s);return}
   if(data.migrationMemory){const m=data.migrationMemory,d=details(body,'✧ Migration · '+(m.state==='review'?'память восстановлена':'память отложена'));note(d,'Тома: '+(m.imported??0)+' · пропущено: '+(m.skipped??0)+' · кандидаты Evidence: '+(m.evidenceCandidates??0));note(d,'Эпохи: '+(m.epochsImported??0)+' · пропущено: '+(m.epochsSkipped??0));note(d,m.reason);for(const v of m.volumeIssues??[])note(d,'Том #'+(v.from??'?')+'–'+(v.to??'?')+' · '+v.reason);for(const e of m.epochIssues??[])note(d,'Эпоха #'+e.index+' · '+e.reason);if(m.evidenceDeferred)note(d,'Не преобразовано: '+Object.entries(m.evidenceDeferred).map(([k,v])=>k+' '+v).join(' · '));note(d,'Исходный экспорт сохранён. Проверь память перед включением.');}
@@ -487,15 +488,17 @@ export function mountMemory(parent,mode){
    }
    const ledger=details(evidence,'✧ Astral Ledger · диагностика');
    note(ledger,'Журнал и отчёты аудита остаются в локальном хранилище. Отдельный экспорт журнала не изменяет память, не требует API и не заменяет полный резервный экспорт.');
-   note(ledger,'Вердиктов в журнале: '+(s.evidenceAuditLog??[]).length+' · Карантин: '+(s.evidenceQuarantine??[]).length);
-   button(ledger,'Экспорт журнала и доказательств',()=>download({story:story.id,revision:story.revision,kind:'astral-ledger',facts:s.facts,candidates:s.candidates,quarantine:s.evidenceQuarantine,log:s.evidenceAuditLog,report:s.evidenceReport,checks:s.evidenceChecks}));
+   const auditCount=data.pagedCollections?.evidenceAuditLog??(s.evidenceAuditLog??[]).length;
+   note(ledger,'Вердиктов в журнале: '+auditCount+' · Карантин: '+(s.evidenceQuarantine??[]).length);
+   button(ledger,'Экспорт журнала и доказательств',run(async()=>{const full=await fullExport(data),m=full.memory;if(same())download({story:full.story,revision:full.revision,kind:'astral-ledger',facts:m.facts,candidates:m.candidates,quarantine:m.evidenceQuarantine,log:m.evidenceAuditLog,report:m.evidenceReport,checks:m.evidenceChecks})}));
    const quarantined=s.evidenceQuarantine??[];
    if(quarantined.length){
     const q=details(auditorPanel,'Quarantine · '+quarantined.length);note(q,'Deferred records stay outside the prompt. No review is required to continue the story.');
     if(quarantined.some(c=>c.audit?.status==='quarantine'&&c.auditPolicy!==5))button(q,'✦ Rescue legacy candidates · без API',run(async()=>{if(!confirm('Вернуть старые Genesis/Anima на проверку по новым правилам, включая частные договорённости и доказательства поздних изменений? Том не изменится. Повторный аудит расходует квоту; сущности не возвращаются.'))return;story=await saveMemory(story,{type:'evidence-requeue-history'});await load();status.textContent='✧ Старые кандидаты подготовлены · следующий аудит исправит подтверждённую часть'}));
     mountMemoryPages(q,quarantined,(c,page)=>{const d=details(page,c.audit.status+' · '+c.text.slice(0,80));note(d,c.text);note(d,c.audit.reason);note(d,c.quote);button(d,'Restore for manual review',action({type:'evidence-quarantine-restore',id:c.id}));button(d,'Dismiss · без API',action({type:'evidence-dismiss-quarantine',id:c.id}))})
    }
-   const auditLog=details(auditorPanel,'Audit history · '+(s.evidenceAuditLog?.length??0));mountMemoryPages(auditLog,s.evidenceAuditLog??[],(x,page)=>note(page,x.status+' · '+x.reason));
+   const auditLog=details(auditorPanel,'Audit history · '+auditCount),renderAudit=(x,page)=>note(page,x.status+' · '+x.reason);
+   if(data.pagedCollections)mountRemoteMemoryPages(auditLog,{story:data.story,revision:data.revision,collection:'evidenceAuditLog',count:auditCount},async offset=>{const r=await fetch('/api/stories/'+data.story+'/memory-page?revision='+data.revision+'&collection=evidenceAuditLog&offset='+offset+'&limit=40',{headers:{'X-Starlight-Import':'1'}});if(!r.ok)throw Error('HTTP '+r.status);return r.json()},renderAudit,{current:()=>same()&&auditLog.isConnected&&currentStory()?.revision===data.revision});else mountMemoryPages(auditLog,s.evidenceAuditLog??[],renderAudit);
    const list=details(evidence,'Кандидаты · '+s.candidates.length),selected=[];
    mountMemoryPages(list,s.candidates,(c,page)=>{
     const d=details(page,c.kind+' · '+c.text.slice(0,70));note(d,'Evidence: '+c.quote);if(c.hidden)note(d,'HIDDEN · '+(c.knows.join(', ')||'NONE CONFIRMED'));if(c.resonance)note(d,'✧ Search hints · '+Object.keys(c.resonance).join(', '));for(const warning of c.resonanceWarnings??[])note(d,'Search hint omitted: '+warning);
@@ -576,7 +579,7 @@ export function mountMemory(parent,mode){
     }
   }
   const diagnostics=details(body,'Техническая диагностика');note(diagnostics,'Ревизия истории: '+data.revision);
-  button(body,'Экспорт памяти JSON',()=>download(data));
+  button(body,'Экспорт памяти JSON',run(async()=>{const full=await fullExport(data);if(same())download(full)}));
   if(dashboardActions){
    const active=jobState?.job;
    const proxy=(label,target)=>{if(target&&!target.disabled)button(dashboardActions,label,()=>{if(!busy&&target.isConnected&&!target.disabled)target.click()})};

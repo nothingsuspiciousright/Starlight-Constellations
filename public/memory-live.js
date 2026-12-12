@@ -172,3 +172,21 @@ export function mountMemoryPages(host,records,render,{pageSize=40}={}){
  const next=()=>{const end=Math.min(records.length,offset+pageSize);while(offset<end){render(records[offset],body);offset++}update()};
  more.onclick=next;update();whenMemoryOpen(host,next);
 }
+
+// Accept pages only for the immutable snapshot that opened the list.
+export function validateMemoryPage(page,{story,revision,collection,count,offset}){
+ if(page?.story!==story||page.revision!==revision||page.collection!==collection||page.count!==count||page.offset!==offset||!Array.isArray(page.records)||page.records.length>40||offset+page.records.length>count||page.next!==(offset+page.records.length<count?offset+page.records.length:null)||(!page.records.length&&offset<count))throw Error('Некорректная страница памяти');
+ return page;
+}
+export function mountRemoteMemoryPages(host,scope,read,render,{current=()=>true}={}){
+ const doc=host.ownerDocument,body=doc.createElement('div'),more=doc.createElement('button'),status=doc.createElement('p');
+ body.className='memory-page';more.type='button';status.className='panel-note';status.setAttribute('aria-live','polite');host.append(body,status,more);
+ let offset=0,busy=false;
+ const update=()=>{status.textContent='Показано '+offset+' из '+scope.count;more.hidden=offset>=scope.count;more.textContent='Показать ещё '+Math.min(40,scope.count-offset)};
+ const next=async()=>{if(busy||offset>=scope.count||!current())return;busy=true;more.disabled=true;
+  try{const page=validateMemoryPage(await read(offset),{...scope,offset});if(!current())return;for(const row of page.records)render(row,body);offset+=page.records.length;update()}
+  catch(e){if(current()){status.textContent='Страница не загружена: '+e.message;more.textContent='Повторить загрузку'}}
+  finally{busy=false;more.disabled=false}
+ };
+ more.onclick=next;update();whenMemoryOpen(host,next);
+}
