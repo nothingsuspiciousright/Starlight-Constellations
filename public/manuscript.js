@@ -82,7 +82,7 @@ export function renderManuscript(article,row,mode,folds,config){
   // print the transport marker or add a redundant native paper wrapper.
   if(p.kind==='paper'&&(p.imported||isSolaDocumentMarkup(p.text))){attach();renderPart(prose,p.text,i);continue}
   if(p.kind==='paper'&&!native.paper){attach();prose.append(el('p','native-plain',p.label));renderPart(prose,p.text,i);continue}
-  if(p.kind==='paper'){attach();const paper=el('section','manuscript-paper'+(/^NOTE(?: · |$)/i.test(p.label)?' manuscript-note':''));paper.append(el('div','paper-title','✧ '+p.label));renderPart(paper,p.text,i);prose.append(paper);continue}
+  if(p.kind==='paper'){attach();const isNote=/^NOTE(?: · |$)/i.test(p.label);const paper=el('section','manuscript-paper'+(isNote?' manuscript-note':''));paper.append(el('div','paper-title',isNote?'✧ '+p.label.replace(/^NOTE/i,'ЗАПИСКА')+' ✧':'✧ '+p.label));renderPart(paper,p.text,i);if(isNote){const last=paper.lastElementChild;if(last?.tagName==='P'&&/^[—–]\s*[^\n]{1,80}$/.test(last.textContent.trim()))last.classList.add('note-signature');const ornament=el('div','note-ornament','❦');ornament.setAttribute('aria-hidden','true');paper.append(ornament)}prose.append(paper);continue}
   if(mode==='book')continue;
   const feature=p.kind==='stat'?'stat':p.kind;
   if(native[feature]===false){article.append(el('div','native-plain'+(p.kind==='reasoning'?' manuscript-reasoning':''),p.kind==='header'?p.fields.map(([k,v])=>k+': '+v).join('\n'):(p.label?p.label+'\n':'')+p.text));if(added)prose=el('div','body manuscript-continuation');continue}

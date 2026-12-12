@@ -295,3 +295,20 @@ test('raw mode preserves exact Unicode source on repeated switches',async({page}
   else await expect(row.locator('.body')).toContainText('А Б');
  }
 });
+
+test('native notes have distinct parchment typography; letters and raw text stay intact',async({page})=>{
+ await page.setViewportSize({width:360,height:780});await page.goto('/');
+ const mes='<ru>Before.\n\n[NOTE]\nДорогой друг,\n\nВстретимся утром.\n\n— Автор.\n[NOTE - END]\n\n[LETTER]\nA letter.\n[LETTER - END]\n\nAfter.</ru>';
+ await page.locator('#file').setInputFiles({name:'notes.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});
+ const row=page.locator('.message[data-id="0"]'),note=row.locator('.manuscript-note'),letter=row.locator('.manuscript-paper:not(.manuscript-note)');
+ await expect(note.locator('.paper-title')).toContainText('ЗАПИСКА');
+ await expect(note).toHaveCSS('font-style','italic');
+ await expect(note).toHaveCSS('border-top-style','solid');
+ await expect(note.locator('.note-signature')).toHaveText('— Автор.');
+ await expect(note.locator('.note-ornament')).toHaveAttribute('aria-hidden','true');
+ await expect(letter.locator('.paper-title')).toContainText('LETTER');
+ await expect(letter.locator('.note-ornament')).toHaveCount(0);
+ expect(await note.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBeTruthy();
+ await page.locator('#orbit-toggle').click();await page.locator('#mode').selectOption('raw');
+ await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
+});
