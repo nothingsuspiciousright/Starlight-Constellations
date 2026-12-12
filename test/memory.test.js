@@ -156,3 +156,63 @@ test('Spectrum preview gives regeneration a temporary tail slot, but not ordinar
  }
  const p=await s.preview({story:id,revision:v.revision});assert.equal(p.memory.covered,2);assert(p.messages.some(x=>x.content.includes('Final assistant')));
 });
+
+
+test('Living memory lifecycle: real generation, branch, stale swipe, undo/redo and restored backup',async t=>{
+ const {createGeneration}=await import('../lib/generation.js');
+ const root=await mkdtemp(join(tmpdir(),'starlight-living-lifecycle-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const data=join(root,'data');
+ const open=dir=>{const identity=createIdentity(dir),n=createNarrative(dir,createLibrary(dir),identity);return {identity,n,s:createSpectrum(dir,n,identity)}};
+ let {identity,n,s}=open(data);
+ const early='LIFECYCLE_EARLY_CANON',future='LIFECYCLE_FUTURE_CANON';
+ let v=await n.create({title:'Living lifecycle',text:'Ada found the hidden key.'});const id=v.id;
+ v=await n.mutate(id,{revision:v.revision,op:'append',text:'The current scene.'});
+ const first=(await n.snapshot(id)).rowIds[0],fork=(await n.snapshot(id)).rowIds[1];
+ const act=async action=>{v=await n.mutate(id,{revision:v.revision,op:'memory',action});return (await n.memory(id,v.revision)).memory};
+ await act({type:'settings',mode:'chronicle',recent:1,budget:20000});
+ await act({type:'stable-config',enabled:true,living:true,recallBudget:4000,maxRecall:3});
+ let m=await act({type:'volume-draft',from:1,to:1,title:'Key discovery'});
+ await act({type:'volume-apply',id:m.draft.id});
+ m=await act({type:'candidate',message:1,quote:'Ada found the hidden key.',text:early,kind:'genesis',hidden:true,knows:['Ada']});
+ await act({type:'approve',id:m.candidates[0].id});
+ const requests=[],connection={endpoint:'https://example.invalid/v1',model:'mock-model',key:'fixture',stream:false};
+ const generator=()=>createGeneration(n,s,identity,async(_url,o)=>{
+  requests.push(JSON.parse(o.body));return Response.json({choices:[{message:{content:'Ada discovered a second clue.'},finish_reason:'stop'}]});
+ },null,()=>{});
+ const generate=(story,draft)=>generator()({story:story.id,revision:story.revision,draft,connection},new AbortController().signal,()=>{});
+ const wire=()=>requests.at(-1).messages.map(x=>x.content).join('\n');
+ v=await generate(v,'Where is the key?');
+ assert.equal(v.messages,4);assert.match(wire(),/HIDDEN · KNOWS: Ada/);assert(wire().includes(early));assert(!wire().includes(future));
+ m=await act({type:'candidate',message:4,quote:'Ada discovered a second clue.',text:future,kind:'genesis',hidden:true,knows:['Ada']});
+ m=await act({type:'approve',id:m.candidates[0].id});
+ const reviewed=v.revision,expectedFacts=m.facts,expectedVolumes=m.volumes;
+ const page=await n.memoryPage(id,reviewed,'facts',{offset:0,limit:1});
+ assert.equal(page.revision,reviewed);assert.equal(page.count,2);assert.equal(page.next,1);
+ assert.deepEqual(page.records,expectedFacts.slice(0,1));
+ const branch=await n.mutate(id,{revision:reviewed,op:'branch',message:fork});
+ const branchMemory=(await n.memory(branch.id)).memory;
+ assert.deepEqual(branchMemory.facts.map(x=>x.text),[early]);assert.equal(branchMemory.volumes.length,1);
+ await generate(branch,'Recall the key.');assert(wire().includes(early));assert(!wire().includes(future));
+ assert.equal((await n.snapshot(id)).revision,reviewed);
+ const preview=()=>s.preview({story:id,revision:v.revision,draft:'Recall both clues.'});
+ let p=await preview();assert.equal(p.blocked,false,p.warnings.join('; '));assert(p.messages.some(x=>x.content.includes(future)));
+ v=await n.mutate(id,{revision:v.revision,op:'alternate',message:first,text:'A different discovery.'});
+ const stale=v.revision; p=await preview();assert.equal(p.blocked,true);assert(!p.messages.some(x=>x.content.includes(early)));
+ const calls=requests.length;
+ await assert.rejects(generate(v,'Recall the key.'),e=>e.status===422);
+ assert.equal(requests.length,calls);assert.equal((await n.snapshot(id)).revision,stale);
+ // Historical pages remain pinned to the requested revision, not the live head.
+ assert.deepEqual(await n.memoryPage(id,reviewed,'facts',{offset:0,limit:1}),page);
+ v=await n.mutate(id,{revision:v.revision,op:'undo'});assert.equal((await preview()).blocked,false);
+ v=await n.mutate(id,{revision:v.revision,op:'redo'});assert.equal((await preview()).blocked,true);
+ v=await n.mutate(id,{revision:v.revision,op:'undo'});assert.equal((await preview()).blocked,false);
+ const backup=join(root,'backup'),restored=join(root,'restored');
+ await makeBackup(data,backup);await restoreBackup(backup,restored);
+ ({identity,n,s}=open(restored));v=await n.snapshot(id);
+ const recovered=(await n.memory(id,v.revision)).memory;
+ assert.deepEqual(recovered.facts,expectedFacts);assert.deepEqual(recovered.volumes,expectedVolumes);
+ const before=v.revision;v=await generate(v,'Recall both clues after restart.');
+ assert.equal(v.revision,before+1);assert(wire().includes(early));assert(wire().includes(future));
+ assert.deepEqual((await n.memory(id)).memory.facts,expectedFacts);
+ assert.equal(requests.length,3);
+});
