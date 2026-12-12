@@ -204,7 +204,7 @@ export function mountStoryLuminance(parent,close){
  }});
 }
 function editTicket(row){return active&&active.rowIds[row.id]?{story:active.id,revision:active.revision,message:active.rowIds[row.id],index:row.id}:null}
-function swipeState(row){return {busy:busy||!active,connected:!!active&&row.id===active.messages-1&&row.role==='assistant'&&!!selectedConnection(active.id)}}
+function swipeState(row){const canContinue=!!active&&row.role==='assistant'&&!!active.rowIds[row.id]&&!!selectedConnection(active.id);return {busy:busy||!active,connected:canContinue&&row.id===active.messages-1,canContinue}}
 const brandTitle=$('brand-title'),brandName=$('brand-name'),brandSubtitle=$('brand-subtitle');
 let titleFitFrame=0,lastTitleWidth=-1;
 function fitStoryTitle(){
@@ -313,7 +313,7 @@ async function action(op,row,variant){
   return true;
  }
  const message=a.rowIds[row.id];if(!message)return;
- if(op==='continue'){if(row.role==='assistant'&&row.id===a.messages-1&&selectedConnection(a.id))await generate('continue');return}
+ if(op==='continue'){if(!swipeState(row).canContinue)return;await generate('continue',false,false,row.id===a.messages-1?null:row);return}
  const base={op,message};
  if(op==='prompt-view'){openPromptView(currentStory(),row,currentStory);return}
  if(op==='luminance'){
@@ -337,19 +337,22 @@ async function action(op,row,variant){
  await operation({...base,...args},row.id);
 }
 async function manualSend(){if(!active||busy||!draft.value.trim())return;const id=active.id,value=draft.value;if(await operation({op:'append',role:$('narrative-role').value,text:value},active.messages)){if(active?.id===id&&draft.value===value){draft.value='';saveDraft(true)}}}
-async function generate(mode,clearCommand=false,swipe=false){
+async function generate(mode,clearCommand=false,swipe=false,targetRow=null){
  if(!active||busy)return;
+ const targetTicket=targetRow?editTicket(targetRow):null;
+ if(targetRow&&!targetTicket)return;
  if(hasPendingIdentityEdits()){const expected=active;try{await flushIdentityEdits()}catch(e){$('status').textContent='Правки карточки не сохранены: '+e.message;return}if(active?.id!==expected.id||busy)return}
  const a=active,config=selectedConnection(a.id),value=draft.value;
+ if(targetTicket&&(a.id!==targetTicket.story||a.revision!==targetTicket.revision||a.rowIds[targetRow.id]!==targetTicket.message)){commandStatus('История изменилась. Открой сообщение заново.');return}
  if(!config||mode==='send'&&!value.trim()||mode==='opening'&&(a.messages!==0||a.assistant))return;
  if(mode==='reply'&&a.lastRole!=='user'){commandStatus('Последнее сообщение должно принадлежать игроку.');return}
- if(['regenerate','continue'].includes(mode)&&a.lastRole!=='assistant'){commandStatus('Нет последнего ответа рассказчика. Нажми астролябию для ответа на сохранённую реплику.');return}
+ if(!targetRow&&['regenerate','continue'].includes(mode)&&a.lastRole!=='assistant'){commandStatus('Нет последнего ответа рассказчика. Нажми астролябию для ответа на сохранённую реплику.');return}
  
  // Explicit permission per call, separate from the profile's capability switch.
  const count=a.identity?.media?.length??0;
  if(config.media&&count>0&&!window.confirm('Отправить '+count+' выбранных изображений вместе с контекстом на '+new URL(config.endpoint).host+'?'))return;
- if(!beginLive(mode,value,config.model,config.stream)){commandStatus('История ещё не готова к генерации.');return}
- armChime();const magic=prepareMagic(a,mode);
+ if(!beginLive(mode,value,config.model,config.stream,targetRow)){commandStatus('История ещё не готова к генерации.');return}
+ armChime();const magic=targetRow?{}:prepareMagic(a,mode);
  const controller=new AbortController(),ticket=serial;generation={controller,id:a.id};busy=true;sync();
  const lifecycle=createGenerationLifecycle({story:a.id,revision:a.revision,mode,model:config.model,stream:config.stream,swipe});
  let saved=null,partial='',model=config.model,vaultId=null,runAfterAnswer=false;failedVault=null;
@@ -364,7 +367,7 @@ async function generate(mode,clearCommand=false,swipe=false){
  let recoveryTicket=ticket;
  async function recoverSaved(){
   if(!valid())return false;
-  try{const adopted=await adoptRevision(a,saved.revision,ticket,false,{revealNonstream:config.stream===false});if(adopted!==null)return adopted;if(!valid())return false;recoveryTicket=serial+1;return await openStory(a.id,liveAnchor(mode==='opening'?0:mode==='send'?a.messages+1:mode==='reply'?a.messages:a.messages-1),()=>active?.id===a.id,{revealNonstream:config.stream===false})}catch{return false}
+  try{const adopted=await adoptRevision(a,saved.revision,ticket,false,{revealNonstream:!targetRow&&config.stream===false});if(adopted!==null)return adopted;if(!valid())return false;recoveryTicket=serial+1;return await openStory(a.id,liveAnchor(targetRow?.id??(mode==='opening'?0:mode==='send'?a.messages+1:mode==='reply'?a.messages:a.messages-1)),()=>active?.id===a.id,{revealNonstream:!targetRow&&config.stream===false})}catch{return false}
  }
  function warnSaved(){if(active?.id===a.id&&serial===recoveryTicket)updateLive(partial,model,'Ответ сохранён на сервере · обнови историю, не повторяй запрос.');}
  try{
@@ -373,7 +376,7 @@ async function generate(mode,clearCommand=false,swipe=false){
   controller.signal.throwIfAborted();
   if(await runGenerationInterceptors({story:a.id,revision:a.revision,mode,messageCount:a.messages,swipe:swipe===true},a.spectrum?.context??null,mode,controller.signal)){controller.abort();throw Error('Генерация остановлена локальным расширением')}
   controller.signal.throwIfAborted();
-  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1','Accept':'text/event-stream'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,cognitiveTools:!a.assistant&&cognitiveEnabled(a.id),magic,macroRuntime:macroRuntime(),allowMedia:config.media&&count>0})});
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1','Accept':'text/event-stream'},signal:controller.signal,body:JSON.stringify({story:a.id,revision:a.revision,mode,...(targetTicket?{message:targetTicket.message}:{}),...(swipe?{swipe:true}:{}),draft:mode==='send'?value:'',connection:config,cognitiveTools:!targetRow&&!a.assistant&&cognitiveEnabled(a.id),magic,macroRuntime:macroRuntime(),allowMedia:config.media&&count>0})});
   if(!response.ok||!response.body){let detail='';try{const v=await response.json();if(typeof v.error==='string')detail=v.error.slice(0,600)}catch{}throw Error('Локальный HTTP '+response.status+(detail?' · '+detail:''))}
   // Older local callers and browser fixtures may still return NDJSON.
   // Production uses SSE directly, with the original upstream transform.
@@ -407,7 +410,7 @@ async function generate(mode,clearCommand=false,swipe=false){
   };
   try{for(;;){const {done,value}=await reader.read();if(done)break;if(value.data==='[DONE]')break;await event(value.data)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   if(!saved){const err=Error('Поток завершился без подтверждения сохранения.');err.recoverable=true;throw err}
-  finishMagic(a,mode,value,partial,magic);
+  if(!targetRow)finishMagic(a,mode,value,partial,magic);
   // Streamed text is already visible. Non-streamed text stays behind the
   // waiting verse until the authoritative saved row can fade in; no flash
   // of the temporary full answer before the saved revision is adopted.
@@ -415,13 +418,13 @@ async function generate(mode,clearCommand=false,swipe=false){
   console.info('[Starlight · Silly stream]',{stream:config.stream!==false,smooth,deltaCount,firstDeltaMs:firstDelta===null?null:Math.round(firstDelta-started),deltaSpanMs:firstDelta===null?null:Math.round(lastDelta-firstDelta)});
   if(valid()){
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
-   const restored=await recoverSaved();if(restored&&active?.id===a.id&&!controller.signal.aborted){playChime();runAfterAnswer=true;}else if(!restored)warnSaved();if(saved.globalVariableWarning)commandStatus('Ответ сохранён, но глобальные переменные не записаны: конфликт ревизии или ошибка хранилища.');
+   const restored=await recoverSaved();if(restored&&active?.id===a.id&&!controller.signal.aborted){playChime();runAfterAnswer=!targetRow;}else if(!restored)warnSaved();if(saved.globalVariableWarning)commandStatus('Ответ сохранён, но глобальные переменные не записаны: конфликт ревизии или ошибка хранилища.');
   }
  }catch(e){presenter?.dispose();if(valid()){if(saved){
    // The server has committed this turn. Never present it as an unsaved retry.
    if((mode==='send'||clearCommand)&&draft.value===value){draft.value='';saveDraft(true)}
    if(!await recoverSaved())warnSaved();
-  }else {if(vaultId)failedVault={id:vaultId,story:a.id,revision:a.revision,mode,draft:mode==='send'?value:''};updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}}
+  }else {if(vaultId)failedVault={id:vaultId,story:a.id,revision:a.revision,mode,draft:mode==='send'?value:''};updateLive(partial,model,controller.signal.aborted?'Остановлено · полученный текст не сохранён':e.message,!targetRow&&!!partial.trim()&&(controller.signal.aborted||e.recoverable===true||e instanceof TypeError))}}}
  finally{presenter?.dispose();generation=null;busy=false;sync();void refreshVaultNotice();setTimeout(()=>void refreshVaultNotice(),1200);
   await lifecycle.finish({stopped:controller.signal.aborted,adopted:runAfterAnswer,savedRevision:saved?.revision??null,messageCount:active?.id===a.id?active.messages:null});
  }
