@@ -102,3 +102,25 @@ test('motif echo flows into the existing Composer budget from a protected fact',
  const p=projectMemory(s,rows,'','cracked porcelain',null,t=>t.length,null,{adaptiveMandatoryBudget:true});
  assert.equal(p.evidence.mnemonic.echoes,1);assert(p.evidence.mnemonic.selectedIds.includes('b'));assert(p.tokens<=s.budget);
 });
+
+test('large Symphony and Navigator scans prioritize a late relevant hint instead of a fixed archive prefix',async()=>{
+ const {composerMnemonicScores}=await import('../lib/mnemonic-constellations.js');
+ const noise=Array.from({length:1300},(_,i)=>({...parent,id:'noise'+i,message:i+2,source:ref(i+2),resonance:{cues:[{en:'quiet marble courtyard',ru:'тихий мраморный двор'}],facets:{objects:[{en:'ordinary wooden bench',ru:'обычная деревянная скамья'}],sensory:[{en:'soft morning light',ru:'мягкий утренний свет'}]}}}));
+ const late={...parent,id:'late',resonance:{anticipation:[hint]}},query='when words failed he offered shelter';
+ const all=[...noise,late];
+ const manual=mnemonicSignals(all,reg,query);
+ assert(manual.get('late')?.some(h=>h.family==='anticipation'));assert.equal(manual.partial,true);
+ const result=composerMnemonicScores(all.map(f=>({id:f.id,f})),[],entities,query);
+ assert(result.scores.get('late')?.score>0);assert.equal(result.diagnostics.partial,true);
+ assert.equal(result.scores.size,1);
+});
+test('query-filtered bridge postings preserve scores and global frequency suppression',async()=>{
+ const {buildBridge,bridgeSearch}=await import('../lib/navigator-bridge.js');
+ const metadata=new Map(Array.from({length:40},(_,i)=>['n'+i,{cues:[{en:'quiet marble courtyard',ru:'тихий мраморный двор'}]}]));
+ metadata.set('match',{cues:[{en:'silver pocket watch',ru:'серебряные карманные часы'}]});
+ const opts={mode:'extended',includeExact:true,minCoverage:.5},queries=['silver pocket watch','серебряные карманные часы','quiet marble courtyard'];
+ const full=buildBridge(metadata,opts),filtered=buildBridge(metadata,{...opts,queries});
+ for(const q of queries)assert.deepEqual(bridgeSearch(filtered,q),bridgeSearch(full,q));
+ const rare=buildBridge(metadata,{...opts,queries:[queries[0]]});
+ assert(rare.phrases.length<full.phrases.length);assert.deepEqual(bridgeSearch(rare,queries[0]),bridgeSearch(full,queries[0]));
+});
