@@ -58,3 +58,19 @@ test('lost response recovery reads saved revision without replay and rejects a c
  current=old;
  await assert.rejects(recoverMemorySnapshot(old,{read:async()=>({data:{revision:3}}),refresh,current:()=>current}),/обнови состояние/);
 });
+
+test('memory review pages are lazy, bounded, append-only and never duplicate or skip records',async()=>{
+ const {mountMemoryPages}=await import('../public/memory-live.js');
+ const doc={createElement:tag=>({tag,children:[],append(...xs){this.children.push(...xs)},setAttribute(){}})};
+ const listeners=new Set(),host={ownerDocument:doc,open:false,children:[],append(...xs){this.children.push(...xs)},addEventListener(type,fn){listeners.add(fn)},removeEventListener(type,fn){listeners.delete(fn)}};
+ const toggle=()=>{for(const fn of [...listeners])fn()};
+ const records=Array.from({length:101},(_,id)=>({id})),rendered=[];
+ mountMemoryPages(host,records,(r,page)=>{const editor={id:r.id,value:''};page.append(editor);rendered.push(editor)});
+ const [body,status,more]=host.children;
+ assert.equal(rendered.length,0);assert.equal(status.textContent,'Показано 0 из 101');
+ host.open=true;toggle();assert.equal(rendered.length,40);assert.equal(more.hidden,false);
+ rendered[0].value='unsaved';host.open=false;toggle();host.open=true;toggle();assert.equal(rendered.length,40);
+ more.onclick();assert.equal(rendered.length,80);assert.equal(body.children[0].value,'unsaved');
+ more.onclick();assert.equal(rendered.length,101);assert.equal(more.hidden,true);more.onclick();
+ assert.deepEqual(rendered.map(x=>x.id),records.map(x=>x.id));assert.equal(status.textContent,'Показано 101 из 101');
+});

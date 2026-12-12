@@ -154,3 +154,19 @@ export async function recoverMemorySnapshot(expected,{read,refresh,current}){
  if(!same(current(),story)||!coherent(snapshot,story))throw Error('История изменилась; обнови состояние памяти');
  return {...snapshot,story};
 }
+
+// Heavy review lists are materialized only when opened. Append, rather than
+// replace, so unsaved editors and cross-page batch selections stay intact.
+export function whenMemoryOpen(host,render){
+ const open=()=>{if(!host.open)return;host.removeEventListener('toggle',open);render()};
+ host.addEventListener('toggle',open);open();
+}
+export function mountMemoryPages(host,records,render,{pageSize=40}={}){
+ const doc=host.ownerDocument,body=doc.createElement('div'),more=doc.createElement('button'),status=doc.createElement('p');
+ body.className='memory-page';more.type='button';status.className='panel-note';
+ status.setAttribute('aria-live','polite');host.append(body,status,more);
+ let offset=0;
+ const update=()=>{status.textContent='Показано '+offset+' из '+records.length;more.hidden=offset>=records.length;more.textContent='Показать ещё '+Math.min(pageSize,records.length-offset)};
+ const next=()=>{const end=Math.min(records.length,offset+pageSize);while(offset<end){render(records[offset],body);offset++}update()};
+ more.onclick=next;update();whenMemoryOpen(host,next);
+}
