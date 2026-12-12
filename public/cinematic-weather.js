@@ -40,20 +40,58 @@ export function createCinematicWeather(layer,kind,width,height,{factory=()=>docu
  function surf(t){
   const phase=t*TAU/8.6+.65;
   const surge=.5+.5*Math.sin(phase),retreat=.5-.5*Math.cos(phase);
-  const reach=.93-.53*surge,amp=Math.min(H*.075,12),drift=t*.20;
-  const edge=u=>H*reach+amp*(.72*Math.sin(u*TAU*1.45+drift)+.30*Math.sin(u*TAU*3.7-drift*.8)+.16*Math.sin(u*TAU*8.1+drift*1.3)+.08*Math.sin(u*TAU*14.7-drift))+(u-.5)*H*.10;
-  const segments=Math.min(112,Math.max(40,Math.ceil(W/7)));
+  const reach=.93-.53*surge,amp=Math.min(H*.078,13),drift=t*.17;
+  // Broad, gently folding headlands; small ripples are subordinate to the
+  // long swell. Use analytic tangents so every join is C1 continuous.
+  const modes=[[.80,1.10,drift],[.24,2.45,-drift*.8],[.075,5.2,drift*1.2],[.018,10.8,-drift*1.7]];
+  function profile(u,offset=0){
+   let y=H*reach+(u-.5)*H*.07+offset,slope=H*.07;
+   for(const [weight,frequency,shift] of modes){
+    const k=TAU*frequency,v=k*u+shift;
+    y+=amp*weight*Math.sin(v);slope+=amp*weight*k*Math.cos(v);
+   }
+   const ripple=offset*.065,k=TAU*3.8,v=k*u-drift*.7;
+   y+=ripple*Math.sin(v);slope+=ripple*k*Math.cos(v);
+   return [y,slope];
+  }
+  const edge=u=>profile(u)[0];
+  // Cubic Hermite interpolation in canvas coordinates. The analytical
+  // tangents permit a smaller segment budget than dense straight lines.
+  const segments=Math.min(88,Math.max(36,Math.ceil(W/12)));
   const band=Math.max(1.5,Math.min(34,H*.24));
   const white=a=>rgba('255,255,255',a);
+  function curve(from,to,offset){
+   const n=Math.max(2,Math.ceil(segments*(to-from))),du=(to-from)/n,dx=du*W;
+   let u=from,[y,dy]=profile(u,offset);
+   ctx.moveTo(u*W,y);
+   for(let i=1;i<=n;i++){
+    const v=from+i*du,[next,ndy]=profile(v,offset);
+    ctx.bezierCurveTo(u*W+dx/3,y+dy*du/3,v*W-dx/3,next-ndy*du/3,v*W,next);
+    u=v;y=next;dy=ndy;
+   }
+  }
   function ribbon(offset,width,alpha,fill,broken=false){
    ctx.beginPath();
-   for(let i=0;i<=segments;i++){
-    const u=i/segments,y=edge(u)+offset+width*.22*Math.sin(u*TAU*5.1+drift)+offset*.13*Math.sin(u*TAU*9.2-drift);
-    if(!i||(broken&&Math.sin(u*TAU*6.1+drift)+.35*Math.sin(u*TAU*17.2-drift)<-.25))ctx.moveTo(u*W,y);else ctx.lineTo(u*W,y);
+   if(!broken){
+    curve(0,1,offset);
+    if(fill){ctx.lineTo(W,H+1);ctx.lineTo(0,H+1);ctx.closePath();ctx.fillStyle=fill;ctx.fill();return}
+    ctx.strokeStyle=white(alpha);ctx.lineWidth=width;ctx.stroke();return;
    }
-   if(fill){ctx.lineTo(W,H+1);ctx.lineTo(0,H+1);ctx.closePath();ctx.fillStyle=fill;ctx.fill();return}
-   ctx.strokeStyle=white(alpha);ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+   // Fixed, overlapping soft foam islands. Their lengths and opacity evolve
+   // continuously, rather than switching whole line segments on and off.
+   const islands=Math.min(13,Math.max(5,Math.ceil(W/64)));
+   for(let i=0;i<islands;i++){
+    const center=(i+.5+.16*Math.sin(i*2.39+drift))/islands;
+    const half=(.29+.11*Math.sin(i*1.71+offset*.23+drift*.9))/islands;
+    const from=Math.max(0,center-half),to=Math.min(1,center+half);
+    if(to<=from)continue;
+    // Feather the ends along the horizontal extent of each short crest.
+    const g=ctx.createLinearGradient(from*W,0,to*W,0);
+    g.addColorStop(0,white(0));g.addColorStop(.24,white(alpha*.72));g.addColorStop(.5,white(alpha));g.addColorStop(.76,white(alpha*.72));g.addColorStop(1,white(0));
+    ctx.beginPath();curve(from,to,offset);ctx.strokeStyle=g;ctx.lineWidth=width;ctx.stroke();
+   }
   }
+  ctx.lineJoin='round';ctx.lineCap='round';
   const veil=ctx.createLinearGradient(0,Math.max(0,H*(reach-.10)),0,Math.max(1,H));
   veil.addColorStop(0,white(0));veil.addColorStop(.3,white(.025));veil.addColorStop(1,white(.045));
   ribbon(0,0,0,veil);
@@ -70,8 +108,8 @@ export function createCinematicWeather(layer,kind,width,height,{factory=()=>docu
   for(let j=0;j<=rows;j++){
    const line=[];
    for(let i=0;i<=cols;i++){
-    const u=clamp((i+(noise(i,j,1)-.5)*.72)/cols,0,1);
-    const depth=band*(.06+j*.24+(noise(i,j,2)-.5)*.17)*(1+.26*retreat);
+    const u=clamp((i+(noise(i,j,1)-.5)*.55)/cols,0,1);
+    const depth=band*(.06+j*.24+(noise(i,j,2)-.5)*.14)*(1+.26*retreat);
     const x=u*W+Math.sin(t*.48+u*TAU*2+j*.8)*Math.min(2.5,W*.006);
     const y=edge(u)+depth+Math.sin(t*.7+u*TAU*3+j)*band*.035;
     line.push([x,y]);
