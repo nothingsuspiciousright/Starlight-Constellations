@@ -3,7 +3,7 @@ import {mountPayloadComparison} from './payload-comparison.js';
 import {panelPaint} from './loading.js';
 import {reasoningBudgetNote} from './reasoning-capabilities.js';
 import {selectedConnection} from './connections.js';
-import {contextSavings,contextLayerTotals} from './context-meter-core.js';
+import {contextSavings,contextLayerTotals,latestNarrativeCache} from './context-meter-core.js';
 // Local diagnostics, no background polling or inference.
 const $=id=>document.getElementById(id);
 const el=(tag,cls,t)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n};
@@ -25,6 +25,8 @@ function paintCounter(){
   const track=el('span','orbit-context-track'),fill=el('span','orbit-context-fill');fill.style.width=Math.max(0,Math.min(100,ratio))+'%';track.append(fill);
   const savings=el('span','orbit-context-line');savings.append(el('span','','Экономия'),el('span','orbit-context-saved',saved===null?'—':saved<0?'−'+fmt(-saved)+' t':'≈ '+fmt(saved)+' t'));
   const tok=local?.tokenization,extra=[];
+  const cache=latestNarrativeCache(last?[last]:[]);
+  if(cache){const row=el('span','orbit-context-line');row.append(el('span','','Кеш · прошлый запрос'),el('span','orbit-context-saved',fmt(cache.tokens)+' t'));row.title='Фактически кешировано по usage · '+cache.model+' · '+new Date(cache.startedAt).toLocaleString()+'; не вычитается из контекста';extra.push(row)}
   if(tok?.status==='local-text'){
    heading.firstChild.textContent='Контекст';
    for(const [name,n] of [['Пресет / лор',tok.layers.instructions],['История',tok.layers.history],['Память',tok.layers.memory],['Черновик',tok.layers.draft]]){
@@ -49,7 +51,7 @@ export async function observeStory(story,force=false){
  const same=current?.id===story?.id&&current?.revision===story?.revision;
  if(same&&!force)return;current=story;local=null;last=null;orbitState='';orbitRequest++;const n=++epoch;paintCounter();
  if(!story)return;
- try{const data=await get('',story.id);if(n!==epoch)return;last=data.rows?.find(r=>['send','regenerate','continue','opening'].includes(r.mode))??null;paintCounter()}catch{}
+ try{const data=await get('',story.id);if(n!==epoch)return;last=data.rows?.find(r=>['send','reply','regenerate','continue','opening'].includes(r.mode))??null;paintCounter()}catch{}
 }
 export function observePreview(v){
  if(!current||v.versions?.story!==current.id||v.versions?.revision!==current.revision)return;

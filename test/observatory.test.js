@@ -67,3 +67,12 @@ test('Lunar Cache separates narrative prefix from audit and extraction on the sa
  const d=await send('regenerate','stable');assert.equal(d.cacheFamily,'narrative');assert.equal(d.prefix.matched,2);
  const e=await send('memory-auditor','audit');assert.equal(e.prefix.matched,2);
 });
+
+test('Orbit cache shows only confirmed positive usage of the latest narrative request',async()=>{
+ const {latestNarrativeCache}=await import('../public/context-meter-core.js');
+ const hit={mode:'reply',model:'fixture',startedAt:'2026-12-12T17:00:00Z',usage:{cached_tokens:12345}};
+ assert.deepEqual(latestNarrativeCache([{mode:'memory-auditor',usage:{cached_tokens:99999}},hit]),{tokens:12345,model:hit.model,startedAt:hit.startedAt});
+ for(const usage of [{},{cached_tokens:0},{cached_tokens:-1},{cached_tokens:1.5}])assert.equal(latestNarrativeCache([{...hit,usage},hit]),null);
+ assert.equal(latestNarrativeCache([{mode:'memory-auditor',usage:{cached_tokens:99999}}]),null);
+ assert.equal(latestNarrativeCache([]),null);
+});
