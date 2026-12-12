@@ -190,3 +190,6 @@ export function mountRemoteMemoryPages(host,scope,read,render,{current=()=>true}
  };
  more.onclick=next;update();whenMemoryOpen(host,next);
 }
+
+// Only an explicitly saved consent setting can authorize nonmodal paid requests.
+export function backgroundChronicleAllowed(settings){return settings?.askBeforeGeneration===false&&settings?.autoGenerate!==false&&settings?.autoPrepare===true}
