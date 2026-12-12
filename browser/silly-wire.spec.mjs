@@ -31,11 +31,18 @@ for(const label of ['first-swipe','swipe-22','send']){
    const persona=await post('identity',{kind:'persona',name:'Mira',description:'A cartographer.'});
    const character=await post('identity',{kind:'character',payload:f.character});
    const preset=await post('spectrum',{name:'Map '+label,preset:f.preset});
-   await post('spectrum/shared',{settings:{preset:preset.id,regex:false}});
+   // Playwright projects share the server data directory. A previous Spectrum
+   // UI test can explicitly save a disabled shared note, which intentionally
+   // overrides imported chat notes. Set every wire fixture's effective note
+   // rather than relying on a fresh server or changing production precedence.
+   const note={text:f.note?.text??'',enabled:!!f.note,position:'depth',depth:f.note?.depth??4,role:'user',frequency:1};
+   const shared=await post('spectrum/shared',{settings:{preset:preset.id,regex:false,note}});
+   expect(shared.settings.note).toEqual(note);
    const chat_metadata=f.note?{note_prompt:f.note.text,note_role:1,note_position:1,note_depth:f.note.depth,note_interval:1}:{};
    const jsonl=[{chat_metadata},...f.rows].map(x=>JSON.stringify(x)).join('\n')+'\n';
    const source=await post('library/import',Buffer.from(jsonl),{'Content-Type':'application/octet-stream'});
    const story=await post('stories',{title:'Map '+label,source:source.entry.id,binding:{character:character.id,persona:persona.id}});
+   if(f.note){const imported=await page.request.get('/api/stories/'+story.id);expect(imported.ok()).toBeTruthy();expect((await imported.json()).spectrum.note).toEqual(note)}
    const endpoint='http://127.0.0.1:'+provider.address().port+'/v1';
    const profile={id:'fixture',name:'Local',model:f.model,endpoint,stream:true,keyless:true,promptPostProcessing:'preset',requestTokenProbabilities:f.probs};
    await page.evaluate(p=>localStorage.setItem('starlight-connections-v1',JSON.stringify({profiles:[p],selected:p.id})),profile);
