@@ -234,7 +234,7 @@ test('Foundation yields to truly protected memory before expanding the configure
  const measure=s=>s.length,rows=Array.from({length:4},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
  const fact=(i,text,extra={})=>({id:'f'+i,kind:'genesis',category:'world',scope:'current',text,quote:'Source '+i,source:rows[i]._memoryRef,message:i+1,hidden:false,knows:[],...extra});
  const secret=fact(0,'Private oath '+('exact secret '.repeat(120)),{category:'secret',hidden:true,knows:['Raven']});
- const world=fact(1,'Durable charter '+('public law '.repeat(24)));
+ const world=fact(1,'Durable charter '+('public law '.repeat(8)));
  const s={...emptyMemory(),mode:'chronicle',recent:1,budget:20000,worldPulseEnabled:false,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts:[secret]};
  const options={adaptiveMandatoryBudget:true},base=projectMemory(s,rows,'','charter',null,measure,null,options);
  s.budget=base.tokens+20;s.facts.push(world);
