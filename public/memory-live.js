@@ -129,3 +129,28 @@ export function claimAutomaticAttempt(storage,story,key){
 export function nextAutomaticEvidence(offers,storage,story,seen){
  return offers.find(o=>o&&!automaticAttemptSeen(storage,story,o.attemptKey)&&!seen.has(story+':'+o.id))??null;
 }
+
+// The result event is terminal and already represents a durable server result.
+export async function readEvidenceResult(reader,onEvent=()=>{}){
+ const decoder=new TextDecoder();let buffer='';
+ const consume=line=>{if(!line.trim())return null;const e=JSON.parse(line);if(e.type==='error')throw Error(e.message);if(e.type==='result'){if(!e.result||!Number.isSafeInteger(e.result.revision)||e.result.revision<0)throw Error('Invalid Evidence result');return e.result}onEvent(e);return null};
+ try{for(;;){const {value,done}=await reader.read();buffer+=done?decoder.decode():decoder.decode(value,{stream:true});let i;
+  while((i=buffer.indexOf('\n'))>=0){const result=consume(buffer.slice(0,i));buffer=buffer.slice(i+1);if(result)return result}
+  if(done){const result=consume(buffer);if(result)return result;throw Error('Поток закрыт без подтверждения результата; проверь сохранённое состояние')}
+ }}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+}
+
+// Recovery is read-only. Never replay the provider request.
+export async function recoverMemorySnapshot(expected,{read,refresh,current}){
+ const same=(a,b)=>!!a&&!!b&&a.id===b.id&&a.revision===b.revision;
+ const coherent=(snapshot,story)=>snapshot.data.revision===story.revision&&(snapshot.jobState?.revision===undefined||snapshot.jobState.revision===story.revision);
+ let story=expected,snapshot=await read();
+ if(!same(current(),story))throw Error('История изменилась');
+ if(!coherent(snapshot,story)){
+  story=await refresh(story);
+  if(!same(current(),story)||story.id!==expected.id)throw Error('История изменилась');
+  snapshot=await read();
+ }
+ if(!same(current(),story)||!coherent(snapshot,story))throw Error('История изменилась; обнови состояние памяти');
+ return {...snapshot,story};
+}

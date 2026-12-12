@@ -1,7 +1,7 @@
 import {panelPaint} from './loading.js';
 import {epochProtection} from './epoch-protection.js';
-import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch,automaticAttemptSeen,claimAutomaticAttempt,nextAutomaticEvidence} from './memory-live.js';
-import {currentStory,saveMemory,adoptMemoryRevision} from './narrative.js';
+import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch,automaticAttemptSeen,claimAutomaticAttempt,nextAutomaticEvidence,readEvidenceResult,recoverMemorySnapshot} from './memory-live.js';
+import {currentStory,saveMemory,adoptMemoryRevision,refreshMemoryStory} from './narrative.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {observePreview} from './observatory.js';
 import {browserAstralIndex} from './astral-index.js';
@@ -28,15 +28,17 @@ export function mountMemory(parent,mode){
  function syncAuditShortcut(){if(!quickAuditButton?.isConnected)return;const v=auditShortcutState(quickAuditPending,{busy:busy||remoteStatus?.busy,blocked:quickAuditBlocked,completed:auditCompleted});quickAuditButton.textContent=v.label;quickAuditButton.disabled=v.disabled;quickAuditButton.setAttribute('aria-busy',String(v.running))}
  function syncOverview(){syncAuditShortcut();if(!overviewNode?.isConnected)return;const v=memoryOperationStatus({operation,busy,remote:remoteStatus,stored:storedStatus,outcome});overviewNode.textContent=v.text;overviewNode.dataset.state=v.state;overviewNode.setAttribute('aria-busy',String(v.state==='running'))}
  function operationText(text){if(operation){operation.text=text;syncOverview()}}
- function remotePoll(){clearTimeout(remoteTimer);remoteTimer=null;if(remoteStatus?.busy&&!busy&&same())remoteTimer=setTimeout(()=>{remoteTimer=null;if(!busy&&same())run(load)()},2000)}
+ function remotePoll(){clearTimeout(remoteTimer);remoteTimer=null;if(remoteStatus?.busy&&!busy&&same())remoteTimer=setTimeout(()=>{remoteTimer=null;if(!busy&&same())run(()=>load(outcome?.state==='error'||outcome?.state==='stopped'))()},2000)}
  if(!story||story.assistant){note(body,'Открой рабочую RP-историю. Для Assistant сюжетная память не используется.');return}
  const same=()=>!disposed&&root.isConnected&&currentStory()?.id===story.id;
  const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){closeChronicleSettings?.();disposed=true;seq++;clearTimeout(remoteTimer);streamController?.abort();live?.dispose();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
- async function load(){
-  const n=++seq,headers={'X-Starlight-Import':'1'};if(mode==='memory')await sharedSettingsQueue.catch(()=>{});
-  const r=await fetch('/api/stories/'+story.id+'/memory',{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
-  let jobState=null;if(mode==='memory'){try{const j=await fetch('/api/chronicle?story='+story.id,{headers});if(!j.ok)throw Error('Checkpoint · HTTP '+j.status);jobState=await j.json()}catch(e){jobState={error:e.message}}}
-  if(!same()||n!==seq)return;if(data.revision!==story.revision||jobState?.revision!==undefined&&jobState.revision!==story.revision){remoteStatus=null;storedStatus='История изменилась. Открой панель заново для проверки сохранения.';throw Error(storedStatus)};const finish=panelPaint(body);paint(data,jobState);finish();return data
+ async function load(recover=false){
+  const n=++seq,headers={'X-Starlight-Import':'1'},expected={...story};if(mode==='memory')await sharedSettingsQueue.catch(()=>{});
+  const read=async()=>{const r=await fetch('/api/stories/'+expected.id+'/memory',{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
+   let jobState=null;if(mode==='memory'){try{const j=await fetch('/api/chronicle?story='+expected.id,{headers});if(!j.ok)throw Error('Checkpoint · HTTP '+j.status);jobState=await j.json()}catch(e){jobState={error:e.message}}}return {data,jobState}};
+  const snapshot=recover===true?await recoverMemorySnapshot(expected,{read,current:()=>same()&&n===seq?currentStory():null,refresh:refreshMemoryStory}):await read();
+  if(!same()||n!==seq)return;if(snapshot.story)story=snapshot.story;
+  const {data,jobState}=snapshot;if(data.revision!==story.revision||jobState?.revision!==undefined&&jobState.revision!==story.revision){remoteStatus=null;storedStatus='История изменилась. Открой панель заново для проверки сохранения.';throw Error(storedStatus)};const finish=panelPaint(body);paint(data,jobState);finish();return data
  }
  // The next stage is scheduled only after the previous run releases its lock.
  function scheduleAutomatic(){
@@ -51,21 +53,19 @@ export function mountMemory(parent,mode){
  function syncStopButtons(){for(const b of root.querySelectorAll('[data-memory-stop]')){b.hidden=!streamController;b.disabled=!streamController||streamController.signal.aborted;}}
  function stopButton(host,label){const b=button(host,label,()=>{if(operation){operation.stopping=true;syncOverview()}streamController?.abort();syncStopButtons()});b.dataset.memoryStop='true';b.hidden=!streamController;b.disabled=!streamController||streamController.signal.aborted;return b}
  function setStream(controller){streamController=controller;if(controller){operation={text:'подготовка запроса',stopping:false};outcome=null;syncOverview()}syncStopButtons()}
- const run=(fn,{singleAudit=false}={})=>async()=>{if(busy||!same()||singleAudit&&remoteStatus?.busy)return;const automated=automaticClick;if(singleAudit){clearTimeout(autoTimer);autoTimer=null;nextAutomatic=null}busy=true;liveRun=false;operation=null;syncOverview();const fields=chronicleFields,previous=fields.map(i=>i.disabled);try{await flushChronicleSettings?.();for(const i of fields)i.disabled=true;await fn(automated);if(liveRun&&same())live?.finish(status.textContent||'Ответ получен · итог в карточке памяти')}catch(e){if(same()){const stopped=e.name==='AbortError'||operation?.stopping;status.textContent=stopped?'Запрос остановлен · проверь сохранённое состояние':e.message;outcome={state:stopped?'stopped':'error',text:stopped?'Запрос остановлен':'Ошибка запроса: '+e.message};if(liveRun)live?.finish(status.textContent);if(operation){try{await load()}catch{storedStatus='Сохранение не подтверждено. Открой память заново для проверки.'}}}}finally{liveRun=false;operation=null;fields.forEach((i,k)=>i.disabled=previous[k]);busy=false;syncStopButtons();syncOverview();remotePoll();if(singleAudit){nextAutomatic=null}else scheduleAutomatic()}};
+ const run=(fn,{singleAudit=false}={})=>async()=>{if(busy||!same()||singleAudit&&remoteStatus?.busy)return;const automated=automaticClick;if(singleAudit){clearTimeout(autoTimer);autoTimer=null;nextAutomatic=null}busy=true;liveRun=false;operation=null;syncOverview();const fields=chronicleFields,previous=fields.map(i=>i.disabled);try{await flushChronicleSettings?.();for(const i of fields)i.disabled=true;await fn(automated);if(liveRun&&same())live?.finish(status.textContent||'Ответ получен · итог в карточке памяти')}catch(e){if(same()){const stopped=e.name==='AbortError'||operation?.stopping;status.textContent=stopped?'Запрос остановлен · проверь сохранённое состояние':e.message;outcome={state:stopped?'stopped':'error',text:stopped?'Запрос остановлен':'Ошибка запроса: '+e.message};if(liveRun)live?.finish(status.textContent);if(operation){try{await load(true)}catch{storedStatus='Сохранение не подтверждено. Открой память заново для проверки.'}}}}finally{liveRun=false;operation=null;fields.forEach((i,k)=>i.disabled=previous[k]);busy=false;syncStopButtons();syncOverview();remotePoll();if(singleAudit){nextAutomatic=null}else scheduleAutomatic()}};
  const action=a=>run(async()=>{story=await saveMemory(story,a);if(!same())return;await load();status.textContent='✧ Сохранено'});
  async function evidenceRequest(payload){
   liveRun=true;operationText(memoryProgressText(payload.auditOnly?'audit':'candidates','preparing'));live?.begin(payload.auditOnly?'audit':'candidates');
   const r=await fetch('/api/evidence/extract',{method:'POST',headers:{'Content-Type':'application/json','X-Starlight-Import':'1'},signal:streamController.signal,body:JSON.stringify({...payload,progress:true})});
   if(!r.ok||!r.headers.get('content-type')?.includes('application/x-ndjson')){const v=await r.json();if(!r.ok)throw Error(v.error||'Evidence request failed');operationText('ответ получен · обновление сохранённой памяти');if(v.auditStatus==='deferred')outcome={state:'error',text:'Извлечение сохранено, аудит отложен: '+(v.auditError??'ошибка')};return v}
-  const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',result=null;
-  function consume(line){if(!line.trim())return;const e=JSON.parse(line);if(e.type==='error')throw Error(e.message);if(e.type==='result')result=e.result;
+  const result=await readEvidenceResult(r.body.getReader(),e=>{
    if(e.type==='progress'&&same()){const key=e.stage==='audit'?'audit':'candidates',stage=e.stage==='audit'?'✧ Astral Auditor':'✧ Genesis / Anima';live?.stage(key,e.state,e.characters??0);status.textContent=stage+' · '+({preparing:'подготовка источников',waiting:'ожидание ответа модели',receiving:e.characters>0?'получено '+e.characters+' символов':'ожидание первого символа',saving:'проверка и сохранение'}[e.state]??e.state);operationText(memoryProgressText(key,e.state,e.characters??0))}
    if(e.type==='metrics'&&same())live?.metric(e.stage==='audit'?'audit':'candidates',e.metrics);
    if(e.type==='text'&&same()&&typeof e.text==='string')live?.text(e.stage==='audit'?'audit':'candidates',e.text);
    if(e.type==='range'&&same()&&e.to<e.requestedTo)status.textContent='✧ Извлечение #'+e.from+'–'+e.to+' · остальное следующим пакетом';
-  }
-  try{for(;;){const {value,done}=await reader.read();buffer+=done?decoder.decode():decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){consume(buffer.slice(0,i));buffer=buffer.slice(i+1)}if(done){consume(buffer);break}}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
-  if(!result)throw Error('Поток закрыт без подтверждения результата; проверь сохранённое состояние');operationText('ответ получен · обновление сохранённой памяти');if(result.auditStatus==='deferred')outcome={state:'error',text:'Извлечение сохранено, аудит отложен: '+(result.auditError??'ошибка')};return result;
+  });
+  operationText('ответ получен · обновление сохранённой памяти');if(result.auditStatus==='deferred')outcome={state:'error',text:'Извлечение сохранено, аудит отложен: '+(result.auditError??'ошибка')};return result;
  }
  function auxiliary(host,draft,t,kind){
   const aux=details(host,'✧ Вспомогательная модель');
@@ -583,7 +583,7 @@ export function mountMemory(parent,mode){
    if(s.mode==='chronicle'&&!s.memoryPaused&&(reviewShortcut||auditCompleted&&auditorSetting()!=='manual')){
     quickAuditBlocked=!!jobState?.error;quickAuditButton=button(dashboardActions,'',()=>{if(!quickAuditButton.disabled&&reviewShortcut)void reviewShortcut()});quickAuditButton.className='chronicle-audit-shortcut';quickAuditButton.title='Проверить весь остаток последовательными запросами, пока есть прогресс · расходует квоту API';syncAuditShortcut();
    }
-   if(remoteStatus?.busy||jobState?.error||outcome?.state==='error'||outcome?.state==='stopped')button(dashboardActions,'Обновить состояние',run(async()=>{outcome=null;await load()}));
+   if(remoteStatus?.busy||jobState?.error||outcome?.state==='error'||outcome?.state==='stopped')button(dashboardActions,'Обновить состояние',run(async()=>{await load(true);outcome=null}));
    else if(s.mode==='chronicle'){
     if(reviewButton){/* The top shortcut runs this audit without a second confirmation. */}
     else if(extractButton)proxy('✦ Извлечь недостающие факты',extractButton);

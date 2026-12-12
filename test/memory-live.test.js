@@ -36,3 +36,25 @@ test('live memory metrics distinguish provider-reported zero from unavailable co
  assert.equal(memoryMetricsText(null),'Output — · — · Max — · Reasoning —');
  assert.match(memoryMetricsText({usage:{completion_tokens:8},maxOutput:16000,elapsedMs:500},1500),/Output 8 · 1,5 с/);
 });
+
+test('terminal Evidence result survives a subsequent transport failure; incomplete streams are not success',async()=>{
+ const {readEvidenceResult}=await import('../public/memory-live.js'),enc=new TextEncoder(),events=[];
+ let reads=0,cancelled=false,released=false;
+ const reader={async read(){if(++reads>1)throw Error('socket lost');return {value:enc.encode('{"type":"progress"}\n{"type":"result","result":{"revision":2,"auditStatus":"deferred"}}\n'),done:false}},async cancel(){cancelled=true},releaseLock(){released=true}};
+ assert.deepEqual(await readEvidenceResult(reader,e=>events.push(e.type)),{revision:2,auditStatus:'deferred'});
+ assert.deepEqual(events,['progress']);assert.equal(reads,1);assert(cancelled&&released);
+ const incomplete={async read(){return {done:true}},async cancel(){},releaseLock(){}};
+ await assert.rejects(readEvidenceResult(incomplete),/без подтверждения/);
+});
+test('lost response recovery reads saved revision without replay and rejects a concurrent story switch',async()=>{
+ const {recoverMemorySnapshot}=await import('../public/memory-live.js');
+ const old={id:'s',revision:1},next={id:'s',revision:2};let current=old,reads=0,refreshes=0;
+ const read=async()=>{reads++;return {data:{revision:2},jobState:{revision:2}}};
+ const refresh=async expected=>{assert.equal(expected,old);refreshes++;current=next;return next};
+ const result=await recoverMemorySnapshot(old,{read,refresh,current:()=>current});
+ assert.equal(result.story,next);assert.equal(reads,2);assert.equal(refreshes,1);
+ current={id:'other',revision:1};
+ await assert.rejects(recoverMemorySnapshot(old,{read,refresh,current:()=>current}),/История изменилась/);assert.equal(refreshes,1);
+ current=old;
+ await assert.rejects(recoverMemorySnapshot(old,{read:async()=>({data:{revision:3}}),refresh,current:()=>current}),/обнови состояние/);
+});
