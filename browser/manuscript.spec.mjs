@@ -279,5 +279,18 @@ test('inline scene change with Braille spaces renders as a divider between prose
  await expect(row.locator('.body > p')).toHaveText(['Он свернул.','Здесь светло.']);
  await page.locator('#mode').evaluate(el=>{el.value='raw';el.dispatchEvent(new Event('change'))});
  await expect(row.locator('.scene-transition')).toHaveCount(0);
- await expect(row.locator('.body')).toHaveText(mes.replace(/\u2800/g,' '));
+ await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
+});
+
+test('raw mode preserves exact Unicode source on repeated switches',async({page})=>{
+ await page.goto('/');
+ const mes='<ru>А\u2800Б\tВ\nГ.</ru><en>Exact\u2800source.</en>';
+ await page.locator('#file').setInputFiles({name:'exact-raw.jsonl',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({mes}))});
+ const row=page.locator('.message[data-id="0"]');
+ await expect(row.locator('.body')).toContainText('А Б');
+ for(const mode of ['raw','story','raw']){
+  await page.locator('#mode').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change'))},mode);
+  if(mode==='raw')await expect.poll(()=>row.locator('.body').textContent()).toBe(mes);
+  else await expect(row.locator('.body')).toContainText('А Б');
+ }
 });

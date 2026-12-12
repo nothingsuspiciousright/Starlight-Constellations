@@ -4,8 +4,12 @@ export function normalizeAnchor(a,source){if(!a||!Number.isInteger(a.body)||a.bo
 export function anchorMatches(a,raw,bodyText,mode){
  if(a?.source!==fingerprint(raw)||a.mode!==mode)return false;
  if(a.display===fingerprint(bodyText)&&bodyText.slice(a.start,a.end)===a.quote)return true;
- // Raw-reader anchors from before the display-only Braille normalization.
- return mode==='raw'&&bodyText===raw.replace(/\u2800/g,' ')&&a.display===fingerprint(raw)&&raw.slice(a.start,a.end)===a.quote;
+ // Both raw-reader display versions preserve UTF-16 offsets. Accept the
+ // other version only when the complete source and display fingerprints agree.
+ if(mode!=='raw')return false;
+ const normalized=raw.replace(/\u2800/g,' ');
+ const previous=bodyText===raw?normalized:bodyText===normalized?raw:null;
+ return previous!==null&&a.display===fingerprint(previous)&&previous.slice(a.start,a.end)===a.quote;
 }
 export function overlap(a,b){return !!a&&!!b&&a.source===b.source&&a.display===b.display&&a.body===b.body&&a.mode===b.mode&&a.start<b.end&&b.start<a.end}
 export function sourceSelection(raw,selected,nodeText,offset){const norm=s=>s.replace(/\u2800/g,' ');const source=norm(raw),node=norm(nodeText),pick=norm(selected);if(!pick.trim()||node.slice(offset,offset+pick.length)!==pick)return null;const at=source.indexOf(node);if(at<0||source.indexOf(node,at+1)>=0)return null;const start=at+offset,end=start+pick.length;if(source.slice(start,end)!==pick||!raw.slice(0,start).concat(raw.slice(end)).trim())return null;return {start,end}}

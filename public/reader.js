@@ -117,7 +117,7 @@ function updateEraseSelection(){
  if(eraseSelection?.key===key)return;
  clearErase();closeMargin();
  let match=null;
- if(mode.value==='raw'&&bodyText===displaySpaces(row.text))match=eraseRange(displaySpaces(row.text),text,bodyText,from,true);
+ if(mode.value==='raw'&&bodyText===row.text)match=eraseRange(row.text,text,bodyText,from,true);
  else if(displaySpaces(row.displayText??row.text)===displaySpaces(row.text)){
   const protectedMarkup='.scene-transition,.manuscript-paper,.list-marker,.drop-cap,.corvus-secret';
   const startEl=start.nodeType===Node.ELEMENT_NODE?start:start.parentElement,endEl=end.nodeType===Node.ELEMENT_NODE?end:end.parentElement;
