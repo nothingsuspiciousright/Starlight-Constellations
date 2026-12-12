@@ -647,3 +647,32 @@ test('continue an earlier assistant reply without sending future history or chan
  assert.deepEqual((await n.snapshot(v.id)).rowIds,snap.rowIds);
  const undo=await n.mutate(v.id,{revision:updated.revision,op:'undo'});assert.deepEqual(await history(n,undo),original);
 });
+
+test('audit of the current revision reads the completed historical recap, never the old swipe',async t=>{
+ const {id,n,s,story}=await setup(t);
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ let v=await n.mutate(story.id,{revision:0,op:'append',role:'user',text:'Look at the door.'});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'assistant',text:'<ru>The door opened.</ru><en>The door '});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'user',text:'Walk on.'});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'assistant',text:'<ru>They walked on.</ru><en>They walked on.</en>'});
+ const snap=await n.snapshot(v.id);
+ const generate=createGeneration(n,s,id,async()=>streamResponse([event({choices:[{delta:{content:'opened. COMPLETE_RECAP_SENTINEL</en>'},finish_reason:'stop'}]}),'data: [DONE]\r\n\r\n']));
+ const updated=await generate({story:v.id,revision:v.revision,mode:'continue',message:snap.rowIds[2],connection:config},signal(),()=>{});
+ const read=async revision=>{const rows=[];for await(const row of n.contextRows(v.id,revision))rows.push(row);return rows};
+ const before=await read(v.revision),after=await read(updated.revision);
+ assert.equal(before[2]._memoryRef.id,after[2]._memoryRef.id);
+ assert.notEqual(before[2]._memoryRef.hash,after[2]._memoryRef.hash);
+ assert.equal(after[2].mes,before[2].mes+'opened. COMPLETE_RECAP_SENTINEL</en>');
+ assert(after[2].swipes.includes(before[2].mes));
+ const make=async revision=>{
+  const record=await n.memory(v.id,revision);
+  record.memory={...record.memory,candidates:[{id:'candidate',origin:'model',kind:'anima',category:'object',scope:'current',slot:'object:door',message:1,source:before[0]._memoryRef,quote:before[0].mes,text:'Opening',hidden:false,knows:[]}]};
+  const input=await buildAuditInput(n,{story:v.id,context:100000,maxOutput:32000},{method:'fixture',measure:async m=>JSON.stringify(m).length},record);
+  return JSON.parse(input.messages[1].content).records.find(row=>row.message===3);
+ };
+ const oldPacket=await make(v.revision),newPacket=await make(updated.revision);
+ assert.equal(oldPacket.sourceKind,'original');
+ assert.equal(newPacket.sourceKind,'recap');
+ assert.equal(newPacket.text,'The door opened. COMPLETE_RECAP_SENTINEL');
+ assert(!oldPacket.text.includes('COMPLETE_RECAP_SENTINEL'));
+});
