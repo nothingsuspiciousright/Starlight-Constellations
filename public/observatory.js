@@ -135,6 +135,21 @@ function rowCard(row,host){
  d.append(el('p','panel-note','Префикс — совпадение сериализованных блоков, не доказательство кеширования. HIT/MISS только по явному usage.'));
  host.append(d);
 }
+function cacheInspector(host,row){
+ const card=el('section','panel-card');card.append(el('h3','','✧ Astral Cache · Inspector'));
+ const u=row.usage??{},d=row.cacheDetail;
+ const valid=n=>Number.isSafeInteger(n)&&n>=0;
+ const total=row.protocol==='anthropic'?[u.prompt_tokens,u.cached_tokens,u.cache_creation_tokens].every(valid)?u.prompt_tokens+u.cached_tokens+u.cache_creation_tokens:null:u.prompt_tokens;
+ line(card,'Кеш провайдера',valid(u.cached_tokens)?fmt(u.cached_tokens)+' t':'—');
+ line(card,'Доля кеша прошлого запроса',valid(total)&&total>0&&valid(u.cached_tokens)?fmt(Math.round(1000*u.cached_tokens/total)/10)+'%':'—');
+ if(!d){card.append(el('p','panel-note','Нужны два запроса одной серии в текущей сессии сервера.'));host.append(card);return}
+ line(card,'Совпавший префикс · минимум',fmt(d.matchedBytePercent)+'% байтов');
+ line(card,'Совпавшие блоки',fmt(row.prefix?.matched)+' / '+fmt(row.prefix?.currentUnits));
+ line(card,'Первое изменение',d.change==='changed'?'Блок №'+d.firstChangedUnit+' · '+d.previousRole+' → '+d.currentRole:d.change==='appended'?'Добавлен новый хвост':d.change==='removed'?'Удалён хвост':'Блоки совпадают');
+ line(card,'Совпадение внутри изменённого блока',fmt(d.partialUnitBytesLowerBound)+' B');
+ card.append(el('p','panel-note','Локальная нижняя граница по сериализованным блокам, не токены и не гарантия кеша. Причина изменения и маршрутизация прокси пока неизвестны.'));
+ host.append(card);
+}
 function compareValues(a,b,host){
  host.replaceChildren();let differences=0;
  for(const key of new Set([...Object.keys(a),...Object.keys(b)])){
@@ -182,7 +197,7 @@ export function mountObservatory(parent,story){
  const data=await get('',all?null:story?.id);if(!root.isConnected||n!==seq)return;
  const finish=panelPaint(body);status.textContent='Последние '+data.retained+' записей · максимум 500 на сервере';body.replaceChildren();
  const latest=data.latest;
- const latestNarrative=data.rows.find(r=>['send','reply','regenerate','continue','opening'].includes(r.mode));if(latestNarrative)completionCard(body,latestNarrative);
+ const latestNarrative=data.rows.find(r=>['send','reply','regenerate','continue','opening'].includes(r.mode));if(latestNarrative){completionCard(body,latestNarrative);cacheInspector(body,latestNarrative);}
  const latestAudit=data.rows.find(r=>r.mode==='memory-auditor');if(latestAudit)completionCard(body,latestAudit,'✧ Astral Auditor · последний запрос');
  if(!all&&local&&current?.id===story?.id){budgetCard(body,local.budget,local.savings,'Текущий локальный снимок');tokenizerAudit(body,local.tokenization,data.rows.find(r=>['send','regenerate','continue','opening'].includes(r.mode)))}
  budgetCard(body,latest?.budget,latest?.savings,'Последний отправленный запрос');
