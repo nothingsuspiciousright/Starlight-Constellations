@@ -134,8 +134,9 @@ export function claimAutomaticAttempt(storage,story,key){
  }catch{return false}
 }
 
-export function nextAutomaticEvidence(offers,storage,story,seen){
- return offers.find(o=>o&&!automaticAttemptSeen(storage,story,o.attemptKey)&&!seen.has(story+':'+o.id))??null;
+export function nextAutomaticEvidence(offers,storage,story,seen,{blockedKeys=[]}={}){
+ const blocked=new Set(blockedKeys??[]);
+ return offers.find(o=>o&&!blocked.has(o.attemptKey)&&!automaticAttemptSeen(storage,story,o.attemptKey)&&!seen.has(story+':'+o.id))??null;
 }
 
 // The result event is terminal and already represents a durable server result.

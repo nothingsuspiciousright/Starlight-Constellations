@@ -537,7 +537,7 @@ const server=createServer(async(req,res)=>{
         let body;try{body=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw new LibraryError('Invalid JSON')}
         json(res,200,{draft:await drafts.write(id,body)});return;
        }
-       if(req.method==='GET'&&valid&&p.length===5&&p[4]==='memory'){if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);const rev=url.searchParams.get('revision'),view=url.searchParams.get('view');if(rev!==null&&!/^\d{1,10}$/.test(rev)||view!==null&&view!=='review')throw new LibraryError('Invalid memory view request');json(res,200,await narrative.memory(id,rev===null?undefined:Number(rev),{review:view==='review'}));return;}
+       if(req.method==='GET'&&valid&&p.length===5&&p[4]==='memory'){if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);const rev=url.searchParams.get('revision'),view=url.searchParams.get('view');if(rev!==null&&!/^\d{1,10}$/.test(rev)||view!==null&&view!=='review')throw new LibraryError('Invalid memory view request');const value=await narrative.memory(id,rev===null?undefined:Number(rev),{review:view==='review'});if(view==='review')value.autonomy={blockedExtractionKeys:await extractEvidence.blockedPlans(id,value.evidencePlans??[])};json(res,200,value);return;}
        if(req.method==='GET'&&valid&&p.length===5&&p[4]==='memory-page'){
         if(req.headers['x-starlight-import']!=='1')throw new LibraryError('Local same-origin request required',403);
         const rev=url.searchParams.get('revision'),collection=url.searchParams.get('collection'),offset=url.searchParams.get('offset')??'0',limit=url.searchParams.get('limit')??'64';

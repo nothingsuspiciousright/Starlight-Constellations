@@ -31,3 +31,15 @@ test('Automatic extraction claims are exclusive and survive restart, while new r
  assert((await readdir(join(root,'memory-paid-guard',story))).every(x=>/^extract-[a-f0-9]{64}$/.test(x)));
  await assert.rejects(b.beginExtraction('../outside','x'),/Invalid story ID/);
 });
+
+test('planned manual extraction also leaves a durable retry guard; status exposes only active matching plans',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'star-paid-plans-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const a=createMemoryPaidGuard(root),key=JSON.stringify(['both','old']);
+ await a.beginExtraction(story,key,{automatic:false});
+ await a.beginExtraction(story,key,{automatic:false});
+ const b=createMemoryPaidGuard(root);
+ await assert.rejects(b.beginExtraction(story,key),/manual retry/);
+ assert.deepEqual(await b.blockedPlans(story,[{kind:'both',signature:'old'},{kind:'both',signature:'new'},{kind:'anima',signature:'old'}]),['extract:both:old']);
+ assert.deepEqual(await b.blockedPlans(other,[{kind:'both',signature:'old'}]),[]);
+ assert.deepEqual(await b.blockedPlans(story,[{kind:'both',signature:'new'}]),[]);
+});

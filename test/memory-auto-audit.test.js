@@ -73,3 +73,10 @@ test('a partial audit requires fresh explicit consent even after reload or new c
  assert(!auditAwaitingConsent(storage,'other'));assert(releaseAuditConsent(storage,'s'));assert(automaticAuditOffer(remaining,{awaitingConsent:auditAwaitingConsent(storage,'s')}));
  assert(!holdAuditConsent({getItem:()=>null,setItem:()=>{throw Error('quota')}},'s'));
 });
+
+test('server-blocked extraction is skipped after browser storage reset; independent range remains eligible',async()=>{
+ const {nextAutomaticEvidence}=await import('../public/memory-live.js');
+ const storage={getItem:()=>null},offers=[{id:'old',attemptKey:'extract:both:old'},{id:'new',attemptKey:'extract:both:new'}];
+ assert.equal(nextAutomaticEvidence(offers,storage,'s',new Set(),{blockedKeys:['extract:both:old']}).id,'new');
+ assert.equal(nextAutomaticEvidence(offers,storage,'s',new Set(),{blockedKeys:offers.map(o=>o.attemptKey)}),null);
+});
