@@ -1,7 +1,7 @@
 name: Silver Foundation integration
 on:
   push:
-    branches: [experiment/silly-streaming, fix/credential-vault-portrait]
+    branches: [experiment/silly-streaming, fix/credential-vault-portrait, feature/celestial-simplicity-i]
   workflow_dispatch:
 jobs:
   upstream:
