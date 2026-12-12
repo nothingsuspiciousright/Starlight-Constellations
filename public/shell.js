@@ -14,6 +14,7 @@ import {mountMagic} from './narrative-magic.js';
 import {mountAtmosphere,applyAtmosphere} from './atmosphere.js';
 import {mountSpectrum} from './spectrum.js';
 import {mountMemory} from './memory.js';
+import {backgroundChronicleAllowed} from './memory-live.js';
 import {mountSummary} from './summary.js';
 import {mountObservatory,refreshOrbitContext} from './observatory.js';
 import {beginLoading,restorePanelPosition} from './loading.js';
@@ -206,8 +207,8 @@ function startBackgroundChronicle(ready){
   stopBackgroundChronicle();
  }});
 }
-function offerChronicle(){clearTimeout(chronicleOfferTimer);if(backgroundChronicle)return;const ready=readyChronicle();if(!ready)return;const key=ready.id+':'+ready.draft;if(offeredChronicles.has(key))return;if(panel.open){if(panel.dataset.section==='memory')offeredChronicles.add(key);return}chronicleOfferTimer=setTimeout(async()=>{try{const r=await fetch('/api/chronicle/settings',{headers:{'X-Starlight-Import':'1'}});if(!r.ok)return;const v=await r.json(),now=readyChronicle();if(v.settings?.autoGenerate===false||panel.open||now?.id!==ready.id||now.draft!==ready.draft||offeredChronicles.has(key))return;offeredChronicles.add(key);if(v.settings?.askBeforeGeneration===false&&v.settings?.autoGenerate!==false)startBackgroundChronicle(ready);else show('memory')}catch{}},300)}
-eventSource.on(nexus_events.STORY_IDLE,detail=>{const ready=readyChronicle();if(ready?.id===detail?.story)offerChronicle()});document.addEventListener('starlight:opened',offerChronicle);
+function offerChronicle(){clearTimeout(chronicleOfferTimer);if(backgroundChronicle)return;const ready=readyChronicle();if(!ready)return;const key=ready.id+':'+ready.draft;if(offeredChronicles.has(key))return;if(panel.open){if(panel.dataset.section==='memory')offeredChronicles.add(key);return}chronicleOfferTimer=setTimeout(async()=>{try{const r=await fetch('/api/chronicle/settings',{headers:{'X-Starlight-Import':'1'}});if(!r.ok)return;const v=await r.json(),now=readyChronicle();if(v.settings?.autoGenerate===false||panel.open||now?.id!==ready.id||now.draft!==ready.draft||offeredChronicles.has(key))return;offeredChronicles.add(key);if(backgroundChronicleAllowed(v.settings))startBackgroundChronicle(ready);else show('memory')}catch{}},300)}
+eventSource.on(nexus_events.STORY_IDLE,detail=>{const ready=readyChronicle();if(ready?.id===detail?.story)offerChronicle()});document.addEventListener('starlight:opened',offerChronicle);panel.addEventListener('close',offerChronicle);
 eventSource.on(nexus_events.STORY_VIEW_CHANGED,detail=>{if(backgroundChronicle&&detail?.story!==backgroundChronicle.story)stopBackgroundChronicle()});
 eventSource.on(event_types.GENERATION_STARTED,()=>stopBackgroundChronicle());
 document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));
