@@ -164,3 +164,18 @@ test('one audit call sends the whole pending batch, saves partial verdicts, neve
  const first=await service(body,new AbortController().signal);assert.equal(packets.length,1);assert.equal(packets[0].length,3);assert.equal(first.auditSent,3);assert.equal(first.auditVerdicts,1);assert.equal(first.auditPending,2);assert.equal(first.auditNeedsConsent,true);
  const second=await service({...body,revision:first.revision},new AbortController().signal);assert.equal(packets.length,2);assert.equal(packets[1].length,2);assert(!packets[1].includes(packets[0][0]));assert.equal(second.auditPending,0);
 });
+
+test('incomplete source checkpoints stop automatic re-extraction without marking coverage or hiding untouched suffixes',async()=>{
+ const {planEvidenceExtractions}=await import('../lib/evidence-core.js');
+ const refs=Array.from({length:67},(_,i)=>({id:'r'+i,hash:'h'+i}));
+ const sig=(a,b)=>createHash('sha256').update(JSON.stringify(refs.slice(a-1,b).map(r=>[r.id,r.hash]))).digest('hex');
+ const s={mode:'chronicle',recent:14,volumes:[{id:'v',source:refs.slice(0,39)}],evidenceConfig:{genesis:true,anima:true},evidenceChecks:[
+  {volumeId:'v',from:1,to:22,kind:'both',signature:sig(1,22),incomplete:true},
+  {volumeId:'v',from:1,to:39,kind:'both',signature:sig(1,39),incomplete:true,bundled:true}
+ ]};
+ assert.deepEqual(planEvidenceExtractions(s,refs).map(p=>[p.from,p.to,p.manualOnly??false]),[[1,39,true]]);
+ s.evidenceChecks.pop();
+ assert.deepEqual(planEvidenceExtractions(s,refs).map(p=>[p.from,p.to,p.manualOnly??false]),[[1,22,true],[23,39,false]]);
+ s.evidenceChecks.push({volumeId:'v',from:1,to:22,kind:'both',signature:sig(1,22)});
+ assert.deepEqual(planEvidenceExtractions(s,refs).map(p=>[p.from,p.to,p.manualOnly??false]),[[23,39,false]]);
+});
