@@ -189,7 +189,7 @@ export function mountMemory(parent,mode){
    settings=details(body,'Расширенные настройки');
    const switches=el('div','celestial-memory-switches');dashboard.append(switches);
    const settingsScope=data.chronicleSettings??{scope:'legacy',revision:0,settings:null},global=settingsScope.settings;
-   const cfg=global??s.chronicleConfig??{},enabled=field(switches,'Память включена',s.mode==='chronicle'&&s.memoryPaused!==true,'checkbox');
+   const cfg=global??s.chronicleConfig??{},fresh=!global&&s.mode==='off'&&!s.memoryPaused&&!s.summaryEnabled&&!s.volumes.length&&!s.epochs.length&&!s.facts.length&&!s.candidates.length&&!s.draft&&s.budget===16000&&s.recent===14,enabled=field(switches,'Память включена',s.mode==='chronicle'&&s.memoryPaused!==true,'checkbox');
    note(switches,'Живая память: сохраняет события, отношения и детали. При отключении данные остаются на диске.');
    const overview=el('p','chronicle-status');overviewNode=overview;overview.setAttribute('role','status');dashboard.append(overview);
    remoteStatus=jobState?.evidence?.busy?{busy:true,text:memoryProgressText(jobState.evidence.stage,jobState.evidence.state,jobState.evidence.characters??0)}:jobState?.busy?{busy:true,text:'сжатие памяти на сервере'}:null;
@@ -218,7 +218,7 @@ export function mountMemory(parent,mode){
    const recaps=field(settings,'Recaps per volume',cfg.recapsPerVolume??20,'number'),recent=field(settings,'Keep recent messages (total)',global?.recent??s.recent,'number');recaps.min=1;recaps.max=200;recent.min=1;recent.max=1000;
    shared=chronicleProfile(settings,global??s.chronicleAux??null);
    const scopeLabel=el('p','chronicle-status',global?'✧ Shared settings · saved for every chat':'✧ Shared settings · first edit or action saves for every chat');settings.append(scopeLabel);
-   const auto=field(switches,'Prepare new chronicle automatically',cfg.autoPrepare===true,'checkbox');
+   const auto=field(switches,'Prepare new chronicle automatically',(fresh||cfg.autoPrepare===true),'checkbox');
    auto.parentElement.firstChild.textContent='Автоматическая хроника';
    note(switches,'Готовит новые тома по мере развития истории.');
    const originalVolumes=field(settings,'Использовать оригиналы сообщений вместо рекапов',global?.originalVolumes??s.chronicleAux?.originalVolumes??false,'checkbox');
@@ -239,7 +239,7 @@ export function mountMemory(parent,mode){
     quickVolume.disabled=!!jobState?.busy||!!jobState?.error||j?.kind==='epoch'||!!j?.orphan;
    }
    stopButton(tools,'Cancel API');
-   const foundation=details(settings,'✧ Memory Foundation'),budget=field(foundation,'Memory budget · базовый (estimated)',global?.budget??s.budget,'number'),reserve=field(foundation,'Other-context reserve',cfg.reservePercent??0,'range');budget.min=256;budget.max=200000;budget.step=1;reserve.min=0;reserve.max=90;reserve.step=1;
+   const foundation=details(settings,'✧ Memory Foundation'),budget=field(foundation,'Memory budget · базовый (estimated)',global?.budget??(fresh?20000:s.budget),'number'),reserve=field(foundation,'Other-context reserve',cfg.reservePercent??0,'range');budget.min=256;budget.max=200000;budget.step=1;reserve.min=0;reserve.max=90;reserve.step=1;
    const reserveLabel=el('p','chronicle-reserve');foundation.append(reserveLabel);const paintReserve=()=>{reserveLabel.textContent=Number(reserve.value)===0?'Reserve disabled':'Other-context reserve '+reserve.value+'% · remaining for memory and other fixed inputs up to '+(100-Number(reserve.value))+'%'};reserve.oninput=paintReserve;paintReserve();
    note(foundation,'Базовый бюджет ограничивает необязательный поиск. Обязательная Chronicle автоматически получает больше места при необходимости, но общий контекст модели, резерв ответа, пресет и защищённые сообщения остаются жёсткими ограничениями. Настройка не переписывается. No approved memory is silently truncated.');
    const eternal=details(settings,'✧ Eternal Memory'),autoEpoch=field(eternal,'Automatically group approved volumes into epochs',cfg.autoEpoch===true,'checkbox'),perEpoch=field(eternal,'Volumes per epoch',cfg.volumesPerEpoch??5,'number');perEpoch.min=2;perEpoch.max=100;
@@ -247,10 +247,11 @@ export function mountMemory(parent,mode){
    const epochEnabled=field(eternal,'Enable Epoch Distillation',global?.epochEnabled??(s.epochConfig?.enabled===true),'checkbox'),epochTarget=field(eternal,'Compression target (%)',global?.epochTarget??s.epochConfig?.target??40,'number');epochTarget.min=10;epochTarget.max=75;
    const autoEpochGen=field(eternal,'Automatically generate completed epochs',global?.autoGenerateEpochs!==false,'checkbox'),applyEpochGen=field(eternal,'Automatically apply completed epochs',global?.autoApplyEpochs===true,'checkbox');
    automation={includeEvidence:()=>evidenceAutomation(),ask:()=>askGen.checked,apply:kind=>kind==='epoch'?applyEpochGen.checked:applyGen.checked,generate:kind=>kind==='epoch'?autoEpochGen.checked&&epochEnabled.checked&&autoEpoch.checked:autoGen.checked&&auto.checked};
-   const stable=field(eternal,'Enable Stable Memory & Deep Archive',global?.stableEnabled??s.stableConfig?.enabled??false,'checkbox'),recallBudget=field(eternal,'Deep Archive recall budget',global?.recallBudget??s.stableConfig?.recallBudget??4000,'number'),maxRecall=field(eternal,'Maximum recalled volumes',global?.maxRecall??s.stableConfig?.maxRecall??3,'number');recallBudget.min=0;recallBudget.max=32000;maxRecall.min=0;maxRecall.max=12;
-   const living=field(switches,'✧ Astral Living Memory · Adaptive Composer',global?.livingEnabled??s.stableConfig?.living??false,'checkbox');
+   const stable=field(eternal,'Enable Stable Memory & Deep Archive',global?.stableEnabled??(fresh||s.stableConfig?.enabled===true),'checkbox'),recallBudget=field(eternal,'Deep Archive recall budget',global?.recallBudget??s.stableConfig?.recallBudget??4000,'number'),maxRecall=field(eternal,'Maximum recalled volumes',global?.maxRecall??s.stableConfig?.maxRecall??3,'number');recallBudget.min=0;recallBudget.max=32000;maxRecall.min=0;maxRecall.max=12;
+   const living=field(switches,'✧ Astral Living Memory · Adaptive Composer',global?.livingEnabled??(fresh||s.stableConfig?.living===true),'checkbox');
    living.parentElement.firstChild.textContent='Умный контекст';
    note(switches,'Подбирает актуальные воспоминания в пределах доступного бюджета.');
+   if(fresh)note(switches,'Готовый профиль для контекста 100k: 20k памяти. Включи память, чтобы сохранить профиль.');
    note(eternal,'Adaptive Composer: защищённое ядро, актуальные состояния, ограничения знаний и проверенные связи остаются в промпте. Исторические публичные факты выбираются под текущую сцену и бюджет памяти (рекомендуется 20000). Отложенные записи остаются на диске; обязательные архивы могут временно превысить цель.');
    note(eternal,'Последняя применённая эпоха остаётся в контексте, более ранние переходят в выборочный поиск. Секреты, Genesis, актуальная Anima и свежая история остаются обязательными. При отключённом поиске или пустых подсказках эпохи остаются полными. Возможны пропуски старых подробностей; отключение возвращает полные синтезы.');
    note(eternal,'Memory settings are automatically saved for all chats. No archive or source messages are changed.');
@@ -293,6 +294,7 @@ export function mountMemory(parent,mode){
    const auditor=select(evidenceToggles,'✧ Astral Auditor',[['intelligent','Intelligent Autopilot'],['silent','Silent Autopilot'],['manual','Manual']],global?.auditorMode??'intelligent');auditorSetting=()=>auditor.value;
    note(evidenceToggles,'Shared and auto-saved. New volumes include a structured Evidence appendix in the same request. Independent audit or legacy fallback extraction may use extra requests; only reviewed records enter the prompt. Summary-only pauses evidence.');
    const collectSettings=()=>({auditorMode:auditor.value,autoExtractEvidence:autoEvidence.checked,genesisEnabled:gEnabled.checked,animaEnabled:aEnabled.checked,worldPulseEnabled:worldPulse.checked,autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,brailleVolumes:brailleVolumes.checked,originalVolumes:originalVolumes.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,livingEnabled:living.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
+   button(foundation,'Применить профиль 100k / 20k памяти',()=>{if(!confirm('Изменить общие настройки памяти для всех историй? Архивы не изменятся. Лимит RP-модели настраивается отдельно.'))return;budget.value='20000';auto.checked=true;stable.checked=true;living.checked=true;autoGen.checked=true;applyGen.checked=true;budget.dispatchEvent(new Event('change'));});
    const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,...Object.values(shared.effortFields),budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,living,originalVolumes,brailleVolumes,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen,gEnabled,aEnabled,worldPulse,autoEvidence,auditor];
    chronicleFields=[enabled,...editFields];
    let revision=settingsScope.revision,saved=global?JSON.stringify(collectSettings()):null,timer=null;
