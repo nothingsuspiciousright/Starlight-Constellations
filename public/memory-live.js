@@ -81,8 +81,8 @@ export function memoryProgressText(stage,state,characters=0){
 
 // Automatic audit is restricted to volume-owned model candidates. A smaller
 // pending set after a successful batch is a new offer, not a retry.
-export function automaticAuditOffer(memory,{continuation=false,attempts=0,maxAttempts=4}={}){
- if(attempts>=maxAttempts)return null;
+export function automaticAuditOffer(memory,{continuation=false,attempts=0,maxAttempts=4,awaitingConsent=false}={}){
+ if(awaitingConsent||attempts>=maxAttempts)return null;
  const volumes=new Set((memory.volumes??[]).map(v=>v.id));
  const pending=(memory.candidates??[]).filter(c=>c.origin==='model'&&!c.auditRestored&&volumes.has(c.volumeId));
  const extracted=new Set((memory.evidenceChecks??[]).filter(c=>c.origin==='model'&&c.kind!=='nomina'&&volumes.has(c.volumeId)).flatMap(c=>c.candidateIds??[]));
@@ -104,8 +104,8 @@ export function continueAuditBatch(previous,result){
 }
  // An explicit click drains progressing batches. Unverified manual candidates
  // and quarantined records are not counted as pending model audits.
-export function auditShortcutState(pending,{busy=false,blocked=false,completed=false}={}){
- if(pending>0)return {label:(busy?'✧ Проверка памяти… · осталось ':'✧ Проверить память · осталось ')+pending,disabled:!!(busy||blocked),running:!!busy};
+export function auditShortcutState(pending,{busy=false,blocked=false,completed=false,awaitingConsent=false}={}){
+ if(pending>0)return {label:(busy?'✧ Проверка памяти… · осталось ':awaitingConsent?'✧ Продолжить аудит · осталось ':'✧ Проверить память · осталось ')+pending,disabled:!!(busy||blocked),running:!!busy};
  return {label:completed?'✓ Автоматическая проверка завершена':'✧ Нет записей для аудита',disabled:true,running:false};
 }
 
@@ -113,6 +113,12 @@ export function auditShortcutState(pending,{busy=false,blocked=false,completed=f
 // work. Claim before sending; never clear merely because a request failed.
 // A different saved pending set is new work. Explicit user retries bypass
 // the guard. No story prose, credentials or provider output is stored.
+// A paid audit may issue ONE request per consent. Persist BEFORE sending;
+// a partial result, network error or reload must not authorize another request.
+const auditConsentKey=story=>'starlight-audit-awaiting-consent:'+story;
+export function auditAwaitingConsent(storage,story){try{return storage.getItem(auditConsentKey(story))==='1'}catch{return true}}
+export function holdAuditConsent(storage,story){try{storage.setItem(auditConsentKey(story),'1');return auditAwaitingConsent(storage,story)}catch{return false}}
+export function releaseAuditConsent(storage,story){try{storage.setItem(auditConsentKey(story),'0');return !auditAwaitingConsent(storage,story)}catch{return false}}
 const attemptKey=story=>'starlight-memory-attempts:'+story;
 export function automaticAttemptSeen(storage,story,key){
  try{const list=JSON.parse(storage.getItem(attemptKey(story))??'[]');return !Array.isArray(list)||list.includes(key)}catch{return true}

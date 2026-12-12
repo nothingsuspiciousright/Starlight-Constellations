@@ -146,3 +146,21 @@ test('all outstanding disjoint volume ranges are exposed while legacy first-plan
  assert.deepEqual(planEvidenceExtraction(s,refs),plans[0]);
  assert.deepEqual(planEvidenceExtractions({...s,memoryPaused:true},refs),[]);
 });
+
+test('one audit call sends the whole pending batch, saves partial verdicts, never retries by itself',async t=>{
+ const x=await setup(t,['The red door opened.','The blue lantern broke.','The silver bell rang.']);
+ const items=[candidate(1,'The red door opened.','The red door opened.'),candidate(2,'The blue lantern broke.','The blue lantern broke.'),candidate(3,'The silver bell rang.','The silver bell rang.')];
+ const m=await x.act({type:'evidence-batch',origin:'model',from:1,to:3,items});
+ assert.equal(m.candidates.length,3);
+ const packets=[];
+ const service=createEvidenceService(x.n,null,async(url,o)=>{
+  const p=JSON.parse(o.body),packet=JSON.parse(p.messages.find(m=>m.role==='user').content);
+  packets.push(packet.candidates.map(c=>c.id));
+  const selected=packets.length===1?packet.candidates.slice(0,1):packet.candidates;
+  const decisions=selected.map(c=>({id:c.id,decision:'approve',reason:'Exact original event.',privacy:'public'}));
+  return Response.json({choices:[{message:{content:JSON.stringify({decisions})},finish_reason:'stop'}]});
+ });
+ const body={story:x.id,revision:x.revision,auditOnly:true,context:100000,maxOutput:16000,connection:{endpoint:'https://example.test/v1',key:'fixture',model:'gpt-5',stream:false}};
+ const first=await service(body,new AbortController().signal);assert.equal(packets.length,1);assert.equal(packets[0].length,3);assert.equal(first.auditSent,3);assert.equal(first.auditVerdicts,1);assert.equal(first.auditPending,2);assert.equal(first.auditNeedsConsent,true);
+ const second=await service({...body,revision:first.revision},new AbortController().signal);assert.equal(packets.length,2);assert.equal(packets[1].length,2);assert(!packets[1].includes(packets[0][0]));assert.equal(second.auditPending,0);
+});

@@ -350,3 +350,13 @@ test('recap-only and restricted verdicts resolve immutable source after earlier 
  const next=await memoryAction(s,{type:'evidence-audit',items:[{id:a.id,fingerprint:auditFingerprint(a),decision:'approve',reason:'Recap only.',replacement:'The recap states a secret resurrection.',sourceBasis:'recap',confirmedKnows:[],permissionProof:[]},{id:b.id,fingerprint:auditFingerprint(b),decision:'approve',reason:'Restricted.',privacy:'restricted',confirmedKnows:[],permissionProof:[]}]},[rr[1]],read);
  assert.equal(next.facts.length,2);assert(next.facts.every(f=>f.hidden&&f.source.id==='source'&&f.knows.length===0));assert.equal(next.facts[0].sourceBasis,'recap');
 });
+
+test('audit input does not artificially split 120 fitting candidates at the old 100-item cap',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const raw='A blue lantern was found.',row={mes:raw,_memoryRef:{id:'one',hash:'a'}};
+ const candidates=Array.from({length:120},(_,i)=>({...candidate(1,raw,'Lantern observation '+i),id:'c'+i,origin:'model',source:row._memoryRef,knows:[]}));
+ const record={revision:1,messages:1,memory:{candidates,facts:[],entities:[]}};
+ const n={async *contextRows(){yield row}};
+ const p=await buildAuditInput(n,{story:'s',context:100000,maxOutput:16000},{method:'fixture',measure:async m=>JSON.parse(m[1].content).candidates.length*100},record);
+ assert.equal(p.candidates.length,120);assert.equal(p.remaining,0);assert.equal(p.eligible,120);
+});

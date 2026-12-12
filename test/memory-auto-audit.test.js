@@ -61,3 +61,15 @@ test('blocked audit and failed extraction do not starve independent automatic of
  seen.add('s:new');assert.equal(nextAutomaticEvidence(offers,storage,'s',seen),null);
  assert.equal(nextAutomaticEvidence(offers,storage,'other',seen).id,'audit');
 });
+
+test('a partial audit requires fresh explicit consent even after reload or new candidates',async()=>{
+ const {auditAwaitingConsent,holdAuditConsent,releaseAuditConsent,auditShortcutState}=await import('../public/memory-live.js');
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const memory={volumes:[{id:'v'}],candidates:[candidate('a',{bundled:true}),candidate('b',{bundled:true})]};
+ assert(automaticAuditOffer(memory));assert(holdAuditConsent(storage,'s'));
+ const remaining={...memory,candidates:[candidate('b',{bundled:true}),candidate('c',{bundled:true})]};
+ assert.equal(automaticAuditOffer(remaining,{awaitingConsent:auditAwaitingConsent(storage,'s')}),null);
+ assert.match(auditShortcutState(2,{awaitingConsent:true}).label,/Продолжить аудит/);
+ assert(!auditAwaitingConsent(storage,'other'));assert(releaseAuditConsent(storage,'s'));assert(automaticAuditOffer(remaining,{awaitingConsent:auditAwaitingConsent(storage,'s')}));
+ assert(!holdAuditConsent({getItem:()=>null,setItem:()=>{throw Error('quota')}},'s'));
+});
