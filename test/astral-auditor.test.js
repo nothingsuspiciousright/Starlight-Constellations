@@ -451,3 +451,19 @@ test('later Anima source ranking favors relevant closure over early generic ment
  const ranked=rankAuditStateSources(records,claims,[{en:'Adelaide'},{en:'Rowan'}]);
  assert.equal(ranked[0],10);assert.equal(ranked.length,9);
 });
+
+test('Serenity selects exact middle originals using bilingual registry hints within the existing packet cap',async()=>{
+ const {auditAnchors,originalPacket,resolveAuditProof}=await import('../lib/audit-source-packet.js');
+ const exact='Аделаида⠀вернула⠀фонарь⠀Роуэну.';
+ const prose='Начало. '+('Нейтральная деталь. '.repeat(400))+exact+(' Конец сцены. '.repeat(400));
+ const row={mes:'<ru>'+prose+'</ru><en>Adelaide returned the lantern to Rowan.</en>'};
+ const anchors=auditAnchors([{text:'Adelaide returned the lantern to Rowan',slot:'obligation:lantern'}],[{en:'Adelaide',ru:'Аделаида'},{en:'Rowan',ru:'Роуэн',aliases_ru:['Роуэну']}]);
+ const original=originalPacket(row,{max:1200,anchors});
+ assert.equal(original.complete,false);
+ assert(original.excerpts.some(x=>x.text.includes(exact)));
+ assert(original.excerpts.reduce((n,x)=>n+x.text.length,0)<=1200);
+ for(const x of original.excerpts)assert.equal(x.text,prose.slice(x.from,x.to));
+ const proof=resolveAuditProof({records:[{message:2,original}]},{message:2,quote:exact.replaceAll('\u2800',' ')},new Map([[2,prose]]));
+ assert.equal(proof.quote,exact);
+ assert.equal(resolveAuditProof({records:[{message:2,original}]},{message:2,quote:'Аделаида потеряла фонарь.'},new Map([[2,prose]])),null);
+});
