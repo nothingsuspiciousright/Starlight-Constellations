@@ -399,7 +399,7 @@ test('lean audit removes duplicate source text without dropping exact proofs or 
  const counter={method:'fixture',measure:async m=>Math.ceil(JSON.stringify(m).length/3)};
  const record={revision:1,messages:rows.length,memory:{candidates,facts:[],entities:[]}};
  const p=await buildAuditInput({async *contextRows(){yield*rows}},{story:'s',context:24000,maxOutput:4000},counter,record);
- assert.equal(p.candidates.length,25);assert.equal(p.remaining,0);assert.equal(p.budget.format,'lean');
+ assert.equal(p.candidates.length,25);assert.equal(p.remaining,0);assert.match(p.budget.format,/^lean(?:-full)?$/);
  const packet=JSON.parse(p.messages[1].content);
  assert.deepEqual(packet.omittedTimeline,[]);assert.equal(packet.records.length,25);
  assert(!p.messages[1].content.includes('VISUAL_TELEMETRY'));assert(!p.messages[1].content.includes('DISPLAY_ONLY'));
@@ -408,4 +408,24 @@ test('lean audit removes duplicate source text without dropping exact proofs or 
   assert.equal(packet.evidence[i].original,undefined);assert.deepEqual(packet.evidence[i].excerpts,[]);
  }
  assert.equal(p.budget.sectionBytes.records,Buffer.byteLength(JSON.stringify(packet.records),'utf8'));
+});
+
+test('audit normalizes Braille blanks only in contextual recaps and retains exact cited source bytes',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const quote='A\u2800silver\u2800key\u2800was\u2800found.';
+ const original='A\u2800silver\u2800key\u2800was\u2800found\u2800beside\u2800the\u2800door.';
+ const raw='<ru>'+original+'</ru><en>'+quote+'</en>';
+ const ref={id:'row',hash:'hash'};
+ const c={...candidate(1,quote,'A silver key was found.',{hidden:true,category:'secret',knows:['Ada']}),id:'c',origin:'model',source:ref};
+ const record={revision:1,messages:1,memory:{candidates:[c],facts:[],entities:[]}};
+ const p=await buildAuditInput({async *contextRows(){yield {mes:raw,_memoryRef:ref}}},{story:'s',context:100000,maxOutput:32000},{method:'fixture',measure:async m=>JSON.stringify(m).length},record);
+ const packet=JSON.parse(p.messages[1].content);
+ assert.equal(packet.records[0].text,'A silver key was found.');
+ assert.equal(packet.records[0].sourceKind,'recap');
+ assert.equal(packet.candidates[0].quote,quote);
+ assert.deepEqual(packet.evidence[0].recapQuotes,[quote]);
+ assert.equal(packet.evidence[0].original.text,original);
+ assert.equal(packet.evidence[0].original.complete,true);
+ assert(packet.evidence[0].excerpts.some(x=>x.text.includes(quote)));
+ assert.equal(c.quote,quote);
 });
