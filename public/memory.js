@@ -1,6 +1,6 @@
 import {panelPaint} from './loading.js';
 import {epochProtection} from './epoch-protection.js';
-import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch,automaticAttemptSeen,claimAutomaticAttempt,nextAutomaticEvidence,readEvidenceResult,recoverMemorySnapshot,mountMemoryPages,whenMemoryOpen,mountRemoteMemoryPages} from './memory-live.js';
+import {backgroundChronicleAllowed,createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch,automaticAttemptSeen,claimAutomaticAttempt,nextAutomaticEvidence,readEvidenceResult,recoverMemorySnapshot,mountMemoryPages,whenMemoryOpen,mountRemoteMemoryPages} from './memory-live.js';
 import {currentStory,saveMemory,adoptMemoryRevision,refreshMemoryStory} from './narrative.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {observePreview} from './observatory.js';
@@ -218,8 +218,7 @@ export function mountMemory(parent,mode,{background=false,onSettled=()=>{},onSta
    const recaps=field(settings,'Recaps per volume',cfg.recapsPerVolume??20,'number'),recent=field(settings,'Keep recent messages (total)',global?.recent??s.recent,'number');recaps.min=1;recaps.max=200;recent.min=1;recent.max=1000;
    shared=chronicleProfile(settings,global??s.chronicleAux??null);
    const scopeLabel=el('p','chronicle-status',global?'✧ Shared settings · saved for every chat':'✧ Shared settings · first edit or action saves for every chat');settings.append(scopeLabel);
-   const auto=field(switches,'Prepare new chronicle automatically',cfg.autoPrepare===true,'checkbox');
-   auto.parentElement.firstChild.textContent='Автоматическая хроника';
+   const auto=field(switches,'Автоматическая хроника',cfg.autoPrepare===true,'checkbox');
    note(switches,'Готовит новые тома по мере развития истории.');
    const originalVolumes=field(settings,'Использовать оригиналы сообщений вместо рекапов',global?.originalVolumes??s.chronicleAux?.originalVolumes??false,'checkbox');
    note(settings,'Тот же диапазон тома, но исходные сообщения без распознанного блока рекапа. Входной бюджет может вырасти.');
@@ -248,8 +247,7 @@ export function mountMemory(parent,mode,{background=false,onSettled=()=>{},onSta
    const autoEpochGen=field(eternal,'Automatically generate completed epochs',global?.autoGenerateEpochs!==false,'checkbox'),applyEpochGen=field(eternal,'Automatically apply completed epochs',global?.autoApplyEpochs===true,'checkbox');
    automation={includeEvidence:()=>evidenceAutomation(),ask:()=>askGen.checked,apply:kind=>kind==='epoch'?applyEpochGen.checked:applyGen.checked,generate:kind=>kind==='epoch'?autoEpochGen.checked&&epochEnabled.checked&&autoEpoch.checked:autoGen.checked&&auto.checked};
    const stable=field(eternal,'Enable Stable Memory & Deep Archive',global?.stableEnabled??(s.stableConfig?.enabled===true),'checkbox'),recallBudget=field(eternal,'Deep Archive recall budget',global?.recallBudget??s.stableConfig?.recallBudget??4000,'number'),maxRecall=field(eternal,'Maximum recalled volumes',global?.maxRecall??s.stableConfig?.maxRecall??3,'number');recallBudget.min=0;recallBudget.max=32000;maxRecall.min=0;maxRecall.max=12;
-   const living=field(switches,'✧ Astral Living Memory · Adaptive Composer',global?.livingEnabled??(s.stableConfig?.living===true),'checkbox');
-   living.parentElement.firstChild.textContent='Умный контекст';
+   const living=field(switches,'Умный контекст',global?.livingEnabled??(s.stableConfig?.living===true),'checkbox');
    note(switches,'Подбирает актуальные воспоминания в пределах доступного бюджета.');
    note(switches,'Рекомендуемый базовый бюджет: 20 000 токенов. Общий лимит модели задаётся в Prompt Engine.');
    note(eternal,'Adaptive Composer: защищённое ядро, актуальные состояния, ограничения знаний и проверенные связи остаются в промпте. Исторические публичные факты выбираются под текущую сцену и бюджет памяти (рекомендуется 20000). Отложенные записи остаются на диске; обязательные архивы могут временно превысить цель.');
@@ -612,7 +610,7 @@ export function mountMemory(parent,mode,{background=false,onSettled=()=>{},onSta
    if(dashboardActions){const manual=section(settings,'Ручное управление');for(const child of [...dashboardActions.children])if(!child.hasAttribute('data-memory-stop')&&child.textContent!=='Обновить состояние')manual.append(child);}
   }
   // A background mount never asks for consent or starts a paid request without explicit opt-in.
-  if(background&&(!data.chronicleSettings?.settings||automation?.ask()||s.memoryPaused||s.mode!=='chronicle'))return;
+  if(background&&(!backgroundChronicleAllowed(data.chronicleSettings?.settings)||automation?.ask()||s.memoryPaused||s.mode!=='chronicle'))return;
   // Recover completed local checkpoints before offering a new paid request.
   if(!isBook&&s.mode==='chronicle'&&!jobState?.busy&&!jobState?.evidence?.busy&&!jobState?.error){
    const j=jobState?.job;
