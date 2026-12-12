@@ -227,3 +227,23 @@ test('Living memory lifecycle: real generation, branch, stale swipe, undo/redo a
  assert.deepEqual((await n.memory(id)).memory.facts,expectedFacts);
  assert.equal(requests.length,3);
 });
+
+test('new character RP starts with living memory, default Spectrum context is 100k, explicit opt-out persists',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-celestial-defaults-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const identity=createIdentity(root),n=createNarrative(root,createLibrary(root),identity),s=createSpectrum(root,n,identity);
+ const character=await identity.save({kind:'character',name:'Ada'});
+ const plain=await n.create({title:'Unbound',text:'Original'});
+ const assistant=await n.create({title:'Assistant',assistant:true});
+ let rp=await n.create({title:'RP',text:'A new scene.',binding:{character:character.id}});
+ const memory=async story=>(await n.memory(story.id)).memory;
+ let m=await memory(rp);
+ assert.equal(m.mode,'chronicle');assert.equal(m.budget,20000);assert.equal(m.chronicleConfig.autoPrepare,true);
+ assert.equal(m.stableConfig.enabled,true);assert.equal(m.stableConfig.living,true);assert.equal(m.chronicleAux.profile,'@current');
+ assert.equal((await memory(plain)).mode,'off');assert.equal((await memory(assistant)).mode,'off');
+ const p=await s.preview({story:rp.id,revision:rp.revision,draft:'Continue the scene.'});
+ assert.equal(p.settings.context,100000);assert.equal(p.budget.context,100000);assert.equal(p.providerSent,false);
+ rp=await n.mutate(rp.id,{revision:rp.revision,op:'memory',action:{type:'chronicle-enable',enabled:false}});
+ const restarted=createNarrative(root,createLibrary(root),identity);
+ m=(await restarted.memory(rp.id)).memory;assert.equal(m.mode,'off');assert.equal(m.memoryPaused,true);
+ assert.equal((await n.chronicleSettings.get()).settings,null);
+});
