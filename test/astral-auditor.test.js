@@ -384,3 +384,28 @@ test('audit fits all 25 candidates with compact exact original excerpts before s
   assert(e.original.excerpts.some(x=>x.text.includes(candidates[i].quote)));
  }
 });
+
+test('lean audit removes duplicate source text without dropping exact proofs or subsequent chronology',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const rows=[],candidates=[];
+ for(let i=0;i<25;i++){
+  const quote='Witness '+i+' explicitly knows the secret.';
+  const prose=quote+' '+('Actual narrative. '.repeat(60));
+  const raw='<mobile_header location="'+('VISUAL_TELEMETRY '.repeat(350))+'"/><ru>'+prose+'</ru><pose>'+('DISPLAY_ONLY '.repeat(350))+'</pose>';
+  const ref={id:'row'+i,hash:'hash'+i};
+  rows.push({mes:raw,_memoryRef:ref});
+  candidates.push({...candidate(i+1,quote,quote,{hidden:true,category:'secret',knows:['Witness '+i]}),id:'c'+i,origin:'model',source:ref});
+ }
+ const counter={method:'fixture',measure:async m=>Math.ceil(JSON.stringify(m).length/3)};
+ const record={revision:1,messages:rows.length,memory:{candidates,facts:[],entities:[]}};
+ const p=await buildAuditInput({async *contextRows(){yield*rows}},{story:'s',context:100000,maxOutput:32000},counter,record);
+ assert.equal(p.candidates.length,25);assert.equal(p.remaining,0);assert.equal(p.budget.format,'lean');
+ const packet=JSON.parse(p.messages[1].content);
+ assert.deepEqual(packet.omittedTimeline,[]);assert.equal(packet.records.length,25);
+ assert(!p.messages[1].content.includes('VISUAL_TELEMETRY'));assert(!p.messages[1].content.includes('DISPLAY_ONLY'));
+ for(const [i,r] of packet.records.entries()){
+  assert.equal(r.sourceKind,'original');assert(r.text.includes(candidates[i].quote));
+  assert.equal(packet.evidence[i].original,undefined);assert.deepEqual(packet.evidence[i].excerpts,[]);
+ }
+ assert.equal(p.budget.sectionBytes.records,Buffer.byteLength(JSON.stringify(packet.records),'utf8'));
+});
