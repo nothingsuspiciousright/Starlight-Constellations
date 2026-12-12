@@ -108,3 +108,19 @@ test('Summary macro is charged once during Living context pressure and diagnosti
  assert.equal(a.contextTarget,p.budget.available-(p.budget.mandatory-a.mandatory)-minimum);
  assert.equal(Object.values(p.budget.layers).reduce((n,v)=>n+v,0),p.budget.estimated);
 });
+
+test('Lunar Cache keeps Chronicle archives and recap history ahead of live memory at the configured full-prose boundary',()=>{
+ const f=fixture(240);
+ for(const depth of [2,4,8]){
+  const p=compile({...f,settings:{context:100000,output:16000,recapOnly:true,recapDepth:depth}});
+  assert(!p.blocked,p.warnings.join('; '));
+  const sources=p.trace.map(x=>x.source),live=sources.indexOf('memory:verified');
+  assert(live>sources.indexOf('memory:v160'));
+  assert(live>sources.indexOf('history:'+(240-depth-1)));
+  assert(live<sources.indexOf('history:'+(240-depth)));
+  assert.equal(p.trace[live].depth,depth+1); // includes the new draft
+  assert.equal(p.messages.filter(m=>m.content.includes('SENTINEL SECRET')).length,1);
+  assert.equal(p.messages.at(-1).content,f.draft);
+  assert.equal(Object.values(p.budget.layers).reduce((a,b)=>a+b,0),p.budget.estimated);
+ }
+});

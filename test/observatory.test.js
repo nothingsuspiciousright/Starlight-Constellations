@@ -56,3 +56,14 @@ test('compact context layers include World Pulse, fallback and draft exactly onc
  const {worldPulse,fallback,draft,...legacy}=layers;assert.deepEqual(contextLayerTotals(legacy),{instructions:90,history:60,memory:100,draft:0});
  assert.equal(contextLayerTotals({archive:10}),null);
 });
+
+test('Lunar Cache separates narrative prefix from audit and extraction on the same connection',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-lunar-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const o=createObservatory(root),context={config:{url:new URL('https://proxy.invalid/v1/chat/completions'),model:'fixture',key:'fixture'},story:'a'.repeat(32),revision:1,mode:'send',preview:{budget:{estimated:20}},mediaCount:0};
+ const send=(mode,content)=>o.begin({...context,mode},JSON.stringify({messages:[{role:'system',content},{role:'user',content:'Hi'}]}));
+ const a=await send('send','stable');assert.equal(a.prefix.matched,null);
+ const b=await send('memory-auditor','audit');assert.equal(b.prefix.matched,null);
+ const c=await send('memory-evidence','extract');assert.equal(c.prefix.matched,null);
+ const d=await send('regenerate','stable');assert.equal(d.cacheFamily,'narrative');assert.equal(d.prefix.matched,2);
+ const e=await send('memory-auditor','audit');assert.equal(e.prefix.matched,2);
+});
