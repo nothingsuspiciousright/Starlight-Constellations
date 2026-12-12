@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bm25Tokens,buildBm25Fields,validBm25Fields,rankBm25Fields,bm25DocumentScores,bm25Bonus} from '../public/bm25f-core.js';
+import {bm25Tokens,buildBm25Fields,validBm25Fields,rankBm25Fields,rankBm25Groups,bm25DocumentScores,bm25Bonus} from '../public/bm25f-core.js';
 import {buildAstralVolume,validAstralVolume} from '../public/astral-index-core.js';
 const docs=(xs)=>xs.map((body,i)=>({id:String(i),body,title:''}));
 test('BM25F rewards rarity, normalizes length, saturates repeated terms and uses both fields',()=>{
@@ -33,4 +33,12 @@ test('query-only transient postings retain exact full-corpus BM25F scores',()=>{
  assert.equal(Object.hasOwn(sparse.postings.body,'ordinary'),false);
  assert.deepEqual(sparse.lengths,buildBm25Fields(documents).lengths);
  assert.deepEqual(rankBm25Fields([{id:'a',index:sparse}],terms).get('a'),full);
+});
+
+test('BM25F alternatives compete rather than inflate repeated synonym matches',()=>{
+ const entries=[{id:'a',index:buildBm25Fields([{body:'lantern lamp'},{body:'lantern candle'}])}];
+ const a=rankBm25Fields(entries,['lantern']).get('a');
+ const b=rankBm25Fields(entries,['lamp']).get('a');
+ const grouped=rankBm25Groups(entries,[new Map([['lantern',1],['lamp',.6]])]).get('a');
+ assert.equal(grouped.get(0),Math.max(a.get(0),b.get(0)*.6));assert.equal(grouped.get(1),a.get(1));
 });

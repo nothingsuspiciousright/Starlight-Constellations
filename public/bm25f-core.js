@@ -45,11 +45,26 @@ export function rankBm25Fields(entries,queryTerms){
 // Saturating bounded contribution: preserves independent semantic evidence,
 // and cannot authorize recall or alter canonical/mandatory memory.
 export const bm25Bonus=score=>Number.isFinite(score)&&score>0?3*score/(score+2):0;
-export function bm25DocumentScores(documents,query){
- const terms=[...new Set(bm25Tokens(query))].slice(0,64);
+// Query alternatives compete within each anchor; synonyms never accumulate as
+// independent matches. Raw literal groups preserve the original BM25 formula.
+export function rankBm25Groups(entries,groups){
+ const scores=new Map(entries.map(e=>[e.id,new Map()]));
+ for(const group of groups.slice(0,64)){
+  const best=new Map();
+  for(const [term,weight] of group){
+   if(!(weight>0&&weight<=1))continue;
+   const ranks=rankBm25Fields(entries,[term]);
+   for(const [id,rank] of ranks){let dst=best.get(id);if(!dst)best.set(id,dst=new Map());for(const [i,s] of rank)dst.set(i,Math.max(dst.get(i)??0,s*weight))}
+  }
+  for(const [id,rank] of best){const dst=scores.get(id);for(const [i,s] of rank)dst.set(i,(dst.get(i)??0)+s)}
+ }
+ return scores;
+}
+export function bm25DocumentScores(documents,query,groups=null){
+ const terms=groups?[...new Set(groups.flatMap(g=>[...g.keys()]))]:[...new Set(bm25Tokens(query))].slice(0,64);
  if(!terms.length)return new Map();
  // Transient fact scoring keeps only query postings; full field lengths
  // still contribute to corpus normalization. No second persistent index.
- const index=buildBm25Fields(documents,new Set(terms)),rank=rankBm25Fields([{id:'corpus',index}],terms).get('corpus');
+ const index=buildBm25Fields(documents,new Set(terms)),rank=(groups?rankBm25Groups([{id:'corpus',index}],groups):rankBm25Fields([{id:'corpus',index}],terms)).get('corpus');
  return new Map(documents.map((d,i)=>[d.id,rank.get(i)??0]));
 }

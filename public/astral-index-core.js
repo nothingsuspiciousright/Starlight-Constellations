@@ -1,5 +1,5 @@
 // Shared derived passage index. Original text is not stored.
-import {bm25Tokens,buildBm25Fields,validBm25Fields,rankBm25Fields,bm25Bonus} from './bm25f-core.js';
+import {bm25Tokens,buildBm25Fields,validBm25Fields,rankBm25Fields,rankBm25Groups,bm25Bonus} from './bm25f-core.js';
 export const ASTRAL_SCHEMA=2,MAX_PASSAGE=1100;
 export function astralTerms(text){return [...new Set(bm25Tokens(text))];}
 export function passageAt(text,at){
@@ -17,11 +17,12 @@ export function buildAstralVolume(text,keys=astralTerms,title=''){
 export function validAstralVolume(v,length){
  return v?.schema===ASTRAL_SCHEMA&&v.length===length&&Array.isArray(v.spans)&&v.spans.length<=Math.ceil(length/500)+1&&v.postings&&typeof v.postings==='object'&&!Array.isArray(v.postings)&&validBm25Fields(v.bm25,v.spans.length)&&v.spans.every((p,i)=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&Number.isInteger(p[1])&&p[0]>=0&&p[0]<p[1]&&p[1]<=length&&p[1]-p[0]<=MAX_PASSAGE&&(!i||p[0]>=v.spans[i-1][1]));
 }
-export function astralRank(entries,weights,limit=256,{bm25=true}={}){
+export function astralRank(entries,weights,limit=256,{bm25=true,queryGroups=null}={}){
  const total=entries.reduce((n,e)=>n+e.index.spans.length,0),df=new Map();
  for(const e of entries)for(const [key] of weights){const p=Object.hasOwn(e.index.postings,key)?e.index.postings[key]:null;if(Array.isArray(p))df.set(key,(df.get(key)??0)+p.length)}
  const literal=[...weights.keys()].filter(k=>k.startsWith('w:')||!k.includes(':')).map(k=>k.startsWith('w:')?k.slice(2):k);
- const lexical=bm25?rankBm25Fields(entries.map(e=>({id:e.id,index:e.index.bm25})),literal):new Map();
+ const corpus=entries.map(e=>({id:e.id,index:e.index.bm25}));
+ const lexical=bm25?(queryGroups?rankBm25Groups(corpus,queryGroups):rankBm25Fields(corpus,literal)):new Map();
  const hits=[];
  for(const e of entries){
   const scores=new Map();

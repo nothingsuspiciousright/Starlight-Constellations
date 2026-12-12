@@ -7,6 +7,8 @@ import {emptyMemory,memoryAction,projectMemory} from '../lib/memory-core.js';
 import {auditFingerprint} from '../lib/astral-auditor.js';
 import {inheritStableMemory} from '../lib/stable-memory.js';
 import {compile,defaultPreset} from '../lib/spectrum-core.js';
+import {astralQuery,indexKeys} from '../lib/astral-index.js';
+import {bm25QueryGroups} from '../lib/bm25-query.js';
 import {buildAstralVolume,astralRank,astralTerms} from '../public/astral-index-core.js';
 import {livingWorldFixture,scriptedVolume,scriptedAudit,probes} from '../scripts/living-world-fixture.mjs';
 
@@ -70,12 +72,16 @@ test('Living World Trials I · 3000 literary rows from empty memory through draf
  assert(!stale.blocks.some(b=>b.source==='memory:verified'&&b.content.includes(secret.text)));
  assert.equal(JSON.stringify({state,rows}),frozen);
  // Same corpus and queries; only the shortlist BM25F signal changes.
- const entries=state.volumes.map(v=>({id:v.id,index:buildAstralVolume(v.text,astralTerms,v.title)}));
+ // Stable chronological identifiers eliminate random UUID tie noise.
+ // Compare real server candidate signals; separately report literal baseline.
+ const entries=state.volumes.map(v=>({id:String(v.from).padStart(6,'0'),index:buildAstralVolume(v.text,indexKeys,v.title)}));
+ const literalEntries=state.volumes.map(v=>({id:String(v.from).padStart(6,'0'),index:buildAstralVolume(v.text,astralTerms,v.title)}));
  const ablation=probes.map(p=>{
-  const source=state.volumes.find(v=>v.from<=p.source&&v.to>=p.source)?.id;
-  const weights=new Map(astralTerms(p.draft).map(w=>[w,1]));
-  const rank=enabled=>{const hit=astralRank(entries,weights,entries.length*20,{bm25:enabled}).hits.findIndex(h=>h.id===source);return hit<0?null:hit+1};
-  return {probe:p.id,withoutBm25:rank(false),withBm25:rank(true)};
+  const volume=state.volumes.find(v=>v.from<=p.source&&v.to>=p.source),source=String(volume.from).padStart(6,'0');
+  const weights=astralQuery(p.draft,null,[]),groups=bm25QueryGroups(p.draft);
+  const rank=(corpus,q,opts)=>{const hits=astralRank(corpus,q,corpus.length*20,opts).hits;const i=hits.findIndex(h=>h.id===source&&p.expected.every(x=>volume.text.slice(...h.span).includes(x)));return i<0?null:i+1};
+  const literal=new Map(astralTerms(p.draft).map(w=>[w,1]));
+  return {probe:p.id,literalWithoutBm25:rank(literalEntries,literal,{bm25:false}),literalWithBm25:rank(literalEntries,literal,{bm25:true}),serverWithoutBm25:rank(entries,weights,{bm25:false}),serverLiteralBm25:rank(entries,weights,{}),serverBilingualBm25:rank(entries,weights,{queryGroups:groups})};
  });
  t.diagnostic('LIVING_WORLD_RESULT '+JSON.stringify({mode:'scripted auxiliary responses; no live model',rows:rows.length,characters:fixture.cast.length,events:fixture.events.size,volumes:providerVolumes,audits:providerAudits,facts:state.facts.length,quarantine:state.evidenceQuarantine.length,measurements,ablation,safety:{secret:true,closure:true,fork:true,staleSource:true,noMutation:true}}));
 });
