@@ -429,3 +429,25 @@ test('audit normalizes Braille blanks only in contextual recaps and retains exac
  assert(packet.evidence[0].excerpts.some(x=>x.text.includes(quote)));
  assert.equal(c.quote,quote);
 });
+
+test('audit proof restores only uniquely identifiable Braille whitespace in supplied original prose',async()=>{
+ const {resolveAuditProof}=await import('../lib/audit-source-packet.js');
+ const exact='Ada\u2800received\u2800the\u2800key.';
+ const originals=new Map([[1,exact+' Another scene.'],[2,'Bob read a note.'],[3,exact+' '+exact]]);
+ const packet={records:[{message:1,sourceKind:'recap',text:'Ada received the key. Another scene.'},{message:2,sourceKind:'recap',text:'Bob read a note.'},{message:3,sourceKind:'original',text:exact+' '+exact}],evidence:[{message:1,original:{text:exact,complete:false}}]};
+ assert.deepEqual(resolveAuditProof(packet,{message:1,quote:'Ada received the key.',name:'Ada'},originals),{message:1,quote:exact,name:'Ada'});
+ assert.equal(resolveAuditProof(packet,{message:1,quote:'Another scene.'},originals),null);
+ assert.equal(resolveAuditProof(packet,{message:2,quote:'Bob read a note.'},originals),null);
+ assert.equal(resolveAuditProof(packet,{message:3,quote:'Ada received the key.'},originals),null);
+ assert.equal(resolveAuditProof(packet,{message:1,quote:'Ada lost the key.'},originals),null);
+ assert.equal(resolveAuditProof({records:[],evidence:[{message:2,excerpts:[{text:'Bob read a note.'}]}]},{message:2,quote:'Bob read a note.'},originals).quote,'Bob read a note.');
+ assert.equal(resolveAuditProof({records:[],evidence:[{message:2,excerpts:[{text:'<en>Bob read a note.</en>'}]}]},{message:2,quote:'Bob read a note.'},originals),null);
+});
+test('later Anima source ranking favors relevant closure over early generic mentions',async()=>{
+ const {rankAuditStateSources}=await import('../lib/audit-source-packet.js');
+ const claims=[{kind:'anima',message:1,text:'Adelaide promised to return the silver lantern to Rowan',slot:'obligation:lantern'}];
+ const records=Array.from({length:8},(_,i)=>({message:i+2,sourceKind:'recap',text:'The silver lantern stood in the hallway.'}));
+ records.push({message:10,sourceKind:'recap',text:'Adelaide returned the silver lantern to Rowan and fulfilled her promise.'});
+ const ranked=rankAuditStateSources(records,claims,[{en:'Adelaide'},{en:'Rowan'}]);
+ assert.equal(ranked[0],10);assert.equal(ranked.length,9);
+});
