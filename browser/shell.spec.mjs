@@ -1,3 +1,4 @@
+import {openLegacyArchive} from './fixtures.mjs';
 import {test,expect} from '@playwright/test';
 test('shell navigation, live appearance and saved settings',async({page})=>{
  await page.goto('/');await expect(page.locator('.demo')).toBeVisible();await page.locator('#orbit-toggle').click();await page.locator('#orbit-menu [data-panel="appearance"]').click();
@@ -205,4 +206,32 @@ test('Smooth Streaming preference has a compact toggle without the explanatory p
  await expect(row.locator('.recent-limit-hint')).toBeHidden();
  await expect(page.getByText('Плавное отображение крупных порций текста · не задерживает завершение ответа',{exact:true})).toHaveCount(0);
  const sizes=await page.evaluate(()=>{const smooth=document.querySelector('.smooth-streaming-preference').getBoundingClientRect(),quick=document.querySelector('.quick-reply-preference').getBoundingClientRect();return {width:Math.abs(smooth.width-quick.width),height:Math.abs(smooth.height-quick.height)}});expect(sizes.width).toBeLessThanOrEqual(1);expect(sizes.height).toBeLessThanOrEqual(1);
+});
+
+test('Celestial Simplicity exposes only three daily memory switches and keeps advanced controls reachable',async({page})=>{
+ await page.goto('/');await openLegacyArchive(page);
+ await page.getByRole('button',{name:'＋ Новая история',exact:true}).click();
+ await page.locator('#narrative-name').fill('Celestial UI regression');
+ await page.locator('#narrative-text').fill('The stars are quiet.');
+ await page.locator('#narrative-confirm').click();
+ await expect(page.locator('.message .body')).toHaveText('The stars are quiet.');
+ await page.locator('.header-actions [data-panel="settings"]').click();
+ await page.locator('#panel-content').getByRole('button',{name:/Chronicle · Anima/}).click();
+ const memory=page.locator('#panel-content .memory-view');
+ const switches=memory.locator('.celestial-memory-switches');
+ await expect(switches).toBeVisible();
+ await expect(switches.getByRole('checkbox')).toHaveCount(3);
+ for(const name of ['Память включена','Автоматическая хроника','Умный контекст'])await expect(switches.getByRole('checkbox',{name,exact:true})).toBeVisible();
+ const drawer=memory.locator('details').filter({has:page.getByText('Расширенные настройки',{exact:true})}).first();
+ await expect(drawer).toBeVisible();
+ await expect(drawer).not.toHaveAttribute('open','');
+ const budget=memory.getByLabel('Memory budget · базовый (estimated)',{exact:true});
+ await expect(budget).toBeHidden();
+ await drawer.locator(':scope > summary').click();
+ await drawer.getByText('✧ Memory Foundation',{exact:true}).click();
+ await expect(budget).toBeVisible();
+ await expect(memory.getByRole('button',{name:'Применить профиль 100k / 20k памяти',exact:true})).toBeVisible();
+ await drawer.locator(':scope > summary').click();
+ await expect(budget).toBeHidden();
+ await expect(switches.getByRole('checkbox')).toHaveCount(3);
 });
