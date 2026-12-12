@@ -185,6 +185,17 @@ test('Living memory lifecycle: real generation, branch, stale swipe, undo/redo a
  assert.equal(v.messages,4);assert.match(wire(),/HIDDEN · KNOWS: Ada/);assert(wire().includes(early));assert(!wire().includes(future));
  m=await act({type:'candidate',message:4,quote:'Ada discovered a second clue.',text:future,kind:'genesis',hidden:true,knows:['Ada']});
  m=await act({type:'approve',id:m.candidates[0].id});
+ const beforeResizeFacts=structuredClone(m.facts),beforeResizeVolumes=structuredClone(m.volumes);
+ for(const budget of [30000,20000]){
+  m=await act({type:'settings',mode:'chronicle',recent:1,budget});
+  assert.equal(m.budget,budget);
+  assert.deepEqual(m.facts,beforeResizeFacts);
+  assert.deepEqual(m.volumes,beforeResizeVolumes);
+  const resized=await s.preview({story:id,revision:v.revision,draft:'Recall both clues.'});
+  assert.equal(resized.blocked,false,resized.warnings.join('; '));
+  const compiled=resized.messages.map(x=>x.content).join('\n');
+  assert(compiled.includes(early));assert(compiled.includes(future));
+ }
  const reviewed=v.revision,expectedFacts=m.facts,expectedVolumes=m.volumes;
  const page=await n.memoryPage(id,reviewed,'facts',{offset:0,limit:1});
  assert.equal(page.revision,reviewed);assert.equal(page.count,2);assert.equal(page.next,1);
