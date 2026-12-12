@@ -54,3 +54,11 @@ test('request-local Astral session reuses validated postings for overlapping sea
  const isolated=astralCandidates([accepted[2]],'blue lantern',null,[],astralSession({...storage,story:'d'.repeat(32)}));
  assert.equal(isolated.stats.built,1);assert.equal(isolated.stats.sessionReused,0);
 });
+
+test('BM25F improves late compact rare-term passage rank without losing original offsets',()=>{
+ const distractors=Array.from({length:30},(_,i)=>({id:'a'+String(i).padStart(2,'0'),index:buildAstralVolume('quartz compass '+('ordinary weather stone '.repeat(40)))}));
+ const target='quartz compass quartz compass',entries=[...distractors,{id:'z-target',index:buildAstralVolume(target)}],query=new Map([['quartz',1],['compass',1]]);
+ const old=astralRank(entries,query,5,{bm25:false}),next=astralRank(entries,query,5);
+ assert(!old.hits.some(h=>h.id==='z-target'));assert.equal(next.hits[0].id,'z-target');assert.deepEqual(next.hits[0].span,[0,target.length]);
+ assert.equal(next.matched,old.matched);assert.equal(next.total,old.total);
+});
