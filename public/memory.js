@@ -477,7 +477,7 @@ export function mountMemory(parent,mode,{background=false,onSettled=()=>{},onSta
       // next request is a new explicit click, not a loop or background offer.
       if(complete)releaseAuditConsent(localStorage,story.id);
       await load();
-      status.textContent=(v.auditStatus==='partial'?'✧ Astral Auditor · требуется разрешение на следующий запрос · осталось '+v.auditPending:'✧ Astral Auditor · '+v.auditStatus)+(v.auditSent!==undefined?' · отправлено '+v.auditSent+' · решений '+v.auditVerdicts+' · обработано '+v.auditProcessed:'')+(v.auditError?' · '+v.auditError:'')+(v.auditLimited?' · лимит ответа':'')+(v.auditBudget?' · input ≈ '+v.auditBudget.estimated+' · output '+(v.auditUsage?.completion_tokens??'—')+' · '+v.auditBudget.method:'');
+      status.textContent=(v.auditStatus==='partial'?'✧ Astral Auditor · требуется разрешение на следующий запрос · осталось '+v.auditPending:'✧ Astral Auditor · '+v.auditStatus)+(v.auditSent!==undefined?' · отправлено '+v.auditSent+' · решений '+v.auditVerdicts+' · обработано '+v.auditProcessed:'')+(v.auditError?' · '+v.auditError:'')+(v.auditLimited?' · лимит ответа':'')+(v.auditBudget?' · input ≈ '+v.auditBudget.estimated+(v.auditBudget.inputLimit?' / '+v.auditBudget.inputLimit:'')+(v.auditBudget.format?' · '+v.auditBudget.format:'')+' · output '+(v.auditUsage?.completion_tokens??'—')+' · '+v.auditBudget.method:'');
      }finally{setStream(null)}
     };
     const auditButton=reviewButton=button(auditorPanel,'✦ Проверить память · '+pendingAudit.length,run(executeAudit));

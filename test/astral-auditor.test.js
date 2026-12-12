@@ -360,3 +360,27 @@ test('audit input does not artificially split 120 fitting candidates at the old 
  const p=await buildAuditInput(n,{story:'s',context:100000,maxOutput:16000},{method:'fixture',measure:async m=>JSON.parse(m[1].content).candidates.length*100},record);
  assert.equal(p.candidates.length,120);assert.equal(p.remaining,0);assert.equal(p.eligible,120);
 });
+
+test('audit fits all 25 candidates with compact exact original excerpts before splitting rich packets',async()=>{
+ const {buildAuditInput}=await import('../lib/evidence-service.js');
+ const rows=[],candidates=[];
+ for(let i=0;i<25;i++){
+  const quote='Witness '+i+' explicitly knew the silver key was hidden.';
+  const raw='<ru>'+('Unrelated scene detail. '.repeat(220))+quote+(' Other scene detail. '.repeat(220))+'</ru><en>'+quote+'</en>';
+  const ref={id:'row'+i,hash:'hash'+i};
+  rows.push({mes:raw,_memoryRef:ref});
+  candidates.push({...candidate(i+1,quote,quote,{hidden:true,category:'secret',knows:['Witness '+i]}),id:'c'+i,origin:'model',source:ref});
+ }
+ const record={revision:1,messages:rows.length,memory:{candidates,facts:[],entities:[]}};
+ const counter={method:'fixture bytes / 3',measure:async m=>Math.ceil(JSON.stringify(m).length/3)};
+ const p=await buildAuditInput({async *contextRows(){yield*rows}},{story:'s',context:100000,maxOutput:32000},counter,record);
+ assert.equal(p.candidates.length,25);assert.equal(p.remaining,0);assert.equal(p.budget.format,'compact');
+ assert(p.budget.attempts[0].estimated>p.budget.inputLimit);
+ assert(p.budget.estimated<=p.budget.inputLimit);
+ const packet=JSON.parse(p.messages[1].content);
+ assert.deepEqual(packet.omittedTimeline,[]);
+ for(const [i,e] of packet.evidence.entries()){
+  assert.equal(e.original.complete,false);
+  assert(e.original.excerpts.some(x=>x.text.includes(candidates[i].quote)));
+ }
+});
