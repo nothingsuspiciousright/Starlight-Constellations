@@ -7,7 +7,7 @@ async function syncSearch({story,volumes,query}){
  const db=await openDb();try{
   const old=await tx(db,'readonly',s=>s.index('story').getAll(story)),byKey=new Map(old.map(x=>[x.key,x])),entries=[],writes=[],keep=new Set();let reused=0,built=0;
   for(const v of volumes){if(typeof v.text!=='string'||typeof v.signature!=='string'||!v.signature)continue;const key=story+':'+v.id;keep.add(key);const prior=byKey.get(key);
-   let index;if(prior?.signature===v.signature&&validAstralVolume(prior.index,v.text.length)){index=prior.index;reused++}else{index=buildAstralVolume(v.text);writes.push({key,story,signature:v.signature,index,updated:Date.now()});built++}entries.push({id:v.id,index});
+   let index;if(prior?.signature===v.signature&&validAstralVolume(prior.index,v.text.length)){index=prior.index;reused++}else{index=buildAstralVolume(v.text,astralTerms,v.title??'');writes.push({key,story,signature:v.signature,index,updated:Date.now()});built++}entries.push({id:v.id,index});
   }
   await tx(db,'readwrite',s=>{for(const record of old)if(!keep.has(record.key))s.delete(record.key);for(const record of writes)s.put(record)});
   const count=await tx(db,'readonly',s=>s.count());if(count>MAX_RECORDS){const all=await tx(db,'readonly',s=>s.getAllKeys());await tx(db,'readwrite',s=>{for(const key of all.filter(k=>!keep.has(k)).slice(0,count-MAX_RECORDS))s.delete(key)})}

@@ -72,3 +72,22 @@ test('Navigator labels superseded Anima as historical and never uses it to trigg
  assert.equal(searchNavigator({...args,facts:stale,manual:false}).hits.filter(h=>h.kind==='fact').length,0);
  assert.equal(old.navigatorHistorical,undefined);
 });
+
+test('mixed literal and bilingual local evidence admits a real passage, not name-only or distant hits',()=>{
+ const accepted=[vol(0,'The silver glove lay on the shelf.'),vol(1,'The silver tray was empty.'),vol(2,'A glove lay in the drawer.'),vol(3,'Silver. '+('Unrelated ordinary history. '.repeat(35))+'A glove lay on the shelf.')].map((v,i)=>({v,start:i,end:i+1}));
+ const n=searchNavigator({accepted,query:'silver перчатка',manual:false});
+ assert.deepEqual(n.hits.map(h=>h.volume),['v0']);assert.equal(n.eligibility.mixedAdmitted,1);
+ const namesOnly=searchNavigator({accepted:[{v:vol(0,'Ada wore a glove.'),start:0,end:1}],entities,query:'Ada перчатка',manual:false});
+ assert.equal(namesOnly.hits.length,0);
+});
+test('cross-language phrase recall does not conflate broad object or color classes',()=>{
+ const accepted=[vol(0,'An injured bird landed beside the mirror.'),vol(1,'A bird crossed the garden.'),vol(2,'The mirror was polished.')].map((v,i)=>({v,start:i,end:i+1}));
+ const n=searchNavigator({accepted,query:'injured bird looking glass',manual:false});assert.equal(n.hits[0].volume,'v0');
+ const negative=searchNavigator({accepted:[{v:vol(0,'A white raven perched on a roof.'),start:0,end:1}],query:'бледная птица',manual:false});assert.equal(negative.hits.length,0);
+});
+
+test('Polyglot: Russian-only declined nouns and adjectives yield independent content anchors',()=>{
+ const accepted=[vol(0,'A wool glove fell beside the wooden railing.'),vol(1,'A wool blanket was folded.'),vol(2,'The wooden railing was polished.'),vol(3,'A silk glove fell beside the stone railing.')].map((v,i)=>({v,start:i,end:i+1}));
+ const n=searchNavigator({accepted,query:'Шерстяными перчатками у деревянных перил',manual:false});assert.equal(n.hits[0].volume,'v0');
+ const absent=searchNavigator({accepted:[{v:vol(0,'The wooden railing was polished.'),start:0,end:1}],query:'бронзовый кулон у перил',manual:false});assert.equal(absent.hits.length,0);
+});

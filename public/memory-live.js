@@ -184,9 +184,12 @@ export function mountRemoteMemoryPages(host,scope,read,render,{current=()=>true}
  let offset=0,busy=false;
  const update=()=>{status.textContent='Показано '+offset+' из '+scope.count;more.hidden=offset>=scope.count;more.textContent='Показать ещё '+Math.min(40,scope.count-offset)};
  const next=async()=>{if(busy||offset>=scope.count||!current())return;busy=true;more.disabled=true;
-  try{const page=validateMemoryPage(await read(offset),{...scope,offset});if(!current())return;for(const row of page.records)render(row,body);offset+=page.records.length;update()}
+  try{const page=validateMemoryPage(await read(offset),{...scope,offset});if(!current())return;const batch=doc.createDocumentFragment();for(const row of page.records)render(row,batch);if(!current())return;body.append(batch);offset+=page.records.length;update()}
   catch(e){if(current()){status.textContent='Страница не загружена: '+e.message;more.textContent='Повторить загрузку'}}
   finally{busy=false;more.disabled=false}
  };
  more.onclick=next;update();whenMemoryOpen(host,next);
 }
+
+// Only an explicitly saved consent setting can authorize nonmodal paid requests.
+export function backgroundChronicleAllowed(settings){return settings?.askBeforeGeneration===false&&settings?.autoGenerate!==false&&settings?.autoPrepare===true}

@@ -26,3 +26,15 @@ test('language service reuses worker, isolates requests and releases idle resour
  try{assert.equal((await svc.prepare('one')).status.state,'one');assert.equal((await svc.prepare('two')).status.state,'two');assert.equal(created,1);await new Promise(r=>setTimeout(r,40));assert.equal(terminated,1);await svc.prepare('three');assert.equal(created,2)}finally{svc.close()}
 });
 test('language service timeout discards worker and returns explicit fallback',async()=>{let terminated=0;const svc=createLinguisticService({timeoutMs:8,workerFactory:()=>{const w=new EventEmitter();w.postMessage=()=>{};w.terminate=async()=>{terminated++};return w}});try{assert.equal((await svc.prepare('q')).status.state,'time budget fallback');assert.equal(terminated,1)}finally{svc.close()}});
+
+test('precision exposes distinct local literal and translated anchors without treating them as two translations',()=>{
+ const p=precisionRecall(precisionPrepare('silver перчатка'),'The silver glove lay on the shelf.');
+ assert(p);assert.equal(p.hits.length,1);assert.equal(p.matchedAnchors.length,2);
+ assert.equal(new Set(p.matchedAnchors.map(x=>x.at)).size,2);
+ assert.equal(precisionRecall(precisionPrepare('silver перчатка'),'silver '+('unrelated '.repeat(60))+' glove'),null);
+});
+
+test('Polyglot: adjective cases and noun cases preserve independent local anchors',()=>{
+ for(const [q,body] of [["шерстяными перчатками","wool gloves"],["деревянных перилах","wooden railings"],["бронзовому кулону","bronze pendant"],["желтыми розами","yellow roses"],["миниатюрных портретах","miniature portraits"]]){const p=precisionRecall(precisionPrepare(q),body);assert(p,q);assert(p.hits.length>=2,q);assert.equal(new Set(p.matchedAnchors.map(x=>x.at)).size,p.matchedAnchors.length);}
+ assert.equal(precisionRecall(precisionPrepare('деревянных перилах'),'wooden '+('unrelated '.repeat(60))+' railings'),null);
+});

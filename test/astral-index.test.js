@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,readdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {astralCandidates,astralSession} from '../lib/astral-index.js';
+import {astralCandidates,astralSession,astralQuery,indexKeys} from '../lib/astral-index.js';
+import {bm25QueryGroups} from '../lib/bm25-query.js';
 import {searchNavigator} from '../lib/semantic-navigator.js';
 import {buildAstralVolume,astralRank} from '../public/astral-index-core.js';
 import {emptyMemory,inspectNavigator} from '../lib/memory-core.js';
@@ -53,4 +54,23 @@ test('request-local Astral session reuses validated postings for overlapping sea
  assert.equal(astralCandidates([accepted[2]],'blue lantern',null,[],session).stats.sessionReused,1);
  const isolated=astralCandidates([accepted[2]],'blue lantern',null,[],astralSession({...storage,story:'d'.repeat(32)}));
  assert.equal(isolated.stats.built,1);assert.equal(isolated.stats.sessionReused,0);
+});
+
+test('BM25F improves late compact rare-term passage rank without losing original offsets',()=>{
+ const distractors=Array.from({length:30},(_,i)=>({id:'a'+String(i).padStart(2,'0'),index:buildAstralVolume('quartz compass '+('ordinary weather stone '.repeat(40)))}));
+ const target='quartz compass quartz compass',entries=[...distractors,{id:'z-target',index:buildAstralVolume(target)}],query=new Map([['quartz',1],['compass',1]]);
+ const old=astralRank(entries,query,5,{bm25:false}),next=astralRank(entries,query,5);
+ assert(!old.hits.some(h=>h.id==='z-target'));assert.equal(next.hits[0].id,'z-target');assert.deepEqual(next.hits[0].span,[0,target.length]);
+ assert.equal(next.matched,old.matched);assert.equal(next.total,old.total);
+});
+
+test('held-out bilingual narrative retrieval: rare objects beat same-name and same-color distractions',()=>{
+ const texts=['Ada placed the green violin in the tower.','Ada polished the green mirror.','The violin was carried away by Noah.','Ada placed a red flute beside the candle.'];
+ const entries=texts.map((body,i)=>({id:String(i),index:buildAstralVolume(body,indexKeys,'Chapter')}));
+ const entities=[{id:'ada',en:'Ada',ru:'Ада',aliases_en:[],aliases_ru:[]}];
+ const query='Ада вспоминает зелёную скрипку в башне',weights=astralQuery(query,null,entities),groups=bm25QueryGroups(query,null,entities);
+ const next=astralRank(entries,weights,4,{queryGroups:groups});
+ assert.equal(next.hits[0].id,'0');
+ assert(groups.some(g=>g.has('violin')&&g.has('скрипку')));
+ assert(groups.some(g=>g.has('ада')&&g.has('ada')));
 });

@@ -1,8 +1,11 @@
 name: Silver Foundation integration
 on:
   push:
-    branches: [experiment/silly-streaming, fix/credential-vault-portrait]
+    branches: [experiment/silly-streaming, fix/credential-vault-portrait, feature/celestial-simplicity-i]
   workflow_dispatch:
+concurrency:
+  group: silver-foundation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   upstream:
     runs-on: ubuntu-24.04
@@ -24,6 +27,9 @@ jobs:
       - name: Install verified tokenizer pack
         if: always()
         run: npm run tokenizer:install
+      - name: First-party module graph audit
+        if: ${{ !cancelled() }}
+        run: node --experimental-vm-modules scripts/audit-module-graph.mjs
       - name: Full regression suite
         if: always()
         run: npm test

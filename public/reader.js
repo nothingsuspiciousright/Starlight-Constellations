@@ -300,7 +300,7 @@ function makeRow(row){
  const quote=textEl('button','post-icon quick-quote','❦');postGlyph(quote,'quote');quote.type='button';quote.hidden=true;quote.title='Сохранить выделенную цитату';quote.setAttribute('aria-label',quote.title);quote.onpointerdown=e=>e.preventDefault();quote.onclick=()=>saveQuote(quote);
  more.onclick=()=>{const wasOpen=!menu.hidden;closePostMenu();if(!wasOpen){menu.hidden=false;more.setAttribute('aria-expanded','true');openPostMenu={menu,more}}};
  for(const [op,label,path] of [['prompt-view','Промпт / Payload','M8 3H17L21 7V21H3V3H8M17 3V7H21M8 10L5 13L8 16M16 10L19 13L16 16M13 9L11 17'],['alternate','＋ Вариант','M12 5v14M5 12h14'],['branch','Ветка','M6 4v16m0-7c0-5 12-1 12-7M15 5l3-3 3 3'],['delete','Удалить','M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7']]){const b=textEl('button','post-icon','');b.type='button';b.title=label;b.setAttribute('aria-label',label);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);b.append(svg);b.onclick=()=>{closePostMenu();working?.action(op,row)};menu.append(b)}
- if(row.role==='assistant'&&row.id===count-1){const resume=textEl('button','post-icon','');resume.type='button';resume.title='Продолжить сообщение';resume.setAttribute('aria-label',resume.title);postGlyph(resume,'continue');resume.classList.add('saved-continue-action');resume.onclick=()=>{closePostMenu();working?.action('continue',row)};menu.append(resume)}
+ if(row.role==='assistant'){const resume=textEl('button','post-icon','');resume.type='button';resume.title='Продолжить сообщение';resume.setAttribute('aria-label',resume.title);postGlyph(resume,'continue');resume.classList.add('saved-continue-action');resume.onclick=()=>{closePostMenu();working?.action('continue',row)};const state=working?.swipeState?.(row);resume.disabled=!state?.canContinue||state.busy;menu.append(resume)}
  actions.append(edit,rawCopyButton(()=>diagnosticCopy(row)),more,quote,menu);top.append(actions);heading.append(top,meta)}else heading.append(top,meta);
  updatePortrait(el,row);
  if(!el.classList.contains('has-portrait'))meta.prepend(cartographerMeta(row));
@@ -357,25 +357,26 @@ function tailTop(){return Math.max(floorTop(),(prefix.at(count)||0)-view.clientH
 function nearTail(){return logicalTop()>=tailTop()-100}
 function liveRow(id){
  if(!live)return null;
- const s=live,base=s.base??cache.get(sourceCount-1);
+ const s=live,base=s.base??cache.get(s.target??sourceCount-1);
  if(s.kind==='send'&&id===sourceCount)return {id,role:'user',name:working?.names?.user||'You',text:s.draft,date:s.date,model:'',valid:[],chosen:0,temporary:true};
- const target=s.kind==='opening'?0:s.kind==='send'?sourceCount+1:s.kind==='reply'?sourceCount:sourceCount-1;if(id!==target)return null;
+ const target=s.target??(s.kind==='opening'?0:s.kind==='send'?sourceCount+1:s.kind==='reply'?sourceCount:sourceCount-1);if(id!==target)return null;
  const text=(s.kind==='continue'?(base?.text??''):'')+s.text;
- return {id,role:'assistant',name:working?.names?.assistant||(base?.role==='assistant'?base.name:'Narrator'),text,date:s.date,model:s.model,valid:[],chosen:(base?.chosen??0)+1,temporary:true,poeticWaiting:!!s.poetry&&!s.text&&!s.failure,failure:s.failure,recoverable:s.recoverable===true};
+ return {id,role:'assistant',name:s.target!==undefined&&base?.name?base.name:working?.names?.assistant||(base?.role==='assistant'?base.name:'Narrator'),text,date:s.date,model:s.model,valid:[],chosen:(base?.chosen??0)+1,temporary:true,poeticWaiting:!!s.poetry&&!s.text&&!s.failure,failure:s.failure,recoverable:s.recoverable===true};
 }
-export function beginLive(kind,draft,model,stream=true){
+export function beginLive(kind,draft,model,stream=true,targetRow=null){
  if(!working||!worker||(!sourceCount&&!['opening','send'].includes(kind)))return false;
+ if(targetRow&&(kind!=='continue'||!Number.isInteger(targetRow.id)||targetRow.id<0||targetRow.id>=sourceCount||targetRow.role!=='assistant'))return false;
  canvas.querySelector('.character-empty-state')?.remove();
  discardLive(false);
  const anchor=captureAnchor(prefix,logicalTop()),oldHeights=heights;
- live={kind,draft,model,poetry:stream===false?createVerseSequence():null,text:'',failure:'',date:new Date().toISOString(),base:cache.get(sourceCount-1),anchor,originalHeights:oldHeights.slice(),folds:new Set()};
- count=sourceCount+(kind==='opening'||kind==='reply'?1:kind==='send'?2:0);heights=new Float64Array(count);heights.set(oldHeights);if(kind==='send'){heights[sourceCount]=140+(sourceCount===0?EPIGRAPH:0);heights[sourceCount+1]=160}else if(kind==='opening'){heights[0]=160+EPIGRAPH}else if(kind==='reply'){heights[sourceCount]=160}else{heights[count-1]=160;remove(count-1)}
- prefix=new HeightIndex(heights);restore=null;signature='';$('number').max=count;place(tailTop());positionNodes();schedule();return true;
+ live={kind,draft,model,poetry:stream===false?createVerseSequence():null,text:'',failure:'',date:new Date().toISOString(),base:targetRow??cache.get(sourceCount-1),...(targetRow?{target:targetRow.id}:{}),anchor,originalHeights:oldHeights.slice(),folds:new Set()};
+ count=sourceCount+(kind==='opening'||kind==='reply'?1:kind==='send'?2:0);heights=new Float64Array(count);heights.set(oldHeights);if(kind==='send'){heights[sourceCount]=140+(sourceCount===0?EPIGRAPH:0);heights[sourceCount+1]=160}else if(kind==='opening'){heights[0]=160+EPIGRAPH}else if(kind==='reply'){heights[sourceCount]=160}else{const at=live.target??count-1;heights[at]=targetRow?oldHeights[at]:160;remove(at)}
+ prefix=new HeightIndex(heights);restore=null;signature='';$('number').max=count;place(targetRow?anchorTop(prefix,anchor):tailTop());positionNodes();schedule();return true;
 }
 export function updateLive(text,model,failure='',recoverable=false){
  if(!live)return;const nextModel=model||live.model;if(live.text===text&&live.model===nextModel&&live.failure===failure&&live.recoverable===recoverable)return;live.text=text;live.model=nextModel;live.failure=failure;live.recoverable=recoverable;
- const id=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:live.kind==='reply'?sourceCount:sourceCount-1,node=nodes.get(id);
- if(!liveFrame)liveFrame=requestAnimationFrame(()=>{liveFrame=0;if(!live)return;const target=live.kind==='opening'?0:live.kind==='send'?sourceCount+1:live.kind==='reply'?sourceCount:sourceCount-1,n=nodes.get(target);if(n?.updateLive)n.updateLive(liveRow(target));else if(n)remove(target);schedule()});
+ const id=live.target??(live.kind==='opening'?0:live.kind==='send'?sourceCount+1:live.kind==='reply'?sourceCount:sourceCount-1),node=nodes.get(id);
+ if(!liveFrame)liveFrame=requestAnimationFrame(()=>{liveFrame=0;if(!live)return;const target=live.target??(live.kind==='opening'?0:live.kind==='send'?sourceCount+1:live.kind==='reply'?sourceCount:sourceCount-1),n=nodes.get(target);if(n?.updateLive)n.updateLive(liveRow(target));else if(n)remove(target);schedule()});
  if(!node)schedule();
 }
 export function patchHistory(delta,options={}){
@@ -391,9 +392,9 @@ export function patchHistory(delta,options={}){
 export function macroDisplayedIndex(){const ids=[...nodes.keys()].filter(i=>Number.isInteger(i)&&i>=0&&i<sourceCount);return ids.length?Math.min(...ids):null}
 export function liveAnchor(fallback){return live&&sourceCount>0&&!nearTail()?Math.min(sourceCount-1,rowAt(prefix,logicalTop())):fallback}
 export function discardLive(restorePosition=true){
- if(!live)return;cancelAnimationFrame(liveFrame);liveFrame=0;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===sourceCount-1&&!['send','reply'].includes(s.kind))remove(id);
- count=sourceCount;const next=heights.slice(0,count);if(count&&!['send','opening','reply'].includes(s.kind))next[count-1]=s.originalHeights[count-1];heights=next;prefix=new HeightIndex(heights);signature='';restore=null;$('number').max=count;
- if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
+ if(!live)return;cancelAnimationFrame(liveFrame);liveFrame=0;const s=live;live=null;for(const id of nodes.keys())if(id>=sourceCount||id===(s.target??sourceCount-1)&&!['send','reply'].includes(s.kind))remove(id);
+ count=sourceCount;const next=heights.slice(0,count);if(count&&!['send','opening','reply'].includes(s.kind))next[s.target??count-1]=s.originalHeights[s.target??count-1];heights=next;prefix=new HeightIndex(heights);signature='';restore=null;$('number').max=count;
+ if(!count){showEpigraph(false);document.dispatchEvent(new Event('starlight:empty-story'));return}place(restorePosition||s.target!==undefined?anchorTop(prefix,s.anchor):tailTop());positionNodes();schedule();
 }
 // Left advances (or regenerates at the terminal row); right goes back.
 // Track the native touch sequence, not the pointer sequence: Android may
@@ -443,7 +444,7 @@ view.addEventListener('click',e=>{
  const g=swipeClick;if(!g||performance.now()>g.until){swipeClick=null;return}
  if(g.node.contains(e.target)||!g.node.isConnected&&e.pointerType==='touch'){e.preventDefault();e.stopImmediatePropagation();swipeClick=null}
 },true);
-document.addEventListener('starlight:swipe-state',()=>{for(const [id,node] of nodes){node.refreshSwipes?.();const resume=node.querySelector('.saved-continue-action');if(resume){resume.hidden=id!==count-1;resume.disabled=!working?.swipeState?.(cache.get(id)??{id,role:'assistant'})?.connected||working?.swipeState?.(cache.get(id)??{id,role:'assistant'})?.busy;resume.style.display=resume.hidden?'none':''}}});
+document.addEventListener('starlight:swipe-state',()=>{for(const [id,node] of nodes){node.refreshSwipes?.();const resume=node.querySelector('.saved-continue-action');if(resume){const state=working?.swipeState?.(cache.get(id)??{id,role:'assistant'});resume.disabled=!state?.canContinue||state.busy}}});
 let activeWeather=null,activeHeader=null;
 export function refreshHeaderWeather(){schedule()}
 function syncHeaderWeather(){

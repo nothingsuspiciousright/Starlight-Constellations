@@ -1,6 +1,6 @@
 import {panelPaint} from './loading.js';
 import {epochProtection} from './epoch-protection.js';
-import {createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch,automaticAttemptSeen,claimAutomaticAttempt,nextAutomaticEvidence,readEvidenceResult,recoverMemorySnapshot,mountMemoryPages,whenMemoryOpen,mountRemoteMemoryPages} from './memory-live.js';
+import {backgroundChronicleAllowed,createMemoryLive,memoryOperationStatus,memoryProgressText,automaticAuditOffer,readyCheckpointRecovery,auditShortcutState,continueAuditBatch,automaticAttemptSeen,claimAutomaticAttempt,nextAutomaticEvidence,readEvidenceResult,recoverMemorySnapshot,mountMemoryPages,whenMemoryOpen,mountRemoteMemoryPages} from './memory-live.js';
 import {currentStory,saveMemory,adoptMemoryRevision,refreshMemoryStory} from './narrative.js';
 import {mountLinguisticInstall} from './linguistic-install.js';
 import {observePreview} from './observatory.js';
@@ -20,18 +20,18 @@ const offeredEvidence=new Set();
 const offeredMemoryJobs=new Set();
 const offeredRecoveryJobs=new Set();
 const completeJob=j=>j?.edited!==true&&j?.status==='ready'&&!!j.text?.trim()&&['stop','STOP','end_turn','stop_sequence','done'].includes(j.finish);
-export function mountMemory(parent,mode){
+export function mountMemory(parent,mode,{background=false,onSettled=()=>{},onStatus=()=>{}}={}){
  const root=el('div','memory-view'+(mode==='memory'?' chronicle-native':'')),status=el('p','library-status'),body=el('div','memory-body');root.append(status,body);parent.append(root);
  let story=currentStory(),busy=false,seq=0,streamController=null,disposed=false,flushChronicleSettings=null,closeChronicleSettings=null,chronicleFields=[],nextAutomatic=null,autoTimer=null,liveRun=false;
  const live=mode==='memory'?createMemoryLive():null;
  let operation=null,outcome=null,overviewNode=null,storedStatus='',remoteStatus=null,remoteTimer=null,auditContinuation=false,automaticClick=false,quickAuditButton=null,quickAuditPending=0,quickAuditBlocked=false,auditCompleted=false;
  function syncAuditShortcut(){if(!quickAuditButton?.isConnected)return;const v=auditShortcutState(quickAuditPending,{busy:busy||remoteStatus?.busy,blocked:quickAuditBlocked,completed:auditCompleted});quickAuditButton.textContent=v.label;quickAuditButton.disabled=v.disabled;quickAuditButton.setAttribute('aria-busy',String(v.running))}
- function syncOverview(){syncAuditShortcut();if(!overviewNode?.isConnected)return;const v=memoryOperationStatus({operation,busy,remote:remoteStatus,stored:storedStatus,outcome});overviewNode.textContent=v.text;overviewNode.dataset.state=v.state;overviewNode.setAttribute('aria-busy',String(v.state==='running'))}
+ function syncOverview(){syncAuditShortcut();if(!overviewNode?.isConnected)return;const v=memoryOperationStatus({operation,busy,remote:remoteStatus,stored:storedStatus,outcome});if(background)onStatus(v.text);overviewNode.textContent=v.text;overviewNode.dataset.state=v.state;overviewNode.setAttribute('aria-busy',String(v.state==='running'))}
  function operationText(text){if(operation){operation.text=text;syncOverview()}}
  function remotePoll(){clearTimeout(remoteTimer);remoteTimer=null;if(remoteStatus?.busy&&!busy&&same())remoteTimer=setTimeout(()=>{remoteTimer=null;if(!busy&&same())run(()=>load(outcome?.state==='error'||outcome?.state==='stopped'))()},2000)}
  if(!story||story.assistant){note(body,'Открой рабочую RP-историю. Для Assistant сюжетная память не используется.');return}
  const same=()=>!disposed&&root.isConnected&&currentStory()?.id===story.id;
- const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){closeChronicleSettings?.();disposed=true;seq++;clearTimeout(remoteTimer);streamController?.abort();live?.dispose();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+ const dialog=parent.closest('dialog'),observer=new MutationObserver(()=>{if(!root.isConnected||dialog&&!dialog.open){closeChronicleSettings?.();disposed=true;seq++;clearTimeout(remoteTimer);clearTimeout(autoTimer);streamController?.abort();live?.dispose();observer.disconnect()}});observer.observe(parent,{childList:true});if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']});
  async function load(recover=false){
   const n=++seq,headers={'X-Starlight-Import':'1'},expected={...story};if(mode==='memory')await sharedSettingsQueue.catch(()=>{});
   const read=async()=>{const r=await fetch('/api/stories/'+expected.id+'/memory'+(mode==='memory'?'?view=review':''),{headers});if(!r.ok)throw Error('Память · HTTP '+r.status);const data=await r.json();
@@ -44,16 +44,16 @@ export function mountMemory(parent,mode){
  function scheduleAutomatic(){
   if(busy||remoteStatus?.busy||outcome?.state==='error'||outcome?.state==='stopped'||!nextAutomatic||autoTimer!==null||!same())return;
   autoTimer=setTimeout(()=>{
-   autoTimer=null;if(busy||remoteStatus?.busy||outcome?.state==='error'||outcome?.state==='stopped'||!same()||!nextAutomatic)return;
+   autoTimer=null;if(busy||remoteStatus?.busy||outcome?.state==='error'||outcome?.state==='stopped'||!same()||!nextAutomatic){if(background&&same()&&!busy)onSettled(outcome);return}
    const next=nextAutomatic;nextAutomatic=null;
-   if(!next.button.isConnected||next.button.disabled||next.seen.has(next.key))return;
+   if(!next.button.isConnected||next.button.disabled||next.seen.has(next.key)){if(background)onSettled(outcome);return}
    next.seen.add(next.key);automaticClick=true;try{next.button.click()}finally{automaticClick=false}
   },0);
  }
  function syncStopButtons(){for(const b of root.querySelectorAll('[data-memory-stop]')){b.hidden=!streamController;b.disabled=!streamController||streamController.signal.aborted;}}
  function stopButton(host,label){const b=button(host,label,()=>{if(operation){operation.stopping=true;syncOverview()}streamController?.abort();syncStopButtons()});b.dataset.memoryStop='true';b.hidden=!streamController;b.disabled=!streamController||streamController.signal.aborted;return b}
  function setStream(controller){streamController=controller;if(controller){operation={text:'подготовка запроса',stopping:false};outcome=null;syncOverview()}syncStopButtons()}
- const run=(fn,{singleAudit=false}={})=>async()=>{if(busy||!same()||singleAudit&&remoteStatus?.busy)return;const automated=automaticClick;if(singleAudit){clearTimeout(autoTimer);autoTimer=null;nextAutomatic=null}busy=true;liveRun=false;operation=null;syncOverview();const fields=chronicleFields,previous=fields.map(i=>i.disabled);try{await flushChronicleSettings?.();for(const i of fields)i.disabled=true;await fn(automated);if(liveRun&&same())live?.finish(status.textContent||'Ответ получен · итог в карточке памяти')}catch(e){if(same()){const stopped=e.name==='AbortError'||operation?.stopping;status.textContent=stopped?'Запрос остановлен · проверь сохранённое состояние':e.message;outcome={state:stopped?'stopped':'error',text:stopped?'Запрос остановлен':'Ошибка запроса: '+e.message};if(liveRun)live?.finish(status.textContent);if(operation){try{await load(true)}catch{storedStatus='Сохранение не подтверждено. Открой память заново для проверки.'}}}}finally{liveRun=false;operation=null;fields.forEach((i,k)=>i.disabled=previous[k]);busy=false;syncStopButtons();syncOverview();remotePoll();if(singleAudit){nextAutomatic=null}else scheduleAutomatic()}};
+ const run=(fn,{singleAudit=false}={})=>async()=>{if(busy||!same()||singleAudit&&remoteStatus?.busy)return;const automated=automaticClick;if(singleAudit){clearTimeout(autoTimer);autoTimer=null;nextAutomatic=null}busy=true;liveRun=false;operation=null;syncOverview();const fields=chronicleFields,previous=fields.map(i=>i.disabled);try{await flushChronicleSettings?.();if(!same())return;for(const i of fields)i.disabled=true;await fn(automated);if(liveRun&&same())live?.finish(status.textContent||'Ответ получен · итог в карточке памяти')}catch(e){if(same()){const stopped=e.name==='AbortError'||operation?.stopping;status.textContent=stopped?'Запрос остановлен · проверь сохранённое состояние':e.message;outcome={state:stopped?'stopped':'error',text:stopped?'Запрос остановлен':'Ошибка запроса: '+e.message};if(liveRun)live?.finish(status.textContent);if(operation){try{await load(true)}catch{storedStatus='Сохранение не подтверждено. Открой память заново для проверки.'}}}}finally{liveRun=false;operation=null;fields.forEach((i,k)=>i.disabled=previous[k]);busy=false;syncStopButtons();syncOverview();remotePoll();if(singleAudit){nextAutomatic=null}else scheduleAutomatic();if(background&&autoTimer===null&&(!nextAutomatic||outcome?.state==='error'||outcome?.state==='stopped'||remoteStatus?.busy))onSettled(outcome)}};
  const action=a=>run(async()=>{story=await saveMemory(story,a);if(!same())return;await load();status.textContent='✧ Сохранено'});
  async function evidenceRequest(payload){
   liveRun=true;operationText(memoryProgressText(payload.auditOnly?'audit':'candidates','preparing'));live?.begin(payload.auditOnly?'audit':'candidates');
@@ -186,10 +186,11 @@ export function mountMemory(parent,mode){
    button(settings,'Сохранить настройки',()=>action({type:'settings',mode:source.value,recent:Number(recent.value),budget:Number(budget.value)})());
   }else{
    dashboard=section(body,'✧ Память истории');dashboard.classList.add('chronicle-dashboard');
-   settings=details(body,'Настройки памяти');
+   settings=details(body,'Расширенные настройки');
+   const switches=el('div','celestial-memory-switches');dashboard.append(switches);
    const settingsScope=data.chronicleSettings??{scope:'legacy',revision:0,settings:null},global=settingsScope.settings;
-   const cfg=global??s.chronicleConfig??{},enabled=field(dashboard,'Память включена',s.mode==='chronicle'&&s.memoryPaused!==true,'checkbox');
-   note(dashboard,'Главный выключатель: отключает все слои памяти этой истории, включая Summary, Genesis, Anima, Astral Index и World Pulse. Данные и общие настройки сохраняются. Рекапы и Regex истории остаются независимыми.');
+   const cfg=global??s.chronicleConfig??{},enabled=field(switches,'Память включена',s.mode==='chronicle'&&s.memoryPaused!==true,'checkbox');
+   note(switches,'Живая память: сохраняет события, отношения и детали. При отключении данные остаются на диске.');
    const overview=el('p','chronicle-status');overviewNode=overview;overview.setAttribute('role','status');dashboard.append(overview);
    remoteStatus=jobState?.evidence?.busy?{busy:true,text:memoryProgressText(jobState.evidence.stage,jobState.evidence.state,jobState.evidence.characters??0)}:jobState?.busy?{busy:true,text:'сжатие памяти на сервере'}:null;
    dashboardActions=el('div','chronicle-actions');dashboard.append(dashboardActions);
@@ -217,7 +218,8 @@ export function mountMemory(parent,mode){
    const recaps=field(settings,'Recaps per volume',cfg.recapsPerVolume??20,'number'),recent=field(settings,'Keep recent messages (total)',global?.recent??s.recent,'number');recaps.min=1;recaps.max=200;recent.min=1;recent.max=1000;
    shared=chronicleProfile(settings,global??s.chronicleAux??null);
    const scopeLabel=el('p','chronicle-status',global?'✧ Shared settings · saved for every chat':'✧ Shared settings · first edit or action saves for every chat');settings.append(scopeLabel);
-   const auto=field(settings,'Prepare new chronicle automatically',cfg.autoPrepare===true,'checkbox');
+   const auto=field(switches,'Автоматическая хроника',cfg.autoPrepare===true,'checkbox');
+   note(switches,'Готовит новые тома по мере развития истории.');
    const originalVolumes=field(settings,'Использовать оригиналы сообщений вместо рекапов',global?.originalVolumes??s.chronicleAux?.originalVolumes??false,'checkbox');
    note(settings,'Тот же диапазон тома, но исходные сообщения без распознанного блока рекапа. Входной бюджет может вырасти.');
    const brailleVolumes=field(settings,'Писать том Хроники с брайлевскими пробелами',global?.brailleVolumes??s.chronicleAux?.brailleVolumes??false,'checkbox');
@@ -236,7 +238,7 @@ export function mountMemory(parent,mode){
     quickVolume.disabled=!!jobState?.busy||!!jobState?.error||j?.kind==='epoch'||!!j?.orphan;
    }
    stopButton(tools,'Cancel API');
-   const foundation=details(settings,'✧ Memory Foundation'),budget=field(foundation,'Memory budget · базовый (estimated)',global?.budget??s.budget,'number'),reserve=field(foundation,'Other-context reserve',cfg.reservePercent??0,'range');reserve.min=0;reserve.max=90;reserve.step=1;
+   const foundation=details(settings,'✧ Memory Foundation'),budget=field(foundation,'Memory budget · базовый (estimated)',global?.budget??s.budget,'number'),reserve=field(foundation,'Other-context reserve',cfg.reservePercent??0,'range');budget.min=256;budget.max=200000;budget.step=1;reserve.min=0;reserve.max=90;reserve.step=1;
    const reserveLabel=el('p','chronicle-reserve');foundation.append(reserveLabel);const paintReserve=()=>{reserveLabel.textContent=Number(reserve.value)===0?'Reserve disabled':'Other-context reserve '+reserve.value+'% · remaining for memory and other fixed inputs up to '+(100-Number(reserve.value))+'%'};reserve.oninput=paintReserve;paintReserve();
    note(foundation,'Базовый бюджет ограничивает необязательный поиск. Обязательная Chronicle автоматически получает больше места при необходимости, но общий контекст модели, резерв ответа, пресет и защищённые сообщения остаются жёсткими ограничениями. Настройка не переписывается. No approved memory is silently truncated.');
    const eternal=details(settings,'✧ Eternal Memory'),autoEpoch=field(eternal,'Automatically group approved volumes into epochs',cfg.autoEpoch===true,'checkbox'),perEpoch=field(eternal,'Volumes per epoch',cfg.volumesPerEpoch??5,'number');perEpoch.min=2;perEpoch.max=100;
@@ -244,8 +246,10 @@ export function mountMemory(parent,mode){
    const epochEnabled=field(eternal,'Enable Epoch Distillation',global?.epochEnabled??(s.epochConfig?.enabled===true),'checkbox'),epochTarget=field(eternal,'Compression target (%)',global?.epochTarget??s.epochConfig?.target??40,'number');epochTarget.min=10;epochTarget.max=75;
    const autoEpochGen=field(eternal,'Automatically generate completed epochs',global?.autoGenerateEpochs!==false,'checkbox'),applyEpochGen=field(eternal,'Automatically apply completed epochs',global?.autoApplyEpochs===true,'checkbox');
    automation={includeEvidence:()=>evidenceAutomation(),ask:()=>askGen.checked,apply:kind=>kind==='epoch'?applyEpochGen.checked:applyGen.checked,generate:kind=>kind==='epoch'?autoEpochGen.checked&&epochEnabled.checked&&autoEpoch.checked:autoGen.checked&&auto.checked};
-   const stable=field(eternal,'Enable Stable Memory & Deep Archive',global?.stableEnabled??s.stableConfig?.enabled??false,'checkbox'),recallBudget=field(eternal,'Deep Archive recall budget',global?.recallBudget??s.stableConfig?.recallBudget??4000,'number'),maxRecall=field(eternal,'Maximum recalled volumes',global?.maxRecall??s.stableConfig?.maxRecall??3,'number');recallBudget.min=0;recallBudget.max=32000;maxRecall.min=0;maxRecall.max=12;
-   const living=field(eternal,'✧ Astral Living Memory · Adaptive Composer',global?.livingEnabled??s.stableConfig?.living??false,'checkbox');
+   const stable=field(eternal,'Enable Stable Memory & Deep Archive',global?.stableEnabled??(s.stableConfig?.enabled===true),'checkbox'),recallBudget=field(eternal,'Deep Archive recall budget',global?.recallBudget??s.stableConfig?.recallBudget??4000,'number'),maxRecall=field(eternal,'Maximum recalled volumes',global?.maxRecall??s.stableConfig?.maxRecall??3,'number');recallBudget.min=0;recallBudget.max=32000;maxRecall.min=0;maxRecall.max=12;
+   const living=field(switches,'Умный контекст',global?.livingEnabled??(s.stableConfig?.living===true),'checkbox');
+   note(switches,'Подбирает актуальные воспоминания в пределах доступного бюджета.');
+   note(switches,'Рекомендуемый базовый бюджет: 20 000 токенов. Общий лимит модели задаётся в Prompt Engine.');
    note(eternal,'Adaptive Composer: защищённое ядро, актуальные состояния, ограничения знаний и проверенные связи остаются в промпте. Исторические публичные факты выбираются под текущую сцену и бюджет памяти (рекомендуется 20000). Отложенные записи остаются на диске; обязательные архивы могут временно превысить цель.');
    note(eternal,'Последняя применённая эпоха остаётся в контексте, более ранние переходят в выборочный поиск. Секреты, Genesis, актуальная Anima и свежая история остаются обязательными. При отключённом поиске или пустых подсказках эпохи остаются полными. Возможны пропуски старых подробностей; отключение возвращает полные синтезы.');
    note(eternal,'Memory settings are automatically saved for all chats. No archive or source messages are changed.');
@@ -288,6 +292,7 @@ export function mountMemory(parent,mode){
    const auditor=select(evidenceToggles,'✧ Astral Auditor',[['intelligent','Intelligent Autopilot'],['silent','Silent Autopilot'],['manual','Manual']],global?.auditorMode??'intelligent');auditorSetting=()=>auditor.value;
    note(evidenceToggles,'Shared and auto-saved. New volumes include a structured Evidence appendix in the same request. Independent audit or legacy fallback extraction may use extra requests; only reviewed records enter the prompt. Summary-only pauses evidence.');
    const collectSettings=()=>({auditorMode:auditor.value,autoExtractEvidence:autoEvidence.checked,genesisEnabled:gEnabled.checked,animaEnabled:aEnabled.checked,worldPulseEnabled:worldPulse.checked,autoGenerate:autoGen.checked,askBeforeGeneration:askGen.checked,autoApplyVolumes:applyGen.checked,brailleVolumes:brailleVolumes.checked,originalVolumes:originalVolumes.checked,autoGenerateEpochs:autoEpochGen.checked,autoApplyEpochs:applyEpochGen.checked,stableEnabled:stable.checked,livingEnabled:living.checked,epochEnabled:epochEnabled.checked,epochTarget:Number(epochTarget.value),recallBudget:Number(recallBudget.value),maxRecall:Number(maxRecall.value),recent:Number(recent.value),budget:Number(budget.value),autoPrepare:auto.checked,recapsPerVolume:Number(recaps.value),autoEpoch:autoEpoch.checked,volumesPerEpoch:Number(perEpoch.value),reservePercent:Number(reserve.value),...shared.collect()});
+   button(foundation,'Применить профиль 100k / 20k памяти',()=>{if(!confirm('Включить автоматическую подготовку, API-сжатие и применение новых томов без дополнительных подтверждений для всех историй? Запросы расходуют квоту выбранного API. Архивы не изменятся. Лимит RP-модели настраивается отдельно.'))return;budget.value='20000';auto.checked=true;stable.checked=true;living.checked=true;autoGen.checked=true;askGen.checked=false;applyGen.checked=true;budget.dispatchEvent(new Event('change'));});
    const editFields=[recaps,recent,shared.profile,shared.maxOutput,shared.context,shared.prompt,...Object.values(shared.effortFields),budget,reserve,auto,autoEpoch,perEpoch,recallBudget,maxRecall,epochEnabled,epochTarget,stable,living,originalVolumes,brailleVolumes,autoGen,askGen,applyGen,autoEpochGen,applyEpochGen,gEnabled,aEnabled,worldPulse,autoEvidence,auditor];
    chronicleFields=[enabled,...editFields];
    let revision=settingsScope.revision,saved=global?JSON.stringify(collectSettings()):null,timer=null;
@@ -308,8 +313,8 @@ export function mountMemory(parent,mode){
     });
     sharedSettingsQueue=task;return task;
    };
-   const report=e=>{if(scopeLabel.isConnected)scopeLabel.textContent='⚠ Shared settings not saved · '+e.message;};
-   flushChronicleSettings=()=>persist({force:true}).catch(e=>{report(e);throw e});
+   const report=e=>{if(scopeLabel.isConnected)scopeLabel.textContent='⚠ Shared settings not saved · '+e.message;if(same())status.textContent='⚠ Настройки памяти не сохранены · '+e.message;};
+   flushChronicleSettings=()=>background?Promise.resolve():persist({force:true}).catch(e=>{report(e);throw e});
    closeChronicleSettings=()=>{if(timer!==null||JSON.stringify(collectSettings())!==(saved??initial))persist().catch(report)};
    for(const i of editFields){
     i.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>persist().catch(report),300)});
@@ -593,11 +598,19 @@ export function mountMemory(parent,mode){
     else if(quickVolume)proxy(active?(completeJob(active)?'✦ Применить том':active.text?.trim()?'✦ Продолжить сжатие':'✦ Повторить запрос'):'✦ Сжать готовый том',quickVolume);
     else if(active?.kind==='epoch'&&epochOffer?.controls?.start)proxy('✦ Подготовить эпоху',epochOffer.controls.start);
     else if(s.chronicleStatus?.state==='paused')proxy('Возобновить подготовку',prepareButton);
-    else if(s.draft?.generationJob)button(dashboardActions,'Открыть черновик',()=>{const d=body.querySelector('.memory-draft-panel');if(d){d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})}});
+    else if(s.draft?.generationJob)button(dashboardActions,'Открыть черновик',()=>{const d=body.querySelector('.memory-draft-panel');if(d){settings.open=true;d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'})}});
     else if(!s.volumes.length&&s.chronicleStatus?.state!=='waiting'&&!s.draft)proxy('Подготовить первый том',prepareButton);
    }
    stopButton(dashboardActions,'Остановить запрос');
   }
+  if(dashboard&&settings){
+   // Keep all manual controls reachable, but out of the everyday switch block.
+   for(const child of [...body.children])if(child!==dashboard&&child!==settings&&child.tagName!=='P')settings.append(child);
+   // Preserve visible progress, errors and cancellation; other manual shortcuts live in the drawer.
+   if(dashboardActions){const manual=section(settings,'Ручное управление');for(const child of [...dashboardActions.children])if(!child.hasAttribute('data-memory-stop')&&child.textContent!=='Обновить состояние')manual.append(child);}
+  }
+  // A background mount never asks for consent or starts a paid request without explicit opt-in.
+  if(background&&(!backgroundChronicleAllowed(data.chronicleSettings?.settings)||automation?.ask()||s.memoryPaused||s.mode!=='chronicle'))return;
   // Recover completed local checkpoints before offering a new paid request.
   if(!isBook&&s.mode==='chronicle'&&!jobState?.busy&&!jobState?.evidence?.busy&&!jobState?.error){
    const j=jobState?.job;

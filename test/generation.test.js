@@ -330,6 +330,10 @@ test('SillyTavern preset formats the request at fetch and keeps the editable his
  const saved = await s.save({name:'Parity',preset});
  await s.saveShared({settings:{preset:saved.id, output:8500}});
  let story = await n.create({empty:true,title:'Parity',binding:{persona:persona.id,character:card.id}});
+ // Byte-exact SillyTavern parity is measured with native memory explicitly off.
+ assert.equal((await n.memory(story.id)).memory.mode,'chronicle');
+ story = await n.mutate(story.id,{op:'memory',revision:story.revision,action:{type:'chronicle-enable',enabled:false}});
+ assert.equal((await n.memory(story.id)).memory.memoryPaused,true);
  story = await n.mutate(story.id,{op:'spectrum',revision:story.revision,settings:{note:{enabled:true,text:'Genre.',role:'user',depth:4}}});
  const draft = 'Привет. ';
  const capture = async (profile) => {
@@ -619,4 +623,27 @@ test('console reasoning diagnostics distinguish actual wire settings and missing
  assert.equal(reasoningWire({thinking:{type:'disabled'}}).mode,'off');
  assert.equal(reasoningWire({}).mode,'provider_default');
  assert.equal(reasoningDiagnostic('auto',reasoningWire({}),{reasoning_tokens:-1}).reasoning_tokens,null);
+});
+
+test('continue an earlier assistant reply without sending future history or changing its later rows',async t=>{
+ const {id,n,s,story}=await setup(t);
+ let v=await n.mutate(story.id,{revision:0,op:'append',role:'user',text:'Previous question'});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'assistant',text:'<ru>Earlier scene</ru><en>Incomplete recap '});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'user',text:'FUTURE_USER_SENTINEL'});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'assistant',text:'FUTURE_ASSISTANT_SENTINEL'});
+ const original=await history(n,v),snap=await n.snapshot(v.id);let calls=0;
+ const generate=createGeneration(n,s,id,async(url,o)=>{
+  calls++;const wire=JSON.stringify(JSON.parse(o.body).messages);
+  assert(wire.includes('Incomplete recap'));assert(wire.includes('Previous question'));
+  assert(!wire.includes('FUTURE_USER_SENTINEL'));assert(!wire.includes('FUTURE_ASSISTANT_SENTINEL'));
+  return success();
+ });
+ await assert.rejects(generate({story:v.id,revision:v.revision,mode:'continue',message:snap.rowIds[1],connection:config},signal(),()=>{}));assert.equal(calls,0);
+ const updated=await generate({story:v.id,revision:v.revision,mode:'continue',message:snap.rowIds[2],connection:config},signal(),()=>{});
+ const rows=await history(n,updated);
+ assert.equal(calls,1);assert.equal(updated.messages,v.messages);
+ assert.deepEqual(rows.slice(3),original.slice(3));assert.deepEqual(rows.slice(0,2),original.slice(0,2));
+ assert.equal(rows[2].mes,original[2].mes+'Привет мир');assert(rows[2].swipes.includes(original[2].mes));
+ assert.deepEqual((await n.snapshot(v.id)).rowIds,snap.rowIds);
+ const undo=await n.mutate(v.id,{revision:updated.revision,op:'undo'});assert.deepEqual(await history(n,undo),original);
 });
