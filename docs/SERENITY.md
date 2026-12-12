@@ -9,3 +9,6 @@ Baseline: experiment/silly-streaming, 96ebc8994134ec2ea99399b67e49da52d68c458e, 
 - S4: backup/restore and long-history release gates, refresh outdated documentation after evidence.
 
 First increment: bounded exact middle passages using known registry aliases and claim terms as retrieval hints. Original offsets and text unchanged; absence of a match is not evidence of absence. Existing full/compact budget fitter and proof validation remain mandatory. No new provider calls or re-audit of existing records. CI and real-story acceptance pending.
+
+## Silent Autonomy I
+Server-side durable metadata-only guards for automatic extraction signatures and paid audit consent, written before requests. Partial audit, crash, timeout and browser replacement do not authorize a new automatic audit. Explicit general audit can resume; complete saved results release the hold. Existing browser guards remain conservative for older attempts. New guard data is outside story revisions, so undo/branch navigation cannot roll it back. Local checkpoint recovery for Chronicle volumes is unchanged. CI and real-device acceptance pending.
