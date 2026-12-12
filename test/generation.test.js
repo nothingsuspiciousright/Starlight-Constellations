@@ -347,7 +347,7 @@ test('SillyTavern preset formats the request at fetch and keeps the editable his
  assert.deepEqual(body, {messages:[
   {role:'system',content:'Reader: A reader\n\nNew story for Mira.'},
   {role:'user',content:'Genre.\n\nПривет. \n\nEnd. '}
- ],model:config.model,temperature:1,max_tokens:8000,stream:true,presence_penalty:0,frequency_penalty:0,top_p:1});
+ ],model:config.model,temperature:1,max_tokens:8500,stream:true,presence_penalty:0,frequency_penalty:0,top_p:1});
  const stored = await history(n,story);
  assert.deepEqual(stored.map(m=>m.mes),[draft,'Привет мир']);
  const override = await capture({...profile,temperature:0.5});
@@ -358,7 +358,7 @@ test('SillyTavern preset formats the request at fetch and keeps the editable his
   assert.equal(inherited.messages.at(-1).role,'user');
   assert.ok(inherited.messages.at(-1).content.endsWith('End. '));
   const independent=await capture({...profile,promptPostProcessing:'merge',inheritPresetSettings:true,temperature:0.6});
-  assert.equal(independent.max_tokens,8000);
+  assert.equal(independent.max_tokens,8500);
   assert.equal(independent.temperature,0.6);
   assert.equal(independent.top_p,1);
   assert.equal(independent.presence_penalty,0);
@@ -573,14 +573,17 @@ test('ST prompt order and preset settings are independent of message formatting 
   const preview=await s.preview({story:story.id,revision:story.revision,draft:'Read the map.',generationMode:'send',protocol:'openai',promptPostProcessing:mode,inheritPresetSettings:true});
   assert.equal(preview.stPreset,true);
   assert.equal(preview.blocked,false,preview.warnings.join('; '));
-  assert.equal(preview.settings.output,512);
+  assert.equal(preview.settings.output,1024);
+  assert.equal(preview.settings.context,12000);
+  assert.equal(preview.budget.output,1024);
+  assert.equal(preview.budget.context,12000);
   assert.deepEqual(preview.messages.slice(0,2).map(m=>m.content),['A library.','Use past tense.']);
   assert.ok(preview.messages.some(m=>m.content==='A traveler'),'missing dynamic character marker');
   if(baseline)assert.deepEqual(preview.messages,baseline);else baseline=preview.messages;
   let payload;
   const generate=createGeneration(n,s,id,async(_url,o)=>{assert.equal(o.headers.Accept,'*/*');payload=JSON.parse(o.body);return success()});
   await generate({story:story.id,revision:story.revision,draft:'Read the map.',connection:{...config,promptPostProcessing:mode,inheritPresetSettings:true}},signal(),()=>{});
-  for(const [k,v] of Object.entries({temperature:0.8,top_p:0.9,frequency_penalty:0,presence_penalty:0,max_tokens:512}))assert.equal(payload[k],v);
+  for(const [k,v] of Object.entries({temperature:0.8,top_p:0.9,frequency_penalty:0,presence_penalty:0,max_tokens:1024}))assert.equal(payload[k],v);
   if(mode==='preset')semiWire=payload;
   if(mode==='semi'){
    assert.deepEqual(payload,semiWire);

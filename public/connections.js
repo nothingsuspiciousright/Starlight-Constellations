@@ -104,8 +104,8 @@ export function mountConnections(parent,story){
  card.append(el('p','panel-note','Gemini и Anthropic не поддерживают произвольные system-роли внутри истории. Без разрешения несовместимый запрос остановится до отправки; с разрешением такие блоки станут явно помеченным user-текстом. При None OpenAI-compatible маршрут сохраняет роли.'));
  const post=select(card,'Prompt Post-Processing',[['preset','Как в пресете SillyTavern'],['none','None · исходные роли'],['merge','Merge consecutive roles'],['semi','Semi-strict · alternating roles'],['strict','Strict · user first, alternating roles'],['single','Single user message']],profilePromptMode(profile.promptPostProcessing));
  card.append(el('p','panel-note','Режим задаёт формат сообщений. Модель задаёт профиль подключения.'));
- const inherit=field(card,'Наследовать параметры и лимиты RP-пресета',profile.inheritPresetSettings??(profilePromptMode(profile.promptPostProcessing)==='preset'),'checkbox');
- card.append(el('p','panel-note','Отдельная настройка: контекст и лимит ответа из активного пресета; на OpenAI-совместимом маршруте также незаполненные поля сэмплирования. Явные значения профиля имеют приоритет.'));
+ const inherit=field(card,'Наследовать параметры RP-пресета',profile.inheritPresetSettings??(profilePromptMode(profile.promptPostProcessing)==='preset'),'checkbox');
+ card.append(el('p','panel-note','На OpenAI-совместимом маршруте наследуются незаполненные поля сэмплирования. Явные значения профиля имеют приоритет. Контекст и лимит ответа всегда задаются в Промпте.'));
  const stream=field(card,'Потоковая генерация',profile.stream!==false,'checkbox'),usage=field(card,'Запрашивать usage в SSE',profile.usage===true,'checkbox'),media=field(card,'Разрешить inline media',profile.media===true,'checkbox');
   const probabilities=field(card,'Запрашивать logprobs · топ-5 токенов (OpenAI API)',profile.requestTokenProbabilities===true,'checkbox');
   probabilities.title='Как в SillyTavern при включённых вероятностях токенов. Требует поддержки logprobs и top_logprobs у провайдера.';

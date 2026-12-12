@@ -86,7 +86,8 @@ export function mountSpectrum(parent){
   const editor=el('div','spectrum-editor');body.append(editor);
   const settings=el('section','panel-card');body.append(settings);
   const order=choice(settings,'Порядок пресета',[['100001','100001 · стандартный']],state.orderKey??'100001');
-  const context=field(settings,'Контекст',state.context??100000,'number'),output=field(settings,'Резерв ответа',state.output??4096,'number');
+  const context=field(settings,'Контекст',state.context??100000,'number'),output=field(settings,'Резерв ответа / лимит генерации',state.output??4096,'number');
+  settings.append(el('p','panel-note','Один лимит для резервирования контекста и HTTP-запроса (max_tokens / maxOutputTokens). Импортированный пресет не переопределяет эти значения.'));
   const scenario=field(settings,'Сценарий этой истории',state.scenario??'','textarea');
   const summary=field(settings,'Summary · память истории',state.summary??'','textarea');settings.append(el('p','panel-note','Ручной Summary; автоматическая память настраивается в Chronicle и Summary · Palimpest.'));
   const note=field(settings,'Author’s Note',state.note?.text??'','textarea'),enabled=field(settings,'Включить Author’s Note',state.note?.enabled??false,'checkbox'),depth=field(settings,'Глубина Author’s Note',state.note?.depth??4,'number'),noteRole=choice(settings,'Роль Author’s Note',[['system','system'],['user','user'],['assistant','assistant']],state.note?.role??'system'),freq=field(settings,'Частота Author’s Note',state.note?.frequency??1,'number');
