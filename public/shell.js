@@ -146,6 +146,7 @@ function backPanel(){
  returningPanel=true;try{show(prior.id,false,prior.diagnostic);const ticket=panelEpoch;requestAnimationFrame(()=>{if(!panel.open||ticket!==panelEpoch)return;content.dataset.velvetScroll=String(prior.scroll);restorePanelPosition(content);setTimeout(()=>{if(ticket===panelEpoch&&!content.dataset.panelPending)delete content.dataset.velvetScroll},2500)})}finally{returningPanel=false}
 }
 function show(id,remember=true,diagnostic=null){
+ if(id==='memory'||id==='palimpest')stopBackgroundChronicle();
  const editing=content.querySelector('.identity-view,.spectrum-view,.regex-studio');if(editing?.starlightDirty?.()){void editing.starlightFlush().then(()=>{if(editing.isConnected)show(id,remember,diagnostic)}).catch(()=>{});return}
  editing?.starlightCleanup?.();finishPanelReorder();
  if(id!=='appearance'&&!catalog[id])return;if(remember&&!panel.open)lastTrigger=document.activeElement;const switching=panel.open&&panel.dataset.section!==id,opening=!panel.open,previousScroll=!opening&&!switching?content.scrollTop:0;panelEpoch++;panelMotion?.cancel();panelMotion=null;
@@ -192,9 +193,23 @@ function show(id,remember=true,diagnostic=null){
 for(const event of ['pointerdown','wheel','touchstart','keydown'])content.addEventListener(event,()=>{delete content.dataset.velvetScroll},{passive:true});
 const nav=$('desktop-nav');function paintDesktopNav(){nav.replaceChildren();for(const [name,items] of groups){const visible=items;if(!visible.length)continue;nav.append(el('div','nav-group',name));for(const [key,glyph,label] of visible){const b=button('',()=>show(key),'nav-item');b.dataset.shortcut=key;b.dataset.shortcutGroup=name;b.append(key==='persona'?el('span','persona-star-glyph'):el('span','',glyph),el('span','',label),el('small','','›'));nav.append(b)}}}paintDesktopNav();initWorkspace();
 // Offer a newly prepared volume once, only when the reader is idle and no other panel is open.
-const offeredChronicles=new Set();let chronicleOfferTimer=null;
-function offerChronicle(){clearTimeout(chronicleOfferTimer);const ready=readyChronicle();if(!ready)return;const key=ready.id+':'+ready.draft;if(offeredChronicles.has(key))return;if(panel.open){if(panel.dataset.section==='memory')offeredChronicles.add(key);return}chronicleOfferTimer=setTimeout(async()=>{try{const r=await fetch('/api/chronicle/settings',{headers:{'X-Starlight-Import':'1'}});if(!r.ok)return;const v=await r.json(),now=readyChronicle();if(v.settings?.autoGenerate===false||panel.open||now?.id!==ready.id||now.draft!==ready.draft||offeredChronicles.has(key))return;offeredChronicles.add(key);show('memory')}catch{}},300)}
+const offeredChronicles=new Set();let chronicleOfferTimer=null,backgroundChronicle=null;
+function stopBackgroundChronicle(){const job=backgroundChronicle;if(!job)return;backgroundChronicle=null;job.host.replaceChildren();job.host.remove();job.notice.remove()}
+function startBackgroundChronicle(ready){
+ const host=el('div');host.hidden=true;document.body.append(host);
+ const notice=el('div','chronicle-background-notice'),message=el('span','','✧ Память · подготовка');message.setAttribute('role','status');
+ const stop=button('Остановить',stopBackgroundChronicle);notice.append(message,stop);document.querySelector('.composer').prepend(notice);
+ const job={host,notice,story:ready.id};backgroundChronicle=job;
+ mountMemory(host,'memory',{background:true,onStatus:text=>{if(backgroundChronicle===job)message.textContent=text},onSettled:outcome=>{
+  if(backgroundChronicle!==job)return;
+  if(outcome?.state==='error'||outcome?.state==='stopped'){host.replaceChildren();host.remove();message.textContent=outcome.text;stop.textContent='Закрыть';return}
+  stopBackgroundChronicle();
+ }});
+}
+function offerChronicle(){clearTimeout(chronicleOfferTimer);if(backgroundChronicle)return;const ready=readyChronicle();if(!ready)return;const key=ready.id+':'+ready.draft;if(offeredChronicles.has(key))return;if(panel.open){if(panel.dataset.section==='memory')offeredChronicles.add(key);return}chronicleOfferTimer=setTimeout(async()=>{try{const r=await fetch('/api/chronicle/settings',{headers:{'X-Starlight-Import':'1'}});if(!r.ok)return;const v=await r.json(),now=readyChronicle();if(v.settings?.autoGenerate===false||panel.open||now?.id!==ready.id||now.draft!==ready.draft||offeredChronicles.has(key))return;offeredChronicles.add(key);if(v.settings?.askBeforeGeneration===false&&v.settings?.autoGenerate!==false)startBackgroundChronicle(ready);else show('memory')}catch{}},300)}
 eventSource.on(nexus_events.STORY_IDLE,detail=>{const ready=readyChronicle();if(ready?.id===detail?.story)offerChronicle()});document.addEventListener('starlight:opened',offerChronicle);
+eventSource.on(nexus_events.STORY_VIEW_CHANGED,detail=>{if(backgroundChronicle&&detail?.story!==backgroundChronicle.story)stopBackgroundChronicle()});
+eventSource.on(event_types.GENERATION_STARTED,()=>stopBackgroundChronicle());
 document.addEventListener('starlight:quick-reply-settings',()=>show('regex',false));
 document.addEventListener('starlight:regex-diagnostic',e=>show('regex',false,e.detail?.refs??[]));
 document.querySelectorAll('[data-panel]').forEach(n=>n.addEventListener('click',()=>show(n.dataset.panel)));$('panel-close').onclick=closeAssistantPanel;$('panel-orbit-close').onclick=backPanel;panel.addEventListener('cancel',e=>{e.preventDefault();backPanel()});panel.addEventListener('click',e=>{if(e.target===panel)backPanel()});panel.addEventListener('close',()=>{if(panel.open)return;delete content.dataset.panelPending;content.removeAttribute('aria-busy');content.replaceChildren();finishPanelReorder();panelTrail.length=0;panelDescriptor=null;panelEpoch++;panelMotion?.cancel();panelMotion=null;if(lastTrigger?.isConnected)lastTrigger.focus({preventScroll:true})});
