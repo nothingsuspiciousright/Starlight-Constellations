@@ -229,3 +229,22 @@ test('chronological insertion preserves exact old Composer output and budget und
   const result=balanceLivingMemory(input);assert.equal(result.content,render(input.protectedLines,order(chosen)));assert.deepEqual(result.recallIds,picked.map(x=>x.id));assert.equal(result.diagnostics.contextualFactTokens,fc);
  }
 });
+
+test('Foundation yields to truly protected memory before expanding the configured target',()=>{
+ const measure=s=>s.length,rows=Array.from({length:4},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
+ const fact=(i,text,extra={})=>({id:'f'+i,kind:'genesis',category:'world',scope:'current',text,quote:'Source '+i,source:rows[i]._memoryRef,message:i+1,hidden:false,knows:[],...extra});
+ const secret=fact(0,'Private oath '+('exact secret '.repeat(120)),{category:'secret',hidden:true,knows:['Raven']});
+ const world=fact(1,'Durable charter '+('public law '.repeat(24)));
+ const s={...emptyMemory(),mode:'chronicle',recent:1,budget:20000,worldPulseEnabled:false,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts:[secret]};
+ const options={adaptiveMandatoryBudget:true},base=projectMemory(s,rows,'','charter',null,measure,null,options);
+ s.budget=base.tokens+20;s.facts.push(world);
+ const before=structuredClone(s),p=projectMemory(s,rows,'','charter',null,measure,null,options);
+ assert(p.tokens<=s.budget);assert.equal(p.budgetAllocation.expanded,false);
+ assert.equal(p.evidence.foundation.pressureDeferred,1);assert.equal(p.evidence.foundation.selected,0);
+ assert(p.evidence.composer.deferredIds.includes(world.id));
+ const text=p.blocks.map(b=>b.content).join('\n');assert(text.includes(secret.text));assert(!text.includes(world.text));assert.deepEqual(s,before);
+ const ample=projectMemory({...s,budget:20000},rows,'','charter',null,measure,null,options);
+ assert(ample.evidence.foundation.selectedIds.includes(world.id));assert.equal(ample.evidence.foundation.pressureDeferred,0);
+ const impossible=projectMemory({...s,budget:256},rows,'','charter',null,measure,null,options);
+ assert(impossible.budgetAllocation.expanded);assert(impossible.blocks.some(b=>b.content.includes(secret.text)));assert.equal(impossible.evidence.foundation.selected,0);
+});
