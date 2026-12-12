@@ -124,3 +124,36 @@ test('Lunar Cache keeps Chronicle archives and recap history ahead of live memor
   assert.equal(Object.values(p.budget.layers).reduce((a,b)=>a+b,0),p.budget.estimated);
  }
 });
+
+test('Lunar Cache benchmark · 240–298 message history, 30 successive local compilations',async t=>{
+ const {postProcessMessages}=await import('../lib/prompt-postprocessing.js');
+ const f=fixture(240),rows=[...f.rows],settings={context:100000,output:16000,recapOnly:true,recapDepth:4};
+ const wire=messages=>postProcessMessages(messages,'semi');
+ const prefix=(a,b)=>{let units=0,bytes=0;while(units<a.length&&units<b.length&&JSON.stringify(a[units])===JSON.stringify(b[units])){bytes+=Buffer.byteLength(JSON.stringify(b[units]));units++}return {units,bytes}};
+ // Reconstruct the previous placement from the exact same compiled content.
+ // This controlled fixture uses the default preset, no dynamic lore or recall.
+ // It isolates placement, not provider cache hits or real tokenizer counts.
+ const oldLayout=p=>{
+  const records=p.messages.map((m,i)=>({m,source:p.trace[i].source}));
+  const live=records.filter(r=>['memory:verified','memory:world-pulse'].includes(r.source));
+  const kept=records.filter(r=>!live.includes(r));
+  const at=kept.findIndex(r=>r.source==='memory:summary'||r.source.startsWith('memory:'));
+  kept.splice(at,0,...live);return kept.map(r=>r.m);
+ };
+ let before=null,after=null,oldBytes=0,newBytes=0,oldUnits=0,newUnits=0;
+ for(let i=0;i<30;i++){
+  const at=rows.length-2,source=rows[at]._memoryRef;
+  const state={id:'state-'+i,kind:'anima',category:'condition',scope:'current',slot:'condition:lantern',text:'The lantern condition is state '+i+'.',quote:rows[at].mes,source,message:at+1,hidden:false,knows:[]};
+  const p=compile({...f,rows,memory:{...f.memory,facts:[...f.memory.facts,state]},settings,draft:'Next turn '+i});
+  assert(!p.blocked,p.warnings.join('; '));
+  assert(p.messages.some(m=>m.content.includes(state.text)));
+  assert.equal(p.messages.filter(m=>m.content.includes('SENTINEL SECRET')).length,1);
+  const a=wire(oldLayout(p)),b=wire(p.messages);
+  if(before){const x=prefix(before,a),y=prefix(after,b);oldBytes+=x.bytes;newBytes+=y.bytes;oldUnits+=x.units;newUnits+=y.units;}
+  before=a;after=b;
+  for(let j=0;j<2;j++){const k=rows.length;rows.push({mes:j?'User response '+k:'<ru>Scene '+k+' '+('The lantern stood nearby. '.repeat(15))+'</ru><en>Recap '+k+'</en>',is_user:j===1,_memoryRef:{id:'r'+k,hash:'h'+k}})}
+ }
+ const report={comparisons:29,oldMeanPrefixBytes:Math.round(oldBytes/29),newMeanPrefixBytes:Math.round(newBytes/29),oldMeanUnits:oldUnits/29,newMeanUnits:newUnits/29};
+ t.diagnostic('LUNAR_CACHE_RESULT '+JSON.stringify(report));
+ assert(newBytes>oldBytes,'stable wire prefix should increase in controlled fixture');
+});

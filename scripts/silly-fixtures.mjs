@@ -58,7 +58,7 @@ export async function runStar(temp,f,endpoint,fetcher=fetch){
  const persona=await id.save({kind:'persona',name:'Mira',description:'A cartographer.'});
  const card=await id.save({kind:'character',payload:f.character});
  const preset=await s.save({name:'Map',preset:f.preset});
- await s.saveShared({settings:{preset:preset.id,regex:false}});
+ await s.saveShared({settings:{preset:preset.id,regex:false,context:f.preset.openai_max_context,output:f.preset.openai_max_tokens}});
  const chat_metadata=f.note?{note_prompt:f.note.text,note_role:1,note_position:1,note_depth:f.note.depth,note_interval:1}:{};
  const jsonl=[{chat_metadata},...f.rows].map(x=>JSON.stringify(x)).join('\n')+'\n';
  const source=await lib.importStream(Readable.from([Buffer.from(jsonl)]),'map.jsonl');

@@ -36,7 +36,7 @@ for(const label of ['first-swipe','swipe-22','send']){
    // overrides imported chat notes. Set every wire fixture's effective note
    // rather than relying on a fresh server or changing production precedence.
    const note={text:f.note?.text??'',enabled:!!f.note,position:'depth',depth:f.note?.depth??4,role:'user',frequency:1};
-   const shared=await post('spectrum/shared',{settings:{preset:preset.id,regex:false,note}});
+   const shared=await post('spectrum/shared',{settings:{preset:preset.id,regex:false,note,context:f.preset.openai_max_context,output:f.preset.openai_max_tokens}});
    expect(shared.settings.note).toEqual(note);
    const chat_metadata=f.note?{note_prompt:f.note.text,note_role:1,note_position:1,note_depth:f.note.depth,note_interval:1}:{};
    const jsonl=[{chat_metadata},...f.rows].map(x=>JSON.stringify(x)).join('\n')+'\n';
