@@ -330,6 +330,10 @@ test('SillyTavern preset formats the request at fetch and keeps the editable his
  const saved = await s.save({name:'Parity',preset});
  await s.saveShared({settings:{preset:saved.id, output:8500}});
  let story = await n.create({empty:true,title:'Parity',binding:{persona:persona.id,character:card.id}});
+ // Byte-exact SillyTavern parity is measured with native memory explicitly off.
+ assert.equal((await n.memory(story.id)).memory.mode,'chronicle');
+ story = await n.mutate(story.id,{op:'memory',revision:story.revision,action:{type:'chronicle-enable',enabled:false}});
+ assert.equal((await n.memory(story.id)).memory.memoryPaused,true);
  story = await n.mutate(story.id,{op:'spectrum',revision:story.revision,settings:{note:{enabled:true,text:'Genre.',role:'user',depth:4}}});
  const draft = 'Привет. ';
  const capture = async (profile) => {
