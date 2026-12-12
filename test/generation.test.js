@@ -676,3 +676,24 @@ test('audit of the current revision reads the completed historical recap, never 
  assert.equal(newPacket.text,'The door opened. COMPLETE_RECAP_SENTINEL');
  assert(!oldPacket.text.includes('COMPLETE_RECAP_SENTINEL'));
 });
+
+test('open recap Continue requests only a suffix and rejects a restarted structured message without replacing the original swipe',async t=>{
+ const {id,n,s,story}=await setup(t);
+ const initial='<ru>A door opened.</ru><en><details closed><summary>Recap</summary>The door ';
+ let v=await n.mutate(story.id,{revision:0,op:'append',role:'user',text:'Look at the door.'});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'assistant',text:initial});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'user',text:'Walk on.'});
+ v=await n.mutate(v.id,{revision:v.revision,op:'append',role:'assistant',text:'Later scene'});
+ const snap=await n.snapshot(v.id),original=await history(n,v);let restart=true,calls=0;
+ const generate=createGeneration(n,s,id,async(url,o)=>{
+  calls++;assert(JSON.stringify(JSON.parse(o.body).messages).includes('Continue the already open English recap only.'));
+  const content=restart?'<mobile_header location="Test"/><ru>A different scene.</ru><en>A different recap.</en>':'opened.</details></en>';
+  return streamResponse([event({choices:[{delta:{content},finish_reason:'stop'}]}),'data: [DONE]\r\n\r\n']);
+ });
+ const body={story:v.id,revision:v.revision,mode:'continue',message:snap.rowIds[2],connection:config};
+ await assert.rejects(generate(body,signal(),()=>{}),/restarted the message/);
+ assert.equal((await n.snapshot(v.id)).revision,v.revision);assert.deepEqual(await history(n,v),original);
+ restart=false;const updated=await generate(body,signal(),()=>{});
+ const after=await history(n,updated);assert.equal(after[2].mes,initial+'opened.</details></en>');
+ assert.deepEqual(after.slice(3),original.slice(3));assert.equal(calls,2);
+});
