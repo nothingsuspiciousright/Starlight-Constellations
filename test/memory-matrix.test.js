@@ -63,3 +63,34 @@ test('single injected counter governs prompt, archive, evidence, summary and sav
  assert(p.messages.some(m=>m.content.includes('SENTINEL SECRET')));assert(p.messages.some(m=>m.content.includes('OVERVIEW SENTINEL')));assert.equal(p.memory.covered,f.end);
  assert.equal(p.budget.layers.archive,p.trace.filter(m=>/^memory:v\d+$/.test(m.source)).reduce((n,m)=>n+m.estimatedTokens,0));assert(p.savings.archive.estimated>0);
 });
+
+function livingPressureFixture(){
+ const rows=Array.from({length:6},(_,i)=>({mes:'Witness '+i,is_user:i%2===1,_memoryRef:{id:'p'+i,hash:'h'+i}}));
+ const fact=(i,text,extra={})=>({id:'p-f'+i,kind:'genesis',category:'event',scope:'current',text,quote:rows[i].mes,source:rows[i]._memoryRef,message:i+1,hidden:false,knows:[],...extra});
+ const facts=[fact(0,'PRIVATE OATH',{hidden:true,knows:['Iris'],category:'secret'}),fact(1,'Amber compass '+('compass '.repeat(110))),fact(2,'Garden rose '+('garden '.repeat(110))),fact(3,'Silver lantern '+('lantern '.repeat(110)))];
+ const memory={...emptyMemory(),mode:'chronicle',recent:2,budget:6000,worldPulseEnabled:false,stableConfig:{enabled:true,living:true,recallBudget:0,maxRecall:0},facts,summaryEnabled:true,summary:{manual:true,text:'SUMMARY SENTINEL'},summaryConfig:{position:'before-history',template:'[Summary: {{summary}}]',budget:6000}};
+ const preset=defaultPreset();preset.prompts[0].content='PRESET '+('x'.repeat(1500));
+ return {rows,memory,preset,draft:'Amber compass, garden rose, silver lantern',webSearchGuidance:'GUIDANCE '+('y'.repeat(100)),settings:{context:4096,output:512,note:{enabled:true,position:'depth',text:'NOTE '+('z'.repeat(100))}}};
+}
+test('Living memory yields optional history to actual preset, summary, draft and protected tail without changing stored budget',()=>{
+ const f=livingPressureFixture(),before=structuredClone(f),counter={name:'fixture',estimate:s=>s.length,method:'fixture'};
+ const roomy=compile({...f,settings:{...f.settings,context:12000}},counter),tight=compile(f,counter);
+ assert(!roomy.blocked,roomy.warnings.join('; '));assert(!tight.blocked,tight.warnings.join('; '));
+ const body=p=>p.messages.map(m=>m.content).join('\n'),a=roomy.memory.budgetAllocation,b=tight.memory.budgetAllocation;
+ assert.equal(a.configured,6000);assert.equal(b.configured,6000);assert(b.contextTarget<6000);assert.equal(b.contextOverflow,0);assert.equal(b.expanded,false);
+ assert(b.mandatory<a.mandatory);assert.match(body(tight),/HIDDEN · KNOWS: Iris/);assert.match(body(tight),/PRIVATE OATH/);
+ assert.match(body(tight),/SUMMARY SENTINEL/);assert.match(body(tight),/PRESET/);assert.match(body(tight),/GUIDANCE/);assert.match(body(tight),/NOTE/);
+ assert(tight.trace.some(x=>x.source==='history:4'));assert(tight.trace.some(x=>x.source==='history:5'));assert(tight.trace.some(x=>x.source==='draft'));
+ assert(tight.budget.estimated<=tight.budget.available);assert.equal(tight.budget.estimated,tight.messages.reduce((n,m)=>n+m.content.length,0));
+ assert.equal(Object.values(tight.budget.layers).reduce((n,v)=>n+v,0),tight.budget.estimated);
+ assert.deepEqual(f,before);
+});
+test('Living context pressure never trims a private record to make an impossible request fit',()=>{
+ const f=livingPressureFixture(),counter={estimate:s=>s.length,method:'fixture'};
+ f.memory.facts[0].text='PRIVATE OATH '+('exact secret '.repeat(400));
+ const p=compile(f,counter);
+ assert(p.blocked);assert(p.memory.budgetAllocation.contextOverflow>0);
+ assert(p.messages.some(m=>m.content.includes(f.memory.facts[0].text)));
+ assert(p.messages.some(m=>m.content.includes('SUMMARY SENTINEL')));
+ assert.equal(p.budget.layers.recall,0);
+});
