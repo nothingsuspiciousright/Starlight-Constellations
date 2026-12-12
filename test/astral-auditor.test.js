@@ -398,7 +398,7 @@ test('lean audit removes duplicate source text without dropping exact proofs or 
  }
  const counter={method:'fixture',measure:async m=>Math.ceil(JSON.stringify(m).length/3)};
  const record={revision:1,messages:rows.length,memory:{candidates,facts:[],entities:[]}};
- const p=await buildAuditInput({async *contextRows(){yield*rows}},{story:'s',context:100000,maxOutput:32000},counter,record);
+ const p=await buildAuditInput({async *contextRows(){yield*rows}},{story:'s',context:24000,maxOutput:4000},counter,record);
  assert.equal(p.candidates.length,25);assert.equal(p.remaining,0);assert.equal(p.budget.format,'lean');
  const packet=JSON.parse(p.messages[1].content);
  assert.deepEqual(packet.omittedTimeline,[]);assert.equal(packet.records.length,25);
