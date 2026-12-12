@@ -95,3 +95,13 @@ test('remote review pages reject stale revisions, mismatched counts and nonadvan
  for(const bad of [{...page,revision:5},{...page,count:4},{...page,next:0},{...page,records:[],next:0},{...page,story:'other'}])assert.throws(()=>validateMemoryPage(bad,scope),/Некорректная/);
  const last={...scope,offset:2,records:[{id:'c'}],next:null};assert.equal(validateMemoryPage(last,{...scope,offset:2}),last);
 });
+
+import {backgroundChronicleAllowed} from '../public/memory-live.js';
+test('nonmodal Chronicle requires explicit saved API consent and automatic preparation',()=>{
+ assert.equal(backgroundChronicleAllowed(null),false);
+ assert.equal(backgroundChronicleAllowed({autoPrepare:true}),false);
+ assert.equal(backgroundChronicleAllowed({autoPrepare:true,askBeforeGeneration:true}),false);
+ assert.equal(backgroundChronicleAllowed({autoPrepare:false,askBeforeGeneration:false}),false);
+ assert.equal(backgroundChronicleAllowed({autoPrepare:true,askBeforeGeneration:false,autoGenerate:false}),false);
+ assert.equal(backgroundChronicleAllowed({autoPrepare:true,askBeforeGeneration:false,autoGenerate:true}),true);
+});
