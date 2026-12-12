@@ -76,3 +76,20 @@ test('Orbit cache shows only confirmed positive usage of the latest narrative re
  assert.equal(latestNarrativeCache([{mode:'memory-auditor',usage:{cached_tokens:99999}}]),null);
  assert.equal(latestNarrativeCache([]),null);
 });
+
+test('Astral Cache identifies partial system prefix without retaining private content',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'starlight-cache-'));t.after(()=>rm(root,{recursive:true,force:true}));
+ const o=createObservatory(root),ctx={config:{url:new URL('https://proxy.invalid/v1/chat/completions'),model:'fixture',key:'fixture'},story:'a'.repeat(32),revision:1,mode:'send',preview:{budget:{estimated:20}},mediaCount:0};
+ const send=content=>o.begin(ctx,JSON.stringify({messages:[{role:'system',content},{role:'user',content:'Hi'}]}));
+ const stable='x'.repeat(800),a=await send(stable+'PRIVATE_FIRST');
+ assert.equal(a.cacheDetail,null);
+ const b=await send(stable+'PRIVATE_SECOND');
+ assert.equal(b.prefix.matched,0);assert.equal(b.cacheDetail.firstChangedUnit,1);
+ assert.equal(b.cacheDetail.currentRole,'system');assert.equal(b.cacheDetail.partialUnitBytesLowerBound,768);
+ assert.equal(b.cacheDetail.change,'changed');assert(b.cacheDetail.matchedBytePercent>80);
+ const c=await send(stable+'PRIVATE_SECOND');assert.equal(c.cacheDetail.change,'identical');assert.equal(c.cacheDetail.matchedBytePercent,100);
+ const d=await o.begin(ctx,JSON.stringify({messages:[{role:'system',content:stable+'PRIVATE_SECOND'},{role:'user',content:'Hi'},{role:'assistant',content:'Hello'}]}));
+ assert.equal(d.cacheDetail.change,'appended');assert.equal(d.cacheDetail.firstChangedUnit,null);
+ const disk=await Promise.all((await readdir(join(root,'observatory'))).map(n=>readFile(join(root,'observatory',n),'utf8')));
+ assert(!disk.join('').includes('PRIVATE_SECOND'));assert(!disk.join('').includes('chunks'));
+});
