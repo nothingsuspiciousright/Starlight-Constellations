@@ -121,7 +121,9 @@ export function claimAutomaticAttempt(storage,story,key){
  if(automaticAttemptSeen(storage,story,key))return false;
  try{
   const list=JSON.parse(storage.getItem(attemptKey(story))??'[]');
-  storage.setItem(attemptKey(story),JSON.stringify([...list,key].slice(-64)));
+  // Never evict failed paid attempts just because newer ranges were processed.
+  // Storage exhaustion fails closed; the explicit manual retry remains available.
+  storage.setItem(attemptKey(story),JSON.stringify([...list,key]));
   return true;
  }catch{return false}
 }

@@ -74,3 +74,16 @@ test('memory review pages are lazy, bounded, append-only and never duplicate or 
  more.onclick();assert.equal(rendered.length,101);assert.equal(more.hidden,true);more.onclick();
  assert.deepEqual(rendered.map(x=>x.id),records.map(x=>x.id));assert.equal(status.textContent,'Показано 101 из 101');
 });
+
+test('paid attempt guard never evicts earlier failed ranges when a large backlog advances',async()=>{
+ const {claimAutomaticAttempt,automaticAttemptSeen,nextAutomaticEvidence}=await import('../public/memory-live.js');
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ for(let i=0;i<100;i++)assert.equal(claimAutomaticAttempt(storage,'story','extract:'+i),true);
+ assert.equal(automaticAttemptSeen(storage,'story','extract:0'),true);
+ assert.equal(claimAutomaticAttempt(storage,'story','extract:0'),false);
+ assert.equal(nextAutomaticEvidence([{id:'old',attemptKey:'extract:0'},{id:'new',attemptKey:'extract:100'}],storage,'story',new Set()).id,'new');
+ assert.equal(claimAutomaticAttempt(storage,'other','extract:0'),true);
+ const full={getItem:storage.getItem,setItem(){throw Error('QuotaExceededError')}};
+ assert.equal(claimAutomaticAttempt(full,'story','extract:100'),false);
+ assert.equal(automaticAttemptSeen(storage,'story','extract:0'),true);
+});
