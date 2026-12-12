@@ -16,11 +16,11 @@ export function buildBm25Fields(documents,onlyTerms=null){
 export function validBm25Fields(index,count){
  return index?.count===count&&Object.keys(BM25_FIELDS).every(f=>Array.isArray(index.lengths?.[f])&&index.lengths[f].length===count&&index.lengths[f].every(n=>Number.isSafeInteger(n)&&n>=0)&&index.postings?.[f]&&typeof index.postings[f]==='object'&&!Array.isArray(index.postings[f]));
 }
-export function rankBm25Fields(entries,queryTerms){
- const fields=Object.keys(BM25_FIELDS),terms=[...new Set(queryTerms)].slice(0,64),total=entries.reduce((n,e)=>n+e.index.count,0),scores=new Map(entries.map(e=>[e.id,new Map()]));
- if(!total||!terms.length)return scores;
- const avg=Object.fromEntries(fields.map(f=>[f,Math.max(1,entries.reduce((n,e)=>n+e.index.lengths[f].reduce((a,b)=>a+b,0),0)/total)]));
- for(const term of terms){
+function corpusRanker(entries){
+ const fields=Object.keys(BM25_FIELDS),total=entries.reduce((n,e)=>n+e.index.count,0);
+ const avg=Object.fromEntries(fields.map(f=>[f,Math.max(1,entries.reduce((n,e)=>n+e.index.lengths[f].reduce((a,b)=>a+b,0),0)/Math.max(1,total))]));
+ return term=>{
+  const scores=new Map();if(!total)return scores;
   let df=0;const matches=[];
   for(const e of entries){
    const combined=new Map();
@@ -36,10 +36,15 @@ export function rankBm25Fields(entries,queryTerms){
    }
    df+=combined.size;if(combined.size)matches.push([e.id,combined]);
   }
-  if(!df)continue;
+  if(!df)return scores;
   const idf=Math.log1p((total-df+.5)/(df+.5)),k1=1.2;
-  for(const [id,combined] of matches){const out=scores.get(id);for(const [i,tf] of combined)out.set(i,(out.get(i)??0)+idf*(k1+1)*tf/(k1+tf))}
- }
+  for(const [id,combined] of matches){const out=new Map();scores.set(id,out);for(const [i,tf] of combined)out.set(i,idf*(k1+1)*tf/(k1+tf))}
+  return scores;
+ };
+}
+export function rankBm25Fields(entries,queryTerms){
+ const scores=new Map(entries.map(e=>[e.id,new Map()])),rank=corpusRanker(entries);
+ for(const term of [...new Set(queryTerms)].slice(0,64))for(const [id,values] of rank(term)){const dst=scores.get(id);for(const [i,s] of values)dst.set(i,(dst.get(i)??0)+s)}
  return scores;
 }
 // Saturating bounded contribution: preserves independent semantic evidence,
@@ -48,12 +53,12 @@ export const bm25Bonus=score=>Number.isFinite(score)&&score>0?3*score/(score+2):
 // Query alternatives compete within each anchor; synonyms never accumulate as
 // independent matches. Raw literal groups preserve the original BM25 formula.
 export function rankBm25Groups(entries,groups){
- const scores=new Map(entries.map(e=>[e.id,new Map()]));
+ const scores=new Map(entries.map(e=>[e.id,new Map()])),rank=corpusRanker(entries);
  for(const group of groups.slice(0,64)){
   const best=new Map();
   for(const [term,weight] of group){
    if(!(weight>0&&weight<=1))continue;
-   const ranks=rankBm25Fields(entries,[term]);
+   const ranks=rank(term);
    for(const [id,rank] of ranks){let dst=best.get(id);if(!dst)best.set(id,dst=new Map());for(const [i,s] of rank)dst.set(i,Math.max(dst.get(i)??0,s*weight))}
   }
   for(const [id,rank] of best){const dst=scores.get(id);for(const [i,s] of rank)dst.set(i,(dst.get(i)??0)+s)}
