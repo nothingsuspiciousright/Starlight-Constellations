@@ -24,3 +24,13 @@ test('prototype-like terms and bilingual normalization are safe',()=>{
  const index=buildBm25Fields([{body:'constructor __proto__ Ёлка'}]);const scores=rankBm25Fields([{id:'a',index:JSON.parse(JSON.stringify(index))}],bm25Tokens('constructor елка'));
  assert(scores.get('a').get(0)>0);assert.deepEqual(bm25Tokens('Ёлка елка'),['елка','елка']);
 });
+
+test('query-only transient postings retain exact full-corpus BM25F scores',()=>{
+ const documents=docs(['quartz compass quartz','quartz ordinary stone','ordinary stone and weather']);
+ const terms=bm25Tokens('quartz compass');
+ const full=rankBm25Fields([{id:'a',index:buildBm25Fields(documents)}],terms).get('a');
+ const sparse=buildBm25Fields(documents,new Set(terms));
+ assert.equal(Object.hasOwn(sparse.postings.body,'ordinary'),false);
+ assert.deepEqual(sparse.lengths,buildBm25Fields(documents).lengths);
+ assert.deepEqual(rankBm25Fields([{id:'a',index:sparse}],terms).get('a'),full);
+});

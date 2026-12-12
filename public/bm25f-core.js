@@ -4,11 +4,11 @@ const stop=new Set('the a an and or to of in on for at as is was were it he she 
 export function bm25Tokens(text){return (String(text??'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').match(/[\p{L}\p{N}]+/gu)??[]).filter(w=>w.length>=3&&w.length<=180&&!stop.has(w))}
 const own=(obj,k)=>obj&&Object.hasOwn(obj,k)?obj[k]:undefined;
 export const BM25_FIELDS=Object.freeze({body:{weight:1,b:.75},title:{weight:.7,b:.3}});
-export function buildBm25Fields(documents){
+export function buildBm25Fields(documents,onlyTerms=null){
  const lengths={body:[],title:[]},postings={body:Object.create(null),title:Object.create(null)};
  for(const [i,doc] of documents.entries())for(const field of Object.keys(lengths)){
   const ts=bm25Tokens(doc[field]),tf=new Map();lengths[field].push(ts.length);
-  for(const t of ts)tf.set(t,(tf.get(t)??0)+1);
+  for(const t of ts)if(!onlyTerms||onlyTerms.has(t))tf.set(t,(tf.get(t)??0)+1);
   for(const [t,n] of tf)(postings[field][t]??=[]).push([i,n]);
  }
  return {lengths,postings,count:documents.length};
@@ -46,6 +46,10 @@ export function rankBm25Fields(entries,queryTerms){
 // and cannot authorize recall or alter canonical/mandatory memory.
 export const bm25Bonus=score=>Number.isFinite(score)&&score>0?3*score/(score+2):0;
 export function bm25DocumentScores(documents,query){
- const index=buildBm25Fields(documents),rank=rankBm25Fields([{id:'corpus',index}],bm25Tokens(query)).get('corpus');
+ const terms=[...new Set(bm25Tokens(query))].slice(0,64);
+ if(!terms.length)return new Map();
+ // Transient fact scoring keeps only query postings; full field lengths
+ // still contribute to corpus normalization. No second persistent index.
+ const index=buildBm25Fields(documents,new Set(terms)),rank=rankBm25Fields([{id:'corpus',index}],terms).get('corpus');
  return new Map(documents.map((d,i)=>[d.id,rank.get(i)??0]));
 }

@@ -5,6 +5,6 @@ export function browserAstralIndex(story,volumes,signatures,query){
   const done=(fn,value)=>{clearTimeout(timer);worker.terminate();fn(value)},timer=setTimeout(()=>done(reject,Error('Local index time limit')),10000);
   worker.onmessage=e=>e.data.error?done(reject,Error(e.data.error)):done(resolve,e.data.result);
   worker.onerror=e=>done(reject,Error(e.message||'Local index worker failed'));
-  worker.postMessage({story,query,volumes:volumes.map(v=>({id:v.id,text:v.text,signature:signatures?.[v.id]}))});
+  worker.postMessage({story,query,volumes:volumes.map(v=>({id:v.id,text:v.text,title:v.title??'',signature:signatures?.[v.id]}))});
  });
 }
