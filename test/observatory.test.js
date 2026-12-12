@@ -47,3 +47,12 @@ test('finish diagnostics distinguish absent, empty and present stop fields witho
  assert.deepEqual(shape({stop_sequences:['']},'anthropic').stopFields,{stop_sequences:{state:'empty',count:1}});
  assert.deepEqual(shape({stop:123}).stopFields,{stop:{state:'invalid',count:null}});
 });
+
+test('compact context layers include World Pulse, fallback and draft exactly once',async()=>{
+ const {contextLayerTotals}=await import('../public/context-meter-core.js');
+ const layers={archive:10,verified:20,summary:30,recall:40,worldPulse:50,history:60,fallback:70,draft:80,other:90};
+ const totals=contextLayerTotals(layers);assert.deepEqual(totals,{instructions:90,history:130,memory:150,draft:80});
+ assert.equal(Object.values(totals).reduce((a,b)=>a+b,0),Object.values(layers).reduce((a,b)=>a+b,0));
+ const {worldPulse,fallback,draft,...legacy}=layers;assert.deepEqual(contextLayerTotals(legacy),{instructions:90,history:60,memory:100,draft:0});
+ assert.equal(contextLayerTotals({archive:10}),null);
+});

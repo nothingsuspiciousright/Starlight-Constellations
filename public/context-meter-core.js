@@ -8,3 +8,14 @@ export function contextSavings(s){
  if(s.archive&&!Number.isFinite(s.archive.estimated))return null;
  return a.recap+a.regex+(s.archive?.estimated??0);
 }
+
+// Compact totals use the same disjoint layers as Spectrum. Old snapshots may
+// predate World Pulse; an absent optional layer is zero, not a second estimate.
+export function contextLayerTotals(layers){
+ if(!layers)return null;
+ const required=['archive','verified','summary','recall','history','other'];
+ if(required.some(k=>!Number.isFinite(layers[k])))return null;
+ const optional=['worldPulse','fallback','draft'];
+ if(optional.some(k=>layers[k]!==undefined&&!Number.isFinite(layers[k])))return null;
+ return {instructions:layers.other,history:layers.history+(layers.fallback??0),memory:layers.archive+layers.verified+layers.summary+layers.recall+(layers.worldPulse??0),draft:layers.draft??0};
+}

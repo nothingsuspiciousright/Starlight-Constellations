@@ -94,3 +94,17 @@ test('Living context pressure never trims a private record to make an impossible
  assert(p.messages.some(m=>m.content.includes('SUMMARY SENTINEL')));
  assert.equal(p.budget.layers.recall,0);
 });
+
+test('Summary macro is charged once during Living context pressure and diagnostics match actual allocation',()=>{
+ const f=livingPressureFixture(),counter={estimate:s=>s.length,method:'fixture'};
+ f.memory.summaryConfig={...f.memory.summaryConfig,position:'none'};
+ f.memory.summary.text='SUMMARY MACRO '+('plot '.repeat(50));
+ f.preset.prompts[0].content+=' {{summary}}';
+ const p=compile(f,counter),a=p.memory.budgetAllocation;
+ assert(!p.blocked,p.warnings.join('; '));assert.equal(p.budget.summaryDelivery,'macro');assert.equal(p.budget.layers.summary,0);
+ assert.equal(p.messages.filter(m=>m.content.includes('SUMMARY MACRO')).length,1);
+ assert.deepEqual(p.budget.memoryPressure,{configured:a.configured,target:a.contextTarget,overflow:a.contextOverflow});
+ const minimum=p.trace.filter(m=>['history:4','history:5','draft'].includes(m.source)).reduce((n,m)=>n+m.estimatedTokens,0);
+ assert.equal(a.contextTarget,p.budget.available-(p.budget.mandatory-a.mandatory)-minimum);
+ assert.equal(Object.values(p.budget.layers).reduce((n,v)=>n+v,0),p.budget.estimated);
+});
