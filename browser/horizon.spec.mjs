@@ -51,6 +51,7 @@ test('chat portrait opens uncropped original and closes',async({page})=>{
  await firstPost(page);const card=page.locator('.message[data-id="0"] .tarot-card');await card.click();await expect(page.locator('#portrait-dialog')).toBeVisible();
  await expect.poll(()=>page.locator('#portrait-full').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
  await expect.poll(()=>page.locator('#portrait-full').evaluate(img=>{const r=img.getBoundingClientRect();return Math.max(Math.abs(r.x+r.width/2-innerWidth/2),Math.abs(r.y+r.height/2-innerHeight/2))})).toBeLessThan(2);await expect(page.locator('#portrait-original')).toHaveAttribute('href',/\/api\/identity\/asset\//);
+ const geometry=await page.locator('#portrait-dialog').evaluate(dialog=>{const img=dialog.querySelector('#portrait-full'),r=img.getBoundingClientRect(),b=dialog.querySelector('#portrait-close').getBoundingClientRect();return {ratio:Math.abs(r.width/r.height-img.naturalWidth/img.naturalHeight),closeVisible:b.top>=0&&b.left>=0&&b.right<=innerWidth&&b.bottom<=r.top+1}});expect(geometry.ratio).toBeLessThan(.02);expect(geometry.closeVisible).toBeTruthy();
  await page.getByRole('button',{name:'Закрыть портрет'}).click();await expect(page.locator('#portrait-dialog')).toBeHidden();
 });
 

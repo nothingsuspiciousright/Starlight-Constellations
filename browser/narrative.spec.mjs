@@ -108,11 +108,12 @@ test('quick erase maps normal display spaces back to Braille source; editor rema
  const row=page.locator('.message[data-id="0"]');
  for(const mode of ['raw','story']){
   await page.locator('#mode').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change'))},mode);
-  await expect(row.locator('.body')).toHaveText('Первое второе третье слово');
-  await row.locator('.body').evaluate(el=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.data.indexOf('второе ');if(i<0)continue;const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+7);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'));return}throw Error('word missing')});
+  const original=mode==='raw'?'Первое\u2800второе\u2800третье слово':'Первое второе третье слово',shortened=mode==='raw'?'Первое\u2800третье слово':'Первое третье слово',selected=mode==='raw'?'второе\u2800':'второе ';
+  await expect.poll(()=>row.locator('.body').textContent()).toBe(original);
+  await row.locator('.body').evaluate((el,selected)=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.data.indexOf(selected);if(i<0)continue;const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+selected.length);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'));return}throw Error('word missing')},selected);
   await page.getByRole('button',{name:'Удалить выделенный фрагмент'}).click();
-  await expect(row.locator('.body')).toHaveText('Первое третье слово');
+  await expect.poll(()=>row.locator('.body').textContent()).toBe(shortened);
   await row.getByRole('button',{name:'Править текст',exact:true}).click();await expect(row.getByLabel('Исходный текст сообщения')).toHaveValue('Первое\u2800третье слово');await row.getByRole('button',{name:'Отмена',exact:true}).click();
-  await page.locator('#orbit-toggle').click();await page.locator('#narrative-undo').click();await expect(row.locator('.body')).toHaveText('Первое второе третье слово');
+  await page.locator('#orbit-toggle').click();await page.locator('#narrative-undo').click();await expect.poll(()=>row.locator('.body').textContent()).toBe(original);
  }
 });

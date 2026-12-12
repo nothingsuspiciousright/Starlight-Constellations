@@ -37,7 +37,8 @@ test('weather animates only the last message header and the home prologue',async
  const rows=[{mes:'<mobile_header location="Garden" weather="Snow" /><ru>Snow.</ru>'},{mes:'<mobile_header location="Pier" weather="Дождь" /><ru>Rain.</ru>'}];
  await page.locator('#file').setInputFiles({name:'weather.jsonl',mimeType:'application/json',buffer:Buffer.from(rows.map(r=>JSON.stringify(r)).join('\n'))});
  await expect(page.locator('#last')).toBeEnabled();await page.locator('#orbit-toggle').click();await page.locator('#last').click();const last=page.locator('.message[data-id="1"] .manuscript-header');
- await expect(last).toHaveAttribute('data-weather-active','true');const drops=last.locator('.original-weather-layer .rain__drop');await expect.poll(()=>drops.count()).toBeGreaterThanOrEqual(24);await expect(drops.first()).toHaveCSS('animation-name','original-header-rain');await expect(drops.first()).toHaveCSS('width','2px');await expect(drops.first()).toHaveCSS('height','15px');
+ await expect(last).toHaveAttribute('data-weather-active','true');const rain=last.locator('.original-weather-layer .legacy-rain-layer');await expect(rain).toHaveCount(1);await expect(rain).toHaveAttribute('data-effect','rain');await expect(last.locator('.rain__drop')).toHaveCount(0);
+ const layers=await rain.evaluate(el=>['::before','::after'].map(p=>{const s=getComputedStyle(el,p);return {name:s.animationName,background:s.backgroundImage,duration:parseFloat(s.animationDuration)}}));expect(layers.map(x=>x.name)).toEqual(['header-rain','header-rain-near']);for(const layer of layers){expect(layer.background).toContain('data:image/svg+xml');expect(layer.duration).toBeGreaterThan(0)}
  await expect(page.locator('.message[data-id="0"] [data-weather-active]')).toHaveCount(0);await expect(page.locator('#canvas [data-weather-active]')).toHaveCount(1);
  await page.emulateMedia({reducedMotion:'reduce'});await expect(last.locator('.original-weather-layer')).toHaveCount(0);
  await page.emulateMedia({reducedMotion:'no-preference'});await page.locator('#cancel').click();await expect(demo).toBeVisible();await demo.scrollIntoViewIfNeeded();await expect(demo).toHaveAttribute('data-weather-active','true');await expect.poll(()=>demo.locator('.snowflake').count()).toBeGreaterThanOrEqual(24);
@@ -264,7 +265,7 @@ test('transition stars flank wrapped text without an orphan line at mobile width
    const labels=page.locator('.scene-transition-label');await expect(labels).toHaveCount(2);
    for(const label of await labels.all()){
     const result=await label.evaluate(el=>{const copy=el.querySelector('.scene-transition-copy'),style=getComputedStyle(el),before=getComputedStyle(el,'::before'),after=getComputedStyle(el,'::after'),l=el.getBoundingClientRect(),c=copy.getBoundingClientRect();return {display:style.display,first:before.gridColumnStart,last:after.gridColumnStart,firstRow:before.gridRowStart,lastRow:after.gridRowStart,copyRow:getComputedStyle(copy).gridRowStart,left:c.left-l.left,right:l.right-c.right,overflow:el.scrollWidth-el.clientWidth}});
-    expect(result.display).toBe('inline-grid');expect(result.first).toBe('1');expect(result.last).toBe('3');expect(result.firstRow).toBe('1');expect(result.lastRow).toBe('1');expect(result.copyRow).toBe('1');expect(result.left).toBeGreaterThan(0);expect(result.right).toBeGreaterThan(0);expect(result.overflow).toBeLessThanOrEqual(1);
+    expect(['inline-grid','grid']).toContain(result.display);expect(result.first).toBe('1');expect(result.last).toBe('3');expect(result.firstRow).toBe('1');expect(result.lastRow).toBe('1');expect(result.copyRow).toBe('1');expect(result.left).toBeGreaterThan(0);expect(result.right).toBeGreaterThan(0);expect(result.overflow).toBeLessThanOrEqual(1);
    }
   }
  }

@@ -130,24 +130,24 @@ test('Lyric of the Stars reserves a stable height for every verse at narrow and 
   const host=document.createElement('div');host.style.cssText='position:fixed;left:0;top:0;visibility:hidden;box-sizing:border-box';document.body.append(host);
   const box=mountPoeticWait(createVerseSequence(()=>0));host.append(box);box.hidden=false;
   const verse=box.querySelector('.poetic-wait-verse'),line=box.querySelector('.poetic-wait-line'),credit=box.querySelector('.poetic-wait-credit');
-  const total=poems.reduce((n,p)=>n+p.lines.length,0),results=[];
+  const expected=poems.flatMap(p=>p.lines.map(text=>JSON.stringify([text,p.author+' · '+p.title]))).sort(),total=expected.length,results=[];
   await document.fonts.ready;
   for(const width of [180,240,320,600]){
-   host.style.width=width+'px';const height=box.getBoundingClientRect().height,seen=new Set();
+   host.style.width=width+'px';const height=box.getBoundingClientRect().height,seen=[];
    let stable=true,fits=true;
    for(let i=0;i<total;i++){
-    seen.add(line.textContent);
+    seen.push(JSON.stringify([line.textContent,credit.textContent]));
     stable&&=Math.abs(box.getBoundingClientRect().height-height)<0.1;
     fits&&=verse.getBoundingClientRect().height<=height&&line.scrollWidth<=line.clientWidth+1&&credit.scrollWidth<=credit.clientWidth+1;
     verse.dispatchEvent(new Event('animationiteration'));
    }
-   results.push({width,stable,fits,count:seen.size});
+   results.push({width,stable,fits,complete:JSON.stringify(seen.sort())===JSON.stringify(expected)});
   }
   box.hidden=true;const hidden=box.getBoundingClientRect().height===0;host.remove();
   return {results,hidden,total};
  });
  expect(result.hidden).toBe(true);
- for(const row of result.results){expect(row.stable,'width '+row.width).toBe(true);expect(row.fits,'width '+row.width).toBe(true);expect(row.count).toBe(result.total)}
+ for(const row of result.results){expect(row.stable,'width '+row.width).toBe(true);expect(row.fits,'width '+row.width).toBe(true);expect(row.complete,'all attributed lines, including repetitions, at width '+row.width).toBe(true)}
 });
 
 
