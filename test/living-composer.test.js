@@ -248,3 +248,19 @@ test('Foundation yields to truly protected memory before expanding the configure
  const impossible=projectMemory({...s,budget:256},rows,'','charter',null,measure,null,options);
  assert(impossible.budgetAllocation.expanded);assert(impossible.blocks.some(b=>b.content.includes(secret.text)));assert.equal(impossible.evidence.foundation.selected,0);
 });
+
+test('large stale state histories reconcile once per slot without changing the latest-state safety rules',async()=>{
+ const {reconcileHistoricalSupport,evidenceRowMap}=await import('../lib/evidence-sources.js');
+ const count=1500,rows=Array.from({length:count+2},(_,i)=>({mes:'Source '+i,_memoryRef:{id:'r'+i,hash:'h'+i}}));
+ const facts=Array.from({length:count},(_,i)=>({id:'f'+i,kind:'anima',scope:'current',category:'object',slot:'object:letter',text:'State '+i,quote:'Source '+(i+1),source:rows[i+1]._memoryRef,hidden:false,knows:[],support:[{source:{id:'r0',hash:'stale'},quote:'Source 0'}]}));
+ const current={...facts.at(-1),id:'current',source:rows[count+1]._memoryRef,quote:'Source '+(count+1),support:[]};
+ const all=[...facts,current],map=evidenceRowMap(rows);
+ let reads=0;const get=map.get.bind(map);map.get=id=>{reads++;return get(id)};
+ const retired=reconcileHistoricalSupport(all,[current],map);
+ assert.equal(retired.length,count);assert(retired.every((x,i)=>x.id===facts[i].id&&x.supersededBy==='current'));
+ assert(reads<10*count,'slot peers must not be rescanned for every stale record');
+ const privatePeer={...current,id:'private',hidden:true,knows:['Raven']};
+ assert.deepEqual(reconcileHistoricalSupport([...all,privatePeer],[current,privatePeer],map),[]);
+ assert.deepEqual(reconcileHistoricalSupport([...all,{...current,id:'tie'}],[current],map),[]);
+ assert.deepEqual(reconcileHistoricalSupport(all,[current],map,[{from:facts[0].id,to:current.id,evidence:current.id}]),[]);
+});
