@@ -105,3 +105,15 @@ test('nonmodal Chronicle requires explicit saved API consent and automatic prepa
  assert.equal(backgroundChronicleAllowed({autoPrepare:true,askBeforeGeneration:false,autoGenerate:false}),false);
  assert.equal(backgroundChronicleAllowed({autoPrepare:true,askBeforeGeneration:false,autoGenerate:true}),true);
 });
+
+test('remote page rendering is atomic on partial failure and safe to retry',async()=>{
+ const {mountRemoteMemoryPages}=await import('../public/memory-live.js');
+ const node=tag=>({tag,children:[],append(...xs){for(const x of xs)if(x.tag==='fragment')this.children.push(...x.children);else this.children.push(x)},setAttribute(){}});
+ const doc={createElement:node,createDocumentFragment:()=>node('fragment')};
+ const host={...node('details'),ownerDocument:doc,open:false,addEventListener(){},removeEventListener(){}};
+ const scope={story:'s',revision:4,collection:'evidenceAuditLog',count:3};let fail=true;const offsets=[];
+ mountRemoteMemoryPages(host,scope,async offset=>{offsets.push(offset);return {...scope,offset,records:[{id:'a'},{id:'b'},{id:'c'}],next:null}},(r,root)=>{if(fail&&r.id==='b')throw Error('render failed');root.append(r)});
+ const [body,status,more]=host.children;
+ await more.onclick();assert.equal(body.children.length,0);assert.match(status.textContent,/render failed/);
+ fail=false;await more.onclick();assert.deepEqual(body.children.map(r=>r.id),['a','b','c']);assert.equal(status.textContent,'Показано 3 из 3');assert.deepEqual(offsets,[0,0]);assert.equal(more.hidden,true);
+});

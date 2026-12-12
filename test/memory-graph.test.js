@@ -75,3 +75,15 @@ test('reviewed manual graph links bind all three assertions and support edits re
  const repaired=await memoryAction(edited,action,refs,read);
  assert.equal(activeLinks(repaired,repaired.facts).length,1);
 });
+
+test('cyclic and densely overlapping graph visits nodes once without recursive overflow',()=>{
+ const count=30000,rows=Array.from({length:count},(_,i)=>record('r'+i,i));
+ const links=rows.map((r,i)=>link('e'+i,r.id,rows[(i+1)%count].id,rows[(i+2)%count].id,'related'));
+ const graph=memoryGraph(rows,links),plan=planGraphRecall(graph);
+ assert.equal(plan.diagnostics.nodes,count);assert.equal(plan.diagnostics.edges,count);
+ assert.equal(plan.diagnostics.oversizedComponents,1);assert.equal(plan.groups.length,0);
+ const pinned=planGraphRecall(graph,{protectedIds:new Set(['r0'])});
+ assert.equal(pinned.diagnostics.pinnedComponents,1);assert.equal(pinned.groups.length,0);
+ const small=memoryGraph(rows.slice(0,3),[link('ab','r0','r1','r2','related'),link('bc','r1','r2','r0','related'),link('ca','r2','r0','r1','related')]);
+ const p=planGraphRecall(small);assert.equal(p.groups.length,1);assert.equal(p.groupedIds.size,3);assert.equal(p.groupedLinks.size,3);
+});
