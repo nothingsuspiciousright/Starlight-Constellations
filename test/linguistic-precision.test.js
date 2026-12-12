@@ -33,3 +33,8 @@ test('precision exposes distinct local literal and translated anchors without tr
  assert.equal(new Set(p.matchedAnchors.map(x=>x.at)).size,2);
  assert.equal(precisionRecall(precisionPrepare('silver перчатка'),'silver '+('unrelated '.repeat(60))+' glove'),null);
 });
+
+test('Polyglot: adjective cases and noun cases preserve independent local anchors',()=>{
+ for(const [q,body] of [["шерстяными перчатками","wool gloves"],["деревянных перилах","wooden railings"],["бронзовому кулону","bronze pendant"],["желтыми розами","yellow roses"],["миниатюрных портретах","miniature portraits"]]){const p=precisionRecall(precisionPrepare(q),body);assert(p,q);assert(p.hits.length>=2,q);assert.equal(new Set(p.matchedAnchors.map(x=>x.at)).size,p.matchedAnchors.length);}
+ assert.equal(precisionRecall(precisionPrepare('деревянных перилах'),'wooden '+('unrelated '.repeat(60))+' railings'),null);
+});
